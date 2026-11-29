@@ -66,12 +66,12 @@ function trunkLines(sw: SwitchDevice): string[] {
   return lines;
 }
 
-function unusedLines(project: Project, sw: SwitchDevice): string[] {
+function unusedLines(sw: SwitchDevice): string[] {
   const model = getModel(sw.model);
   if (!sw.parkUnused || !model) return [];
   const { vlanId, name } = sw.parkUnused;
   const used = new Set<string>();
-  for (const a of configuredAccess(project, sw)) expandPortSpec(a.ports)?.forEach((p) => used.add(p));
+  for (const a of sw.access) expandPortSpec(a.ports)?.forEach((p) => used.add(p));
   for (const t of sw.trunks) {
     const iface = validTrunkIface(t.iface);
     if (iface) used.add(iface);
@@ -102,7 +102,7 @@ export function generateSwitch(project: Project, sw: SwitchDevice): Block[] {
     block('vlans', vlansLines(project, sw)),
     block('access', accessLines(project, sw)),
     block('trunks', trunkLines(sw)),
-    block('unused', unusedLines(project, sw)),
+    block('unused', unusedLines(sw)),
     block('mgmt', mgmtLines(sw)),
     vty,
     ...(save ? [save] : []),
