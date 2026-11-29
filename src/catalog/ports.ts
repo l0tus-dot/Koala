@@ -1,4 +1,5 @@
 const PORT_RE = /^(Fa|Gi)((?:\d+\/)+)(\d+)(?:-(\d+))?$/;
+const MAX_PORTS = 1000;
 const FULL: Record<string, string> = { Fa: 'FastEthernet', Gi: 'GigabitEthernet' };
 
 export function expandPortSpec(spec: string): string[] | null {
@@ -7,18 +8,18 @@ export function expandPortSpec(spec: string): string[] | null {
   const [, type, path, first, last] = m;
   const from = Number(first);
   const to = last === undefined ? from : Number(last);
-  if (to < from) return null;
+  if (to < from || to - from >= MAX_PORTS) return null;
   return Array.from({ length: to - from + 1 }, (_, i) => `${type}${path}${from + i}`);
 }
 
 export function fullIfaceName(short: string): string {
-  const m = /^(Fa|Gi)(.*)$/.exec(short);
+  const m = /^(Fa|Gi)(\d.*)$/.exec(short);
   return m ? FULL[m[1]] + m[2] : short;
 }
 
 export function rangeCommand(spec: string): string {
   const m = PORT_RE.exec(spec);
-  if (!m) return `interface ${spec}`;
+  if (!m || !expandPortSpec(spec)) return `interface ${spec}`;
   const [, type, path, first, last] = m;
   const name = `${FULL[type]}${path}${first}`;
   return last === undefined ? `interface ${name}` : `interface range ${name} - ${last}`;

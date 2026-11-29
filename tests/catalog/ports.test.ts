@@ -15,7 +15,21 @@ describe('expandPortSpec', () => {
   });
 });
 
+describe('expandPortSpec (compléments)', () => {
+  it('gère trois niveaux avec plage', () => {
+    expect(expandPortSpec('Gi0/0/0-1')).toEqual(['Gi0/0/0', 'Gi0/0/1']);
+  });
+  it('refuse plus de 1000 ports', () => {
+    expect(expandPortSpec('Fa0/1-1001')).toBeNull();
+    expect(expandPortSpec('Fa0/1-1000')).toHaveLength(1000);
+  });
+});
+
 describe('fullIfaceName', () => {
+  it('est idempotent', () => {
+    expect(fullIfaceName('FastEthernet0/1')).toBe('FastEthernet0/1');
+    expect(fullIfaceName('GigabitEthernet0/0/0')).toBe('GigabitEthernet0/0/0');
+  });
   it('étend les préfixes courts', () => {
     expect(fullIfaceName('Fa0/1')).toBe('FastEthernet0/1');
     expect(fullIfaceName('Gi0/0/0')).toBe('GigabitEthernet0/0/0');
@@ -23,6 +37,12 @@ describe('fullIfaceName', () => {
 });
 
 describe('rangeCommand', () => {
+  it('trois niveaux', () => {
+    expect(rangeCommand('Gi0/0/0-1')).toBe('interface range GigabitEthernet0/0/0 - 1');
+  });
+  it('plage inversée : repli sans plage', () => {
+    expect(rangeCommand('Fa0/10-2')).toBe('interface Fa0/10-2');
+  });
   it('génère interface range pour une plage', () => {
     expect(rangeCommand('Fa0/1-10')).toBe('interface range FastEthernet0/1 - 10');
   });
@@ -38,7 +58,28 @@ describe('groupContiguous', () => {
   });
 });
 
+describe('groupContiguous (compléments)', () => {
+  it('coupe aux trous', () => {
+    expect(groupContiguous(['Fa0/1', 'Fa0/2', 'Fa0/4'])).toEqual(['Fa0/1-2', 'Fa0/4']);
+  });
+  it('port seul', () => {
+    expect(groupContiguous(['Fa0/5'])).toEqual(['Fa0/5']);
+  });
+  it('trois niveaux', () => {
+    expect(groupContiguous(['Gi0/0/0', 'Gi0/0/1'])).toEqual(['Gi0/0/0-1']);
+  });
+  it('laisse passer ce qui est illisible', () => {
+    expect(groupContiguous(['Fa0/1', 'Foo', 'Fa0/2'])).toEqual(['Fa0/1', 'Foo', 'Fa0/2']);
+  });
+});
+
 describe('catalogue', () => {
+  it('interfaces et vty des routeurs', () => {
+    expect(getModel('1941')).toMatchObject({ interfaces: ['Gi0/0', 'Gi0/1'], vtyRange: '0 4' });
+    expect(getModel('2911')).toMatchObject({ interfaces: ['Gi0/0', 'Gi0/1', 'Gi0/2'], vtyRange: '0 4' });
+    expect(getModel('4321')).toMatchObject({ interfaces: ['Gi0/0/0', 'Gi0/0/1'], vtyRange: '0 4' });
+    expect(getModel('2960-24TT')?.vtyRange).toBe('0 15');
+  });
   it('contient les 4 modèles', () => {
     expect(MODELS.map((m) => m.key)).toEqual(['2960-24TT', '1941', '2911', '4321']);
     expect(getModel('2960-24TT')?.interfaces).toHaveLength(26);

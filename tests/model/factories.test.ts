@@ -11,6 +11,7 @@ describe('factories', () => {
     expect(s.security.enableSecret).toBe('');
     expect(s).toMatchObject({ kind: 'switch', hostname: 'SW1', model: '2960-24TT', save: true });
     expect(s.security.ssh).toMatchObject({ enabled: false, modulus: 2048, domainName: 'lab.local', username: 'admin' });
+    expect(s).toMatchObject({ noDomainLookup: true, loggingSync: true });
     const r = newRouter();
     expect(r).toMatchObject({ kind: 'router', hostname: 'R1', model: '2911', noDomainLookup: true, loggingSync: true });
     expect(r.security.encryptPasswords).toBe(true);
