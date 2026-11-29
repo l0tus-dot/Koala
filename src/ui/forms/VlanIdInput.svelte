@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { untrack } from 'svelte';
   import { isVlanId } from '../../model/vlan';
 
   /**
@@ -8,7 +9,17 @@
   let { value = $bindable(), text, label, describedby }:
     { value: number; text: string; label?: string; describedby?: string } = $props();
   let error = $state(false);
+  let input = $state<HTMLInputElement>();
   const errId = $props.id();
+
+  // Valeur changée de l'extérieur (VLSM, autre champ…) : l'erreur disparaît et le champ affiche la valeur.
+  $effect(() => {
+    const v = value;
+    untrack(() => {
+      error = false;
+      if (input && Number(input.value) !== v) input.value = v === null || v === undefined ? '' : String(v);
+    });
+  });
 
   function onInput(e: Event & { currentTarget: HTMLInputElement }) {
     const raw = e.currentTarget.value.trim();
@@ -22,6 +33,6 @@
 
 <label>{text}
   <input type="number" min="1" max="4094" aria-label={label} aria-invalid={error} aria-describedby={ids}
-    value={value} oninput={onInput} />
+    bind:this={input} value={value} oninput={onInput} />
 </label>
 {#if error}<p class="field-err" id={errId}>Numéro de VLAN entre 1 et 4094.</p>{/if}

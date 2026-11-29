@@ -1,10 +1,13 @@
 <script lang="ts">
   import type { Project } from '../model/types';
   import { alerts } from './state.svelte';
+  import FieldAlerts from './forms/FieldAlerts.svelte';
+  import { describedBy } from './forms/helpers';
   import VlanIdInput from './forms/VlanIdInput.svelte';
   import VlsmAssistant from './VlsmAssistant.svelte';
 
   let { project }: { project: Project } = $props();
+  const uid = $props.id();
   let assistant = $state(false);
   let status = $state('');
 
@@ -28,16 +31,16 @@
     <button onclick={() => { status = ''; assistant = true; }}>Assistant VLSM</button>
   </div>
   {#if status}<p class="ok" role="status">{status}</p>{/if}
-  {#each project.vlans as v, i (i)}
+  {#each project.vlans as v, i (v)}
+    {@const list = vlanAlerts(i)}
+    {@const desc = describedBy(list, `${uid}-${i}`)}
     <div class="vlan">
-      <VlanIdInput bind:value={v.id} text="ID du VLAN {i + 1}" />
-      <label>Nom du VLAN {i + 1} <input type="text" bind:value={v.name} /></label>
-      <label>Réseau du VLAN {i + 1} <input type="text" bind:value={v.network} placeholder="192.168.10.0/24" /></label>
-      <label>Passerelle du VLAN {i + 1} <input type="text" value={v.gateway ?? ''} oninput={(e) => (v.gateway = e.currentTarget.value || undefined)} placeholder="192.168.10.1" /></label>
+      <VlanIdInput bind:value={v.id} text="ID du VLAN {i + 1}" describedby={desc} />
+      <label>Nom du VLAN {i + 1} <input type="text" aria-describedby={desc} bind:value={v.name} /></label>
+      <label>Réseau du VLAN {i + 1} <input type="text" aria-describedby={desc} bind:value={v.network} placeholder="192.168.10.0/24" /></label>
+      <label>Passerelle du VLAN {i + 1} <input type="text" aria-describedby={desc} value={v.gateway ?? ''} oninput={(e) => (v.gateway = e.currentTarget.value || undefined)} placeholder="192.168.10.1" /></label>
       <button onclick={() => project.vlans.splice(i, 1)}>Supprimer le VLAN {i + 1}</button>
-      {#each vlanAlerts(i) as a}
-        <p class="err" role="alert">{a.message}</p>
-      {/each}
+      <FieldAlerts {list} id="{uid}-{i}" />
     </div>
   {/each}
 {/if}
@@ -46,6 +49,4 @@
   .row { display: flex; gap: 0.6rem; margin: 0.6rem 0; }
   .vlan { display: flex; flex-wrap: wrap; gap: 0.5rem; align-items: end; padding: 0.6rem 0; border-bottom: 1px solid var(--border); }
   .vlan :global(label) { flex-direction: column; align-items: start; gap: 0.15rem; font-size: 0.85rem; }
-  .ok { margin: 0; padding: 0.4rem 0.6rem; background: var(--warn-bg); border-radius: 6px; font-size: 0.85rem; }
-  .err { flex-basis: 100%; margin: 0; padding: 0.4rem 0.6rem; background: var(--danger-bg); color: var(--danger); border-radius: 6px; font-size: 0.85rem; }
-</style>
+  .ok { margin: 0; padding: 0.4rem 0.6rem; background: var(--warn-bg); border-radius: 6px; font-size: 0.85rem; }</style>

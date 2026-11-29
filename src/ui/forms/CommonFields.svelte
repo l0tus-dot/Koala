@@ -4,7 +4,7 @@
   import { fieldAlerts } from '../state.svelte';
   import FieldAlerts from './FieldAlerts.svelte';
   import { describedBy } from './helpers';
-import PasswordField from './PasswordField.svelte';
+  import PasswordField from './PasswordField.svelte';
 
   let { device, all }: { device: Device; all: Alert[] } = $props();
   const at = (field: string) => fieldAlerts(all, device.id, field);

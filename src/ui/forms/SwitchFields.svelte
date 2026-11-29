@@ -33,8 +33,9 @@
 {/if}
 
 <div class="spaced">
-  <VlanChecks ids={sw.vlanIds} vlans={project.vlans} legend="VLANs créés sur ce switch" />
-  <FieldAlerts list={vlanList} />
+  <VlanChecks ids={sw.vlanIds} vlans={project.vlans} legend="VLANs créés sur ce switch"
+    describedby={describedBy(vlanList, `${uid}-vlans`)} />
+  <FieldAlerts list={vlanList} id="{uid}-vlans" />
 </div>
 
 <AccessPorts {sw} {project} {all} />

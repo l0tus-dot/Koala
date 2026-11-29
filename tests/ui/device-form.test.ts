@@ -274,6 +274,43 @@ describe('corrections de la revue', () => {
   });
 });
 
+describe('finitions du plan et des champs VLAN', () => {
+  function planProject() {
+    const p = newProject('TP', 'project');
+    p.vlans.push(
+      { id: 10, name: 'A', network: '192.168.10.0/24' },
+      { id: 20, name: 'B', network: 'abc' },
+      { id: 30, name: 'C', network: '192.168.30.0/24' },
+    );
+    openProject(p);
+    render(App);
+  }
+
+  it("VlanIdInput : une valeur changée de l'extérieur efface l'erreur et s'affiche", async () => {
+    planProject();
+    const input = screen.getByLabelText('ID du VLAN 1') as HTMLInputElement;
+    await fireEvent.input(input, { target: { value: '9999' } });
+    expect(screen.getByText('Numéro de VLAN entre 1 et 4094.')).toBeTruthy();
+    app.project!.vlans[0].id = 40;
+    await tick();
+    expect(screen.queryByText('Numéro de VLAN entre 1 et 4094.')).toBeNull();
+    expect(input.value).toBe('40');
+    expect(input.getAttribute('aria-invalid')).toBe('false');
+  });
+
+  it('plan : alertes statiques reliées aux champs, suppression au milieu correcte', async () => {
+    planProject();
+    const network = screen.getByLabelText('Réseau du VLAN 2');
+    const msg = screen.getByText(/abc/);
+    expect(msg.closest('[id]')!.id).toBe(network.getAttribute('aria-describedby'));
+    expect(screen.queryAllByRole('alert')).toEqual([]);
+    await fireEvent.click(screen.getByRole('button', { name: 'Supprimer le VLAN 2' }));
+    expect(app.project!.vlans.map((v) => v.name)).toEqual(['A', 'C']);
+    expect((screen.getByLabelText('Nom du VLAN 2') as HTMLInputElement).value).toBe('C');
+    expect((screen.getByLabelText('ID du VLAN 2') as HTMLInputElement).value).toBe('30');
+  });
+});
+
 describe('upsertVlan', () => {
   it('met à jour un VLAN existant ou en ajoute un', () => {
     const p = newProject('TP', 'single');

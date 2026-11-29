@@ -196,7 +196,8 @@ describe('liste des VLANs', () => {
     await fireEvent.input(screen.getByLabelText('Nom du VLAN 1'), { target: { value: 'Profs' } });
     expect(app.project!.vlans[0].name).toBe('Profs');
     await fireEvent.input(screen.getByLabelText('Réseau du VLAN 1'), { target: { value: '300.1.1.1/24' } });
-    expect((await screen.findAllByRole('alert')).length).toBeGreaterThan(0);
+    const describedby = screen.getByLabelText('Réseau du VLAN 1').getAttribute('aria-describedby');
+    expect(document.getElementById(describedby!)?.textContent).toContain('300.1.1.1/24');
     await fireEvent.input(screen.getByLabelText('Passerelle du VLAN 1'), { target: { value: '' } });
     expect(app.project!.vlans[0].gateway).toBeUndefined();
     await fireEvent.click(screen.getByRole('button', { name: 'Supprimer le VLAN 1' }));

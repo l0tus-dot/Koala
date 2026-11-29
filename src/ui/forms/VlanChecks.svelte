@@ -3,8 +3,8 @@
   import { addSorted, vlanLabel } from './helpers';
 
   /** ids est modifié sur place (tableau réactif de l'équipement) ; onremove est appelé après un décochage. */
-  let { ids, vlans, legend, onremove }:
-    { ids: number[]; vlans: Vlan[]; legend: string; onremove?: (id: number) => void } = $props();
+  let { ids, vlans, legend, onremove, describedby }:
+    { ids: number[]; vlans: Vlan[]; legend: string; onremove?: (id: number) => void; describedby?: string } = $props();
 
   const orphans = $derived(ids.filter((id) => !vlans.some((v) => v.id === id)));
 
@@ -19,7 +19,7 @@
   }
 </script>
 
-<fieldset class="vlan-checks">
+<fieldset class="vlan-checks" aria-describedby={describedby}>
   <legend>{legend}</legend>
   <div class="checks">
     {#each vlans as v (v)}
