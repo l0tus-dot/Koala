@@ -1,14 +1,14 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/svelte';
 import App from '../../src/App.svelte';
-import { app, closeProject, initAutosave } from '../../src/ui/state.svelte';
+import { addDevice, app, closeProject, initAutosave, removeDevice } from '../../src/ui/state.svelte';
 import { newProject, newSwitch } from '../../src/model/factories';
-import { saveDraft } from '../../src/persistence/draft';
-import { serializeProject } from '../../src/persistence/file';
+import { loadDraft, saveDraft } from '../../src/persistence/draft';
+import { projectFileName, serializeProject } from '../../src/persistence/file';
 
 beforeEach(() => {
-  localStorage.clear();
   closeProject();
+  localStorage.clear();
 });
 afterEach(() => {
   cleanup();
@@ -65,16 +65,128 @@ describe('barre de projet', () => {
     expect(screen.getByText('Le fichier contiendra les mots de passe en clair. Ne le partage pas.')).toBeTruthy();
   });
 
-  it('télécharge un Blob nommé d’après le projet', async () => {
-    URL.createObjectURL = vi.fn(() => 'blob:x');
-    URL.revokeObjectURL = vi.fn();
-    const click = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => {});
-    render(App);
-    await fireEvent.click(screen.getByRole('button', { name: 'Nouveau projet' }));
-    await fireEvent.click(screen.getByRole('button', { name: 'Enregistrer' }));
-    await fireEvent.click(screen.getByRole('button', { name: 'Télécharger' }));
-    expect(URL.createObjectURL).toHaveBeenCalledOnce();
-    expect(click).toHaveBeenCalledOnce();
+  describe('enregistrement', () => {
+    const origCreate = URL.createObjectURL;
+    const origRevoke = URL.revokeObjectURL;
+    let blobs: Blob[];
+    let names: string[];
+    beforeEach(() => {
+      blobs = [];
+      names = [];
+      URL.createObjectURL = vi.fn((b: Blob) => { blobs.push(b); return 'blob:x'; });
+      URL.revokeObjectURL = vi.fn();
+      vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(function (this: HTMLAnchorElement) {
+        names.push(this.download);
+      });
+    });
+    afterEach(() => {
+      URL.createObjectURL = origCreate;
+      URL.revokeObjectURL = origRevoke;
+    });
+
+    async function openWithSecret() {
+      const p = newProject('Mon TP', 'project');
+      const sw = newSwitch();
+      sw.security.enableSecret = 'topsecret';
+      p.devices.push(sw);
+      saveDraft(p);
+      render(App);
+      await fireEvent.click(screen.getByRole('button', { name: 'Reprendre « Mon TP »' }));
+      app.project!.devices[0].security.enableSecret = 'topsecret';
+    }
+
+    it('télécharge sans mots de passe par défaut, nom de fichier du projet, révoque l’URL', async () => {
+      vi.useFakeTimers();
+      await openWithSecret();
+      await fireEvent.click(screen.getByRole('button', { name: 'Enregistrer' }));
+      await fireEvent.click(screen.getByRole('button', { name: 'Télécharger' }));
+      expect(names).toEqual([projectFileName(app.project!)]);
+      expect(await blobs[0].text()).not.toContain('topsecret');
+      await vi.advanceTimersByTimeAsync(1);
+      expect(URL.revokeObjectURL).toHaveBeenCalledWith('blob:x');
+    });
+
+    it('inclut les mots de passe quand la case est cochée', async () => {
+      await openWithSecret();
+      await fireEvent.click(screen.getByRole('button', { name: 'Enregistrer' }));
+      await fireEvent.click(screen.getByLabelText('Inclure les mots de passe'));
+      await fireEvent.click(screen.getByRole('button', { name: 'Télécharger' }));
+      expect(await blobs[0].text()).toContain('topsecret');
+    });
+
+    it('Annuler réinitialise la case et rend le focus à Enregistrer', async () => {
+      render(App);
+      await fireEvent.click(screen.getByRole('button', { name: 'Nouveau projet' }));
+      const save = screen.getByRole('button', { name: 'Enregistrer' });
+      await fireEvent.click(save);
+      const box = screen.getByLabelText('Inclure les mots de passe') as HTMLInputElement;
+      await waitFor(() => expect(document.activeElement).toBe(box));
+      await fireEvent.click(box);
+      await fireEvent.click(screen.getByRole('button', { name: 'Annuler' }));
+      expect(document.activeElement).toBe(save);
+      await fireEvent.click(save);
+      expect((screen.getByLabelText('Inclure les mots de passe') as HTMLInputElement).checked).toBe(false);
+      expect(screen.queryByText(/mots de passe en clair/)).toBeNull();
+    });
+
+    it('Échap ferme la boîte et décoche la case', async () => {
+      render(App);
+      await fireEvent.click(screen.getByRole('button', { name: 'Nouveau projet' }));
+      await fireEvent.click(screen.getByRole('button', { name: 'Enregistrer' }));
+      await fireEvent.click(screen.getByLabelText('Inclure les mots de passe'));
+      await fireEvent.keyDown(window, { key: 'Escape' });
+      expect(document.querySelector('dialog')?.hasAttribute('open')).toBe(false);
+      await fireEvent.click(screen.getByRole('button', { name: 'Enregistrer' }));
+      expect((screen.getByLabelText('Inclure les mots de passe') as HTMLInputElement).checked).toBe(false);
+    });
+  });
+
+  describe('glisser-déposer', () => {
+    it('ouvre un .json déposé sur la fenêtre', async () => {
+      render(App);
+      const text = serializeProject(newProject('Déposé', 'project'), { includePasswords: false });
+      await fireEvent.dragEnter(window);
+      expect(screen.getByText(/Dépose le fichier/)).toBeTruthy();
+      await fireEvent.drop(window, { dataTransfer: { files: [new File([text], 'd.json')] } });
+      await waitFor(() => expect(app.project?.name).toBe('Déposé'));
+      expect(screen.queryByText(/Dépose le fichier/)).toBeNull();
+    });
+
+    it('un fichier invalide déposé affiche le bandeau sans toucher au projet', async () => {
+      render(App);
+      await fireEvent.click(screen.getByRole('button', { name: 'Nouveau projet' }));
+      await fireEvent.drop(window, { dataTransfer: { files: [new File(['{"a":1}'], 'x.json')] } });
+      await waitFor(() => expect(screen.getByRole('alert').textContent).toContain("n'est pas un projet Koala"));
+      expect(app.project?.name).toBe('Mon projet');
+    });
+
+    it('lecture impossible : message dédié', async () => {
+      render(App);
+      const bad = new File(['x'], 'x.json');
+      bad.text = () => Promise.reject(new Error('io'));
+      await fireEvent.drop(window, { dataTransfer: { files: [bad] } });
+      await waitFor(() => expect(screen.getByRole('alert').textContent).toContain('Impossible de lire ce fichier.'));
+    });
+  });
+
+  describe('équipements', () => {
+    it('addDevice choisit le plus petit numéro libre', () => {
+      app.project = newProject('N', 'project');
+      addDevice('switch');
+      addDevice('switch');
+      addDevice('router');
+      const sw1 = app.project.devices.find((d) => d.hostname === 'SW1')!;
+      removeDevice(sw1.id);
+      addDevice('switch');
+      addDevice('switch');
+      expect(app.project.devices.map((d) => d.hostname).sort()).toEqual(['R1', 'SW1', 'SW2', 'SW3']);
+    });
+
+    it('closeProject enregistre le brouillon immédiatement', () => {
+      app.project = newProject('Flush', 'project');
+      closeProject();
+      expect(loadDraft()?.name).toBe('Flush');
+    });
   });
 
   it('un fichier invalide affiche l’erreur et garde le projet courant', async () => {
@@ -112,5 +224,8 @@ describe('brouillon automatique', () => {
     const saved = localStorage.getItem('koala:draft') ?? '';
     expect(saved).toContain('"name": "Auto"');
     expect(saved).not.toContain('secret');
+    const draft = loadDraft();
+    expect(draft?.name).toBe('Auto');
+    expect(draft?.devices).toHaveLength(1);
   });
 });

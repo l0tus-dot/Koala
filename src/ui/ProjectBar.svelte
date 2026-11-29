@@ -6,6 +6,18 @@
   let fileInput = $state<HTMLInputElement>();
   let saving = $state(false);
   let includePasswords = $state(false);
+  let saveButton = $state<HTMLButtonElement>();
+  let passwordBox = $state<HTMLInputElement>();
+
+  $effect(() => {
+    if (saving) passwordBox?.focus();
+  });
+
+  function closeSave() {
+    saving = false;
+    includePasswords = false;
+    saveButton?.focus();
+  }
 
   const hasContent = () => !!app.project && (app.project.vlans.length > 0 || app.project.devices.length > 0);
 
@@ -22,9 +34,8 @@
     a.href = url;
     a.download = projectFileName(project);
     a.click();
-    URL.revokeObjectURL(url);
-    saving = false;
-    includePasswords = false;
+    setTimeout(() => URL.revokeObjectURL(url), 0);
+    closeSave();
   }
 
   async function onFile(e: Event) {
@@ -35,24 +46,27 @@
   }
 </script>
 
+<svelte:window onkeydown={(e) => { if (saving && e.key === 'Escape') closeSave(); }} />
+
 {#if app.project}
   <header class="bar">
     <label>Nom du projet <input type="text" bind:value={app.project.name} /></label>
     <button onclick={() => fileInput?.click()}>Ouvrir</button>
-    <button onclick={() => (saving = true)}>Enregistrer</button>
+    <button bind:this={saveButton} onclick={() => (saving = true)}>Enregistrer</button>
     <button onclick={newProjectClick}>Nouveau</button>
+    <span class="hint">ou glisse un fichier .json dans la fenêtre</span>
     <input bind:this={fileInput} type="file" accept=".json" hidden onchange={onFile} aria-label="Fichier projet" />
   </header>
 
-  <dialog open={saving} aria-label="Enregistrer le projet" onkeydown={(e) => e.key === 'Escape' && (saving = false)}>
+  <dialog open={saving} aria-label="Enregistrer le projet">
     <form onsubmit={(e) => { e.preventDefault(); download(); }}>
-      <label><input type="checkbox" bind:checked={includePasswords} /> Inclure les mots de passe</label>
+      <label><input bind:this={passwordBox} type="checkbox" bind:checked={includePasswords} /> Inclure les mots de passe</label>
       {#if includePasswords}
         <p class="warn" role="alert">Le fichier contiendra les mots de passe en clair. Ne le partage pas.</p>
       {/if}
       <div class="row">
         <button type="submit" class="primary">Télécharger</button>
-        <button type="button" onclick={() => (saving = false)}>Annuler</button>
+        <button type="button" onclick={closeSave}>Annuler</button>
       </div>
     </form>
   </dialog>
@@ -62,6 +76,7 @@
   .bar { display: flex; flex-wrap: wrap; gap: 0.6rem; align-items: center; padding: 0.6rem 1rem; background: var(--surface); border-bottom: 1px solid var(--border); }
   dialog { position: fixed; top: 20%; margin: 0 auto; padding: 1rem; border: 1px solid var(--border); border-radius: 8px; background: var(--surface); color: var(--text); }
   form { display: grid; gap: 0.8rem; }
+  .hint { color: var(--muted); font-size: 0.9rem; }
   .row { display: flex; gap: 0.6rem; }
   .warn { margin: 0; padding: 0.5rem 0.7rem; background: var(--warn-bg); border-radius: 6px; }
 </style>

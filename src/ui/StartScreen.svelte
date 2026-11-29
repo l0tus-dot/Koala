@@ -33,10 +33,12 @@
       <button onclick={() => openProject(draft)}>Reprendre « {draft.name} »</button>
     {/if}
   </div>
+  <p class="hint">ou glisse un fichier .json dans la fenêtre</p>
   <input bind:this={fileInput} type="file" accept=".json" hidden onchange={onFile} aria-label="Fichier projet" />
 </section>
 
 <style>
   .start { max-width: 36rem; margin: 12vh auto; padding: 0 1rem; display: grid; gap: 1rem; }
+  .hint { margin: 0; color: var(--muted); font-size: 0.9rem; }
   .actions { display: flex; flex-wrap: wrap; gap: 0.6rem; }
 </style>

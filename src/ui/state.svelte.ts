@@ -20,6 +20,7 @@ export function openProject(p: Project): void {
 }
 
 export function closeProject(): void {
+  if (app.project) saveDraft($state.snapshot(app.project) as Project);
   app.project = null;
   app.selectedDeviceId = null;
 }
@@ -32,8 +33,11 @@ export function addDevice(kind: 'switch' | 'router'): void {
   const project = app.project;
   if (!project) return;
   const device: Device = kind === 'switch' ? newSwitch() : newRouter();
-  const count = project.devices.filter((d) => d.kind === kind).length;
-  device.hostname = `${kind === 'switch' ? 'SW' : 'R'}${count + 1}`;
+  const prefix = kind === 'switch' ? 'SW' : 'R';
+  const used = new Set(project.devices.map((d) => d.hostname));
+  let n = 1;
+  while (used.has(`${prefix}${n}`)) n++;
+  device.hostname = `${prefix}${n}`;
   project.devices.push(device);
   app.selectedDeviceId = device.id;
 }
@@ -55,7 +59,14 @@ export function selectedDevice(): Device | undefined {
 
 /** Lit un fichier projet. En cas d'erreur, le projet courant reste intact. */
 export async function openFile(file: File): Promise<void> {
-  const result = parseProjectFile(await file.text());
+  let text: string;
+  try {
+    text = await file.text();
+  } catch {
+    notice.error = 'Impossible de lire ce fichier.';
+    return;
+  }
+  const result = parseProjectFile(text);
   if (result.ok) openProject(result.project);
   else notice.error = result.error;
 }
