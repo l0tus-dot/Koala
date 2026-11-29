@@ -106,6 +106,12 @@ describe('panneau de configuration', () => {
     expect(screen.getByRole('heading', { name: 'Configuration générée' })).toBeTruthy();
   });
 
+  it('rappelle de coller sur un équipement vierge (M6)', () => {
+    openProject(switchProject());
+    render(App);
+    expect(screen.getByText('À coller sur un équipement vierge (réponds « no » au dialogue initial). Sur un équipement déjà configuré, retire les lignes enable / crypto key.')).toBeTruthy();
+  });
+
   it("état vide sans équipement", () => {
     openProject(newProject('Vide', 'project'));
     render(App);

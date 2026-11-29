@@ -3,7 +3,7 @@
   import ProjectBar from './ui/ProjectBar.svelte';
   import StartScreen from './ui/StartScreen.svelte';
   import Workspace from './ui/Workspace.svelte';
-  import { app, initAutosave, notice, openFile } from './ui/state.svelte';
+  import { app, confirmReplace, initAutosave, notice, openFile } from './ui/state.svelte';
 
   initAutosave();
 
@@ -23,7 +23,7 @@
     e.preventDefault();
     depth = 0;
     const file = e.dataTransfer?.files?.[0];
-    if (file) await openFile(file);
+    if (file && confirmReplace()) await openFile(file);
   }
 </script>
 

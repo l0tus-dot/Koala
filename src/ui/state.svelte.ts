@@ -21,6 +21,16 @@ export function openProject(p: Project): void {
   notice.error = '';
 }
 
+/** Le projet courant contient des VLAN ou des équipements. */
+export function projectHasContent(): boolean {
+  return !!app.project && (app.project.vlans.length > 0 || app.project.devices.length > 0);
+}
+
+/** Avant de remplacer le projet courant (Nouveau, Ouvrir, glisser-déposer) : confirmation s'il n'est pas vide. */
+export function confirmReplace(): boolean {
+  return !projectHasContent() || window.confirm('Le projet en cours sera remplacé. Continuer ?');
+}
+
 export function closeProject(): void {
   if (app.project) saveDraft($state.snapshot(app.project) as Project);
   app.project = null;

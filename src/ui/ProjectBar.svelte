@@ -1,7 +1,7 @@
 <script lang="ts">
   import { projectFileName, serializeProject } from '../persistence/file';
   import type { Project } from '../model/types';
-  import { app, closeProject, openFile } from './state.svelte';
+  import { app, closeProject, confirmReplace, openFile } from './state.svelte';
 
   let fileInput = $state<HTMLInputElement>();
   let saving = $state(false);
@@ -19,11 +19,12 @@
     saveButton?.focus();
   }
 
-  const hasContent = () => !!app.project && (app.project.vlans.length > 0 || app.project.devices.length > 0);
-
   function newProjectClick() {
-    if (hasContent() && !window.confirm('Le projet en cours sera remplacé. Continuer ?')) return;
-    closeProject();
+    if (confirmReplace()) closeProject();
+  }
+
+  function openClick() {
+    if (confirmReplace()) fileInput?.click();
   }
 
   function download() {
@@ -51,7 +52,7 @@
 {#if app.project}
   <header class="bar">
     <label>Nom du projet <input type="text" bind:value={app.project.name} /></label>
-    <button onclick={() => fileInput?.click()}>Ouvrir</button>
+    <button onclick={openClick}>Ouvrir</button>
     <button bind:this={saveButton} onclick={() => (saving = true)}>Enregistrer</button>
     <button onclick={newProjectClick}>Nouveau</button>
     <span class="hint">ou glisse un fichier .json dans la fenêtre</span>

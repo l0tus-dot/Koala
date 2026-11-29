@@ -96,6 +96,7 @@
       <button type="button" onclick={downloadOne}>Télécharger .txt</button>
       <button type="button" onclick={downloadAll}>Tout télécharger</button>
     </div>
+    <p class="hint paste">À coller sur un équipement vierge (réponds « no » au dialogue initial). Sur un équipement déjà configuré, retire les lignes enable / crypto key.</p>
     <p class="msg" role="status">{message}</p>
     {#if blocks === null}
       <p class="field-err" role="alert">{FAILED}</p>
@@ -114,6 +115,7 @@
 </div>
 
 <style>
+  .paste { margin: 0.4rem 0 0; font-size: 0.85rem; }
   .msg { margin: 0.2rem 0; min-height: 1.2rem; font-size: 0.9rem; }
   article { margin: 0.6rem 0; }
   h3 { font-size: 0.95rem; margin: 0 0 0.2rem; }

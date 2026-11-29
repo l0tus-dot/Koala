@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/svelte';
+import { tick } from 'svelte';
 import App from '../../src/App.svelte';
 import { addDevice, alerts, app, closeProject, initAutosave, openProject, removeDevice } from '../../src/ui/state.svelte';
 import { newProject, newSwitch } from '../../src/model/factories';
@@ -54,6 +55,31 @@ describe('barre de projet', () => {
     confirm.mockReturnValue(true);
     await fireEvent.click(screen.getByRole('button', { name: 'Nouveau' }));
     expect(app.project).toBeNull();
+  });
+
+  it('Ouvrir demande confirmation si le projet n’est pas vide (M7)', async () => {
+    const p = newProject('A', 'project');
+    p.devices.push(newSwitch());
+    openProject(p);
+    render(App);
+    const click = vi.spyOn(HTMLInputElement.prototype, 'click').mockImplementation(() => {});
+    const confirm = vi.spyOn(window, 'confirm').mockReturnValue(false);
+    await fireEvent.click(screen.getByRole('button', { name: 'Ouvrir' }));
+    expect(confirm).toHaveBeenCalledWith('Le projet en cours sera remplacé. Continuer ?');
+    expect(click).not.toHaveBeenCalled();
+    confirm.mockReturnValue(true);
+    await fireEvent.click(screen.getByRole('button', { name: 'Ouvrir' }));
+    expect(click).toHaveBeenCalledTimes(1);
+  });
+
+  it('Ouvrir sans confirmation quand le projet est vide', async () => {
+    openProject(newProject('Vide', 'project'));
+    render(App);
+    const click = vi.spyOn(HTMLInputElement.prototype, 'click').mockImplementation(() => {});
+    const confirm = vi.spyOn(window, 'confirm');
+    await fireEvent.click(screen.getByRole('button', { name: 'Ouvrir' }));
+    expect(confirm).not.toHaveBeenCalled();
+    expect(click).toHaveBeenCalledTimes(1);
   });
 
   it('avertit quand les mots de passe sont inclus', async () => {
@@ -159,6 +185,22 @@ describe('barre de projet', () => {
       await fireEvent.drop(window, { dataTransfer: { files: [new File(['{"a":1}'], 'x.json')] } });
       await waitFor(() => expect(screen.getByRole('alert').textContent).toContain("n'est pas un projet Koala"));
       expect(app.project?.name).toBe('Mon projet');
+    });
+
+    it('demande confirmation avant de remplacer un projet non vide (M7)', async () => {
+      const p = newProject('Actuel', 'project');
+      p.devices.push(newSwitch());
+      openProject(p);
+      render(App);
+      const text = serializeProject(newProject('Déposé', 'project'), { includePasswords: false });
+      const confirm = vi.spyOn(window, 'confirm').mockReturnValue(false);
+      await fireEvent.drop(window, { dataTransfer: { files: [new File([text], 'd.json')] } });
+      expect(confirm).toHaveBeenCalledWith('Le projet en cours sera remplacé. Continuer ?');
+      await tick();
+      expect(app.project?.name).toBe('Actuel');
+      confirm.mockReturnValue(true);
+      await fireEvent.drop(window, { dataTransfer: { files: [new File([text], 'd.json')] } });
+      await waitFor(() => expect(app.project?.name).toBe('Déposé'));
     });
 
     it('lecture impossible : message dédié', async () => {
