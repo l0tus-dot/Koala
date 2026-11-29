@@ -29,6 +29,8 @@ describe('computeVlsm', () => {
   it('remplissage exact : pas d\'erreur', () => {
     const r = computeVlsm('10.0.0.0/24', [{ label: 'a', hosts: 126, kind: 'vlan' }, { label: 'b', hosts: 126, kind: 'vlan' }], 'first');
     expect(r.errors).toEqual([]);
+    expect(r.rows.map(x => x.network)).toEqual(['10.0.0.0', '10.0.0.128']);
+    expect(r.rows).toHaveLength(2);
   });
   it('dépassement : nombre exact d\'adresses manquantes', () => {
     const r = computeVlsm('10.0.0.0/24', [{ label: 'a', hosts: 200, kind: 'vlan' }, { label: 'b', hosts: 60, kind: 'vlan' }], 'first');
@@ -40,6 +42,26 @@ describe('computeVlsm', () => {
     expect(r.errors).toContainEqual({ code: 'overflow', missing: 4 });
     const r2 = computeVlsm('10.0.0.0/29', [{ label: 'a', hosts: 2, kind: 'vlan' }, { label: 'b', hosts: 2, kind: 'vlan' }, { label: 'c', hosts: 2, kind: 'vlan' }], 'first');
     expect(r2.errors).toContainEqual({ code: 'overflow', missing: 4 });
+  });
+  it('bases /32 et /31 : dépassement avec le nombre exact manquant', () => {
+    expect(computeVlsm('10.0.0.1/32', [{ label: 'a', hosts: 1, kind: 'vlan' }], 'first').errors).toContainEqual({ code: 'overflow', missing: 3 });
+    expect(computeVlsm('10.0.0.0/31', [{ label: 'a', hosts: 1, kind: 'vlan' }], 'first').errors).toContainEqual({ code: 'overflow', missing: 2 });
+  });
+  it("tri stable : à hôtes égaux, l'ordre de saisie est conservé", () => {
+    const r = computeVlsm('10.0.0.0/24', [{ label: 'B', hosts: 10, kind: 'vlan' }, { label: 'A', hosts: 10, kind: 'vlan' }], 'first');
+    expect(r.rows.map(x => x.label)).toEqual(['B', 'A']);
+  });
+  it('ligne de liaison : /30, taille 4, passerelle en première adresse', () => {
+    const link = computeVlsm('192.168.1.0/24', reqs, 'first').rows.find(x => x.label === 'R1-R2')!;
+    expect(link).toMatchObject({ blockSize: 4, prefix: 30, gateway: '192.168.1.225' });
+  });
+  it("VLAN à 100 % : alerte ; à exactement 90 % : pas d'alerte", () => {
+    const full = computeVlsm('10.0.0.0/25', [{ label: 'f', hosts: 126, kind: 'vlan' }], 'first').rows[0];
+    expect(full.usagePct).toBe(100);
+    expect(full.nearlyFull).toBe(true);
+    const ninety = computeVlsm('10.0.0.0/24', [{ label: 'n', hosts: 27, kind: 'vlan' }], 'first').rows[0];
+    expect(ninety.usagePct).toBe(90);
+    expect(ninety.nearlyFull).toBe(false);
   });
   it('hôtes invalides et base mal alignée', () => {
     expect(computeVlsm('10.0.0.0/24', [{ label: 'z', hosts: 0, kind: 'vlan' }], 'first').errors).toContainEqual({ code: 'hosts-invalid', label: 'z' });
