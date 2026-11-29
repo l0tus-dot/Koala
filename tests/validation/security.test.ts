@@ -1,0 +1,42 @@
+import { describe, expect, it } from 'vitest';
+import { codes, r1, sw1, withDefect } from './helpers';
+
+describe('règles de sécurité', () => {
+  it('password-empty : enable, console, vty (SSH désactivé)', () => {
+    for (const field of ['enableSecret', 'consolePassword', 'vtyPassword'] as const) {
+      const a = withDefect((p) => { sw1(p).security[field] = ''; });
+      expect(codes(a)).toEqual(['password-empty']);
+      expect(a[0]).toMatchObject({ level: 'error', deviceId: 'sw1' });
+    }
+  });
+
+  it('password-empty : mot de passe VTY vide toléré si SSH activé, mais pas userSecret', () => {
+    expect(codes(withDefect((p) => { r1(p).security.vtyPassword = ''; }))).toEqual([]);
+    expect(codes(withDefect((p) => { r1(p).security.ssh.userSecret = ''; }))).toEqual(['password-empty']);
+  });
+
+  it('ssh-incomplete : domaine ou utilisateur manquant', () => {
+    expect(codes(withDefect((p) => { r1(p).security.ssh.domainName = ''; }))).toEqual(['ssh-incomplete']);
+    expect(codes(withDefect((p) => { r1(p).security.ssh.username = ' '; }))).toEqual(['ssh-incomplete']);
+  });
+
+  it('ssh-default-hostname : SSH avec un nom d\'équipement par défaut', () => {
+    for (const hostname of ['Router', 'switch']) {
+      const a = withDefect((p) => { r1(p).hostname = hostname; });
+      expect(codes(a)).toEqual(['ssh-default-hostname']);
+      expect(a[0].level).toBe('warning');
+    }
+  });
+
+  it('password-space : mot de passe contenant un espace', () => {
+    const a = withDefect((p) => { sw1(p).security.enableSecret = 'mon secret'; });
+    expect(codes(a)).toEqual(['password-space']);
+    expect(a[0].level).toBe('warning');
+  });
+
+  it('password-type-prefix : chiffre puis espace en tête', () => {
+    const a = withDefect((p) => { sw1(p).security.consolePassword = '7 abc'; });
+    expect(codes(a)).toEqual(['password-type-prefix']);
+    expect(a[0].level).toBe('warning');
+  });
+});

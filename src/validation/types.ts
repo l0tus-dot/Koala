@@ -1,0 +1,18 @@
+export type AlertCode =
+  | 'ip-invalid' | 'vlan-id-invalid' | 'vlan-duplicate' | 'network-overlap'
+  | 'gateway-outside-network' | 'ip-duplicate' | 'hostname-invalid'
+  | 'iface-unknown' | 'iface-used-twice' | 'vlan-not-in-plan' | 'vlan-not-on-switch'
+  | 'roas-vlan-no-gateway' | 'gateway-unserved' | 'gateway-served-twice'
+  | 'mgmt-gateway-outside' | 'link-target-missing' | 'link-not-reciprocal'
+  | 'link-native-mismatch' | 'link-allowed-mismatch'
+  | 'password-empty' | 'password-space' | 'password-type-prefix'
+  | 'ssh-incomplete' | 'ssh-default-hostname'
+  | 'dhcp-pool-no-gateway' | 'dhcp-exclusion-outside' | 'dhcp-fixed-not-excluded';
+
+export type Alert = {
+  level: 'error' | 'warning';
+  code: AlertCode;
+  message: string;
+  deviceId?: string;
+  field?: string;
+};
