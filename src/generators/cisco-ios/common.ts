@@ -2,7 +2,7 @@ import { getModel } from '../../catalog/models';
 import type { Device } from '../../model/types';
 import { oneLine, pickBannerDelimiter, toDomainName, toIosWord } from '../sanitize';
 import type { Block, BlockId } from '../types';
-import { EXPLANATIONS } from './explanations';
+import { EXPLANATIONS, vtyExplanation } from './explanations';
 
 export function block(id: BlockId, lines: string[], mode: 'config' | 'exec' = 'config'): Block {
   const { title, text } = EXPLANATIONS[id];
@@ -76,7 +76,7 @@ export function commonBlocks(device: Device): { head: Block[]; vty: Block; save:
   if (device.security.ssh.enabled) head.push(block('ssh', sshLines(device)));
   return {
     head,
-    vty: block('vty', vtyLines(device)),
+    vty: { ...block('vty', vtyLines(device)), explanation: vtyExplanation(device.security.ssh.enabled) },
     save: device.save ? block('save', ['write memory'], 'exec') : null,
   };
 }

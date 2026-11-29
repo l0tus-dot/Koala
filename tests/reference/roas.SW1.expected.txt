@@ -12,12 +12,12 @@ banner motd #Acces reserve aux personnes autorisees#
 !
 ! === Sécurité des accès ===
 ! « enable secret » protège le mode privilégié avec un vrai hachage,
-! contrairement à « enable password » qui est stocké en clair. « service
-! password-encryption » chiffre les autres mots de passe en type 7, mais ce
-! chiffrement est réversible : il ne protège que d'un regard par-dessus
-! l'épaule. Sur la console (line console 0), « password » et « login »
-! protègent l'accès physique. « logging synchronous » empêche les messages du
-! système de couper ce que vous êtes en train de taper.
+! contrairement à « enable password » qui est stocké en clair.
+! « service password-encryption » chiffre les autres mots de passe en type 7,
+! mais ce chiffrement est réversible : il ne protège que d'un regard
+! par-dessus l'épaule. Sur la console (line console 0), « password » et
+! « login » protègent l'accès physique. « logging synchronous » empêche les
+! messages du système de couper ce que vous êtes en train de taper.
 enable secret Classe2026
 service password-encryption
 line console 0
@@ -89,9 +89,9 @@ ip default-gateway 192.168.1.1
 ! === Lignes VTY (accès distant) ===
 ! Les lignes VTY reçoivent les connexions distantes (Telnet ou SSH). « login »
 ! impose une authentification : sans mot de passe défini, la connexion est
-! refusée ; avec « no login », elle serait acceptée sans aucun contrôle. «
-! login local » utilise les comptes créés par « username », et « transport
-! input ssh » interdit Telnet.
+! refusée ; avec « no login », elle serait acceptée sans aucun contrôle.
+! « login local » utilise les comptes créés par « username », et
+! « transport input ssh » interdit Telnet.
 line vty 0 15
  login local
  transport input ssh

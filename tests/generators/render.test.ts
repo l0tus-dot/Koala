@@ -24,6 +24,20 @@ describe('renderConfig', () => {
     expect(lines.length).toBeGreaterThan(1);
     expect(lines.every((l) => l.length - 2 <= 76)).toBe(true);
   });
+  it('ne coupe pas une expression entre guillemets de 40 caractères au plus', () => {
+    const quoted = '« transport input ssh »';
+    for (let pad = 40; pad < 80; pad++) {
+      const block = { ...b('base', ['x']), explanation: 'a'.repeat(pad) + ' ' + quoted + ' fin' };
+      const text = renderConfig([block], { comments: true });
+      expect(text).toContain(quoted);
+    }
+  });
+  it('une expression entre guillemets de plus de 40 caractères peut être coupée', () => {
+    const quoted = '« ' + 'mot '.repeat(15) + '»';
+    const block = { ...b('base', ['x']), explanation: 'a'.repeat(60) + ' ' + quoted };
+    const lines = renderConfig([block], { comments: true }).split('\n').filter((l) => l.startsWith('! ') && !l.startsWith('! ==='));
+    expect(lines.every((l) => l.length - 2 <= 76)).toBe(true);
+  });
   it('les blocs exec viennent après end même placés avant', () => {
     expect(renderConfig([b('save', ['write memory'], 'exec'), b('base', ['hostname A'])], { comments: false }))
       .toBe('enable\nconfigure terminal\nhostname A\nend\nwrite memory\n');

@@ -2,10 +2,31 @@ import type { Block } from './types';
 
 const WIDTH = 76;
 
+const MAX_QUOTED = 40;
+
+/** Mots du texte ; une expression « … » de 40 caractères au plus reste un seul mot. */
+function tokens(text: string): string[] {
+  const words = text.split(/\s+/).filter(Boolean);
+  const out: string[] = [];
+  for (let i = 0; i < words.length; i++) {
+    if (words[i].startsWith('«')) {
+      const end = words.findIndex((w, j) => j >= i && w.includes('»'));
+      const quoted = end >= 0 ? words.slice(i, end + 1).join(' ') : '';
+      if (quoted && quoted.length <= MAX_QUOTED) {
+        out.push(quoted);
+        i = end;
+        continue;
+      }
+    }
+    out.push(words[i]);
+  }
+  return out;
+}
+
 function wrap(text: string): string[] {
   const out: string[] = [];
   let cur = '';
-  for (const word of text.split(/\s+/).filter(Boolean)) {
+  for (const word of tokens(text)) {
     if (cur && cur.length + 1 + word.length > WIDTH) {
       out.push(cur);
       cur = word;

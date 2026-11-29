@@ -58,3 +58,11 @@ export const EXPLANATIONS: Record<BlockId, { title: string; text: string }> = {
     text: "La configuration en cours (running-config) est en mémoire vive et disparaît au redémarrage. « write memory » la copie dans la mémoire permanente (startup-config).",
   },
 };
+
+const VTY_PASSWORD_TEXT =
+  "Les lignes VTY reçoivent les connexions distantes. « login » impose le mot de passe défini sur les lignes VTY ; sans mot de passe, la connexion est refusée, et avec « no login » elle serait acceptée sans contrôle. Ici Telnet reste possible : active SSH pour chiffrer la session.";
+
+/** Explication du bloc VTY selon la variante générée (SSH ou mot de passe). */
+export function vtyExplanation(sshEnabled: boolean): string {
+  return sshEnabled ? EXPLANATIONS.vty.text : VTY_PASSWORD_TEXT;
+}

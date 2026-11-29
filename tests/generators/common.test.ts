@@ -1,9 +1,21 @@
 import { describe, expect, it } from 'vitest';
 import { commonBlocks } from '../../src/generators/cisco-ios/common';
-import { EXPLANATIONS } from '../../src/generators/cisco-ios/explanations';
+import { EXPLANATIONS, vtyExplanation } from '../../src/generators/cisco-ios/explanations';
 import { newRouter, newSwitch } from '../../src/model/factories';
 
 describe('commonBlocks', () => {
+  it("l'explication VTY dépend de SSH", () => {
+    const sw = newSwitch(); sw.security.vtyPassword = 'vty';
+    const off = commonBlocks(sw).vty.explanation;
+    expect(off).toBe(vtyExplanation(false));
+    expect(off).toContain('Telnet reste possible');
+    expect(off).not.toContain('login local');
+    sw.security.ssh = { enabled: true, domainName: 'lab.local', username: 'admin', userSecret: 's3', modulus: 2048 };
+    const on = commonBlocks(sw).vty.explanation;
+    expect(on).toBe(vtyExplanation(true));
+    expect(on).toBe(EXPLANATIONS.vty.text);
+    expect(on).toContain('transport input ssh');
+  });
   it('bloc commun complet puis SSH', () => {
     const sw = newSwitch(); sw.hostname = 'SW 1'; sw.motd = 'Accès #réservé';
     sw.security.enableSecret = 'cisco'; sw.security.consolePassword = 'con'; sw.security.vtyPassword = 'vty';

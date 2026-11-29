@@ -12,14 +12,14 @@ Les configs à coller sont les fichiers `*.expected.txt` de ce dossier (génér�
 Pour chaque équipement :
 
 1. Poser l'équipement du bon modèle (indiqué dans la section).
-2. Ouvrir l'onglet **CLI**. Au message « Would you like to enter the initial configuration dialog? », répondre `no`, puis attendre l'invite `Router>` ou `Switch>`.
+2. Ouvrir l'onglet **CLI**. Sur un **routeur** neuf, le message « Would you like to enter the initial configuration dialog? » apparaît : répondre `no`, puis attendre l'invite `Router>` (les switchs affichent directement `Switch>`, sans cette question).
 3. Copier **tout** le contenu du fichier `.expected.txt` et le coller dans la CLI.
 4. Noter dans « Lignes refusées » chaque ligne qui provoque `% Invalid input`, `% Incomplete command` ou une invite inattendue (avec le message exact).
 5. Lancer les commandes `show` de la section et cocher OK ou KO.
 
 Mots de passe des projets : enable `Classe2026`, console `Console2026`, VTY `Distant2026`, utilisateur SSH `admin` / `Admin2026`.
 
-> Attention : coller une deuxième fois la config sur un équipement déjà configuré ne marche pas tel quel : la ligne `enable` demande alors le mot de passe enable et consomme la ligne suivante. Repartir d'un équipement neuf (ou supprimer la config avec `erase startup-config` + `reload`).
+> Attention : coller une deuxième fois la config sur un équipement déjà configuré ne marche pas tel quel : la ligne `enable` demande alors le mot de passe enable et consomme la ligne suivante. De même, sur un équipement qui a déjà des clés RSA, `crypto key generate rsa` demande « replace them? [yes/no] » et consomme la ligne suivante comme réponse. Repartir d'un équipement neuf (ou supprimer la config avec `erase startup-config` + `reload`).
 
 ## Points de doute connus
 
@@ -117,6 +117,7 @@ Lignes refusées :
 
 - **R1** et **R2** : routeurs **1941**.
 - Câble croisé (ou automatique) : **R1 Gi0/1 ↔ R2 Gi0/1** (réseau 10.0.0.0/30 : R1 = 10.0.0.1, R2 = 10.0.0.2).
+- Les PC sont reliés **directement** au port du routeur : **câble croisé** (ou le câble automatique de Packet Tracer).
 - **PC1** sur **R1 Gi0/0** : 192.168.10.10/24, passerelle 192.168.10.1 (LAN siège).
 - **PC2** sur **R2 Gi0/0** : 192.168.20.10/24, passerelle 192.168.20.1 (LAN agence).
 - R1 : route statique vers 192.168.20.0/24 par 10.0.0.2. R2 : route statique vers 192.168.10.0/24 et route par défaut, les deux par 10.0.0.1.
