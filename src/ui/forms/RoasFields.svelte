@@ -1,31 +1,32 @@
 <script lang="ts">
-  import { getModel } from '../../catalog/models';
   import type { Project, RouterDevice } from '../../model/types';
   import type { Alert } from '../../validation/types';
   import { fieldAlerts } from '../state.svelte';
   import FieldAlerts from './FieldAlerts.svelte';
+  import { addSorted, describedBy, firstFreeIface } from './helpers';
   import IfaceSelect from './IfaceSelect.svelte';
   import LinkPicker from './LinkPicker.svelte';
   import VlanChecks from './VlanChecks.svelte';
   import VlanQuickAdd from './VlanQuickAdd.svelte';
 
   let { r, project, all }: { r: RouterDevice; project: Project; all: Alert[] } = $props();
+  const uid = $props.id();
+  const list = $derived(fieldAlerts(all, r.id, 'roas', true));
 
   function toggle(on: boolean) {
-    if (!on) {
-      delete r.roas;
-      return;
-    }
-    const used = new Set(r.interfaces.map((x) => x.iface));
-    const iface = getModel(r.model)?.interfaces.find((n) => !used.has(n)) ?? '';
-    r.roas = { iface, vlanIds: [], helperAddress: '' };
+    if (on) r.roas = { iface: firstFreeIface(r.model, r.interfaces.map((x) => x.iface)), vlanIds: [], helperAddress: '' };
+    else delete r.roas;
   }
 
-  function addVlan(id: number) {
-    if (r.roas && !r.roas.vlanIds.includes(id)) {
-      r.roas.vlanIds.push(id);
-      r.roas.vlanIds.sort((a, b) => a - b);
-    }
+  /** Décocher le VLAN natif le retire aussi comme natif. */
+  function unchecked(id: number) {
+    if (r.roas?.nativeVlan === id) delete r.roas.nativeVlan;
+  }
+
+  function pickNative(value: string) {
+    if (!r.roas) return;
+    if (value) r.roas.nativeVlan = Number(value);
+    else delete r.roas.nativeVlan;
   }
 </script>
 
@@ -36,24 +37,26 @@
   </div>
   {#if r.roas}
     {@const roas = r.roas}
+    {@const desc = describedBy(list, `${uid}-roas`)}
     <div class="entry">
-      <label>Interface <IfaceSelect bind:value={roas.iface} model={r.model} label="Interface ROAS" /></label>
+      <label>Interface <IfaceSelect bind:value={roas.iface} model={r.model} label="Interface ROAS" describedby={desc} /></label>
       <label>VLAN natif
-        <select aria-label="VLAN natif du ROAS" value={roas.nativeVlan ?? ''}
-          onchange={(e) => { const v = e.currentTarget.value; if (v) roas.nativeVlan = Number(v); else delete roas.nativeVlan; }}>
+        <select aria-label="VLAN natif du ROAS" aria-describedby={desc} value={roas.nativeVlan ?? ''}
+          onchange={(e) => pickNative(e.currentTarget.value)}>
           <option value="">aucun</option>
-          {#each roas.vlanIds as id (id)}
+          {#each roas.vlanIds as id}
             <option value={id}>{id}</option>
           {/each}
         </select>
       </label>
-      <label>Serveur DHCP (helper) <input type="text" aria-label="Adresse du serveur DHCP (helper)" bind:value={roas.helperAddress} placeholder="laisser vide si le routeur distribue" /></label>
-      <LinkPicker bind:link={roas.link} {project} selfId={r.id} what="au ROAS" />
-      <VlanChecks ids={roas.vlanIds} vlans={project.vlans} legend="VLANs du ROAS" />
-      <FieldAlerts list={fieldAlerts(all, r.id, 'roas', true)} />
+      <label>Serveur DHCP (helper) <input type="text" aria-label="Serveur DHCP (helper) du ROAS" aria-describedby={desc}
+        bind:value={roas.helperAddress} placeholder="laisser vide si le routeur distribue" /></label>
+      <LinkPicker owner={roas} {project} selfId={r.id} what="au ROAS" />
+      <VlanChecks ids={roas.vlanIds} vlans={project.vlans} legend="VLANs du ROAS" onremove={unchecked} />
+      <FieldAlerts {list} id="{uid}-roas" />
     </div>
     {#if project.mode === 'single'}
-      <VlanQuickAdd {project} legend="Ajouter un VLAN au ROAS" onadded={addVlan} />
+      <VlanQuickAdd {project} legend="Ajouter un VLAN au ROAS" onadded={(id) => addSorted(roas.vlanIds, id)} />
     {/if}
   {/if}
 </fieldset>

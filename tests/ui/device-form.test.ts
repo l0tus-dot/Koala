@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, fireEvent, render, screen, within } from '@testing-library/svelte';
+import { tick } from 'svelte';
 import App from '../../src/App.svelte';
 import { app, closeProject, openProject, upsertVlan } from '../../src/ui/state.svelte';
 import { newProject, newRouter, newSwitch } from '../../src/model/factories';
@@ -52,14 +53,14 @@ describe('formulaire routeur', () => {
     await fireEvent.change(screen.getByLabelText('Modèle'), { target: { value: '4321' } });
     expect(router().model).toBe('4321');
     await fireEvent.click(screen.getByRole('button', { name: '+ Interface' }));
-    const select = screen.getByLabelText("Nom de l'interface 1") as HTMLSelectElement;
+    const select = screen.getByLabelText('Interface 1') as HTMLSelectElement;
     expect([...select.options].map((o) => o.value)).toEqual(['Gi0/0/0', 'Gi0/0/1']);
   });
 
   it("garde une interface absente du nouveau modèle et l'alerte s'affiche", async () => {
     routerProject();
     await fireEvent.click(screen.getByRole('button', { name: '+ Interface' }));
-    await fireEvent.change(screen.getByLabelText("Nom de l'interface 1"), { target: { value: 'Gi0/2' } });
+    await fireEvent.change(screen.getByLabelText('Interface 1'), { target: { value: 'Gi0/2' } });
     await fireEvent.change(screen.getByLabelText('Modèle'), { target: { value: '4321' } });
     expect(router().interfaces[0].iface).toBe('Gi0/2');
     expect(screen.getByText(/l'interface « Gi0\/2 » n'existe pas sur ce modèle/)).toBeTruthy();
@@ -68,8 +69,11 @@ describe('formulaire routeur', () => {
   it('affiche une alerte de validation sous le champ en erreur', async () => {
     routerProject();
     await fireEvent.click(screen.getByRole('button', { name: '+ Interface' }));
-    await fireEvent.input(screen.getByLabelText("Adresse IP/CIDR de l'interface 1"), { target: { value: '300.1.1.1/24' } });
-    expect(screen.getByText(/est illisible/)).toBeTruthy();
+    await fireEvent.input(screen.getByLabelText("IP/CIDR de l'interface 1"), { target: { value: '300.1.1.1/24' } });
+    const msg = screen.getByText(/est illisible/);
+    const input = screen.getByLabelText("IP/CIDR de l'interface 1");
+    expect(msg.closest('[id]')!.id).toBe(input.getAttribute('aria-describedby'));
+    expect(within(screen.getByRole('region', { name: 'Équipements' })).queryAllByRole('alert')).toEqual([]);
   });
 
   it('relie une interface à un autre équipement via le LinkPicker', async () => {
@@ -81,7 +85,7 @@ describe('formulaire routeur', () => {
     await fireEvent.change(screen.getByLabelText("Interface reliée à l'interface 1"), { target: { value: 'Gi0/1' } });
     expect(router().interfaces[0].link).toEqual({ deviceId: sw.id, iface: 'Gi0/1' });
     await fireEvent.change(screen.getByLabelText("Équipement relié à l'interface 1"), { target: { value: '' } });
-    expect(router().interfaces[0].link).toBeUndefined();
+    expect('link' in router().interfaces[0]).toBe(false);
   });
 });
 
@@ -109,6 +113,8 @@ describe('formulaire switch', () => {
     await fireEvent.click(toggle);
     expect(input.type).toBe('text');
     expect(toggle.getAttribute('aria-pressed')).toBe('true');
+    expect(toggle.getAttribute('aria-label')).toBe('Afficher le mot de passe enable');
+    expect(toggle.textContent).toBe('Masquer');
   });
 });
 
@@ -146,6 +152,125 @@ describe('mode équipement seul', () => {
     expect(app.project!.mode).toBe('project');
     expect(screen.getByRole('button', { name: '+ VLAN' })).toBeTruthy();
     expect(screen.queryByRole('button', { name: 'Passer en projet complet' })).toBeNull();
+  });
+});
+
+function switchProject(mode: 'project' | 'single' = 'project') {
+  const p = newProject('TP', mode);
+  p.vlans.push(
+    { id: 10, name: 'Admin', network: '192.168.10.0/24', gateway: '192.168.10.254' },
+    { id: 20, name: 'Profs', network: '192.168.20.0/24', gateway: '192.168.20.1' },
+  );
+  const s = newSwitch();
+  s.vlanIds = [10, 20];
+  p.devices.push(s);
+  openProject(p);
+  render(App);
+}
+const sw = () => app.project!.devices[0] as SwitchDevice;
+
+describe('corrections de la revue', () => {
+  it('trunk : ajout, VLANs autorisés, VLAN natif invalide refusé, retrait', async () => {
+    switchProject();
+    await fireEvent.click(screen.getByRole('button', { name: '+ Trunk' }));
+    expect(sw().trunks[0]).toMatchObject({ iface: 'Gi0/1', allowedVlans: [10, 20], nativeVlan: 1 });
+    expect(document.activeElement).toBe(screen.getByLabelText('Interface du trunk 1'));
+    const allowed = screen.getByRole('group', { name: 'VLANs autorisés sur le trunk 1' });
+    await fireEvent.click(within(allowed).getByLabelText('10 – Admin'));
+    expect(sw().trunks[0].allowedVlans).toEqual([20]);
+    const native = screen.getByLabelText('VLAN natif du trunk 1');
+    await fireEvent.input(native, { target: { value: '' } });
+    expect(screen.getByText('Numéro de VLAN entre 1 et 4094.')).toBeTruthy();
+    await fireEvent.input(native, { target: { value: '5000' } });
+    expect(sw().trunks[0].nativeVlan).toBe(1);
+    await fireEvent.input(native, { target: { value: '99' } });
+    expect(sw().trunks[0].nativeVlan).toBe(99);
+    expect(screen.queryByText('Numéro de VLAN entre 1 et 4094.')).toBeNull();
+    await fireEvent.click(screen.getByRole('button', { name: 'Retirer le trunk 1' }));
+    expect(sw().trunks).toEqual([]);
+    expect(document.activeElement).toBe(screen.getByRole('button', { name: '+ Trunk' }));
+  });
+
+  it('retirer une ligne du milieu garde les bonnes données et place le focus', async () => {
+    switchProject();
+    for (let i = 0; i < 3; i++) await fireEvent.click(screen.getByRole('button', { name: "+ Ports d'accès" }));
+    for (const [i, v] of ['Fa0/1', 'Fa0/2', 'Fa0/3'].entries()) {
+      await fireEvent.input(screen.getByLabelText(`Ports d'accès ${i + 1}`), { target: { value: v } });
+    }
+    await fireEvent.click(screen.getByRole('button', { name: "Retirer les ports d'accès 2" }));
+    expect(sw().access.map((a) => a.ports)).toEqual(['Fa0/1', 'Fa0/3']);
+    const second = screen.getByLabelText("Ports d'accès 2") as HTMLInputElement;
+    expect(second.value).toBe('Fa0/3');
+    expect(document.activeElement).toBe(second);
+  });
+
+  it('parking : un numéro hors plage est refusé', async () => {
+    switchProject();
+    await fireEvent.click(screen.getByLabelText('Ranger les ports inutilisés dans un VLAN et les éteindre'));
+    await fireEvent.input(screen.getByLabelText('VLAN des ports inutilisés'), { target: { value: '0' } });
+    expect(sw().parkUnused!.vlanId).toBe(999);
+    expect(screen.getByText('Numéro de VLAN entre 1 et 4094.')).toBeTruthy();
+  });
+
+  it("mode équipement seul : pas d'ajout d'équipement, rétabli en projet complet", async () => {
+    switchProject('single');
+    expect(screen.queryByRole('button', { name: '+ Switch' })).toBeNull();
+    expect(screen.queryByRole('button', { name: '+ Routeur' })).toBeNull();
+    await fireEvent.click(screen.getByRole('button', { name: 'Passer en projet complet' }));
+    expect(screen.getByRole('button', { name: '+ Routeur' })).toBeTruthy();
+  });
+
+  it("après suppression, le focus va sur l'équipement sélectionné, sinon sur « + Switch »", async () => {
+    switchProject();
+    await fireEvent.click(screen.getByRole('button', { name: '+ Routeur' }));
+    vi.spyOn(window, 'confirm').mockReturnValue(true);
+    await fireEvent.click(screen.getByRole('button', { name: 'Supprimer R1' }));
+    await tick();
+    expect(document.activeElement?.textContent).toContain('SW1');
+    await fireEvent.click(screen.getByRole('button', { name: 'Supprimer SW1' }));
+    await tick();
+    expect(document.activeElement).toBe(screen.getByRole('button', { name: '+ Switch' }));
+  });
+
+  it('mode équipement seul : VLAN saisi dans le ROAS ajouté au plan et coché', async () => {
+    const p = newProject('Seul', 'single');
+    p.devices.push(newRouter('2911'));
+    openProject(p);
+    render(App);
+    await fireEvent.click(screen.getByLabelText('Activer le router-on-a-stick'));
+    const editor = screen.getByRole('group', { name: 'Ajouter un VLAN au ROAS' });
+    await fireEvent.input(within(editor).getByLabelText('ID du VLAN'), { target: { value: '30' } });
+    await fireEvent.input(within(editor).getByLabelText('Réseau du VLAN'), { target: { value: '10.0.30.0/24' } });
+    await fireEvent.input(within(editor).getByLabelText('Passerelle du VLAN'), { target: { value: '10.0.30.1' } });
+    await fireEvent.click(within(editor).getByRole('button', { name: 'Ajouter le VLAN' }));
+    expect(app.project!.vlans).toEqual([{ id: 30, name: '', network: '10.0.30.0/24', gateway: '10.0.30.1' }]);
+    expect(router().roas!.vlanIds).toEqual([30]);
+    // Mise à jour : seuls les champs remplis remplacent l'existant.
+    await fireEvent.input(within(editor).getByLabelText('ID du VLAN'), { target: { value: '30' } });
+    await fireEvent.input(within(editor).getByLabelText('Nom du VLAN'), { target: { value: 'Wifi' } });
+    await fireEvent.click(within(editor).getByRole('button', { name: 'Ajouter le VLAN' }));
+    expect(app.project!.vlans).toEqual([{ id: 30, name: 'Wifi', network: '10.0.30.0/24', gateway: '10.0.30.1' }]);
+  });
+
+  it('nouveau pool : VLAN par défaut = premier VLAN du ROAS sans pool', async () => {
+    routerProject();
+    await fireEvent.click(screen.getByLabelText('Activer le router-on-a-stick'));
+    await fireEvent.click(within(screen.getByRole('group', { name: 'VLANs du ROAS' })).getByLabelText('20 – Profs'));
+    expect((screen.getByLabelText('VLAN du nouveau pool') as HTMLSelectElement).value).toBe('20');
+    await fireEvent.click(screen.getByRole('button', { name: '+ Pool DHCP' }));
+    expect(router().dhcp.map((d) => d.vlanId)).toEqual([20]);
+    expect((screen.getByLabelText('VLAN du nouveau pool') as HTMLSelectElement).value).toBe('10');
+  });
+
+  it('ROAS : décocher le VLAN natif le retire comme natif', async () => {
+    routerProject();
+    await fireEvent.click(screen.getByLabelText('Activer le router-on-a-stick'));
+    const vlans = screen.getByRole('group', { name: 'VLANs du ROAS' });
+    await fireEvent.click(within(vlans).getByLabelText('10 – Admin'));
+    await fireEvent.change(screen.getByLabelText('VLAN natif du ROAS'), { target: { value: '10' } });
+    expect(router().roas!.nativeVlan).toBe(10);
+    await fireEvent.click(within(vlans).getByLabelText('10 – Admin'));
+    expect('nativeVlan' in router().roas!).toBe(false);
   });
 });
 

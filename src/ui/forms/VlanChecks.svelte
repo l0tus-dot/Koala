@@ -1,30 +1,32 @@
 <script lang="ts">
   import type { Vlan } from '../../model/types';
+  import { addSorted, vlanLabel } from './helpers';
 
-  /** ids est modifié sur place (tableau réactif de l'équipement). */
-  let { ids, vlans, legend }: { ids: number[]; vlans: Vlan[]; legend: string } = $props();
+  /** ids est modifié sur place (tableau réactif de l'équipement) ; onremove est appelé après un décochage. */
+  let { ids, vlans, legend, onremove }:
+    { ids: number[]; vlans: Vlan[]; legend: string; onremove?: (id: number) => void } = $props();
 
   const orphans = $derived(ids.filter((id) => !vlans.some((v) => v.id === id)));
 
   function toggle(id: number, on: boolean) {
-    const i = ids.indexOf(id);
-    if (on && i < 0) {
-      ids.push(id);
-      ids.sort((a, b) => a - b);
-    } else if (!on && i >= 0) {
-      ids.splice(i, 1);
+    if (on) {
+      addSorted(ids, id);
+      return;
     }
+    const i = ids.indexOf(id);
+    if (i >= 0) ids.splice(i, 1);
+    onremove?.(id);
   }
 </script>
 
 <fieldset class="vlan-checks">
   <legend>{legend}</legend>
   <div class="checks">
-    {#each vlans as v (v.id)}
+    {#each vlans as v (v)}
       <label><input type="checkbox" checked={ids.includes(v.id)} onchange={(e) => toggle(v.id, e.currentTarget.checked)} />
-        {v.name ? `${v.id} – ${v.name}` : `${v.id}`}</label>
+        {vlanLabel(v)}</label>
     {/each}
-    {#each orphans as id (id)}
+    {#each orphans as id}
       <label><input type="checkbox" checked onchange={() => toggle(id, false)} /> {id} (absent du plan)</label>
     {/each}
     {#if vlans.length === 0 && orphans.length === 0}

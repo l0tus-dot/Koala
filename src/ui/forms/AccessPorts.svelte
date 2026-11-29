@@ -4,35 +4,43 @@
   import type { Alert } from '../../validation/types';
   import { fieldAlerts } from '../state.svelte';
   import FieldAlerts from './FieldAlerts.svelte';
+  import { describedBy, focusRow } from './helpers';
+  import VlanSelect from './VlanSelect.svelte';
 
   let { sw, project, all }: { sw: SwitchDevice; project: Project; all: Alert[] } = $props();
+  const uid = $props.id();
+  let rows = $state<HTMLElement>();
+  let addButton = $state<HTMLButtonElement>();
 
   function add() {
     sw.access.push({ ports: '', vlanId: sw.vlanIds[0] ?? project.vlans[0]?.id ?? 1 });
+    focusRow(rows, sw.access.length - 1);
+  }
+
+  function remove(i: number) {
+    sw.access.splice(i, 1);
+    focusRow(rows, i, addButton);
   }
 </script>
 
 <fieldset>
   <legend>Ports d'accès</legend>
-  {#each sw.access as a, i (i)}
-    <div class="entry">
-      <label>Ports <input type="text" aria-label="Ports d'accès {i + 1}" bind:value={a.ports} placeholder="Fa0/1-10" /></label>
-      <label>VLAN
-        <select aria-label="VLAN des ports d'accès {i + 1}" bind:value={a.vlanId}>
-          {#if !project.vlans.some((v) => v.id === a.vlanId)}
-            <option value={a.vlanId}>{a.vlanId} (absent du plan)</option>
-          {/if}
-          {#each project.vlans as v (v.id)}
-            <option value={v.id}>{v.name ? `${v.id} – ${v.name}` : v.id}</option>
-          {/each}
-        </select>
-      </label>
-      <button type="button" onclick={() => sw.access.splice(i, 1)}>Retirer les ports d'accès {i + 1}</button>
-      {#if a.ports && !expandPortSpec(a.ports)}
-        <p class="field-err" role="alert">Saisie illisible : écris par exemple Fa0/1-10 ou Fa0/5.</p>
-      {/if}
-      <FieldAlerts list={fieldAlerts(all, sw.id, `access[${i}]`, true)} />
-    </div>
-  {/each}
-  <div class="actions"><button type="button" onclick={add}>+ Ports d'accès</button></div>
+  <div bind:this={rows}>
+    {#each sw.access as a, i (a)}
+      {@const list = fieldAlerts(all, sw.id, `access[${i}]`, true)}
+      {@const bad = !!a.ports && !expandPortSpec(a.ports)}
+      {@const desc = [bad ? `${uid}-p${i}` : undefined, describedBy(list, `${uid}-${i}`)].filter(Boolean).join(' ') || undefined}
+      <div class="entry">
+        <label>Ports <input type="text" aria-label="Ports d'accès {i + 1}" aria-describedby={desc} aria-invalid={bad}
+          bind:value={a.ports} placeholder="Fa0/1-10" /></label>
+        <label>VLAN <VlanSelect bind:value={a.vlanId} vlans={project.vlans} label="VLAN des ports d'accès {i + 1}" describedby={desc} /></label>
+        <button type="button" onclick={() => remove(i)}>Retirer les ports d'accès {i + 1}</button>
+        {#if bad}
+          <p class="field-err" id="{uid}-p{i}">Saisie illisible : écris par exemple Fa0/1-10 ou Fa0/5.</p>
+        {/if}
+        <FieldAlerts {list} id="{uid}-{i}" />
+      </div>
+    {/each}
+  </div>
+  <div class="actions"><button type="button" bind:this={addButton} onclick={add}>+ Ports d'accès</button></div>
 </fieldset>

@@ -3,19 +3,23 @@
   import type { Alert } from '../../validation/types';
   import { fieldAlerts } from '../state.svelte';
   import FieldAlerts from './FieldAlerts.svelte';
-  import PasswordField from './PasswordField.svelte';
+  import { describedBy } from './helpers';
+import PasswordField from './PasswordField.svelte';
 
   let { device, all }: { device: Device; all: Alert[] } = $props();
   const at = (field: string) => fieldAlerts(all, device.id, field);
   const s = $derived(device.security);
+  const uid = $props.id();
+  const hostList = $derived(at('hostname'));
+  const sshList = $derived(at('security.ssh'));
 </script>
 
 <fieldset>
   <legend>Général</legend>
   <div class="entry">
-    <label>Nom (hostname) <input type="text" bind:value={device.hostname} /></label>
+    <label>Nom (hostname) <input type="text" aria-describedby={describedBy(hostList, `${uid}-host`)} bind:value={device.hostname} /></label>
     <label>Bannière (MOTD) <input type="text" bind:value={device.motd} placeholder="Accès réservé" /></label>
-    <FieldAlerts list={at('hostname')} />
+    <FieldAlerts list={hostList} id="{uid}-host" />
   </div>
   <div class="checks">
     <label><input type="checkbox" bind:checked={device.noDomainLookup} /> Désactiver la résolution DNS des commandes</label>
@@ -45,8 +49,8 @@
   </div>
   {#if s.ssh.enabled}
     <div class="entry">
-      <label>Nom de domaine <input type="text" bind:value={s.ssh.domainName} /></label>
-      <label>Utilisateur SSH <input type="text" bind:value={s.ssh.username} /></label>
+      <label>Nom de domaine <input type="text" aria-describedby={describedBy(sshList, `${uid}-ssh`)} bind:value={s.ssh.domainName} /></label>
+      <label>Utilisateur SSH <input type="text" aria-describedby={describedBy(sshList, `${uid}-ssh`)} bind:value={s.ssh.username} /></label>
       <PasswordField bind:value={s.ssh.userSecret} what="de l'utilisateur SSH" alerts={at('security.ssh.userSecret')} />
       <label>Taille de la clé RSA
         <select bind:value={s.ssh.modulus}>
@@ -54,7 +58,7 @@
           <option value={2048}>2048 bits</option>
         </select>
       </label>
-      <FieldAlerts list={at('security.ssh')} />
+      <FieldAlerts list={sshList} id="{uid}-ssh" />
     </div>
   {/if}
 </fieldset>

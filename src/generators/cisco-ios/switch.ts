@@ -2,6 +2,7 @@ import { getModel } from '../../catalog/models';
 import { expandPortSpec, groupContiguous, modelPorts, rangeCommand } from '../../catalog/ports';
 import { formatIp, parseCidr, parseIp, prefixToMask } from '../../addressing/ip';
 import type { Project, SwitchDevice } from '../../model/types';
+import { isVlanId } from '../../model/vlan';
 import { toIosWord } from '../sanitize';
 import type { Block } from '../types';
 import { block, commonBlocks } from './common';
@@ -26,13 +27,13 @@ function vlansPlan(project: Project, sw: SwitchDevice): { lines: string[]; creat
   const created = new Set<number>();
   for (const id of sw.vlanIds) {
     const vlan = project.vlans.find((v) => v.id === id);
-    if (!vlan || created.has(id)) continue;
+    if (!vlan || !isVlanId(id) || created.has(id)) continue;
     created.add(id);
     lines.push(...vlanLines(id, vlan.name));
   }
   const natives = new Set<number>();
   for (const { trunk } of configuredTrunks(sw)) {
-    if (!project.vlans.some((v) => v.id === trunk.nativeVlan)) natives.add(trunk.nativeVlan);
+    if (isVlanId(trunk.nativeVlan) && !project.vlans.some((v) => v.id === trunk.nativeVlan)) natives.add(trunk.nativeVlan);
   }
   for (const id of [...natives].sort((a, b) => a - b)) {
     if (created.has(id)) continue;
@@ -44,7 +45,7 @@ function vlansPlan(project: Project, sw: SwitchDevice): { lines: string[]; creat
 
 function configuredAccess(project: Project, sw: SwitchDevice): SwitchDevice['access'] {
   return sw.access.filter((a) => {
-    return modelPorts(sw.model, a.ports) !== null && project.vlans.some((v) => v.id === a.vlanId);
+    return modelPorts(sw.model, a.ports) !== null && isVlanId(a.vlanId) && project.vlans.some((v) => v.id === a.vlanId);
   });
 }
 
@@ -59,18 +60,19 @@ function accessLines(project: Project, sw: SwitchDevice): string[] {
 function trunkLines(sw: SwitchDevice): string[] {
   const lines: string[] = [];
   for (const { iface, trunk: t } of configuredTrunks(sw)) {
-    const allowed = [...new Set([...t.allowedVlans, t.nativeVlan])].sort((a, b) => a - b);
-    lines.push(
-      rangeCommand(iface), ' switchport mode trunk', ` switchport trunk native vlan ${t.nativeVlan}`,
-      ` switchport trunk allowed vlan ${allowed.join(',')}`, ' exit',
-    );
+    const native = isVlanId(t.nativeVlan) ? t.nativeVlan : null;
+    const allowed = [...new Set([...t.allowedVlans, ...(native === null ? [] : [native])])].filter(isVlanId).sort((a, b) => a - b);
+    lines.push(rangeCommand(iface), ' switchport mode trunk');
+    if (native !== null) lines.push(` switchport trunk native vlan ${native}`);
+    if (allowed.length) lines.push(` switchport trunk allowed vlan ${allowed.join(',')}`);
+    lines.push(' exit');
   }
   return lines;
 }
 
 function unusedLines(sw: SwitchDevice, created: Set<number>): string[] {
   const model = getModel(sw.model);
-  if (!sw.parkUnused || !model) return [];
+  if (!sw.parkUnused || !model || !isVlanId(sw.parkUnused.vlanId)) return [];
   const { vlanId, name } = sw.parkUnused;
   const used = new Set<string>();
   for (const a of sw.access) expandPortSpec(a.ports)?.forEach((p) => used.add(p));
@@ -84,7 +86,7 @@ function unusedLines(sw: SwitchDevice, created: Set<number>): string[] {
 }
 
 function mgmtLines(sw: SwitchDevice): string[] {
-  if (!sw.mgmt) return [];
+  if (!sw.mgmt || !isVlanId(sw.mgmt.vlanId)) return [];
   const lines = [`interface vlan ${sw.mgmt.vlanId}`];
   const cidr = parseCidr(sw.mgmt.ip);
   if (cidr) lines.push(` ip address ${formatIp(cidr.ip)} ${prefixToMask(cidr.prefix)}`);

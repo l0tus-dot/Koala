@@ -4,18 +4,18 @@
   import { fieldAlerts } from '../state.svelte';
   import AccessPorts from './AccessPorts.svelte';
   import FieldAlerts from './FieldAlerts.svelte';
+  import { addSorted, describedBy } from './helpers';
   import TrunkPorts from './TrunkPorts.svelte';
   import VlanChecks from './VlanChecks.svelte';
+  import VlanIdInput from './VlanIdInput.svelte';
   import VlanQuickAdd from './VlanQuickAdd.svelte';
+  import VlanSelect from './VlanSelect.svelte';
 
   let { sw, project, all }: { sw: SwitchDevice; project: Project; all: Alert[] } = $props();
-
-  function addToSwitch(id: number) {
-    if (!sw.vlanIds.includes(id)) {
-      sw.vlanIds.push(id);
-      sw.vlanIds.sort((a, b) => a - b);
-    }
-  }
+  const uid = $props.id();
+  const vlanList = $derived(fieldAlerts(all, sw.id, 'vlanIds'));
+  const mgmtList = $derived(fieldAlerts(all, sw.id, 'mgmt', true));
+  const parkList = $derived(fieldAlerts(all, sw.id, 'parkUnused', true));
 
   function toggleMgmt(on: boolean) {
     if (on) sw.mgmt = { vlanId: sw.vlanIds[0] ?? 1, ip: '', defaultGateway: '' };
@@ -29,10 +29,13 @@
 </script>
 
 {#if project.mode === 'single'}
-  <VlanQuickAdd {project} legend="VLANs" onadded={addToSwitch} />
+  <VlanQuickAdd {project} legend="VLANs" onadded={(id) => addSorted(sw.vlanIds, id)} />
 {/if}
 
-<div class="spaced"><VlanChecks ids={sw.vlanIds} vlans={project.vlans} legend="VLANs créés sur ce switch" /></div>
+<div class="spaced">
+  <VlanChecks ids={sw.vlanIds} vlans={project.vlans} legend="VLANs créés sur ce switch" />
+  <FieldAlerts list={vlanList} />
+</div>
 
 <AccessPorts {sw} {project} {all} />
 <TrunkPorts {sw} {project} {all} />
@@ -44,20 +47,12 @@
       Donner une adresse IP au switch (interface VLAN)</label>
   </div>
   {#if sw.mgmt}
+    {@const desc = describedBy(mgmtList, `${uid}-mgmt`)}
     <div class="entry">
-      <label>VLAN d'administration
-        <select bind:value={sw.mgmt.vlanId}>
-          {#if !project.vlans.some((v) => v.id === sw.mgmt!.vlanId)}
-            <option value={sw.mgmt.vlanId}>{sw.mgmt.vlanId} (absent du plan)</option>
-          {/if}
-          {#each project.vlans as v (v.id)}
-            <option value={v.id}>{v.name ? `${v.id} – ${v.name}` : v.id}</option>
-          {/each}
-        </select>
-      </label>
-      <label>Adresse IP/CIDR <input type="text" bind:value={sw.mgmt.ip} placeholder="192.168.10.2/24" /></label>
-      <label>Passerelle par défaut <input type="text" bind:value={sw.mgmt.defaultGateway} placeholder="192.168.10.1" /></label>
-      <FieldAlerts list={fieldAlerts(all, sw.id, 'mgmt', true)} />
+      <label>VLAN d'administration <VlanSelect bind:value={sw.mgmt.vlanId} vlans={project.vlans} describedby={desc} /></label>
+      <label>Adresse IP/CIDR <input type="text" aria-describedby={desc} bind:value={sw.mgmt.ip} placeholder="192.168.10.2/24" /></label>
+      <label>Passerelle par défaut <input type="text" aria-describedby={desc} bind:value={sw.mgmt.defaultGateway} placeholder="192.168.10.1" /></label>
+      <FieldAlerts list={mgmtList} id="{uid}-mgmt" />
     </div>
   {/if}
 </fieldset>
@@ -69,9 +64,11 @@
       Ranger les ports inutilisés dans un VLAN et les éteindre</label>
   </div>
   {#if sw.parkUnused}
+    {@const desc = describedBy(parkList, `${uid}-park`)}
     <div class="entry">
-      <label>VLAN des ports inutilisés <input type="number" min="1" max="4094" bind:value={sw.parkUnused.vlanId} /></label>
-      <label>Nom de ce VLAN <input type="text" bind:value={sw.parkUnused.name} /></label>
+      <VlanIdInput bind:value={sw.parkUnused.vlanId} text="VLAN des ports inutilisés" describedby={desc} />
+      <label>Nom de ce VLAN <input type="text" aria-describedby={desc} bind:value={sw.parkUnused.name} /></label>
+      <FieldAlerts list={parkList} id="{uid}-park" />
     </div>
   {/if}
 </fieldset>

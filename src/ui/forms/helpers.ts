@@ -1,0 +1,40 @@
+import { tick } from 'svelte';
+import { getModel } from '../../catalog/models';
+import type { Vlan } from '../../model/types';
+import type { Alert } from '../../validation/types';
+
+/** « 10 – Admin », ou « 10 » sans nom. */
+export function vlanLabel(v: Vlan): string {
+  return v.name ? `${v.id} – ${v.name}` : `${v.id}`;
+}
+
+/** Ajoute id au tableau (modifié sur place) s'il n'y est pas, puis trie. */
+export function addSorted(arr: number[], id: number): void {
+  if (arr.includes(id)) return;
+  arr.push(id);
+  arr.sort((a, b) => a - b);
+}
+
+/** Première interface du modèle non utilisée, de préférence commençant par prefer ; '' si aucune. */
+export function firstFreeIface(modelKey: string, used: Iterable<string | undefined>, prefer?: string): string {
+  const taken = new Set(used);
+  const free = (getModel(modelKey)?.interfaces ?? []).filter((n) => !taken.has(n));
+  return (prefer ? free.find((n) => n.startsWith(prefer)) : undefined) ?? free[0] ?? '';
+}
+
+/** Valeur d'aria-describedby : l'id du bloc d'alertes s'il en contient. */
+export function describedBy(list: Alert[], id: string): string | undefined {
+  return list.length ? id : undefined;
+}
+
+/**
+ * Après ajout ou retrait d'une ligne : focus sur le premier champ de la ligne index du conteneur,
+ * ou sur fallback s'il n'y en a pas.
+ */
+export async function focusRow(container: HTMLElement | undefined, index: number, fallback?: HTMLElement): Promise<void> {
+  await tick();
+  const rows = container ? container.querySelectorAll<HTMLElement>(':scope > .entry') : [];
+  const row = rows[index];
+  const target = row?.querySelector<HTMLElement>('input, select, button') ?? fallback;
+  target?.focus();
+}

@@ -1,6 +1,7 @@
 <script lang="ts">
   import type { Alert } from '../../validation/types';
   import FieldAlerts from './FieldAlerts.svelte';
+  import { describedBy } from './helpers';
 
   /** what : fin du libellé, par exemple « enable » pour « Mot de passe enable ». */
   let { value = $bindable(), what, alerts = [] }: { value: string; what: string; alerts?: Alert[] } = $props();
@@ -11,11 +12,11 @@
 <div class="stack">
   <label for={id}>Mot de passe {what}</label>
   <span class="pw-row">
-    <input {id} type={shown ? 'text' : 'password'} autocomplete="off" bind:value />
-    <button type="button" aria-pressed={shown} aria-label="{shown ? 'Masquer' : 'Afficher'} le mot de passe {what}"
+    <input {id} type={shown ? 'text' : 'password'} autocomplete="off" aria-describedby={describedBy(alerts, `${id}-alerts`)} bind:value />
+    <button type="button" aria-pressed={shown} aria-label="Afficher le mot de passe {what}"
       onclick={() => (shown = !shown)}>{shown ? 'Masquer' : 'Afficher'}</button>
   </span>
-  <FieldAlerts list={alerts} />
+  <FieldAlerts list={alerts} id="{id}-alerts" />
 </div>
 
 <style>

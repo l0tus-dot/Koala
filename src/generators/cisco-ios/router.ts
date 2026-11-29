@@ -1,6 +1,7 @@
 import { fullIfaceName, modelPorts } from '../../catalog/ports';
 import { broadcastOf, formatIp, networkOf, parseCidr, parseIp, prefixToMask } from '../../addressing/ip';
 import type { DhcpPool, Project, RouterDevice, Vlan } from '../../model/types';
+import { isVlanId } from '../../model/vlan';
 import { oneLine, toDomainName } from '../sanitize';
 import type { Block } from '../types';
 import { block, commonBlocks } from './common';
@@ -33,11 +34,12 @@ function roasLines(project: Project, r: RouterDevice): string[] {
   if (!roas || !parent) return [];
   const helper = parseIp(roas.helperAddress);
   const lines = [`interface ${parent}`, ' no shutdown', ' exit'];
-  const tagged = [...new Set(roas.vlanIds)].filter((id) => id !== roas.nativeVlan);
-  const ids = roas.nativeVlan === undefined ? tagged : [...tagged, roas.nativeVlan];
+  const nativeVlan = isVlanId(roas.nativeVlan) ? roas.nativeVlan : undefined;
+  const tagged = [...new Set(roas.vlanIds)].filter((id) => isVlanId(id) && id !== nativeVlan);
+  const ids = nativeVlan === undefined ? tagged : [...tagged, nativeVlan];
   for (const id of ids) {
     const vlan = project.vlans.find((v) => v.id === id);
-    const native = id === roas.nativeVlan;
+    const native = id === nativeVlan;
     if (!vlan && !native) continue;
     const cidr = vlan ? parseCidr(vlan.network) : null;
     const gw = vlan?.gateway ? parseIp(vlan.gateway) : null;
@@ -70,6 +72,7 @@ export function defaultExclusions(vlan: Vlan): { from: string; to: string }[] {
 }
 
 function poolLines(project: Project, pool: DhcpPool): string[] {
+  if (!isVlanId(pool.vlanId)) return [];
   const vlan = project.vlans.find((v) => v.id === pool.vlanId);
   const cidr = vlan && parseCidr(vlan.network);
   const gw = vlan?.gateway ? parseIp(vlan.gateway) : null;

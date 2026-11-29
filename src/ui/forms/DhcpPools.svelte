@@ -1,11 +1,17 @@
 <script lang="ts">
   import { defaultExclusions } from '../../generators/cisco-ios/router';
-  import type { Project, RouterDevice } from '../../model/types';
+  import type { DhcpPool, Project, RouterDevice } from '../../model/types';
   import type { Alert } from '../../validation/types';
   import { fieldAlerts } from '../state.svelte';
   import FieldAlerts from './FieldAlerts.svelte';
+  import { describedBy, focusRow, vlanLabel } from './helpers';
 
   let { r, project, all }: { r: RouterDevice; project: Project; all: Alert[] } = $props();
+  const uid = $props.id();
+  let pools = $state<HTMLElement>();
+  let addButton = $state<HTMLButtonElement>();
+  const exclRows: Record<number, HTMLElement> = $state({});
+  const exclAdd: Record<number, HTMLButtonElement> = $state({});
 
   const free = $derived(project.vlans.filter((v) => !r.dhcp.some((p) => p.vlanId === v.id)));
   let picked = $state<number | null>(null);
@@ -19,50 +25,73 @@
     if (!vlan) return;
     r.dhcp.push({ vlanId: vlan.id, dns: '', domainName: '', excluded: defaultExclusions(vlan) });
     picked = null;
+    focusRow(pools, r.dhcp.length - 1);
   }
 
-  const vlanName = (id: number) => {
+  function removePool(i: number) {
+    r.dhcp.splice(i, 1);
+    focusRow(pools, i, addButton);
+  }
+
+  function addExclusion(pool: DhcpPool, i: number) {
+    pool.excluded.push({ from: '', to: '' });
+    focusRow(exclRows[i], pool.excluded.length - 1);
+  }
+
+  function removeExclusion(pool: DhcpPool, i: number, j: number) {
+    pool.excluded.splice(j, 1);
+    focusRow(exclRows[i], j, exclAdd[i]);
+  }
+
+  const poolVlan = (id: number) => {
     const v = project.vlans.find((x) => x.id === id);
-    return v ? (v.name ? `${v.id} – ${v.name}` : `${v.id}`) : `${id} (absent du plan)`;
+    return v ? vlanLabel(v) : `${id} (absent du plan)`;
   };
 </script>
 
 <fieldset>
   <legend>Pools DHCP</legend>
-  {#each r.dhcp as pool, i (i)}
-    <div class="entry pool">
-      <p class="pool-title">Pool {i + 1} : VLAN {vlanName(pool.vlanId)}</p>
-      <label>DNS <input type="text" aria-label="Serveur DNS du pool {i + 1}" bind:value={pool.dns} placeholder="8.8.8.8" /></label>
-      <label>Domaine <input type="text" aria-label="Nom de domaine du pool {i + 1}" bind:value={pool.domainName} placeholder="lab.local" /></label>
-      <button type="button" onclick={() => r.dhcp.splice(i, 1)}>Retirer le pool {i + 1}</button>
-      <FieldAlerts list={fieldAlerts(all, r.id, `dhcp[${i}].vlanId`)} />
-      <FieldAlerts list={fieldAlerts(all, r.id, `dhcp[${i}].dns`)} />
-      <FieldAlerts list={fieldAlerts(all, r.id, `dhcp[${i}].excluded`)} />
-      <div class="excl">
-        {#each pool.excluded as e, j (j)}
-          <div class="entry">
-            <label>Exclure de <input type="text" aria-label="Début de l'exclusion {j + 1} du pool {i + 1}" bind:value={e.from} /></label>
-            <label>à <input type="text" aria-label="Fin de l'exclusion {j + 1} du pool {i + 1}" bind:value={e.to} /></label>
-            <button type="button" onclick={() => pool.excluded.splice(j, 1)}>Retirer l'exclusion {j + 1} du pool {i + 1}</button>
-            <FieldAlerts list={fieldAlerts(all, r.id, `dhcp[${i}].excluded[${j}]`, true)} />
+  <div bind:this={pools}>
+    {#each r.dhcp as pool, i (pool)}
+      {@const list = [...fieldAlerts(all, r.id, `dhcp[${i}].vlanId`), ...fieldAlerts(all, r.id, `dhcp[${i}].dns`), ...fieldAlerts(all, r.id, `dhcp[${i}].excluded`)]}
+      {@const desc = describedBy(list, `${uid}-${i}`)}
+      <div class="entry pool">
+        <p class="pool-title">Pool {i + 1} : VLAN {poolVlan(pool.vlanId)}</p>
+        <label>DNS <input type="text" aria-label="DNS du pool {i + 1}" aria-describedby={desc} bind:value={pool.dns} placeholder="8.8.8.8" /></label>
+        <label>Domaine <input type="text" aria-label="Domaine du pool {i + 1}" bind:value={pool.domainName} placeholder="lab.local" /></label>
+        <button type="button" onclick={() => removePool(i)}>Retirer le pool {i + 1}</button>
+        <FieldAlerts {list} id="{uid}-{i}" />
+        <div class="excl">
+          <p class="hint">Adresses exclues de la distribution</p>
+          <div bind:this={exclRows[i]}>
+            {#each pool.excluded as e, j (e)}
+              {@const elist = fieldAlerts(all, r.id, `dhcp[${i}].excluded[${j}]`, true)}
+              {@const edesc = describedBy(elist, `${uid}-${i}-${j}`)}
+              <div class="entry">
+                <label>Début <input type="text" aria-label="Début de l'exclusion {j + 1} du pool {i + 1}" aria-describedby={edesc} bind:value={e.from} /></label>
+                <label>Fin <input type="text" aria-label="Fin de l'exclusion {j + 1} du pool {i + 1}" aria-describedby={edesc} bind:value={e.to} /></label>
+                <button type="button" onclick={() => removeExclusion(pool, i, j)}>Retirer l'exclusion {j + 1} du pool {i + 1}</button>
+                <FieldAlerts list={elist} id="{uid}-{i}-{j}" />
+              </div>
+            {/each}
           </div>
-        {/each}
-        <div class="actions">
-          <button type="button" onclick={() => pool.excluded.push({ from: '', to: '' })}>+ Exclusion au pool {i + 1}</button>
+          <div class="actions">
+            <button type="button" bind:this={exclAdd[i]} onclick={() => addExclusion(pool, i)}>+ Exclusion au pool {i + 1}</button>
+          </div>
         </div>
       </div>
-    </div>
-  {/each}
+    {/each}
+  </div>
   {#if free.length > 0}
     <div class="actions">
       <label class="stack">VLAN du nouveau pool
         <select value={choice} onchange={(e) => (picked = Number(e.currentTarget.value))}>
-          {#each free as v (v.id)}
-            <option value={v.id}>{v.name ? `${v.id} – ${v.name}` : v.id}</option>
+          {#each free as v (v)}
+            <option value={v.id}>{vlanLabel(v)}</option>
           {/each}
         </select>
       </label>
-      <button type="button" onclick={add}>+ Pool DHCP</button>
+      <button type="button" bind:this={addButton} onclick={add}>+ Pool DHCP</button>
     </div>
   {:else}
     <p class="hint">{project.vlans.length ? 'Chaque VLAN du plan a déjà son pool.' : 'Ajoute un VLAN au plan pour créer un pool DHCP.'}</p>
@@ -72,5 +101,5 @@
 <style>
   .pool-title { grid-column: 1 / -1; margin: 0; font-weight: 600; font-size: 0.9rem; }
   .excl { grid-column: 1 / -1; padding-left: 1rem; border-left: 2px solid var(--border); }
-  .excl .entry:last-of-type { border-bottom: none; }
+  .excl .hint { margin: 0; }
 </style>

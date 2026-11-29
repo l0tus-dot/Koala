@@ -1,5 +1,6 @@
 import { formatIp, inNetwork, parseCidr, parseIp } from '../../addressing/ip';
 import type { DhcpPool, Project, RouterDevice, Vlan } from '../../model/types';
+import { isVlanId } from '../../model/vlan';
 import type { Alert } from '../types';
 import { error, label, mgmtCidr, warning } from '../util';
 import type { Rule } from '../util';
@@ -13,7 +14,7 @@ function pools(p: Project): Entry[] {
 }
 
 function vlanNotInPlan(p: Project): Alert[] {
-  return pools(p).filter((e) => !e.vlan).map(({ r, i, pool }) => error('vlan-not-in-plan',
+  return pools(p).filter((e) => !e.vlan && isVlanId(e.pool.vlanId)).map(({ r, i, pool }) => error('vlan-not-in-plan',
     `${label(r)} : le pool DHCP vise le VLAN ${pool.vlanId}, absent du plan d'adressage.`, r.id, `dhcp[${i}].vlanId`));
 }
 

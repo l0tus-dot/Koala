@@ -1,6 +1,7 @@
 <script lang="ts">
   import type { Project } from '../model/types';
   import { alerts } from './state.svelte';
+  import VlanIdInput from './forms/VlanIdInput.svelte';
   import VlsmAssistant from './VlsmAssistant.svelte';
 
   let { project }: { project: Project } = $props();
@@ -29,7 +30,7 @@
   {#if status}<p class="ok" role="status">{status}</p>{/if}
   {#each project.vlans as v, i (i)}
     <div class="vlan">
-      <label>ID du VLAN {i + 1} <input type="number" min="1" max="4094" bind:value={v.id} /></label>
+      <VlanIdInput bind:value={v.id} text="ID du VLAN {i + 1}" />
       <label>Nom du VLAN {i + 1} <input type="text" bind:value={v.name} /></label>
       <label>Réseau du VLAN {i + 1} <input type="text" bind:value={v.network} placeholder="192.168.10.0/24" /></label>
       <label>Passerelle du VLAN {i + 1} <input type="text" value={v.gateway ?? ''} oninput={(e) => (v.gateway = e.currentTarget.value || undefined)} placeholder="192.168.10.1" /></label>
@@ -44,8 +45,7 @@
 <style>
   .row { display: flex; gap: 0.6rem; margin: 0.6rem 0; }
   .vlan { display: flex; flex-wrap: wrap; gap: 0.5rem; align-items: end; padding: 0.6rem 0; border-bottom: 1px solid var(--border); }
-  .vlan label { flex-direction: column; align-items: start; gap: 0.15rem; font-size: 0.85rem; }
-  input[type='number'] { padding: 0.4rem 0.6rem; border: 1px solid var(--border); border-radius: 6px; background: var(--surface); width: 6rem; }
+  .vlan :global(label) { flex-direction: column; align-items: start; gap: 0.15rem; font-size: 0.85rem; }
   .ok { margin: 0; padding: 0.4rem 0.6rem; background: var(--warn-bg); border-radius: 6px; font-size: 0.85rem; }
   .err { flex-basis: 100%; margin: 0; padding: 0.4rem 0.6rem; background: var(--danger-bg); color: var(--danger); border-radius: 6px; font-size: 0.85rem; }
 </style>

@@ -1,34 +1,46 @@
 <script lang="ts">
-  import { getModel } from '../../catalog/models';
   import type { Project, SwitchDevice } from '../../model/types';
   import type { Alert } from '../../validation/types';
   import { fieldAlerts } from '../state.svelte';
   import FieldAlerts from './FieldAlerts.svelte';
+  import { describedBy, firstFreeIface, focusRow } from './helpers';
   import IfaceSelect from './IfaceSelect.svelte';
   import LinkPicker from './LinkPicker.svelte';
   import VlanChecks from './VlanChecks.svelte';
+  import VlanIdInput from './VlanIdInput.svelte';
 
   let { sw, project, all }: { sw: SwitchDevice; project: Project; all: Alert[] } = $props();
+  const uid = $props.id();
+  let rows = $state<HTMLElement>();
+  let addButton = $state<HTMLButtonElement>();
 
   function add() {
-    const used = new Set(sw.trunks.map((t) => t.iface));
-    const ifaces = getModel(sw.model)?.interfaces ?? [];
-    const free = [...ifaces].reverse().find((n) => n.startsWith('Gi') && !used.has(n)) ?? ifaces.find((n) => !used.has(n)) ?? '';
-    sw.trunks.push({ iface: free, allowedVlans: [...sw.vlanIds], nativeVlan: 1 });
+    const iface = firstFreeIface(sw.model, sw.trunks.map((t) => t.iface), 'Gi');
+    sw.trunks.push({ iface, allowedVlans: [...sw.vlanIds], nativeVlan: 1 });
+    focusRow(rows, sw.trunks.length - 1);
+  }
+
+  function remove(i: number) {
+    sw.trunks.splice(i, 1);
+    focusRow(rows, i, addButton);
   }
 </script>
 
 <fieldset>
   <legend>Trunks</legend>
-  {#each sw.trunks as t, i (i)}
-    <div class="entry">
-      <label>Interface <IfaceSelect bind:value={t.iface} model={sw.model} label="Interface du trunk {i + 1}" /></label>
-      <label>VLAN natif <input type="number" min="1" max="4094" aria-label="VLAN natif du trunk {i + 1}" bind:value={t.nativeVlan} /></label>
-      <LinkPicker bind:link={t.link} {project} selfId={sw.id} what="au trunk {i + 1}" />
-      <button type="button" onclick={() => sw.trunks.splice(i, 1)}>Retirer le trunk {i + 1}</button>
-      <VlanChecks ids={t.allowedVlans} vlans={project.vlans} legend="VLANs autorisés sur le trunk {i + 1}" />
-      <FieldAlerts list={fieldAlerts(all, sw.id, `trunks[${i}]`, true)} />
-    </div>
-  {/each}
-  <div class="actions"><button type="button" onclick={add}>+ Trunk</button></div>
+  <div bind:this={rows}>
+    {#each sw.trunks as t, i (t)}
+      {@const list = fieldAlerts(all, sw.id, `trunks[${i}]`, true)}
+      {@const desc = describedBy(list, `${uid}-${i}`)}
+      <div class="entry">
+        <label>Interface <IfaceSelect bind:value={t.iface} model={sw.model} label="Interface du trunk {i + 1}" describedby={desc} /></label>
+        <VlanIdInput bind:value={t.nativeVlan} text="VLAN natif" label="VLAN natif du trunk {i + 1}" describedby={desc} />
+        <LinkPicker owner={t} {project} selfId={sw.id} what="au trunk {i + 1}" />
+        <button type="button" onclick={() => remove(i)}>Retirer le trunk {i + 1}</button>
+        <VlanChecks ids={t.allowedVlans} vlans={project.vlans} legend="VLANs autorisés sur le trunk {i + 1}" />
+        <FieldAlerts {list} id="{uid}-{i}" />
+      </div>
+    {/each}
+  </div>
+  <div class="actions"><button type="button" bind:this={addButton} onclick={add}>+ Trunk</button></div>
 </fieldset>
