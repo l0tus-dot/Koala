@@ -1,5 +1,6 @@
+import { inNetwork, parseCidr, parseIp } from '../../addressing/ip';
 import { modelPorts } from '../../catalog/ports';
-import type { Project } from '../../model/types';
+import type { Device, Project } from '../../model/types';
 import type { Alert } from '../types';
 import { error, label, warning } from '../util';
 import type { Rule } from '../util';
@@ -10,13 +11,31 @@ function roasRouters(p: Project) {
     d.kind === 'router' && d.roas && modelPorts(d.model, d.roas.iface)?.length === 1 ? [{ r: d, roas: d.roas }] : []);
 }
 
-/** Routeurs qui desservent chaque VLAN : ceux du ROAS, natif compris. */
+/**
+ * Routeurs qui desservent chaque VLAN : ceux du ROAS, natif compris, et ceux dont une interface physique
+ * porte l'adresse de passerelle du VLAN (dans le réseau du VLAN).
+ */
 function servers(p: Project): Map<number, { id: string; name: string }[]> {
   const map = new Map<number, { id: string; name: string }[]>();
+  const serve = (vlanId: number, r: Device): void => {
+    map.set(vlanId, [...(map.get(vlanId) ?? []), { id: r.id, name: label(r) }]);
+  };
   for (const { r, roas } of roasRouters(p)) {
     const ids = new Set(roas.vlanIds);
     if (roas.nativeVlan !== undefined) ids.add(roas.nativeVlan);
-    for (const id of ids) map.set(id, [...(map.get(id) ?? []), { id: r.id, name: label(r) }]);
+    for (const id of ids) serve(id, r);
+  }
+  for (const r of p.devices) {
+    if (r.kind !== 'router') continue;
+    for (const itf of r.interfaces) {
+      const c = modelPorts(r.model, itf.iface)?.length === 1 && itf.ip.trim() ? parseCidr(itf.ip) : null;
+      if (!c) continue;
+      for (const v of p.vlans) {
+        const net = v.network.trim() ? parseCidr(v.network) : null;
+        const gw = v.gateway?.trim() ? parseIp(v.gateway) : null;
+        if (net && gw === c.ip && inNetwork(gw, net.ip, net.prefix)) serve(v.id, r);
+      }
+    }
   }
   return map;
 }
@@ -43,7 +62,7 @@ function gatewayUnserved(p: Project): Alert[] {
     if (!v.gateway?.trim() || seen.has(v.id)) return [];
     seen.add(v.id);
     return served.has(v.id) ? [] : [warning('gateway-unserved',
-      `Le VLAN ${v.id} a une passerelle (${v.gateway}) mais aucun routeur ne la porte : coche ce VLAN sur le router-on-a-stick d'un routeur.`,
+      `Le VLAN ${v.id} a une passerelle (${v.gateway}) mais aucun routeur ne la porte : coche ce VLAN sur le router-on-a-stick d'un routeur, ou donne cette adresse à une interface du routeur.`,
       undefined, `vlans[${i}].gateway`)];
   });
 }

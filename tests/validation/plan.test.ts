@@ -47,7 +47,8 @@ describe('règles du plan', () => {
     const a = withDefect((p) => { sw1(p).mgmt!.ip = '192.168.20.1/24'; sw1(p).mgmt!.defaultGateway = '192.168.20.1'; });
     expect(codes(a)).toEqual(['ip-duplicate']);
     const dup = withDefect((p) => { r1(p).interfaces.push({ iface: 'Gi0/2', ip: '10.0.0.1/30', description: '' }); });
-    expect(codes(dup)).toEqual(['ip-duplicate']);
+    // Même adresse sur deux interfaces : doublon, et réseaux qui se chevauchent (I2).
+    expect(codes(dup)).toEqual(['ip-duplicate', 'iface-overlap']);
     expect(dup[0].deviceId).toBe('r1');
   });
 });

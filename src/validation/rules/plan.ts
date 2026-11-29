@@ -72,7 +72,8 @@ function gatewayOutsideNetwork(p: Project): Alert[] {
   });
 }
 
-type Use = { owner: string; deviceId?: string; field: string };
+/** gatewayIn : passerelle d'un VLAN, dans le réseau de ce VLAN ; routerIface : interface physique d'un routeur. */
+type Use = { owner: string; deviceId?: string; field: string; gatewayIn?: boolean; routerIface?: boolean };
 
 function ipDuplicate(p: Project): Alert[] {
   const uses = new Map<number, Use[]>();
@@ -80,7 +81,10 @@ function ipDuplicate(p: Project): Alert[] {
     if (ip !== null) uses.set(ip, [...(uses.get(ip) ?? []), use]);
   };
   p.vlans.forEach((v, i) => {
-    add(v.gateway?.trim() ? parseIp(v.gateway) : null, { owner: `la passerelle du VLAN ${v.id}`, field: `vlans[${i}].gateway` });
+    const gw = v.gateway?.trim() ? parseIp(v.gateway) : null;
+    const net = v.network.trim() ? parseCidr(v.network) : null;
+    const gatewayIn = gw !== null && net !== null && inNetwork(gw, net.ip, net.prefix);
+    add(gw, { owner: `la passerelle du VLAN ${v.id}`, field: `vlans[${i}].gateway`, gatewayIn });
   });
   for (const d of p.devices) {
     if (d.kind === 'switch') {
@@ -88,12 +92,14 @@ function ipDuplicate(p: Project): Alert[] {
     } else {
       d.interfaces.forEach((itf, i) => {
         const c = itf.ip.trim() ? parseCidr(itf.ip) : null;
-        add(c ? c.ip : null, { owner: `l'interface ${itf.iface} de ${label(d)}`, deviceId: d.id, field: `interfaces[${i}].ip` });
+        add(c ? c.ip : null, { owner: `l'interface ${itf.iface} de ${label(d)}`, deviceId: d.id, field: `interfaces[${i}].ip`, routerIface: true });
       });
     }
   }
   const out: Alert[] = [];
-  for (const [ip, list] of uses) {
+  for (const [ip, all] of uses) {
+    // Une interface de routeur qui porte la passerelle d'un VLAN la dessert : ce n'est pas un doublon.
+    const list = all.some((u) => u.routerIface) ? all.filter((u) => !u.gatewayIn) : all;
     if (list.length < 2) continue;
     const first = list.find((u) => u.deviceId) ?? list[0];
     out.push(error('ip-duplicate',

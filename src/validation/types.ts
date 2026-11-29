@@ -8,7 +8,7 @@ export type AlertCode =
   | 'password-empty' | 'password-space' | 'password-type-prefix'
   | 'ssh-incomplete' | 'ssh-default-hostname'
   | 'dhcp-pool-no-gateway' | 'dhcp-exclusion-outside' | 'dhcp-fixed-not-excluded'
-  | 'vlan1-rename'
+  | 'vlan1-rename' | 'ip-not-host' | 'iface-overlap'
   | 'validation-internal';
 
 export type Alert = {

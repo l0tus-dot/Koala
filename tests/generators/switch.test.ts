@@ -122,3 +122,13 @@ describe('ports hors modèle, VLAN natif et VLAN poubelle', () => {
     expect(unused).not.toContain('vlan 20');
   });
 });
+
+describe('adresse d’administration refusée par l’IOS (I2)', () => {
+  it('omet l’adresse réseau ou /32 de l’interface VLAN', () => {
+    for (const ip of ['192.168.10.0/24', '192.168.10.255/24', '192.168.10.2/32']) {
+      const { project, sw } = fixture();
+      sw.mgmt!.ip = ip;
+      expect(linesOf(generateSwitch(project, sw), 'mgmt').some((l) => l.includes('ip address'))).toBe(false);
+    }
+  });
+});

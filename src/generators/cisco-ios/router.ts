@@ -1,5 +1,5 @@
 import { fullIfaceName, modelPorts } from '../../catalog/ports';
-import { broadcastOf, formatIp, networkOf, parseCidr, parseIp, prefixToMask } from '../../addressing/ip';
+import { broadcastOf, formatIp, isHostAddress, networkOf, overlaps, parseCidr, parseIp, prefixToMask } from '../../addressing/ip';
 import type { DhcpPool, Project, RouterDevice, Vlan } from '../../model/types';
 import { isVlanId } from '../../model/vlan';
 import { oneLine, toDomainName } from '../sanitize';
@@ -13,45 +13,109 @@ function validIface(r: RouterDevice, iface: string): string | null {
   return ports?.length === 1 ? fullIfaceName(ports[0]) : null;
 }
 
-function interfaceLines(r: RouterDevice): string[] {
+/** Adresse IP d'une interface ou sous-interface, telle qu'elle serait écrite. */
+export type Subnet = {
+  ip: number; prefix: number; what: string;
+  /** Interface physique : son index ; sous-interface ROAS : son VLAN. */
+  source: { kind: 'iface'; index: number } | { kind: 'roas'; vlanId: number };
+};
+
+/** Identifiants des sous-interfaces ROAS, VLAN natif en dernier. */
+function roasIds(r: RouterDevice): { ids: number[]; nativeVlan: number | undefined } {
+  const roas = r.roas;
+  if (!roas) return { ids: [], nativeVlan: undefined };
+  const nativeVlan = isVlanId(roas.nativeVlan) ? roas.nativeVlan : undefined;
+  const tagged = [...new Set(roas.vlanIds)].filter((id) => isVlanId(id) && id !== nativeVlan);
+  return { ids: nativeVlan === undefined ? tagged : [...tagged, nativeVlan], nativeVlan };
+}
+
+/** Adresse de la sous-interface d'un VLAN : la passerelle du plan avec le préfixe du réseau, si c'est une adresse d'hôte. */
+function vlanGateway(vlan: Vlan | undefined): { ip: number; prefix: number } | null {
+  const cidr = vlan ? parseCidr(vlan.network) : null;
+  const gw = vlan?.gateway ? parseIp(vlan.gateway) : null;
+  return cidr && gw !== null && isHostAddress(gw, cidr.prefix)
+    ? { ip: gw, prefix: cidr.prefix }
+    : null;
+}
+
+/**
+ * Adresses candidates du routeur, dans l'ordre d'écriture (interfaces physiques puis sous-interfaces ROAS) :
+ * seulement les interfaces connues du modèle et les adresses d'hôte valides.
+ */
+export function routerSubnets(project: Project, r: RouterDevice): Subnet[] {
+  const out: Subnet[] = [];
+  r.interfaces.forEach((i, index) => {
+    const cidr = validIface(r, i.iface) ? parseCidr(i.ip) : null;
+    if (cidr && isHostAddress(cidr.ip, cidr.prefix)) {
+      out.push({ ...cidr, what: `l'interface ${i.iface}`, source: { kind: 'iface', index } });
+    }
+  });
+  if (r.roas && validIface(r, r.roas.iface)) {
+    for (const id of roasIds(r).ids) {
+      const gw = vlanGateway(project.vlans.find((v) => v.id === id));
+      if (gw) out.push({ ...gw, what: `la sous-interface du VLAN ${id}`, source: { kind: 'roas', vlanId: id } });
+    }
+  }
+  return out;
+}
+
+/** Pour chaque adresse candidate, la première adresse déjà écrite qu'elle chevauche (l'IOS la refuserait). */
+export function subnetConflicts(subnets: Subnet[]): Map<Subnet, Subnet> {
+  const kept: Subnet[] = [];
+  const conflicts = new Map<Subnet, Subnet>();
+  const net = (s: Subnet) => ({ network: networkOf(s.ip, s.prefix), prefix: s.prefix });
+  for (const s of subnets) {
+    const other = kept.find((k) => overlaps(net(k), net(s)));
+    if (other) conflicts.set(s, other);
+    else kept.push(s);
+  }
+  return conflicts;
+}
+
+/** Adresses réellement écrites : candidates sans chevauchement avec une précédente. */
+function writtenSubnets(project: Project, r: RouterDevice): Subnet[] {
+  const all = routerSubnets(project, r);
+  const conflicts = subnetConflicts(all);
+  return all.filter((s) => !conflicts.has(s));
+}
+
+const ipLine = (s: Subnet): string => ` ip address ${formatIp(s.ip)} ${prefixToMask(s.prefix)}`;
+
+function interfaceLines(r: RouterDevice, written: Subnet[]): string[] {
   const lines: string[] = [];
-  for (const i of r.interfaces) {
+  r.interfaces.forEach((i, index) => {
     const name = validIface(r, i.iface);
-    if (!name) continue;
+    if (!name) return;
     lines.push(`interface ${name}`);
     const desc = oneLine(i.description).trim();
     if (desc) lines.push(` description ${desc}`);
-    const cidr = parseCidr(i.ip);
-    if (cidr) lines.push(` ip address ${formatIp(cidr.ip)} ${prefixToMask(cidr.prefix)}`);
+    const s = written.find((x) => x.source.kind === 'iface' && x.source.index === index);
+    if (s) lines.push(ipLine(s));
     lines.push(' no shutdown', ' exit');
-  }
+  });
   return lines;
 }
 
-function roasLines(project: Project, r: RouterDevice): string[] {
+function roasLines(project: Project, r: RouterDevice, written: Subnet[]): string[] {
   const roas = r.roas;
   const parent = roas && validIface(r, roas.iface);
   if (!roas || !parent) return [];
   const helper = parseIp(roas.helperAddress);
   const lines = [`interface ${parent}`, ' no shutdown', ' exit'];
-  const nativeVlan = isVlanId(roas.nativeVlan) ? roas.nativeVlan : undefined;
-  const tagged = [...new Set(roas.vlanIds)].filter((id) => isVlanId(id) && id !== nativeVlan);
-  const ids = nativeVlan === undefined ? tagged : [...tagged, nativeVlan];
+  const { ids, nativeVlan } = roasIds(r);
   for (const id of ids) {
     const vlan = project.vlans.find((v) => v.id === id);
     const native = id === nativeVlan;
     if (!vlan && !native) continue;
-    const cidr = vlan ? parseCidr(vlan.network) : null;
-    const gw = vlan?.gateway ? parseIp(vlan.gateway) : null;
-    const ip = cidr && gw !== null ? ` ip address ${formatIp(gw)} ${prefixToMask(cidr.prefix)}` : null;
-    if (!native && !ip) continue;
+    const s = written.find((x) => x.source.kind === 'roas' && x.source.vlanId === id);
+    if (!native && !s) continue;
     lines.push(
       `interface ${parent}.${id}`,
       ` description VLAN ${id}${native ? ' natif' : ''}`,
       ` encapsulation dot1Q ${id}${native ? ' native' : ''}`,
     );
-    if (ip) lines.push(ip);
-    if (ip && helper !== null) lines.push(` ip helper-address ${formatIp(helper)}`);
+    if (s) lines.push(ipLine(s));
+    if (s && helper !== null) lines.push(` ip helper-address ${formatIp(helper)}`);
     lines.push(' exit');
   }
   return lines;
@@ -112,10 +176,11 @@ function routeLines(r: RouterDevice): string[] {
 
 export function generateRouter(project: Project, r: RouterDevice): Block[] {
   const { head, vty, save } = commonBlocks(r);
+  const written = writtenSubnets(project, r);
   return [
     ...head,
-    block('interfaces', interfaceLines(r)),
-    block('roas', roasLines(project, r)),
+    block('interfaces', interfaceLines(r, written)),
+    block('roas', roasLines(project, r, written)),
     block('dhcp', r.dhcp.flatMap((p) => poolLines(project, p))),
     block('routes', routeLines(r)),
     vty,

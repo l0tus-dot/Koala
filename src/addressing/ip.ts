@@ -58,3 +58,13 @@ export function overlaps(a: Cidr, b: Cidr): boolean {
   const p = Math.min(a.prefix, b.prefix);
   return networkOf(a.network, p) === networkOf(b.network, p);
 }
+
+/**
+ * Adresse acceptée par l'IOS sur une interface Ethernet ou VLAN : préfixe de 1 à 30,
+ * ni l'adresse du réseau ni celle de diffusion.
+ */
+export function isHostAddress(ip: number, prefix: number): boolean {
+  if (!Number.isInteger(prefix) || prefix < 1 || prefix > 30) return false;
+  const net = networkOf(ip, prefix);
+  return ip !== net && ip !== broadcastOf(net, prefix);
+}

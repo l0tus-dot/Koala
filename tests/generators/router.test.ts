@@ -126,3 +126,28 @@ describe('generateRouter', () => {
     expect(linesOf(generateRouter(project, r), 'routes')).toEqual([]);
   });
 });
+
+describe('adresses refusées par l’IOS (I2)', () => {
+  it('omet l’adresse réseau, de diffusion, /31, /32 et /0 sur une interface', () => {
+    for (const ip of ['10.0.0.0/30', '10.0.0.3/30', '10.0.0.1/31', '10.0.0.1/32', '10.0.0.1/0']) {
+      const { project, r } = fixture();
+      r.interfaces[0].ip = ip;
+      expect(linesOf(generateRouter(project, r), 'interfaces')).toEqual(['interface GigabitEthernet0/1', ' description Vers R2', ' no shutdown', ' exit']);
+    }
+  });
+
+  it('omet une sous-interface dont la passerelle est l’adresse réseau', () => {
+    const { project, r } = fixture();
+    project.vlans[0].gateway = '192.168.10.0';
+    expect(linesOf(generateRouter(project, r), 'roas').join('\n')).not.toContain('GigabitEthernet0/0.10');
+  });
+
+  it('omet l’adresse qui chevauche une interface déjà configurée', () => {
+    const { project, r } = fixture();
+    r.interfaces.push({ iface: 'Gi0/2', ip: '10.0.0.2/30', description: '' });
+    const lines = linesOf(generateRouter(project, r), 'interfaces');
+    expect(lines.filter((l) => l.startsWith(' ip address'))).toEqual([' ip address 10.0.0.1 255.255.255.252']);
+    r.interfaces = [{ iface: 'Gi0/1', ip: '192.168.20.5/24', description: '' }];
+    expect(linesOf(generateRouter(project, r), 'roas').join('\n')).not.toContain('GigabitEthernet0/0.20');
+  });
+});

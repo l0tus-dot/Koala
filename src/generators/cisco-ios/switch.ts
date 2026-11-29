@@ -1,6 +1,6 @@
 import { getModel } from '../../catalog/models';
 import { expandPortSpec, groupContiguous, modelPorts, rangeCommand } from '../../catalog/ports';
-import { formatIp, parseCidr, parseIp, prefixToMask } from '../../addressing/ip';
+import { formatIp, isHostAddress, parseCidr, parseIp, prefixToMask } from '../../addressing/ip';
 import type { Project, SwitchDevice } from '../../model/types';
 import { isBuiltinVlan, isUsableVlanId, isVlanId } from '../../model/vlan';
 import { toIosWord } from '../sanitize';
@@ -91,7 +91,7 @@ function mgmtLines(sw: SwitchDevice): string[] {
   if (!sw.mgmt || !isVlanId(sw.mgmt.vlanId)) return [];
   const lines = [`interface vlan ${sw.mgmt.vlanId}`];
   const cidr = parseCidr(sw.mgmt.ip);
-  if (cidr) lines.push(` ip address ${formatIp(cidr.ip)} ${prefixToMask(cidr.prefix)}`);
+  if (cidr && isHostAddress(cidr.ip, cidr.prefix)) lines.push(` ip address ${formatIp(cidr.ip)} ${prefixToMask(cidr.prefix)}`);
   lines.push(' no shutdown', ' exit');
   const gw = parseIp(sw.mgmt.defaultGateway);
   if (gw !== null) lines.push(`ip default-gateway ${formatIp(gw)}`);
