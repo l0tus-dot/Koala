@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { renderConfig } from '../../src/generators/render';
-import type { Block } from '../../src/generators/types';
+import type { Block, BlockId } from '../../src/generators/types';
 
-const b = (id: any, lines: string[], mode: 'config' | 'exec' = 'config'): Block =>
+const b = (id: BlockId, lines: string[], mode: 'config' | 'exec' = 'config'): Block =>
   ({ id, title: 'T ' + id, explanation: 'Explication ' + id, lines, mode });
 
 describe('renderConfig', () => {

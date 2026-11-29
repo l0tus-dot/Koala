@@ -28,17 +28,43 @@ describe('commonBlocks', () => {
     expect(commonBlocks(sw).head.flatMap((x) => x.lines).some((l) => l.startsWith('enable secret'))).toBe(false);
   });
   it('routeur : vty 0 4, save désactivable, bannière multiligne sur une ligne', () => {
-    const r = newRouter(); r.save = false; r.motd = 'a\nb';
+    const r = newRouter(); r.save = false; r.motd = 'a\nb'; r.security.vtyPassword = 'v';
     const c = commonBlocks(r);
     expect(c.vty.lines[0]).toBe('line vty 0 4');
     expect(c.save).toBeNull();
     expect(c.head[0].lines).toContain('banner motd #a b#');
   });
-  it('modèle inconnu : vty 0 4, aucun mot de passe vide factice', () => {
+  it('modèle inconnu : vty 0 4 par défaut, bloc vide sans mot de passe', () => {
     const r = newRouter('inconnu');
     const c = commonBlocks(r);
-    expect(c.vty.lines).toEqual(['line vty 0 4', ' exit']);
-    expect(c.head.flatMap((x) => x.lines).join('\n')).not.toMatch(/password con|enable secret/);
+    expect(c.vty.lines).toEqual([]);
+    const all = [...c.head.flatMap((x) => x.lines), ...c.vty.lines];
+    expect(all.some((l) => l.startsWith('enable secret') || l.startsWith(' password'))).toBe(false);
+    r.security.vtyPassword = 'v';
+    expect(commonBlocks(r).vty.lines[0]).toBe('line vty 0 4');
+  });
+  it("SSH : champs libres nettoyés, pas d'injection de ligne", () => {
+    const sw = newSwitch();
+    sw.security.enableSecret = 'a\nreload'; sw.security.vtyPassword = 'v\r\nx';
+    sw.security.ssh = { enabled: true, domainName: 'lab local', username: 'jean dupont', userSecret: 's\nreload', modulus: 2048 };
+    const c = commonBlocks(sw);
+    const lines = [...c.head.flatMap((x) => x.lines), ...c.vty.lines];
+    expect(lines).toContain('ip domain-name lablocal');
+    expect(lines).toContain('username jean_dupont secret sreload');
+    expect(lines).toContain('enable secret areload');
+    expect(lines).not.toContain('reload');
+    sw.security.ssh.enabled = false;
+    expect(commonBlocks(sw).vty.lines).toContain(' password vx');
+  });
+  it('SSH : pas de clé RSA sans domaine ni hostname', () => {
+    const sw = newSwitch(); sw.hostname = '';
+    sw.security.ssh = { enabled: true, domainName: '', username: 'a', userSecret: 'b', modulus: 2048 };
+    expect(commonBlocks(sw).head.find((x) => x.id === 'ssh')!.lines).toEqual(['username a secret b']);
+  });
+  it('bannière : délimiteur toujours absent du texte', () => {
+    const sw = newSwitch(); sw.motd = '#^$%~@*&|x';
+    const l = commonBlocks(sw).head[0].lines.find((x) => x.startsWith('banner'))!;
+    expect(l.slice(13, -1)).not.toContain(l[12]);
   });
   it('EXPLANATIONS couvre les 14 blocs', () => {
     expect(Object.keys(EXPLANATIONS)).toHaveLength(14);

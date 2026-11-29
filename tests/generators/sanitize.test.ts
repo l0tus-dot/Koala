@@ -8,10 +8,11 @@ describe('sanitize', () => {
     expect(toIosWord('a#b c!', 32)).toBe('ab_c');
     expect(toIosWord('x'.repeat(40), 32)).toHaveLength(32);
     expect(toIosWord('', 32)).toBe('');
+    expect(toIosWord('Œuvre Æon straße', 32)).toBe('OEuvre_AEon_strasse');
   });
   it('pickBannerDelimiter', () => {
     expect(pickBannerDelimiter('Accès réservé')).toBe('#');
     expect(pickBannerDelimiter('Salle #3')).not.toBe('#');
-    expect(pickBannerDelimiter('#^$%~')).toBe('#');
+    expect(pickBannerDelimiter('#^$%~')).toBe('@');
   });
 });

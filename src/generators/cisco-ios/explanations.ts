@@ -7,19 +7,19 @@ export const EXPLANATIONS: Record<BlockId, { title: string; text: string }> = {
   },
   security: {
     title: 'Sécurité des accès',
-    text: "« enable secret » protège le mode privilégié avec un vrai hachage, contrairement à « enable password » qui est stocké en clair. « service password-encryption » chiffre les autres mots de passe en type 7, mais ce chiffrement est réversible : il ne protège que d'un regard par-dessus l'épaule. « logging synchronous » empêche les messages du système de couper ce que vous êtes en train de taper.",
+    text: "« enable secret » protège le mode privilégié avec un vrai hachage, contrairement à « enable password » qui est stocké en clair. « service password-encryption » chiffre les autres mots de passe en type 7, mais ce chiffrement est réversible : il ne protège que d'un regard par-dessus l'épaule. Sur la console (line console 0), « password » et « login » protègent l'accès physique. « logging synchronous » empêche les messages du système de couper ce que vous êtes en train de taper.",
   },
   ssh: {
     title: 'Accès distant SSH',
-    text: "Telnet fait circuler les mots de passe en clair sur le réseau ; SSH chiffre toute la session. Il faut un nom de domaine, un utilisateur local et une clé RSA d'au moins 768 bits pour pouvoir utiliser SSH version 2.",
+    text: "Telnet fait circuler les mots de passe en clair sur le réseau ; SSH chiffre toute la session. Il faut un nom de domaine, un utilisateur local et une clé RSA d'au moins 768 bits pour pouvoir utiliser SSH version 2. La génération de la clé exige aussi un nom d'équipement (hostname) autre que celui par défaut.",
   },
   vty: {
     title: 'Lignes VTY (accès distant)',
-    text: "Les lignes VTY reçoivent les connexions distantes (Telnet ou SSH). Sans « login », ou sans mot de passe, la connexion est refusée ; « transport input ssh » interdit Telnet pour n'accepter que le chiffré.",
+    text: "Les lignes VTY reçoivent les connexions distantes (Telnet ou SSH). « login » impose une authentification : sans mot de passe défini, la connexion est refusée ; avec « no login », elle serait acceptée sans aucun contrôle. « login local » utilise les comptes créés par « username », et « transport input ssh » interdit Telnet.",
   },
   vlans: {
     title: 'Création des VLAN',
-    text: "Un VLAN découpe le switch en réseaux logiques séparés, même s'ils partagent le même matériel. Il faut le créer et le nommer avant de pouvoir y affecter des ports.",
+    text: "Un VLAN découpe le switch en réseaux logiques séparés, même s'ils partagent le même matériel. On le crée et on le nomme explicitement pour garder un plan lisible ; l'IOS le créerait sinon sans nom dès qu'on lui affecte un port.",
   },
   access: {
     title: "Ports d'accès",
