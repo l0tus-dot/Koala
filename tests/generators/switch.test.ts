@@ -46,8 +46,8 @@ describe('generateSwitch', () => {
     sw.trunks.push({ iface: 'truc', allowedVlans: [10], nativeVlan: 1 });
     const blocks = generateSwitch(project, sw);
     expect(linesOf(blocks, 'mgmt').some((l) => l.includes('ip address'))).toBe(false);
-    expect(linesOf(blocks, 'access')).toHaveLength(8);
-    expect(linesOf(blocks, 'trunks')).toHaveLength(5);
+    expect(linesOf(blocks, 'access')).toEqual(linesOf(generateSwitch(project, fixture().sw), 'access'));
+    expect(linesOf(blocks, 'trunks')).toEqual(linesOf(generateSwitch(project, fixture().sw), 'trunks'));
     expect(linesOf(blocks, 'unused').join('\n')).toContain('FastEthernet0/22 - 24');
   });
 
@@ -85,8 +85,40 @@ describe('ports affectés à un VLAN absent du plan', () => {
     sw.access = [{ ports: 'Fa0/1-10', vlanId: 42 }];
     const blocks = generateSwitch(project, sw);
     expect(linesOf(blocks, 'access')).toEqual([]);
+    expect(linesOf(blocks, 'unused')).toEqual([
+      'vlan 999', ' name Poubelle', ' exit',
+      'interface range FastEthernet0/11 - 24', ' switchport mode access', ' switchport access vlan 999', ' shutdown', ' exit',
+      'interface GigabitEthernet0/2', ' switchport mode access', ' switchport access vlan 999', ' shutdown', ' exit']);
+  });
+});
+
+describe('ports hors modèle, VLAN natif et VLAN poubelle', () => {
+  it('entrées hors modèle ignorées, ports du modèle comptés comme utilisés', () => {
+    const { project, sw } = fixture();
+    sw.access = [{ ports: 'Fa0/20-30', vlanId: 10 }];
+    sw.trunks = [{ iface: 'Gi0/5', allowedVlans: [10], nativeVlan: 99 }];
+    const blocks = generateSwitch(project, sw);
+    expect(linesOf(blocks, 'access')).toEqual([]);
+    expect(linesOf(blocks, 'trunks')).toEqual([]);
     const unused = linesOf(blocks, 'unused').join('\n');
-    expect(unused).not.toMatch(/FastEthernet0\/(1|2|10)\b/);
-    expect(unused).toContain('FastEthernet0/11 - 24');
+    expect(unused).toContain('interface range FastEthernet0/1 - 19');
+    expect(unused).not.toMatch(/FastEthernet0\/2[0-4]/);
+  });
+
+  it('VLAN natif dans vlanIds mais pas dans le plan : créé une seule fois (NATIF)', () => {
+    const { project, sw } = fixture();
+    project.vlans = project.vlans.filter((v) => v.id !== 99);
+    const lines = linesOf(generateSwitch(project, sw), 'vlans');
+    expect(lines.filter((l) => l === 'vlan 99')).toHaveLength(1);
+    expect(lines.slice(-3)).toEqual(['vlan 99', ' name NATIF', ' exit']);
+  });
+
+  it('VLAN poubelle déjà créé : pas de doublon, ports toujours affectés', () => {
+    const { project, sw } = fixture();
+    sw.parkUnused = { vlanId: 20, name: 'Poubelle' };
+    const unused = linesOf(generateSwitch(project, sw), 'unused');
+    expect(unused[0]).toBe('interface range FastEthernet0/21 - 24');
+    expect(unused).toContain(' switchport access vlan 20');
+    expect(unused).not.toContain('vlan 20');
   });
 });

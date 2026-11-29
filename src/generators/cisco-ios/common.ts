@@ -4,7 +4,7 @@ import { pickBannerDelimiter, toIosWord } from '../sanitize';
 import type { Block, BlockId } from '../types';
 import { EXPLANATIONS } from './explanations';
 
-function block(id: BlockId, lines: string[], mode: 'config' | 'exec' = 'config'): Block {
+export function block(id: BlockId, lines: string[], mode: 'config' | 'exec' = 'config'): Block {
   const { title, text } = EXPLANATIONS[id];
   return { id, title, explanation: text, lines, mode };
 }
