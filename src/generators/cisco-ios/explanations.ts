@@ -1,0 +1,60 @@
+import type { BlockId } from '../types';
+
+export const EXPLANATIONS: Record<BlockId, { title: string; text: string }> = {
+  base: {
+    title: 'Configuration de base',
+    text: "Le nom d'équipement (hostname) permet de reconnaître la machine dans l'invite de commandes et dans les journaux. « no ip domain-lookup » évite que l'IOS tente une résolution DNS (et reste bloqué un long moment) quand on tape une commande avec une faute. La bannière s'affiche à la connexion et sert d'avertissement légal.",
+  },
+  security: {
+    title: 'Sécurité des accès',
+    text: "« enable secret » protège le mode privilégié avec un vrai hachage, contrairement à « enable password » qui est stocké en clair. « service password-encryption » chiffre les autres mots de passe en type 7, mais ce chiffrement est réversible : il ne protège que d'un regard par-dessus l'épaule. « logging synchronous » empêche les messages du système de couper ce que vous êtes en train de taper.",
+  },
+  ssh: {
+    title: 'Accès distant SSH',
+    text: "Telnet fait circuler les mots de passe en clair sur le réseau ; SSH chiffre toute la session. Il faut un nom de domaine, un utilisateur local et une clé RSA d'au moins 768 bits pour pouvoir utiliser SSH version 2.",
+  },
+  vty: {
+    title: 'Lignes VTY (accès distant)',
+    text: "Les lignes VTY reçoivent les connexions distantes (Telnet ou SSH). Sans « login », ou sans mot de passe, la connexion est refusée ; « transport input ssh » interdit Telnet pour n'accepter que le chiffré.",
+  },
+  vlans: {
+    title: 'Création des VLAN',
+    text: "Un VLAN découpe le switch en réseaux logiques séparés, même s'ils partagent le même matériel. Il faut le créer et le nommer avant de pouvoir y affecter des ports.",
+  },
+  access: {
+    title: "Ports d'accès",
+    text: "Un port en mode access appartient à un seul VLAN et sert à brancher un poste ou un serveur. Le switch ajoute ou retire l'étiquette VLAN lui-même, la machine n'a rien à configurer.",
+  },
+  trunks: {
+    title: 'Liens trunk',
+    text: "Un trunk transporte plusieurs VLAN sur un seul câble entre deux équipements, grâce à l'étiquetage 802.1Q. On limite les VLAN autorisés au strict nécessaire, et le VLAN natif (non étiqueté) doit être identique des deux côtés.",
+  },
+  unused: {
+    title: 'Ports inutilisés',
+    text: "Les ports libres sont placés dans un VLAN « poubelle » sans accès au réseau, puis désactivés avec « shutdown ». Ainsi, personne ne peut brancher un appareil sur une prise oubliée pour entrer dans le réseau.",
+  },
+  mgmt: {
+    title: 'Administration du switch',
+    text: "Un switch de niveau 2 n'a pas d'adresse IP sur ses ports : on en donne une à une interface VLAN pour pouvoir l'administrer à distance. La passerelle par défaut lui permet de répondre à des réseaux autres que le sien.",
+  },
+  interfaces: {
+    title: 'Interfaces du routeur',
+    text: "Chaque interface du routeur reçoit une adresse IP dans le réseau qu'elle dessert, et devient la passerelle de ce réseau. Une interface est éteinte par défaut : « no shutdown » est indispensable pour l'activer.",
+  },
+  roas: {
+    title: 'Router on a stick (ROAS)',
+    text: "Avec un seul câble vers le switch, le routeur crée une sous-interface par VLAN, chacune étiquetée en 802.1Q avec « encapsulation dot1Q ». Cela permet le routage entre VLAN avec une seule interface physique. Le VLAN natif se déclare avec le mot-clé « native ».",
+  },
+  routes: {
+    title: 'Routage statique',
+    text: "Un routeur ne connaît que les réseaux directement connectés. Les routes statiques lui indiquent par quel voisin (prochain saut) joindre les autres réseaux, et la route par défaut sert pour toute destination inconnue.",
+  },
+  dhcp: {
+    title: 'Serveur DHCP',
+    text: "Le DHCP distribue automatiquement adresse, passerelle et DNS aux postes. Les adresses exclues sont réservées aux équipements fixes (passerelle, serveurs) pour éviter qu'elles soient attribuées par erreur.",
+  },
+  save: {
+    title: 'Sauvegarde',
+    text: "La configuration en cours (running-config) est en mémoire vive et disparaît au redémarrage. « write memory » la copie dans la mémoire permanente (startup-config).",
+  },
+};
