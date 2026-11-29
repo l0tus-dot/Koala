@@ -93,6 +93,19 @@ describe('panneau de configuration', () => {
     expect(open().some(Boolean)).toBe(false);
   });
 
+  it('une génération qui plante affiche un message au lieu de casser l’interface', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    const p = newProject('Cassé', 'project');
+    const r = newRouter();
+    (r as unknown as { staticRoutes: unknown[] }).staticRoutes = [{}];
+    p.devices.push(r);
+    openProject(p);
+    render(App);
+    expect(screen.getByText('Impossible de générer la configuration : vérifie les champs signalés.')).toBeTruthy();
+    expect(document.querySelectorAll('.output pre')).toHaveLength(0);
+    expect(screen.getByRole('heading', { name: 'Configuration générée' })).toBeTruthy();
+  });
+
   it("état vide sans équipement", () => {
     openProject(newProject('Vide', 'project'));
     render(App);

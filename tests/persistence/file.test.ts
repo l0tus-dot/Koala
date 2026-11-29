@@ -1,4 +1,7 @@
 import { describe, expect, it } from 'vitest';
+import { generateDevice } from '../../src/generators/cisco-ios';
+import type { RouterDevice, SwitchDevice } from '../../src/model/types';
+import { validateProject } from '../../src/validation';
 import { newProject, newRouter, newSwitch } from '../../src/model/factories';
 import { parseProjectFile, projectFileName, serializeProject, stripPasswords } from '../../src/persistence/file';
 
@@ -130,5 +133,50 @@ describe('fichier projet', () => {
     expect(sw.security).toMatchObject({ enableSecret: 'a', consolePassword: '', encryptPasswords: true });
     expect(sw.security.ssh).toMatchObject({ enabled: true, domainName: 'lab.local', modulus: 2048 });
     expect(rt).toMatchObject({ kind: 'router', id: 'r', interfaces: [], dhcp: [], defaultRoute: '' });
+  });
+
+  it('normalise chaque élément des tableaux (fichier corrompu) sans faire planter la génération', () => {
+    const text = JSON.stringify({
+      app: 'koala', schemaVersion: 1, vlans: [{ id: 10, name: 'A', network: '192.168.10.0/24', gateway: '192.168.10.1' }],
+      devices: [
+        {
+          kind: 'router', id: 'r',
+          interfaces: [null, 3, { iface: 'Gi0/0', ip: 5, description: 7, link: 'x' }, { iface: 'Gi0/1', link: { deviceId: 4 } }],
+          staticRoutes: [null, { network: '10.0.0.0/8' }],
+          dhcp: [{ vlanId: 10 }, null, { vlanId: 'x', excluded: [null, { from: '192.168.10.1' }] }],
+          roas: { iface: 3, vlanIds: [10, 'x', null], nativeVlan: 'y', link: { iface: 'Gi0/1' } },
+        },
+        {
+          kind: 'switch', id: 's',
+          vlanIds: [10, '20', null],
+          access: [null, { ports: 'Fa0/1' }, { vlanId: 10 }],
+          trunks: [{ iface: 'Gi0/1', allowedVlans: [10, 'x'], link: null }, 'x'],
+          mgmt: { vlanId: '10', ip: 7 },
+          parkUnused: { name: 4 },
+        },
+      ],
+    });
+    const r = parseProjectFile(text);
+    expect(r.ok).toBe(true);
+    if (!r.ok) return;
+    const rt = r.project.devices[0] as RouterDevice;
+    const sw = r.project.devices[1] as SwitchDevice;
+    expect(rt.interfaces).toEqual([
+      { iface: 'Gi0/0', ip: '', description: '' },
+      { iface: 'Gi0/1', ip: '', description: '', link: { deviceId: '', iface: '' } },
+    ]);
+    expect(rt.staticRoutes).toEqual([{ network: '10.0.0.0/8', nextHop: '' }]);
+    expect(rt.dhcp[0]).toEqual({ vlanId: 10, dns: '', domainName: '', excluded: [] });
+    expect(rt.dhcp[1].excluded).toEqual([{ from: '192.168.10.1', to: '' }]);
+    expect(rt.dhcp).toHaveLength(2);
+    expect(rt.roas).toEqual({ iface: '', vlanIds: [10], helperAddress: '', link: { deviceId: '', iface: 'Gi0/1' } });
+    expect(sw.vlanIds).toEqual([10]);
+    expect(sw.access).toHaveLength(2);
+    expect(sw.access[0]).toMatchObject({ ports: 'Fa0/1' });
+    expect(sw.trunks).toEqual([{ iface: 'Gi0/1', allowedVlans: [10], nativeVlan: 1 }]);
+    expect(sw.mgmt).toMatchObject({ ip: '', defaultGateway: '' });
+    expect(sw.parkUnused).toMatchObject({ name: '' });
+    for (const d of r.project.devices) expect(() => generateDevice(r.project, d)).not.toThrow();
+    expect(validateProject(r.project).map((a) => a.code)).not.toContain('validation-internal');
   });
 });

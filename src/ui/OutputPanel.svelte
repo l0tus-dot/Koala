@@ -1,17 +1,30 @@
 <script lang="ts">
   import { generateDevice } from '../generators/cisco-ios';
   import { renderConfig } from '../generators/render';
+  import type { Block } from '../generators/types';
   import { toIosWord } from '../generators/sanitize';
   import type { Device, Project } from '../model/types';
   import { projectFileName } from '../persistence/file';
   import { app, selectedDevice } from './state.svelte';
 
+  const FAILED = 'Impossible de générer la configuration : vérifie les champs signalés.';
+
+  /** Blocs générés ; null si la génération plante (projet incohérent), au lieu de casser l'interface. */
+  function safeGenerate(project: Project, d: Device): Block[] | null {
+    try {
+      return generateDevice(project, d);
+    } catch (e) {
+      console.error('Génération impossible', e);
+      return null;
+    }
+  }
+
   const device = $derived(selectedDevice());
-  const blocks = $derived.by(() => {
+  const blocks = $derived.by((): Block[] | null => {
     if (!app.project || !device) return [];
     const project = $state.snapshot(app.project) as Project;
     const snap = project.devices.find((d) => d.id === device.id);
-    return snap ? generateDevice(project, snap).filter((b) => b.lines.length > 0) : [];
+    return snap ? (safeGenerate(project, snap)?.filter((b) => b.lines.length > 0) ?? null) : [];
   });
 
   let message = $state('');
@@ -22,7 +35,10 @@
   });
 
   const word = (d: Device) => toIosWord(d.hostname, 63) || 'equipement';
-  const configOf = (project: Project, d: Device) => renderConfig(generateDevice(project, d), { comments: app.comments });
+  const configOf = (project: Project, d: Device): string | null => {
+    const b = safeGenerate(project, d);
+    return b ? renderConfig(b, { comments: app.comments }) : null;
+  };
 
   function save(text: string, name: string) {
     const url = URL.createObjectURL(new Blob([text], { type: 'text/plain' }));
@@ -38,7 +54,9 @@
     if (!app.project || !device) return null;
     const project = $state.snapshot(app.project) as Project;
     const d = project.devices.find((x) => x.id === device.id);
-    return d ? { text: configOf(project, d), name: word(d) } : null;
+    const text = d ? configOf(project, d) : null;
+    if (d && text === null) message = FAILED;
+    return d && text !== null ? { text, name: word(d) } : null;
   }
 
   async function copy() {
@@ -61,7 +79,8 @@
     if (!app.project) return;
     const project = $state.snapshot(app.project) as Project;
     const text = project.devices
-      .map((d) => `! ==================== ${word(d)} ====================\n${configOf(project, d)}`)
+      .map((d) => `! ==================== ${word(d)} ====================\n${configOf(project, d) ?? `! ${FAILED}
+`}`)
       .join('\n');
     save(text, `${projectFileName(project).replace(/\.json$/, '')}-configs.txt`);
   }
@@ -78,7 +97,10 @@
       <button type="button" onclick={downloadAll}>Tout télécharger</button>
     </div>
     <p class="msg" role="status">{message}</p>
-    {#each blocks as b (b.id)}
+    {#if blocks === null}
+      <p class="field-err" role="alert">{FAILED}</p>
+    {/if}
+    {#each blocks ?? [] as b (b.id)}
       <article>
         <h3>{b.title}</h3>
         <details open={app.comments}>

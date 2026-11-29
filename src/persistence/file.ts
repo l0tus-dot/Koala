@@ -1,5 +1,5 @@
 import { newRouter, newSwitch } from '../model/factories';
-import type { Device, Project, Vlan } from '../model/types';
+import type { Device, LinkRef, Project, Vlan } from '../model/types';
 import { toIosWord } from '../generators/sanitize';
 
 const NOT_KOALA = "Ce fichier n'est pas un projet Koala.";
@@ -43,6 +43,51 @@ function migrate(raw: Record<string, unknown>): Record<string, unknown> {
   return raw;
 }
 
+/** Numéro absent ou illisible : NaN, que la validation signale (vlan-id-invalid) et que le générateur ignore. */
+const NO_ID = Number.NaN;
+
+const isNumber = (v: unknown): v is number => typeof v === 'number' && Number.isFinite(v);
+
+/** Garde les seuls éléments objets du tableau, chacun complété par normalize(). */
+function objects<T extends object>(raw: unknown, defaults: T): T[] {
+  return Array.isArray(raw) ? raw.filter(isObject).map((x) => normalize(x, defaults)) : [];
+}
+
+const numbers = (raw: unknown): number[] => (Array.isArray(raw) ? raw.filter(isNumber) : []);
+
+/** Copie owner.link normalisé dans out s'il s'agit d'un objet. */
+function withLink<T extends object>(out: T, raw: Record<string, unknown>): T {
+  if (isObject(raw.link)) (out as { link?: LinkRef }).link = normalize(raw.link, { deviceId: '', iface: '' });
+  return out;
+}
+
+function linked<T extends object>(raw: unknown, defaults: T): T[] {
+  return Array.isArray(raw) ? raw.filter(isObject).map((x) => withLink(normalize(x, defaults), x)) : [];
+}
+
+function completeSwitch(raw: Record<string, unknown>, device: Record<string, unknown>): void {
+  device.vlanIds = numbers(raw.vlanIds);
+  device.access = objects(raw.access, { ports: '', vlanId: NO_ID });
+  device.trunks = linked(raw.trunks, { iface: '', allowedVlans: [] as number[], nativeVlan: 1 })
+    .map((t) => ({ ...t, allowedVlans: numbers(t.allowedVlans) }));
+  if (isObject(raw.mgmt)) device.mgmt = normalize(raw.mgmt, { vlanId: NO_ID, ip: '', defaultGateway: '' });
+  if (isObject(raw.parkUnused)) device.parkUnused = normalize(raw.parkUnused, { vlanId: NO_ID, name: '' });
+}
+
+function completeRouter(raw: Record<string, unknown>, device: Record<string, unknown>): void {
+  device.interfaces = linked(raw.interfaces, { iface: '', ip: '', description: '' });
+  device.staticRoutes = objects(raw.staticRoutes, { network: '', nextHop: '' });
+  device.dhcp = objects(raw.dhcp, { vlanId: NO_ID, dns: '', domainName: '', excluded: [] as unknown[] })
+    .map((pool) => ({ ...pool, excluded: objects(pool.excluded, { from: '', to: '' }) }));
+  if (isObject(raw.roas)) {
+    const roas: Record<string, unknown> = normalize(raw.roas, { iface: '', vlanIds: [] as number[], helperAddress: '' });
+    roas.vlanIds = numbers(roas.vlanIds);
+    if (isNumber(raw.roas.nativeVlan)) roas.nativeVlan = raw.roas.nativeVlan;
+    device.roas = withLink(roas, raw.roas);
+  }
+}
+
+/** Complète un équipement lu dans un fichier : chaque champ, et chaque élément de tableau, a le bon type. */
 function completeDevice(raw: unknown): Device | null {
   if (!isObject(raw)) return null;
   if (raw.kind !== 'switch' && raw.kind !== 'router') return null;
@@ -53,9 +98,8 @@ function completeDevice(raw: unknown): Device | null {
   const security: Record<string, unknown> = normalize(rawSecurity, defaults.security);
   security.ssh = normalize(rawSsh, defaults.security.ssh);
   device.security = security;
-  for (const key of raw.kind === 'switch' ? ['mgmt', 'parkUnused'] : ['roas']) {
-    if (isObject(raw[key])) device[key] = raw[key];
-  }
+  if (raw.kind === 'switch') completeSwitch(raw, device);
+  else completeRouter(raw, device);
   return device as unknown as Device;
 }
 
