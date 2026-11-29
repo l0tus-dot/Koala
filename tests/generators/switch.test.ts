@@ -1,0 +1,80 @@
+import { describe, expect, it } from 'vitest';
+import { generateDevice, generateSwitch } from '../../src/generators/cisco-ios/index';
+import { newProject, newRouter, newSwitch } from '../../src/model/factories';
+import type { Block } from '../../src/generators/types';
+
+function fixture() {
+  const project = newProject('Lab', 'project');
+  project.vlans = [
+    { id: 10, name: 'Élèves', network: '192.168.10.0/24', gateway: '192.168.10.1' },
+    { id: 20, name: 'Salle profs', network: '192.168.20.0/24' },
+    { id: 99, name: 'Natif', network: '' },
+  ];
+  const sw = newSwitch();
+  sw.vlanIds = [10, 20, 99];
+  sw.access = [{ ports: 'Fa0/1-10', vlanId: 10 }, { ports: 'Fa0/11-20', vlanId: 20 }];
+  sw.trunks = [{ iface: 'Gi0/1', allowedVlans: [10, 20], nativeVlan: 99 }];
+  sw.mgmt = { vlanId: 10, ip: '192.168.10.2/24', defaultGateway: '192.168.10.1' };
+  sw.parkUnused = { vlanId: 999, name: 'Poubelle' };
+  project.devices = [sw];
+  return { project, sw };
+}
+const linesOf = (blocks: Block[], id: string) => blocks.find((b) => b.id === id)!.lines;
+
+describe('generateSwitch', () => {
+  it('génère tous les blocs', () => {
+    const { project, sw } = fixture();
+    const blocks = generateSwitch(project, sw);
+    const lines = (id: string) => linesOf(blocks, id);
+    expect(lines('vlans')).toEqual(['vlan 10', ' name Eleves', ' exit', 'vlan 20', ' name Salle_profs', ' exit', 'vlan 99', ' name Natif', ' exit']);
+    expect(lines('access')).toEqual([
+      'interface range FastEthernet0/1 - 10', ' switchport mode access', ' switchport access vlan 10', ' exit',
+      'interface range FastEthernet0/11 - 20', ' switchport mode access', ' switchport access vlan 20', ' exit']);
+    expect(lines('trunks')).toEqual(['interface GigabitEthernet0/1', ' switchport mode trunk', ' switchport trunk native vlan 99', ' switchport trunk allowed vlan 10,20,99', ' exit']);
+    expect(lines('unused')).toEqual([
+      'vlan 999', ' name Poubelle', ' exit',
+      'interface range FastEthernet0/21 - 24', ' switchport mode access', ' switchport access vlan 999', ' shutdown', ' exit',
+      'interface GigabitEthernet0/2', ' switchport mode access', ' switchport access vlan 999', ' shutdown', ' exit']);
+    expect(lines('mgmt')).toEqual(['interface vlan 10', ' ip address 192.168.10.2 255.255.255.0', ' no shutdown', ' exit', 'ip default-gateway 192.168.10.1']);
+    expect(blocks.map((b) => b.id)).toEqual(['base', 'security', 'vlans', 'access', 'trunks', 'unused', 'mgmt', 'vty', 'save']);
+  });
+
+  it('robustesse : IP de gestion invalide, VLAN absent du plan, ports invalides', () => {
+    const { project, sw } = fixture();
+    sw.mgmt = { vlanId: 10, ip: '192.168.10', defaultGateway: '192.168.10.1' };
+    sw.access.push({ ports: 'Fa0/21', vlanId: 42 }, { ports: 'nimportequoi', vlanId: 10 });
+    sw.trunks.push({ iface: 'truc', allowedVlans: [10], nativeVlan: 1 });
+    const blocks = generateSwitch(project, sw);
+    expect(linesOf(blocks, 'mgmt').some((l) => l.includes('ip address'))).toBe(false);
+    expect(linesOf(blocks, 'access')).toHaveLength(8);
+    expect(linesOf(blocks, 'trunks')).toHaveLength(5);
+    expect(linesOf(blocks, 'unused').join('\n')).toContain('FastEthernet0/21 - 24');
+  });
+
+  it('VLAN natif absent du plan : créé avec le nom NATIF', () => {
+    const { project, sw } = fixture();
+    sw.vlanIds = [10, 20];
+    sw.trunks = [{ iface: 'Gi0/1', allowedVlans: [10], nativeVlan: 500 }];
+    const lines = linesOf(generateSwitch(project, sw), 'vlans');
+    expect(lines.slice(-3)).toEqual(['vlan 500', ' name NATIF', ' exit']);
+  });
+
+  it('nom de VLAN vide : pas de ligne name ; modèle inconnu : pas de ports inutilisés', () => {
+    const { project, sw } = fixture();
+    project.vlans[0].name = '';
+    sw.model = 'inconnu';
+    const blocks = generateSwitch(project, sw);
+    expect(linesOf(blocks, 'vlans').slice(0, 2)).toEqual(['vlan 10', ' exit']);
+    expect(linesOf(blocks, 'unused')).toEqual([]);
+  });
+});
+
+describe('generateDevice', () => {
+  it('aiguille selon le type ; routeur : blocs communs', () => {
+    const { project, sw } = fixture();
+    expect(generateDevice(project, sw)).toEqual(generateSwitch(project, sw));
+    const r = newRouter();
+    r.security.vtyPassword = 'v';
+    expect(generateDevice(project, r).map((b) => b.id)).toEqual(['base', 'security', 'vty', 'save']);
+  });
+});
