@@ -1,9 +1,9 @@
 <script lang="ts">
   import { untrack } from 'svelte';
-  import { isVlanId } from '../../model/vlan';
+  import { isUsableVlanId } from '../../model/vlan';
 
   /**
-   * Saisie d'un numéro de VLAN : n'écrit dans value qu'un entier de 1 à 4094,
+   * Saisie d'un numéro de VLAN : n'écrit dans value qu'un entier de 1 à 4094 hors 1002 à 1005 (réservés),
    * sinon affiche une erreur en ligne et garde la dernière valeur correcte.
    */
   let { value = $bindable(), text, label, describedby }:
@@ -24,7 +24,7 @@
   function onInput(e: Event & { currentTarget: HTMLInputElement }) {
     const raw = e.currentTarget.value.trim();
     const n = Number(raw);
-    error = raw === '' || !isVlanId(n);
+    error = raw === '' || !isUsableVlanId(n);
     if (!error) value = n;
   }
 
@@ -35,4 +35,4 @@
   <input type="number" min="1" max="4094" aria-label={label} aria-invalid={error} aria-describedby={ids}
     bind:this={input} value={value} oninput={onInput} />
 </label>
-{#if error}<p class="field-err" id={errId}>Numéro de VLAN entre 1 et 4094.</p>{/if}
+{#if error}<p class="field-err" id={errId}>Numéro de VLAN entre 1 et 4094, hors 1002 à 1005.</p>{/if}

@@ -1,6 +1,6 @@
 <script lang="ts">
   import type { Project } from '../../model/types';
-  import { isVlanId } from '../../model/vlan';
+  import { isUsableVlanId } from '../../model/vlan';
   import { upsertVlan } from '../state.svelte';
 
   /**
@@ -18,8 +18,8 @@
   const errId = $props.id();
 
   function add() {
-    if (!isVlanId(id)) {
-      error = 'Numéro de VLAN entre 1 et 4094.';
+    if (!isUsableVlanId(id)) {
+      error = 'Numéro de VLAN entre 1 et 4094, hors 1002 à 1005.';
       status = '';
       return;
     }

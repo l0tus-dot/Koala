@@ -144,6 +144,11 @@ describe('mode équipement seul', () => {
     await fireEvent.input(within(editor).getByLabelText('ID du VLAN'), { target: { value: '10' } });
     await fireEvent.input(within(editor).getByLabelText('Nom du VLAN'), { target: { value: 'Admin' } });
     await fireEvent.input(within(editor).getByLabelText('Réseau du VLAN'), { target: { value: '192.168.10.0/24' } });
+    await fireEvent.input(within(editor).getByLabelText('ID du VLAN'), { target: { value: '1002' } });
+    await fireEvent.click(within(editor).getByRole('button', { name: 'Ajouter le VLAN' }));
+    expect(within(editor).getByText('Numéro de VLAN entre 1 et 4094, hors 1002 à 1005.')).toBeTruthy();
+    expect(app.project!.vlans).toEqual([]);
+    await fireEvent.input(within(editor).getByLabelText('ID du VLAN'), { target: { value: '10' } });
     await fireEvent.click(within(editor).getByRole('button', { name: 'Ajouter le VLAN' }));
     expect(app.project!.vlans).toEqual([{ id: 10, name: 'Admin', network: '192.168.10.0/24' }]);
     expect((app.project!.devices[0] as SwitchDevice).vlanIds).toEqual([10]);
@@ -180,12 +185,15 @@ describe('corrections de la revue', () => {
     expect(sw().trunks[0].allowedVlans).toEqual([20]);
     const native = screen.getByLabelText('VLAN natif du trunk 1');
     await fireEvent.input(native, { target: { value: '' } });
-    expect(screen.getByText('Numéro de VLAN entre 1 et 4094.')).toBeTruthy();
+    expect(screen.getByText('Numéro de VLAN entre 1 et 4094, hors 1002 à 1005.')).toBeTruthy();
     await fireEvent.input(native, { target: { value: '5000' } });
     expect(sw().trunks[0].nativeVlan).toBe(1);
+    await fireEvent.input(native, { target: { value: '1003' } });
+    expect(sw().trunks[0].nativeVlan).toBe(1);
+    expect(native.getAttribute('aria-invalid')).toBe('true');
     await fireEvent.input(native, { target: { value: '99' } });
     expect(sw().trunks[0].nativeVlan).toBe(99);
-    expect(screen.queryByText('Numéro de VLAN entre 1 et 4094.')).toBeNull();
+    expect(screen.queryByText('Numéro de VLAN entre 1 et 4094, hors 1002 à 1005.')).toBeNull();
     await fireEvent.click(screen.getByRole('button', { name: 'Retirer le trunk 1' }));
     expect(sw().trunks).toEqual([]);
     expect(document.activeElement).toBe(screen.getByRole('button', { name: '+ Trunk' }));
@@ -209,7 +217,7 @@ describe('corrections de la revue', () => {
     await fireEvent.click(screen.getByLabelText('Ranger les ports inutilisés dans un VLAN et les éteindre'));
     await fireEvent.input(screen.getByLabelText('VLAN des ports inutilisés'), { target: { value: '0' } });
     expect(sw().parkUnused!.vlanId).toBe(999);
-    expect(screen.getByText('Numéro de VLAN entre 1 et 4094.')).toBeTruthy();
+    expect(screen.getByText('Numéro de VLAN entre 1 et 4094, hors 1002 à 1005.')).toBeTruthy();
   });
 
   it("mode équipement seul : pas d'ajout d'équipement, rétabli en projet complet", async () => {
@@ -290,10 +298,10 @@ describe('finitions du plan et des champs VLAN', () => {
     planProject();
     const input = screen.getByLabelText('ID du VLAN 1') as HTMLInputElement;
     await fireEvent.input(input, { target: { value: '9999' } });
-    expect(screen.getByText('Numéro de VLAN entre 1 et 4094.')).toBeTruthy();
+    expect(screen.getByText('Numéro de VLAN entre 1 et 4094, hors 1002 à 1005.')).toBeTruthy();
     app.project!.vlans[0].id = 40;
     await tick();
-    expect(screen.queryByText('Numéro de VLAN entre 1 et 4094.')).toBeNull();
+    expect(screen.queryByText('Numéro de VLAN entre 1 et 4094, hors 1002 à 1005.')).toBeNull();
     expect(input.value).toBe('40');
     expect(input.getAttribute('aria-invalid')).toBe('false');
   });

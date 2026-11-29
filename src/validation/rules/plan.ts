@@ -1,7 +1,7 @@
 import { formatIp, inNetwork, networkOf, overlaps, parseCidr, parseIp } from '../../addressing/ip';
 import type { Project } from '../../model/types';
 import type { Alert } from '../types';
-import { checkIp, error, label, mgmtCidr } from '../util';
+import { checkIp, error, label, mgmtCidr, warning } from '../util';
 import type { Rule } from '../util';
 
 function ipInvalid(p: Project): Alert[] {
@@ -23,6 +23,12 @@ function vlanIdInvalid(p: Project): Alert[] {
         undefined, `vlans[${i}].id`)]
       : [];
   });
+}
+
+function vlan1Rename(p: Project): Alert[] {
+  return p.vlans.flatMap((v, i) => v.id === 1 && v.name.trim()
+    ? [warning('vlan1-rename', 'Le VLAN 1 existe toujours et ne peut pas être renommé : son nom ne sera pas écrit.', undefined, `vlans[${i}].name`)]
+    : []);
 }
 
 function vlanDuplicate(p: Project): Alert[] {
@@ -100,6 +106,7 @@ export const planRules: Rule[] = [
   { name: 'ip-invalid (plan)', run: ipInvalid },
   { name: 'vlan-id-invalid', run: vlanIdInvalid },
   { name: 'vlan-duplicate', run: vlanDuplicate },
+  { name: 'vlan1-rename', run: vlan1Rename },
   { name: 'network-overlap', run: networkOverlap },
   { name: 'gateway-outside-network', run: gatewayOutsideNetwork },
   { name: 'ip-duplicate', run: ipDuplicate },

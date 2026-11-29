@@ -2,7 +2,7 @@ import { formatIp, inNetwork, parseIp } from '../../addressing/ip';
 import { modelPorts } from '../../catalog/ports';
 import { toIosWord } from '../../generators/sanitize';
 import type { Device, Project } from '../../model/types';
-import { isVlanId } from '../../model/vlan';
+import { isUsableVlanId, isVlanId } from '../../model/vlan';
 import type { Alert } from '../types';
 import { checkIp, error, label, mgmtCidr, planIds, warning } from '../util';
 import type { Rule } from '../util';
@@ -126,7 +126,8 @@ function vlanNotOnSwitch(p: Project): Alert[] {
   for (const d of p.devices) {
     if (d.kind !== 'switch') continue;
     const missing = (id: number, field: string, text: string): void => {
-      if (isVlanId(id) && plan.has(id) && !d.vlanIds.includes(id)) {
+      // Le VLAN 1 existe toujours sur un switch.
+      if (isVlanId(id) && id !== 1 && plan.has(id) && !d.vlanIds.includes(id)) {
         out.push(error('vlan-not-on-switch', `${label(d)} : ${text} le VLAN ${id}, qui n'est pas créé sur ce switch.`, d.id, field));
       }
     };
@@ -150,32 +151,36 @@ function mgmtGatewayOutside(p: Project): Alert[] {
   });
 }
 
-/** Numéros de VLAN inutilisables (vide, non entier, hors 1 à 4094) saisis sur les équipements. */
+/**
+ * Numéros de VLAN inutilisables (vide, non entier, hors 1 à 4094) saisis sur les équipements ;
+ * VLAN natif et parking : 1002 à 1005 (réservés) refusés aussi.
+ */
 function vlanIdInvalid(p: Project): Alert[] {
   const out: Alert[] = [];
   for (const d of p.devices) {
-    const check = (ids: (number | undefined)[], field: string, text: string): void => {
-      const i = ids.findIndex((id) => !isVlanId(id));
+    const check = (ids: (number | undefined)[], field: string, text: string, usable = false): void => {
+      const i = ids.findIndex((id) => !(usable ? isUsableVlanId(id) : isVlanId(id)));
       if (i >= 0) {
         const bad = ids[i];
         const shown = typeof bad === 'number' && !Number.isNaN(bad) ? `« ${bad} »` : 'vide';
+        const range = usable ? 'entre 1 et 4094, hors 1002 à 1005 (réservés)' : 'entre 1 et 4094';
         out.push(error('vlan-id-invalid',
-          `${label(d)} : ${text} a un numéro de VLAN ${shown} : il faut un entier entre 1 et 4094.`, d.id, field));
+          `${label(d)} : ${text} a un numéro de VLAN ${shown} : il faut un entier ${range}.`, d.id, field));
       }
     };
     if (d.kind === 'switch') {
       check(d.vlanIds, 'vlanIds', 'la liste des VLANs du switch');
       d.access.forEach((a, i) => check([a.vlanId], `access[${i}].vlanId`, `les ports d'accès « ${a.ports} »`));
       d.trunks.forEach((t, i) => {
-        check([t.nativeVlan], `trunks[${i}].nativeVlan`, `le VLAN natif du trunk ${t.iface}`);
+        check([t.nativeVlan], `trunks[${i}].nativeVlan`, `le VLAN natif du trunk ${t.iface}`, true);
         check(t.allowedVlans, `trunks[${i}].allowedVlans`, `la liste des VLANs autorisés du trunk ${t.iface}`);
       });
-      if (d.parkUnused) check([d.parkUnused.vlanId], 'parkUnused.vlanId', 'le VLAN des ports inutilisés');
+      if (d.parkUnused) check([d.parkUnused.vlanId], 'parkUnused.vlanId', 'le VLAN des ports inutilisés', true);
       if (d.mgmt) check([d.mgmt.vlanId], 'mgmt.vlanId', "le VLAN d'administration");
     } else {
       if (d.roas) {
         check(d.roas.vlanIds, 'roas.vlanIds', 'la liste des VLANs du ROAS');
-        if (d.roas.nativeVlan !== undefined) check([d.roas.nativeVlan], 'roas.nativeVlan', 'le VLAN natif du ROAS');
+        if (d.roas.nativeVlan !== undefined) check([d.roas.nativeVlan], 'roas.nativeVlan', 'le VLAN natif du ROAS', true);
       }
       d.dhcp.forEach((pool, i) => check([pool.vlanId], `dhcp[${i}].vlanId`, `le pool DHCP ${i + 1}`));
     }
