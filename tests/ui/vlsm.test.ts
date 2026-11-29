@@ -41,6 +41,8 @@ describe('assistant VLSM', () => {
     expect(screen.getByText('192.168.1.0/25')).toBeTruthy();
     expect(screen.getByText('192.168.1.128/26')).toBeTruthy();
     await fireEvent.click(screen.getByRole('button', { name: 'Appliquer au plan' }));
+    expect(screen.getByText('Plan mis à jour : 2 VLAN.')).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Assistant VLSM' })).toBeTruthy();
     expect(app.project!.vlans.map((v) => [v.network, v.gateway])).toEqual([
       ['192.168.1.0/25', '192.168.1.1'],
       ['192.168.1.128/26', '192.168.1.129'],
@@ -89,6 +91,7 @@ describe('assistant VLSM', () => {
     await fireEvent.click(screen.getByRole('button', { name: 'Copier le tableau' }));
     const rows = computeVlsm('192.168.1.0/24', [{ label: 'V1', hosts: 62, kind: 'vlan', vlanId: 10 }], 'first').rows;
     expect(writeText).toHaveBeenCalledWith(vlsmTableText(rows));
+    expect(screen.getByText('192.168.1.0/26')).toBeTruthy();
     expect(await screen.findByText('Tableau copié.')).toBeTruthy();
   });
 

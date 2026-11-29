@@ -5,6 +5,7 @@
 
   let { project }: { project: Project } = $props();
   let assistant = $state(false);
+  let status = $state('');
 
   function addVlan() {
     const used = new Set(project.vlans.map((v) => v.id));
@@ -18,12 +19,14 @@
 </script>
 
 {#if assistant}
-  <VlsmAssistant {project} onclose={() => (assistant = false)} />
+  <VlsmAssistant {project} onclose={() => (assistant = false)}
+    onapplied={(n) => { assistant = false; status = `Plan mis à jour : ${n} VLAN.`; }} />
 {:else}
   <div class="row">
-    <button onclick={addVlan}>+ VLAN</button>
-    <button onclick={() => (assistant = true)}>Assistant VLSM</button>
+    <button onclick={() => { status = ''; addVlan(); }}>+ VLAN</button>
+    <button onclick={() => { status = ''; assistant = true; }}>Assistant VLSM</button>
   </div>
+  {#if status}<p class="ok" role="status">{status}</p>{/if}
   {#each project.vlans as v, i (i)}
     <div class="vlan">
       <label>ID du VLAN {i + 1} <input type="number" min="1" max="4094" bind:value={v.id} /></label>
@@ -43,5 +46,6 @@
   .vlan { display: flex; flex-wrap: wrap; gap: 0.5rem; align-items: end; padding: 0.6rem 0; border-bottom: 1px solid var(--border); }
   .vlan label { flex-direction: column; align-items: start; gap: 0.15rem; font-size: 0.85rem; }
   input[type='number'] { padding: 0.4rem 0.6rem; border: 1px solid var(--border); border-radius: 6px; background: var(--surface); width: 6rem; }
+  .ok { margin: 0; padding: 0.4rem 0.6rem; background: var(--warn-bg); border-radius: 6px; font-size: 0.85rem; }
   .err { flex-basis: 100%; margin: 0; padding: 0.4rem 0.6rem; background: var(--danger-bg); color: var(--danger); border-radius: 6px; font-size: 0.85rem; }
 </style>

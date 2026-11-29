@@ -42,7 +42,7 @@
   </table>
 </div>
 <div class="actions">
-  <button onclick={copy}>Copier le tableau</button>
+  <button type="button" onclick={copy}>Copier le tableau</button>
   {#if copied}<span role="status">Tableau copié.</span>{/if}
   {#if failed}<span role="alert">Copie impossible : sélectionne le tableau et copie-le à la main.</span>{/if}
 </div>

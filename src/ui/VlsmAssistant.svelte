@@ -4,7 +4,7 @@
   import { applyVlsm } from './state.svelte';
   import VlsmTable from './VlsmTable.svelte';
 
-  let { project, onclose }: { project: Project; onclose: () => void } = $props();
+  let { project, onclose, onapplied }: { project: Project; onclose: () => void; onapplied: (count: number) => void } = $props();
 
   type Need = { label: string; hosts: number | null; kind: 'vlan' | 'link'; vlanId: number | null };
 
@@ -54,6 +54,7 @@
   function apply() {
     if (!result || result.errors.length > 0 || result.needErrors.length > 0) return;
     applyVlsm(project, result.rows);
+    onapplied(result.rows.filter((r) => r.kind === 'vlan' && r.vlanId !== undefined).length);
   }
 
   const canApply = $derived(!!result && result.errors.length === 0 && result.needErrors.length === 0 && result.rows.length > 0);
