@@ -1,0 +1,96 @@
+<script lang="ts">
+  import { generateDevice } from '../generators/cisco-ios';
+  import { renderConfig } from '../generators/render';
+  import { toIosWord } from '../generators/sanitize';
+  import type { Device, Project } from '../model/types';
+  import { projectFileName } from '../persistence/file';
+  import { app, selectedDevice } from './state.svelte';
+
+  const device = $derived(selectedDevice());
+  const blocks = $derived.by(() => {
+    if (!app.project || !device) return [];
+    const project = $state.snapshot(app.project) as Project;
+    const snap = project.devices.find((d) => d.id === device.id);
+    return snap ? generateDevice(project, snap).filter((b) => b.lines.length > 0) : [];
+  });
+
+  let message = $state('');
+  $effect(() => {
+    void app.selectedDeviceId;
+    message = '';
+  });
+
+  const word = (d: Device) => toIosWord(d.hostname, 63) || 'equipement';
+  const configOf = (project: Project, d: Device) => renderConfig(generateDevice(project, d), { comments: app.comments });
+
+  function save(text: string, name: string) {
+    const url = URL.createObjectURL(new Blob([text], { type: 'text/plain' }));
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = name;
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(url), 0);
+  }
+
+  async function copy() {
+    if (!device) return;
+    const text = renderConfig(blocks, { comments: app.comments });
+    try {
+      await navigator.clipboard.writeText(text);
+      message = 'Configuration copiée.';
+    } catch {
+      message = 'Copie impossible : sélectionne le texte et copie-le à la main.';
+    }
+  }
+
+  function downloadOne() {
+    if (!device) return;
+    const text = renderConfig(blocks, { comments: app.comments });
+    save(text, `${toIosWord(device.hostname, 63) || 'equipement'}.txt`);
+  }
+
+  function downloadAll() {
+    if (!app.project) return;
+    const project = $state.snapshot(app.project) as Project;
+    const text = project.devices
+      .map((d) => `! ==================== ${word(d)} ====================\n${configOf(project, d)}`)
+      .join('\n');
+    save(text, `${projectFileName(project).replace(/\.json$/, '')}-configs.txt`);
+  }
+</script>
+
+<div class="output">
+  {#if !device}
+    <p class="hint">Ajoute un équipement pour voir sa configuration.</p>
+  {:else}
+    <div class="actions">
+      <label><input type="checkbox" bind:checked={app.comments} /> Commentaires</label>
+      <button type="button" class="primary" onclick={copy}>Copier</button>
+      <button type="button" onclick={downloadOne}>Télécharger .txt</button>
+      <button type="button" onclick={downloadAll}>Tout télécharger</button>
+    </div>
+    <p class="msg" role="status">{message}</p>
+    {#each blocks as b (b.id)}
+      <article>
+        <h3>{b.title}</h3>
+        <details open={app.comments}>
+          <summary>Explication</summary>
+          <p>{b.explanation}</p>
+        </details>
+        <pre>{b.lines.join('\n')}</pre>
+      </article>
+    {/each}
+  {/if}
+</div>
+
+<style>
+  .msg { margin: 0.2rem 0; min-height: 1.2rem; font-size: 0.9rem; }
+  article { margin: 0.6rem 0; }
+  h3 { font-size: 0.95rem; margin: 0 0 0.2rem; }
+  details { font-size: 0.85rem; color: var(--muted); }
+  details p { margin: 0.2rem 0; }
+  pre {
+    margin: 0.3rem 0 0; padding: 0.5rem 0.7rem; overflow-x: auto; background: var(--bg);
+    border: 1px solid var(--border); border-radius: 6px; font-family: ui-monospace, 'Cascadia Mono', Consolas, monospace; font-size: 0.85rem;
+  }
+</style>

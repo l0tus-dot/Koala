@@ -1,0 +1,176 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { cleanup, fireEvent, render, screen, within } from '@testing-library/svelte';
+import { tick } from 'svelte';
+import App from '../../src/App.svelte';
+import { app, closeProject, openProject } from '../../src/ui/state.svelte';
+import { newProject, newRouter, newSwitch } from '../../src/model/factories';
+import { generateDevice } from '../../src/generators/cisco-ios';
+import { renderConfig } from '../../src/generators/render';
+import type { Project, SwitchDevice } from '../../src/model/types';
+
+beforeEach(() => {
+  closeProject();
+  app.comments = true;
+  localStorage.clear();
+});
+afterEach(() => {
+  cleanup();
+  vi.restoreAllMocks();
+});
+
+function secure(d: { security: SwitchDevice['security'] }) {
+  d.security.enableSecret = 'Secret1';
+  d.security.consolePassword = 'Console1';
+  d.security.vtyPassword = 'Vty1';
+}
+
+function switchProject(): Project {
+  const p = newProject('Mon TP', 'project');
+  p.vlans.push({ id: 10, name: 'Admin', network: '192.168.10.0/24', gateway: '192.168.10.254' });
+  const sw = newSwitch() as SwitchDevice;
+  sw.vlanIds = [10];
+  secure(sw);
+  p.devices.push(sw);
+  return p;
+}
+
+const expected = (comments: boolean) => {
+  const p = JSON.parse(JSON.stringify(app.project)) as Project;
+  return renderConfig(generateDevice(p, p.devices[0]), { comments });
+};
+
+describe('panneau de configuration', () => {
+  it('affiche vlan 10 et masque les lignes ! sans commentaires', async () => {
+    openProject(switchProject());
+    render(App);
+    const pre = () => [...document.querySelectorAll('.output pre')].map((e) => e.textContent ?? '').join('\n');
+    expect(pre()).toContain('vlan 10');
+    await fireEvent.click(screen.getByLabelText('Commentaires'));
+    expect(pre()).toContain('vlan 10');
+    expect(pre().split('\n').some((l) => l.startsWith('!'))).toBe(false);
+  });
+
+  it('Copier envoie exactement renderConfig et confirme', async () => {
+    openProject(switchProject());
+    render(App);
+    const writeText = vi.fn().mockResolvedValue(undefined);
+    const orig = Object.getOwnPropertyDescriptor(navigator, 'clipboard');
+    Object.defineProperty(navigator, 'clipboard', { value: { writeText }, configurable: true });
+    try {
+      await fireEvent.click(screen.getByRole('button', { name: 'Copier' }));
+      await tick();
+      expect(writeText).toHaveBeenCalledWith(expected(true));
+      expect(await screen.findByText('Configuration copiée.')).toBeTruthy();
+    } finally {
+      if (orig) Object.defineProperty(navigator, 'clipboard', orig);
+      else delete (navigator as unknown as Record<string, unknown>).clipboard;
+    }
+  });
+
+  it('Copier signale un échec', async () => {
+    openProject(switchProject());
+    render(App);
+    const orig = Object.getOwnPropertyDescriptor(navigator, 'clipboard');
+    Object.defineProperty(navigator, 'clipboard', {
+      value: { writeText: vi.fn().mockRejectedValue(new Error('no')) }, configurable: true,
+    });
+    try {
+      await fireEvent.click(screen.getByRole('button', { name: 'Copier' }));
+      expect(await screen.findByText('Copie impossible : sélectionne le texte et copie-le à la main.')).toBeTruthy();
+    } finally {
+      if (orig) Object.defineProperty(navigator, 'clipboard', orig);
+      else delete (navigator as unknown as Record<string, unknown>).clipboard;
+    }
+  });
+
+  it("état vide sans équipement", () => {
+    openProject(newProject('Vide', 'project'));
+    render(App);
+    expect(screen.getByText('Ajoute un équipement pour voir sa configuration.')).toBeTruthy();
+  });
+
+  describe('téléchargements', () => {
+    const origCreate = URL.createObjectURL;
+    const origRevoke = URL.revokeObjectURL;
+    let blobs: Blob[];
+    let names: string[];
+    beforeEach(() => {
+      blobs = [];
+      names = [];
+      URL.createObjectURL = vi.fn((b: Blob) => { blobs.push(b); return 'blob:x'; });
+      URL.revokeObjectURL = vi.fn();
+      vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(function (this: HTMLAnchorElement) {
+        names.push(this.download);
+      });
+    });
+    afterEach(() => {
+      URL.createObjectURL = origCreate;
+      URL.revokeObjectURL = origRevoke;
+    });
+
+    it('Télécharger .txt nomme le fichier d après le hostname', async () => {
+      const p = switchProject();
+      p.devices[0].hostname = 'Salle profs';
+      openProject(p);
+      render(App);
+      await fireEvent.click(screen.getByRole('button', { name: 'Télécharger .txt' }));
+      expect(names).toEqual(['Salle_profs.txt']);
+      expect(await blobs[0].text()).toBe(expected(true));
+    });
+
+    it('Tout télécharger produit un seul fichier avec séparateurs', async () => {
+      const p = switchProject();
+      const r = newRouter();
+      r.hostname = 'R9';
+      secure(r);
+      p.devices.push(r);
+      openProject(p);
+      render(App);
+      await fireEvent.click(screen.getByLabelText('Commentaires'));
+      await fireEvent.click(screen.getByRole('button', { name: 'Tout télécharger' }));
+      expect(names).toEqual(['Mon_TP-configs.txt']);
+      const text = await blobs[0].text();
+      expect(text).toContain('! ==================== SW1 ====================');
+      expect(text).toContain('! ==================== R9 ====================');
+      expect(text).toContain('vlan 10');
+      expect(text).not.toMatch(/! === [A-Za-z]/);
+      // seuls les séparateurs commencent par « ! »
+      expect(text.split('\n').filter((l) => l.startsWith('!')).length).toBe(2);
+    });
+  });
+});
+
+describe('bandeau d alertes', () => {
+  it('compte 1 erreur, garde la config affichée et sélectionne l équipement au clic', async () => {
+    const p = switchProject();
+    const sw2 = newSwitch();
+    sw2.hostname = 'SW2';
+    secure(sw2);
+    p.devices.push(sw2);
+    p.devices[0].hostname = 'mauvais nom';
+    (p.devices[0] as SwitchDevice).security.enableSecret = '';
+    openProject(p);
+    render(App);
+    const summary = within(screen.getByRole('region', { name: 'Alertes' })).getByRole('status');
+    expect(summary.textContent).toContain('1 erreur');
+    expect(summary.textContent).not.toContain('erreurs');
+    expect(summary.textContent).toContain('1 avertissement');
+    expect(document.querySelector('.output')?.textContent).toContain('vlan 10');
+    const toggle = screen.getByRole('button', { name: /alertes|détails/i });
+    expect(toggle.getAttribute('aria-expanded')).toBe('false');
+    await fireEvent.click(toggle);
+    expect(toggle.getAttribute('aria-expanded')).toBe('true');
+    app.selectedDeviceId = p.devices[1].id;
+    await tick();
+    const item = screen.getAllByRole('button').find((b) => b.textContent?.startsWith('Erreur :'))!;
+    await fireEvent.click(item);
+    expect(app.selectedDeviceId).toBe(app.project!.devices[0].id);
+  });
+
+  it('affiche Aucune alerte.', () => {
+    const p = switchProject();
+    openProject(p);
+    render(App);
+    expect(screen.getByText('Aucune alerte.')).toBeTruthy();
+  });
+});

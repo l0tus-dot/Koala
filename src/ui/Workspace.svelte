@@ -1,12 +1,16 @@
 <script lang="ts">
+  import AlertBanner from './AlertBanner.svelte';
   import DeviceForm from './DeviceForm.svelte';
   import DeviceList from './DeviceList.svelte';
+  import OutputPanel from './OutputPanel.svelte';
   import PlanPanel from './PlanPanel.svelte';
   import { app, selectedDevice, switchToFullProject } from './state.svelte';
 
   const single = $derived(app.project?.mode === 'single');
   const device = $derived(selectedDevice());
 </script>
+
+{#if app.project}<AlertBanner />{/if}
 
 <main class="workspace" class:single>
   {#if app.project && !single}
@@ -32,7 +36,10 @@
       {/if}
     {/if}
   </section>
-  <section aria-labelledby="col-output"><h2 id="col-output">Configuration générée</h2></section>
+  <section aria-labelledby="col-output">
+    <h2 id="col-output">Configuration générée</h2>
+    {#if app.project}<OutputPanel />{/if}
+  </section>
 </main>
 
 <style>
