@@ -1,0 +1,54 @@
+export type Cidr = { network: number; prefix: number };
+
+/** Analyse une adresse IPv4 en entier non signé 32 bits ; null si invalide. */
+export function parseIp(s: string): number | null {
+  const parts = s.trim().split('.');
+  if (parts.length !== 4) return null;
+  let n = 0;
+  for (const p of parts) {
+    if (!/^(0|[1-9]\d{0,2})$/.test(p)) return null;
+    const v = Number(p);
+    if (v > 255) return null;
+    n = n * 256 + v;
+  }
+  return n >>> 0;
+}
+
+export function formatIp(n: number): string {
+  return [n >>> 24, (n >>> 16) & 255, (n >>> 8) & 255, n & 255].join('.');
+}
+
+/** Analyse « a.b.c.d/p » (l'adresse peut être un hôte) ; null si invalide. */
+export function parseCidr(s: string): { ip: number; prefix: number } | null {
+  const parts = s.trim().split('/');
+  if (parts.length !== 2 || !/^(0|[1-9]\d?)$/.test(parts[1])) return null;
+  const prefix = Number(parts[1]);
+  const ip = parseIp(parts[0]);
+  if (ip === null || prefix > 32) return null;
+  return { ip, prefix };
+}
+
+function maskOf(prefix: number): number {
+  return prefix === 0 ? 0 : (0xffffffff << (32 - prefix)) >>> 0;
+}
+
+export function networkOf(ip: number, prefix: number): number {
+  return (ip & maskOf(prefix)) >>> 0;
+}
+
+export function broadcastOf(network: number, prefix: number): number {
+  return (network | ~maskOf(prefix)) >>> 0;
+}
+
+export function prefixToMask(prefix: number): string {
+  return formatIp(maskOf(prefix));
+}
+
+export function inNetwork(ip: number, network: number, prefix: number): boolean {
+  return networkOf(ip, prefix) === networkOf(network, prefix);
+}
+
+export function overlaps(a: Cidr, b: Cidr): boolean {
+  const p = Math.min(a.prefix, b.prefix);
+  return networkOf(a.network, p) === networkOf(b.network, p);
+}
