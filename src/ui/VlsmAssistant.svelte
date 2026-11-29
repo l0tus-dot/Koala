@@ -14,19 +14,36 @@
   let needs = $state<Need[]>(
     project.vlans.map((v) => ({ label: v.name, hosts: v.hostsWanted ?? null, kind: 'vlan', vlanId: v.id })),
   );
-  let result = $state<{ rows: VlsmRow[]; errors: VlsmError[] } | null>(null);
+  let result = $state<{ rows: VlsmRow[]; errors: VlsmError[]; needErrors: string[]; unlinked: number } | null>(null);
+
+  const validId = (id: number | null) => id !== null && Number.isInteger(id) && id >= 1 && id <= 4094;
 
   function compute() {
-    result = computeVlsm(
+    const labelOf = (n: Need, i: number) => n.label.trim() || `besoin ${i + 1}`;
+    const needErrors: string[] = [];
+    const seen = new Set<number>();
+    const reported = new Set<number>();
+    needs.forEach((n, i) => {
+      if (n.kind !== 'vlan' || n.vlanId === null || n.vlanId === undefined) return;
+      if (!validId(n.vlanId)) needErrors.push(`Numéro de VLAN invalide pour ${labelOf(n, i)}.`);
+      else if (seen.has(n.vlanId) && !reported.has(n.vlanId)) {
+        reported.add(n.vlanId);
+        needErrors.push(`Le VLAN ${n.vlanId} apparaît dans plusieurs besoins.`);
+      }
+      seen.add(n.vlanId);
+    });
+    const out = computeVlsm(
       base.trim(),
-      needs.map((n) => ({
-        label: n.label,
+      needs.map((n, i) => ({
+        label: labelOf(n, i),
         hosts: n.hosts ?? 0,
         kind: n.kind,
-        ...(n.kind === 'vlan' && n.vlanId !== null ? { vlanId: n.vlanId } : {}),
+        ...(n.kind === 'vlan' && validId(n.vlanId) ? { vlanId: n.vlanId as number } : {}),
       })),
       gateway,
     );
+    const unlinked = out.rows.filter((r) => r.kind === 'vlan' && r.vlanId === undefined).length;
+    result = { ...out, needErrors, unlinked: needErrors.length ? 0 : unlinked };
   }
 
   function useSuggestion(s: string) {
@@ -35,20 +52,27 @@
   }
 
   function apply() {
-    if (!result || result.errors.length > 0) return;
+    if (!result || result.errors.length > 0 || result.needErrors.length > 0) return;
     applyVlsm(project, result.rows);
   }
 
-  const canApply = $derived(!!result && result.errors.length === 0 && result.rows.length > 0);
+  const canApply = $derived(!!result && result.errors.length === 0 && result.needErrors.length === 0 && result.rows.length > 0);
 </script>
 
-<div class="assistant" oninput={() => (result = null)} onchange={() => (result = null)} role="group" aria-label="Assistant VLSM">
+<form
+  novalidate
+  class="assistant"
+  aria-label="Assistant VLSM"
+  oninput={() => (result = null)}
+  onchange={() => (result = null)}
+  onsubmit={(e) => { e.preventDefault(); compute(); }}
+>
   <h3>Assistant VLSM</h3>
   <label>Réseau de départ <input type="text" bind:value={base} placeholder="192.168.1.0/24" /></label>
   <fieldset>
     <legend>Passerelle</legend>
-    <label><input type="radio" name="gw" value="first" bind:group={gateway} /> Première adresse</label>
-    <label><input type="radio" name="gw" value="last" bind:group={gateway} /> Dernière adresse</label>
+    <label><input type="radio" name="gw" value="first" bind:group={gateway} /> Première adresse utilisable</label>
+    <label><input type="radio" name="gw" value="last" bind:group={gateway} /> Dernière adresse utilisable</label>
   </fieldset>
 
   {#each needs as n, i (i)}
@@ -62,14 +86,14 @@
         </select>
       </label>
       {#if n.kind === 'vlan'}
-        <label>VLAN lié du besoin {i + 1} <input type="number" min="1" max="4094" bind:value={n.vlanId} /></label>
+        <label>VLAN du besoin {i + 1} <input type="number" min="1" max="4094" bind:value={n.vlanId} /></label>
       {/if}
-      <button onclick={() => { needs.splice(i, 1); result = null; }}>Retirer le besoin {i + 1}</button>
+      <button type="button" onclick={() => { needs.splice(i, 1); result = null; }}>Retirer le besoin {i + 1}</button>
     </div>
   {/each}
   <div class="row">
-    <button onclick={() => { needs.push({ label: '', hosts: null, kind: 'vlan', vlanId: null }); result = null; }}>+ Besoin</button>
-    <button class="primary" onclick={compute}>Calculer</button>
+    <button type="button" onclick={() => { needs.push({ label: '', hosts: null, kind: 'vlan', vlanId: null }); result = null; }}>+ Besoin</button>
+    <button type="submit" class="primary">Calculer</button>
   </div>
 
   {#if result}
@@ -79,7 +103,7 @@
           Réseau de départ illisible (format attendu : 192.168.1.0/24).
         {:else if e.code === 'base-misaligned'}
           Le réseau de départ n'est pas une adresse de réseau.
-          <button onclick={() => useSuggestion(e.suggestion)}>Utiliser {e.suggestion}</button>
+          <button type="button" onclick={() => useSuggestion(e.suggestion)}>Utiliser {e.suggestion}</button>
         {:else if e.code === 'hosts-invalid'}
           Indique au moins 1 hôte pour {e.label}.
         {:else}
@@ -87,16 +111,22 @@
         {/if}
       </p>
     {/each}
+    {#each result.needErrors as m}
+      <p class="err" role="alert">{m}</p>
+    {/each}
     {#if result.rows.length > 0}
       <VlsmTable rows={result.rows} />
+    {/if}
+    {#if result.unlinked > 0}
+      <p class="warn">{result.unlinked} besoin(s) sans numéro de VLAN ne seront pas appliqués au plan.</p>
     {/if}
   {/if}
 
   <div class="row">
-    <button class="primary" disabled={!canApply} onclick={apply}>Appliquer au plan</button>
-    <button onclick={onclose}>Fermer l'assistant</button>
+    <button type="button" class="primary" disabled={!canApply} onclick={apply}>Appliquer au plan</button>
+    <button type="button" onclick={onclose}>Fermer l'assistant</button>
   </div>
-</div>
+</form>
 
 <style>
   .assistant { display: grid; gap: 0.7rem; }
@@ -106,6 +136,7 @@
   .need label { flex-direction: column; align-items: start; gap: 0.15rem; font-size: 0.85rem; }
   input[type='number'], select { padding: 0.4rem 0.6rem; border: 1px solid var(--border); border-radius: 6px; background: var(--surface); width: 7rem; }
   .row { display: flex; gap: 0.6rem; flex-wrap: wrap; }
+  .warn { margin: 0; padding: 0.5rem 0.7rem; background: var(--warn-bg); border-radius: 6px; }
   .err { margin: 0; padding: 0.5rem 0.7rem; background: var(--danger-bg); color: var(--danger); border-radius: 6px; }
   button:disabled { opacity: 0.5; cursor: not-allowed; }
 </style>

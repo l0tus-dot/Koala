@@ -29,8 +29,8 @@
       <label>ID du VLAN {i + 1} <input type="number" min="1" max="4094" bind:value={v.id} /></label>
       <label>Nom du VLAN {i + 1} <input type="text" bind:value={v.name} /></label>
       <label>Réseau du VLAN {i + 1} <input type="text" bind:value={v.network} placeholder="192.168.10.0/24" /></label>
-      <label>Passerelle du VLAN {i + 1} <input type="text" bind:value={v.gateway} placeholder="192.168.10.1" /></label>
-      <button onclick={() => project.vlans.splice(i, 1)}>Supprimer</button>
+      <label>Passerelle du VLAN {i + 1} <input type="text" value={v.gateway ?? ''} oninput={(e) => (v.gateway = e.currentTarget.value || undefined)} placeholder="192.168.10.1" /></label>
+      <button onclick={() => project.vlans.splice(i, 1)}>Supprimer le VLAN {i + 1}</button>
       {#each vlanAlerts(i) as a}
         <p class="err" role="alert">{a.message}</p>
       {/each}

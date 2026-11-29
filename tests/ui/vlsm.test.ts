@@ -3,6 +3,9 @@ import { cleanup, fireEvent, render, screen } from '@testing-library/svelte';
 import App from '../../src/App.svelte';
 import { app, applyVlsm, closeProject, openProject } from '../../src/ui/state.svelte';
 import { newProject } from '../../src/model/factories';
+import { newSwitch } from '../../src/model/factories';
+import { validateProject } from '../../src/validation';
+import { generateDevice } from '../../src/generators/cisco-ios';
 import { computeVlsm, vlsmTableText } from '../../src/addressing/vlsm';
 
 beforeEach(() => {
@@ -97,6 +100,90 @@ describe('assistant VLSM', () => {
   });
 });
 
+describe('assistant VLSM : robustesse', () => {
+  const calc = () => fireEvent.click(screen.getByRole('button', { name: 'Calculer' }));
+
+  it('signale un échec de copie', async () => {
+    projectWith([10]);
+    vi.stubGlobal('navigator', { ...navigator, clipboard: { writeText: vi.fn().mockRejectedValue(new Error('no')) } });
+    await openAssistant('192.168.1.0/24');
+    await calc();
+    await fireEvent.click(screen.getByRole('button', { name: 'Copier le tableau' }));
+    expect(await screen.findByText('Copie impossible : sélectionne le tableau et copie-le à la main.')).toBeTruthy();
+    expect(screen.queryByText('Tableau copié.')).toBeNull();
+  });
+
+  it('signale une absence de presse-papiers', async () => {
+    projectWith([10]);
+    vi.stubGlobal('navigator', { ...navigator, clipboard: undefined });
+    await openAssistant('192.168.1.0/24');
+    await calc();
+    await fireEvent.click(screen.getByRole('button', { name: 'Copier le tableau' }));
+    expect(await screen.findByText(/Copie impossible/)).toBeTruthy();
+  });
+
+  it('prévient pour les besoins sans numéro de VLAN', async () => {
+    projectWith([10]);
+    await openAssistant('192.168.1.0/24');
+    await fireEvent.click(screen.getByRole('button', { name: '+ Besoin' }));
+    await fireEvent.input(screen.getByLabelText('Hôtes du besoin 2'), { target: { value: '20' } });
+    await calc();
+    expect(screen.getByText('1 besoin(s) sans numéro de VLAN ne seront pas appliqués au plan.')).toBeTruthy();
+    expect((screen.getByRole('button', { name: 'Appliquer au plan' }) as HTMLButtonElement).disabled).toBe(false);
+  });
+
+  it('les champs ont des libellés accessibles', async () => {
+    projectWith([10]);
+    await openAssistant('192.168.1.0/24');
+    for (const l of ['Nom du besoin 1', 'Hôtes du besoin 1', 'Type du besoin 1', 'VLAN du besoin 1', 'Première adresse utilisable', 'Dernière adresse utilisable']) {
+      expect(screen.getByLabelText(l)).toBeTruthy();
+    }
+  });
+
+  it('un résultat périmé disparaît après modification', async () => {
+    projectWith([10]);
+    await openAssistant('192.168.1.0/24');
+    await calc();
+    expect(screen.getByText('192.168.1.0/28')).toBeTruthy();
+    await fireEvent.input(screen.getByLabelText('Hôtes du besoin 1'), { target: { value: '20' } });
+    expect(screen.queryByText('192.168.1.0/28')).toBeNull();
+    expect((screen.getByRole('button', { name: 'Appliquer au plan' }) as HTMLButtonElement).disabled).toBe(true);
+  });
+
+  it('refuse un VLAN en double ou hors plage', async () => {
+    projectWith([10, 10]);
+    await openAssistant('192.168.1.0/24');
+    await fireEvent.input(screen.getByLabelText('VLAN du besoin 2'), { target: { value: '10' } });
+    await calc();
+    expect(screen.getByText('Le VLAN 10 apparaît dans plusieurs besoins.')).toBeTruthy();
+    expect((screen.getByRole('button', { name: 'Appliquer au plan' }) as HTMLButtonElement).disabled).toBe(true);
+    await fireEvent.input(screen.getByLabelText('VLAN du besoin 2'), { target: { value: '5000' } });
+    await calc();
+    expect(screen.getByText('Numéro de VLAN invalide pour V2.')).toBeTruthy();
+  });
+
+  it('nomme « besoin N » quand le nom est vide', async () => {
+    projectWith([10]);
+    await openAssistant('192.168.1.0/24');
+    await fireEvent.input(screen.getByLabelText('Nom du besoin 1'), { target: { value: '' } });
+    await fireEvent.input(screen.getByLabelText('Hôtes du besoin 1'), { target: { value: '' } });
+    await calc();
+    expect(screen.getByText('Indique au moins 1 hôte pour besoin 1.')).toBeTruthy();
+  });
+});
+
+describe('VLAN sans identifiant', () => {
+  it('lève vlan-id-invalid sans faire planter le générateur', () => {
+    const p = newProject('x', 'project');
+    p.vlans.push({ id: null as unknown as number, name: 'X', network: '10.0.0.0/24' });
+    const sw = newSwitch();
+    sw.vlanIds = [null as unknown as number];
+    p.devices.push(sw);
+    expect(validateProject(p).some((a) => a.code === 'vlan-id-invalid')).toBe(true);
+    expect(() => generateDevice(p, sw)).not.toThrow();
+  });
+});
+
 describe('liste des VLANs', () => {
   it('ajoute, édite, supprime et affiche les alertes', async () => {
     openProject(newProject('TP', 'project'));
@@ -107,7 +194,9 @@ describe('liste des VLANs', () => {
     expect(app.project!.vlans[0].name).toBe('Profs');
     await fireEvent.input(screen.getByLabelText('Réseau du VLAN 1'), { target: { value: '300.1.1.1/24' } });
     expect((await screen.findAllByRole('alert')).length).toBeGreaterThan(0);
-    await fireEvent.click(screen.getByRole('button', { name: 'Supprimer' }));
+    await fireEvent.input(screen.getByLabelText('Passerelle du VLAN 1'), { target: { value: '' } });
+    expect(app.project!.vlans[0].gateway).toBeUndefined();
+    await fireEvent.click(screen.getByRole('button', { name: 'Supprimer le VLAN 1' }));
     expect(app.project!.vlans).toHaveLength(0);
   });
 
