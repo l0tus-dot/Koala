@@ -29,6 +29,7 @@ Mots de passe des projets : enable `Classe2026`, console `Console2026`, VTY `Dis
 - [ ] `line vty 0 15` sur le 2960 et `line vty 0 4` sur les routeurs 1941 et 2911 : acceptés ? OK / KO
 - [ ] `encapsulation dot1Q 99 native` sur la sous-interface `GigabitEthernet0/0.99` du 2911 : acceptée ? OK / KO
 - [ ] `domain-name lab.local` dans les pools DHCP du 2911 : accepté ? OK / KO
+- [ ] Trunk avec le VLAN natif par défaut (projet `switch-trunk-defaut`) : `switchport trunk native vlan 1` et `switchport trunk allowed vlan 1,10,20` acceptés, **aucun** bloc `vlan 1` dans la config, et pas de message « Default VLAN 1 may not have its name changed ». OK / KO
 - [ ] Les lignes de commentaire `!` (dont celles avec accents) : ignorées sans erreur, y compris celles collées après `end` (en mode exec, avant `write memory`) ? OK / KO
 
 ---
@@ -157,6 +158,39 @@ Pas de VLAN, de DHCP ni de SSH dans ce projet.
 
 ---
 
+## 4. Projet `switch-trunk-defaut` — `switch-trunk-defaut.SW1.expected.txt`
+
+But : vérifier qu'un trunk laissé avec le VLAN natif par défaut (1) ne crée ni ne renomme le VLAN 1 (il existe toujours et ne peut pas être renommé), et que le parking dans le VLAN 999 fonctionne.
+
+### Topologie
+
+- **SW1** : switch **2960** (2960-24TT).
+- **SW2** : un second switch **2960** **neuf, sans aucune configuration**, relié par un câble croisé **SW1 Gi0/1 ↔ SW2 Gi0/1** (SW2 négocie le trunk tout seul : il sert seulement à faire monter le lien).
+- **PC1** sur **SW1 Fa0/1** (VLAN 10) : 192.168.10.10/24, passerelle 192.168.10.1.
+- **PC2** sur **SW1 Fa0/11** (VLAN 20) : 192.168.20.10/24, passerelle 192.168.20.1.
+- SW1 est administré en 192.168.10.2/24 (VLAN 10).
+- Ports inutilisés Fa0/21-24 et Gi0/2 : parqués dans le VLAN 999 et éteints.
+
+### `switch-trunk-defaut.SW1.expected.txt` (2960)
+
+- [ ] Config collée sans erreur (en particulier aucune erreur sur le VLAN 1). OK / KO
+- [ ] `show running-config` : trunk `Gi0/1` avec `switchport trunk native vlan 1` (ou natif non affiché, car c'est la valeur par défaut) et `allowed vlan 1,10,20` ; aucune section `vlan 1`. OK / KO
+- [ ] `show vlan brief` : VLAN 1 toujours nommé `default`, 10 Eleves (Fa0/1-10), 20 Profs (Fa0/11-20), 999 Parking (Fa0/21-24, Gi0/2). OK / KO
+- [ ] `show interfaces trunk` : `Gi0/1` en trunking, natif 1, VLANs autorisés 1,10,20. OK / KO
+- [ ] `show ip interface brief` : `Vlan10` 192.168.10.2 en `up / up` ; Fa0/21-24 et Gi0/2 en `administratively down`. OK / KO
+- [ ] Ping PC1 → 192.168.10.2 réussit. OK / KO
+- [ ] Telnet PC1 → 192.168.10.2 : demande `Distant2026`. OK / KO
+
+Pas de routeur, de DHCP ni de SSH dans ce projet.
+
+Lignes refusées :
+
+```
+(aucune / copier ici les lignes et le message exact)
+```
+
+---
+
 ## Bilan
 
 | Fichier | OK / KO | Lignes refusées |
@@ -166,3 +200,4 @@ Pas de VLAN, de DHCP ni de SSH dans ce projet.
 | `switch-seul.SW1.expected.txt` | | |
 | `routeur-routes.R1.expected.txt` | | |
 | `routeur-routes.R2.expected.txt` | | |
+| `switch-trunk-defaut.SW1.expected.txt` | | |

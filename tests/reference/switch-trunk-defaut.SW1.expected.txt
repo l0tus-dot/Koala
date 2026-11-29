@@ -1,0 +1,109 @@
+enable
+configure terminal
+! === Configuration de base ===
+! Le nom d'équipement (hostname) permet de reconnaître la machine dans
+! l'invite de commandes et dans les journaux. « no ip domain-lookup » évite
+! que l'IOS tente une résolution DNS (et reste bloqué un long moment) quand on
+! tape une commande avec une faute. La bannière s'affiche à la connexion et
+! sert d'avertissement légal.
+hostname SW1
+no ip domain-lookup
+banner motd #Acces reserve aux personnes autorisees#
+!
+! === Sécurité des accès ===
+! « enable secret » protège le mode privilégié avec un vrai hachage,
+! contrairement à « enable password » qui est stocké en clair.
+! « service password-encryption » chiffre les autres mots de passe en type 7,
+! mais ce chiffrement est réversible : il ne protège que d'un regard
+! par-dessus l'épaule. Sur la console (line console 0), « password » et
+! « login » protègent l'accès physique. « logging synchronous » empêche les
+! messages du système de couper ce que vous êtes en train de taper.
+enable secret Classe2026
+service password-encryption
+line console 0
+ password Console2026
+ login
+ logging synchronous
+ exit
+!
+! === Création des VLAN ===
+! Un VLAN découpe le switch en réseaux logiques séparés, même s'ils partagent
+! le même matériel. On le crée et on le nomme explicitement pour garder un
+! plan lisible ; l'IOS le créerait sinon sans nom dès qu'on lui affecte un
+! port.
+vlan 10
+ name Eleves
+ exit
+vlan 20
+ name Profs
+ exit
+!
+! === Ports d'accès ===
+! Un port en mode access appartient à un seul VLAN et sert à brancher un poste
+! ou un serveur. Le switch ajoute ou retire l'étiquette VLAN lui-même, la
+! machine n'a rien à configurer.
+interface range FastEthernet0/1 - 10
+ switchport mode access
+ switchport access vlan 10
+ exit
+interface range FastEthernet0/11 - 20
+ switchport mode access
+ switchport access vlan 20
+ exit
+!
+! === Liens trunk ===
+! Un trunk transporte plusieurs VLAN sur un seul câble entre deux équipements,
+! grâce à l'étiquetage 802.1Q. On limite les VLAN autorisés au strict
+! nécessaire, et le VLAN natif (non étiqueté) doit être identique des deux
+! côtés.
+interface GigabitEthernet0/1
+ switchport mode trunk
+ switchport trunk native vlan 1
+ switchport trunk allowed vlan 1,10,20
+ exit
+!
+! === Ports inutilisés ===
+! Les ports libres sont placés dans un VLAN « poubelle » sans accès au réseau,
+! puis désactivés avec « shutdown ». Ainsi, personne ne peut brancher un
+! appareil sur une prise oubliée pour entrer dans le réseau.
+vlan 999
+ name Parking
+ exit
+interface range FastEthernet0/21 - 24
+ switchport mode access
+ switchport access vlan 999
+ shutdown
+ exit
+interface GigabitEthernet0/2
+ switchport mode access
+ switchport access vlan 999
+ shutdown
+ exit
+!
+! === Administration du switch ===
+! Un switch de niveau 2 n'a pas d'adresse IP sur ses ports : on en donne une à
+! une interface VLAN pour pouvoir l'administrer à distance. La passerelle par
+! défaut lui permet de répondre à des réseaux autres que le sien.
+interface vlan 10
+ ip address 192.168.10.2 255.255.255.0
+ no shutdown
+ exit
+ip default-gateway 192.168.10.1
+!
+! === Lignes VTY (accès distant) ===
+! Les lignes VTY reçoivent les connexions distantes. « login » impose le mot
+! de passe défini sur les lignes VTY ; sans mot de passe, la connexion est
+! refusée, et avec « no login » elle serait acceptée sans contrôle. Ici Telnet
+! reste possible : active SSH pour chiffrer la session.
+line vty 0 15
+ password Distant2026
+ login
+ exit
+!
+end
+! === Sauvegarde ===
+! La configuration en cours (running-config) est en mémoire vive et disparaît
+! au redémarrage. « write memory » la copie dans la mémoire permanente
+! (startup-config).
+write memory
+!

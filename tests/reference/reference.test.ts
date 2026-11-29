@@ -11,7 +11,7 @@ import { validateProject } from '../../src/validation/index';
 // Vite réécrit « new URL(..., import.meta.url) » en adresse http : on passe par une variable.
 const SELF = import.meta.url;
 const HERE = fileURLToPath(new URL('.', SELF));
-const PROJECTS = ['roas', 'switch-seul', 'routeur-routes'];
+const PROJECTS = ['roas', 'switch-seul', 'routeur-routes', 'switch-trunk-defaut'];
 
 function load(name: string): Project {
   const text = readFileSync(join(HERE, `${name}.project.json`), 'utf8');
