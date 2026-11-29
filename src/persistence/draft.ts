@@ -5,8 +5,9 @@ const KEY = 'koala:draft';
 
 /** Sauvegarde automatique : jamais de mots de passe, erreurs de stockage ignorées. */
 export function saveDraft(p: Project): void {
+  const text = serializeProject(p, { includePasswords: false });
   try {
-    localStorage.setItem(KEY, serializeProject(p, { includePasswords: false }));
+    localStorage.setItem(KEY, text);
   } catch {
     // quota dépassé ou stockage indisponible : on continue sans brouillon
   }

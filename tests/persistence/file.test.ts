@@ -71,6 +71,47 @@ describe('fichier projet', () => {
     expect(parseProjectFile(mk('42'))).toEqual(err);
   });
 
+  it('rejette un schemaVersion invalide', () => {
+    const err = { ok: false, error: 'Ce fichier n\'est pas un projet Koala.' };
+    for (const v of ['0', '0.5', '-1', '1.5', '"1"', 'null', '1e999']) {
+      expect(parseProjectFile(`{"app":"koala","schemaVersion":${v},"vlans":[],"devices":[]}`)).toEqual(err);
+    }
+  });
+
+  it('le message de version future passe avant les contrôles de tableaux', () => {
+    const r = parseProjectFile('{"app":"koala","schemaVersion":3}');
+    expect(r.ok).toBe(false);
+    if (!r.ok) expect(r.error).toContain('schéma 3');
+  });
+
+  it('normalise les types erronés', () => {
+    const text = JSON.stringify({
+      app: 'koala', schemaVersion: 1, name: 5, mode: 'x',
+      vlans: [null, 7, { id: 'a' }, { id: 10, name: 3, network: null, gateway: 4, hostsWanted: 20 }],
+      devices: [
+        { kind: 'router', interfaces: null, hostname: 5, security: { enableSecret: 1, ssh: 'x' }, roas: 'x' },
+        { kind: 'switch', vlanIds: 'x', mgmt: { vlanId: 1, ip: '1.1.1.1/24', defaultGateway: '' }, parkUnused: 3 },
+      ],
+    });
+    const r = parseProjectFile(text);
+    expect(r.ok).toBe(true);
+    if (!r.ok) return;
+    expect(r.project.name).toBe('');
+    expect(r.project.vlans).toEqual([{ id: 10, name: '', network: '', hostsWanted: 20 }]);
+    const [rt, sw] = r.project.devices;
+    expect(rt).toMatchObject({ interfaces: [], hostname: 'R1' });
+    expect(rt).not.toHaveProperty('roas');
+    expect(rt.security.enableSecret).toBe('');
+    expect(rt.security.ssh.modulus).toBe(2048);
+    expect(sw).toMatchObject({ vlanIds: [], mgmt: { vlanId: 1 } });
+    expect(sw).not.toHaveProperty('parkUnused');
+  });
+
+  it('nom de fichier sans point initial', () => {
+    expect(projectFileName(newProject('..', 'project'))).toBe('projet.json');
+    expect(projectFileName(newProject('..a', 'project'))).toBe('a.json');
+  });
+
   it('complète les champs manquants (fichier écrit à la main)', () => {
     const text = JSON.stringify({
       app: 'koala', schemaVersion: 1, vlans: [],
