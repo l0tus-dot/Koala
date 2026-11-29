@@ -48,8 +48,7 @@ describe('generateSwitch', () => {
     expect(linesOf(blocks, 'mgmt').some((l) => l.includes('ip address'))).toBe(false);
     expect(linesOf(blocks, 'access')).toHaveLength(8);
     expect(linesOf(blocks, 'trunks')).toHaveLength(5);
-    expect(linesOf(blocks, 'unused').join('
-')).toContain('FastEthernet0/22 - 24');
+    expect(linesOf(blocks, 'unused').join('\n')).toContain('FastEthernet0/22 - 24');
   });
 
   it('VLAN natif absent du plan : créé avec le nom NATIF', () => {
