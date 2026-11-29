@@ -23,11 +23,3 @@ export function loadDraft(): Project | null {
     return null;
   }
 }
-
-export function clearDraft(): void {
-  try {
-    localStorage.removeItem(KEY);
-  } catch {
-    // ignoré
-  }
-}

@@ -51,8 +51,11 @@ export function removeDevice(id: string): void {
   if (app.selectedDeviceId === id) app.selectedDeviceId = project.devices[0]?.id ?? null;
 }
 
-export function alerts() {
-  return app.project ? validateProject($state.snapshot(app.project) as Project) : [];
+/** Alertes du projet, calculées une seule fois par modification et partagées par tous les composants. */
+const projectAlerts: Alert[] = $derived(app.project ? validateProject($state.snapshot(app.project) as Project) : []);
+
+export function alerts(): Alert[] {
+  return projectAlerts;
 }
 
 export function selectedDevice(): Device | undefined {

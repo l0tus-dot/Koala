@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { newProject, newSwitch } from '../../src/model/factories';
-import { clearDraft, loadDraft, saveDraft } from '../../src/persistence/draft';
+import { loadDraft, saveDraft } from '../../src/persistence/draft';
 
 function sample() {
   const p = newProject('Brouillon', 'project');
@@ -43,12 +43,6 @@ describe('brouillon', () => {
     expect(loadDraft()).toBeNull();
   });
 
-  it('clearDraft supprime le brouillon', () => {
-    saveDraft(sample());
-    clearDraft();
-    expect(localStorage.getItem('koala:draft')).toBeNull();
-  });
-
   it('ne masque pas une erreur de sérialisation', () => {
     const p = sample();
     (p as unknown as { self: unknown }).self = p;
@@ -69,7 +63,6 @@ describe('stockage inaccessible', () => {
     });
     try {
       expect(loadDraft()).toBeNull();
-      expect(() => clearDraft()).not.toThrow();
       expect(() => saveDraft(newProject('x', 'project'))).not.toThrow();
     } finally {
       spy.mockRestore();

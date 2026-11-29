@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/svelte';
 import App from '../../src/App.svelte';
-import { addDevice, app, closeProject, initAutosave, removeDevice } from '../../src/ui/state.svelte';
+import { addDevice, alerts, app, closeProject, initAutosave, openProject, removeDevice } from '../../src/ui/state.svelte';
 import { newProject, newSwitch } from '../../src/model/factories';
 import { loadDraft, saveDraft } from '../../src/persistence/draft';
 import { projectFileName, serializeProject } from '../../src/persistence/file';
@@ -230,3 +230,19 @@ describe('brouillon automatique', () => {
     expect(draft?.devices).toHaveLength(1);
   });
 });
+
+describe('alertes calculées une seule fois (M11)', () => {
+  it('alerts() renvoie le même tableau tant que le projet ne change pas', async () => {
+    const p = newProject('Memo', 'project');
+    p.devices.push(newSwitch());
+    openProject(p);
+    const first = alerts();
+    expect(alerts()).toBe(first);
+    app.project!.devices[0].hostname = '1SW';
+    const next = alerts();
+    expect(next).not.toBe(first);
+    expect(next.some((a) => a.code === 'hostname-invalid')).toBe(true);
+    expect(alerts()).toBe(next);
+  });
+});
+
