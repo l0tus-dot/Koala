@@ -11,6 +11,12 @@ export function toIosWord(s: string, maxLen: number): string {
     .slice(0, maxLen);
 }
 
+/** Supprime les sauts de ligne. */
+export const oneLine = (s: string): string => s.replace(/[\r\n]+/g, '');
+
+/** Nom de domaine IOS : ne garde que [A-Za-z0-9.-]. */
+export const toDomainName = (s: string): string => s.replace(/[^A-Za-z0-9.-]/g, '');
+
 /** Premier délimiteur de bannière absent du texte. */
 export function pickBannerDelimiter(text: string): string {
   return ['#', '^', '$', '%', '~', '@', '*', '&', '|'].find((c) => !text.includes(c)) ?? '#';

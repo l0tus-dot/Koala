@@ -1,6 +1,6 @@
 import { getModel } from '../../catalog/models';
 import type { Device } from '../../model/types';
-import { pickBannerDelimiter, toIosWord } from '../sanitize';
+import { oneLine, pickBannerDelimiter, toDomainName, toIosWord } from '../sanitize';
 import type { Block, BlockId } from '../types';
 import { EXPLANATIONS } from './explanations';
 
@@ -9,7 +9,6 @@ export function block(id: BlockId, lines: string[], mode: 'config' | 'exec' = 'c
   return { id, title, explanation: text, lines, mode };
 }
 
-const oneLine = (s: string): string => s.replace(/[\r\n]+/g, '');
 
 function baseLines(d: Device): string[] {
   const lines: string[] = [];
@@ -39,7 +38,7 @@ function securityLines(d: Device): string[] {
 
 function sshLines(d: Device): string[] {
   const { username, userSecret, modulus } = d.security.ssh;
-  const domain = d.security.ssh.domainName.replace(/[^A-Za-z0-9.-]/g, '');
+  const domain = toDomainName(d.security.ssh.domainName);
   const user = toIosWord(username, 64);
   const secret = oneLine(userSecret);
   const lines: string[] = [];

@@ -2,10 +2,10 @@ import { getModel } from '../../catalog/models';
 import { expandPortSpec, fullIfaceName } from '../../catalog/ports';
 import { broadcastOf, formatIp, networkOf, parseCidr, parseIp, prefixToMask } from '../../addressing/ip';
 import type { DhcpPool, Project, RouterDevice, Vlan } from '../../model/types';
+import { oneLine, toDomainName } from '../sanitize';
 import type { Block } from '../types';
 import { block, commonBlocks } from './common';
 
-const oneLine = (s: string): string => s.replace(/[\r\n]+/g, '');
 
 /** Nom complet d'une interface valide (un seul port, présent dans le modèle connu) ; null sinon. */
 function validIface(r: RouterDevice, iface: string): string | null {
@@ -22,7 +22,7 @@ function interfaceLines(r: RouterDevice): string[] {
     const name = validIface(r, i.iface);
     if (!name) continue;
     lines.push(`interface ${name}`);
-    const desc = oneLine(i.description);
+    const desc = oneLine(i.description).trim();
     if (desc) lines.push(` description ${desc}`);
     const cidr = parseCidr(i.ip);
     if (cidr) lines.push(` ip address ${formatIp(cidr.ip)} ${prefixToMask(cidr.prefix)}`);
@@ -53,7 +53,7 @@ function roasLines(project: Project, r: RouterDevice): string[] {
       ` encapsulation dot1Q ${id}${native ? ' native' : ''}`,
     );
     if (ip) lines.push(ip);
-    if (helper !== null) lines.push(` ip helper-address ${formatIp(helper)}`);
+    if (ip && helper !== null) lines.push(` ip helper-address ${formatIp(helper)}`);
     lines.push(' exit');
   }
   return lines;
@@ -82,7 +82,7 @@ function poolLines(project: Project, pool: DhcpPool): string[] {
   for (const e of pool.excluded) {
     const from = parseIp(e.from);
     const to = parseIp(e.to);
-    if (from === null || to === null) continue;
+    if (from === null || to === null || from > to) continue;
     lines.push(`ip dhcp excluded-address ${formatIp(from)}${from === to ? '' : ` ${formatIp(to)}`}`);
   }
   lines.push(
@@ -92,7 +92,7 @@ function poolLines(project: Project, pool: DhcpPool): string[] {
   );
   const dns = parseIp(pool.dns);
   if (dns !== null) lines.push(` dns-server ${formatIp(dns)}`);
-  const domain = pool.domainName.replace(/[^A-Za-z0-9.-]/g, '');
+  const domain = toDomainName(pool.domainName);
   if (domain) lines.push(` domain-name ${domain}`);
   lines.push(' exit');
   return lines;

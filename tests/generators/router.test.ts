@@ -51,7 +51,7 @@ describe('generateRouter', () => {
     const { project, r } = fixture();
     r.roas!.helperAddress = '192.168.1.5';
     const roas = linesOf(generateRouter(project, r), 'roas');
-    expect(roas.filter((l) => l === ' ip helper-address 192.168.1.5')).toHaveLength(3);
+    expect(roas.filter((l) => l === ' ip helper-address 192.168.1.5')).toHaveLength(2);
   });
 
   it('ignore un pool DHCP sans passerelle, sans exception', () => {
@@ -96,7 +96,26 @@ describe('generateRouter', () => {
     r.roas = { iface: 'Gi0/0/0', vlanIds: [10, 20, 77], helperAddress: '' };
     project.vlans[1].gateway = undefined;
     const roas = linesOf(generateRouter(project, r), 'roas');
-    expect(roas.filter((l) => l.startsWith('interface'))).toEqual(['interface GigabitEthernet0/0/0', 'interface GigabitEthernet0/0/0.10']);
+    expect(roas).toEqual([
+      'interface GigabitEthernet0/0/0', ' no shutdown', ' exit',
+      'interface GigabitEthernet0/0/0.10', ' description VLAN 10', ' encapsulation dot1Q 10', ' ip address 192.168.10.1 255.255.255.0', ' exit']);
+  });
+
+  it('natif avec passerelle : ip address ; natif absent du plan : pas de sous-interface', () => {
+    const { project, r } = fixture();
+    project.vlans[2] = { id: 99, name: 'Natif', network: '10.99.0.0/24', gateway: '10.99.0.1' };
+    expect(linesOf(generateRouter(project, r), 'roas').slice(-5)).toEqual([
+      'interface GigabitEthernet0/0.99', ' description VLAN 99 natif', ' encapsulation dot1Q 99 native', ' ip address 10.99.0.1 255.255.255.0', ' exit']);
+    r.roas!.nativeVlan = 88;
+    expect(linesOf(generateRouter(project, r), 'roas').some((l) => l.includes('.88'))).toBe(false);
+  });
+
+  it('description blanche : pas de ligne ; exclusion inversée ou invalide : ignorée', () => {
+    const { project, r } = fixture();
+    r.interfaces = [{ iface: 'Gi0/1', ip: '', description: '  \r\n ' }];
+    expect(linesOf(generateRouter(project, r), 'interfaces')).toEqual(['interface GigabitEthernet0/1', ' no shutdown', ' exit']);
+    r.dhcp[0].excluded = [{ from: '192.168.10.9', to: '192.168.10.2' }, { from: 'x', to: '192.168.10.2' }, { from: '192.168.10.3', to: '192.168.10.4' }];
+    expect(linesOf(generateRouter(project, r), 'dhcp').filter((l) => l.startsWith('ip dhcp excluded'))).toEqual(['ip dhcp excluded-address 192.168.10.3 192.168.10.4']);
   });
 
   it('omet les routes invalides', () => {
