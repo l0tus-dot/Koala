@@ -1,0 +1,77 @@
+import { newRouter, newSwitch } from '../model/factories';
+import type { Device, Project } from '../model/types';
+import { saveDraft } from '../persistence/draft';
+import { parseProjectFile } from '../persistence/file';
+import { validateProject } from '../validation';
+
+export const app: { project: Project | null; selectedDeviceId: string | null; comments: boolean } = $state({
+  project: null,
+  selectedDeviceId: null,
+  comments: true,
+});
+
+/** Message d'erreur affiché dans le bandeau (ouverture de fichier). */
+export const notice: { error: string } = $state({ error: '' });
+
+export function openProject(p: Project): void {
+  app.project = p;
+  app.selectedDeviceId = p.devices[0]?.id ?? null;
+  notice.error = '';
+}
+
+export function closeProject(): void {
+  app.project = null;
+  app.selectedDeviceId = null;
+}
+
+export function selectDevice(id: string | null): void {
+  app.selectedDeviceId = id;
+}
+
+export function addDevice(kind: 'switch' | 'router'): void {
+  const project = app.project;
+  if (!project) return;
+  const device: Device = kind === 'switch' ? newSwitch() : newRouter();
+  const count = project.devices.filter((d) => d.kind === kind).length;
+  device.hostname = `${kind === 'switch' ? 'SW' : 'R'}${count + 1}`;
+  project.devices.push(device);
+  app.selectedDeviceId = device.id;
+}
+
+export function removeDevice(id: string): void {
+  const project = app.project;
+  if (!project) return;
+  project.devices = project.devices.filter((d) => d.id !== id);
+  if (app.selectedDeviceId === id) app.selectedDeviceId = project.devices[0]?.id ?? null;
+}
+
+export function alerts() {
+  return app.project ? validateProject($state.snapshot(app.project) as Project) : [];
+}
+
+export function selectedDevice(): Device | undefined {
+  return app.project?.devices.find((d) => d.id === app.selectedDeviceId);
+}
+
+/** Lit un fichier projet. En cas d'erreur, le projet courant reste intact. */
+export async function openFile(file: File): Promise<void> {
+  const result = parseProjectFile(await file.text());
+  if (result.ok) openProject(result.project);
+  else notice.error = result.error;
+}
+
+let started = false;
+
+/** Sauvegarde automatique du brouillon, 500 ms après la dernière modification. À appeler une fois. */
+export function initAutosave(): void {
+  if (started) return;
+  started = true;
+  $effect.root(() => {
+    $effect(() => {
+      if (!app.project) return;
+      const snapshot = $state.snapshot(app.project) as Project;
+      const timer = setTimeout(() => saveDraft(snapshot), 500);
+      return () => clearTimeout(timer);
+    });
+  });
+}
