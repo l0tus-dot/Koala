@@ -1,5 +1,6 @@
-import { formatIp, inNetwork, parseIp } from '../../addressing/ip';
+import { formatIp, inNetwork, parseCidr, parseIp } from '../../addressing/ip';
 import { modelPorts } from '../../catalog/ports';
+import { createdVlans, isExtendedVlan } from '../../generators/cisco-ios/switch';
 import { toHostname } from '../../generators/sanitize';
 import type { Device, Project } from '../../model/types';
 import { isUsableVlanId, isVlanId } from '../../model/vlan';
@@ -152,8 +153,34 @@ function vlanNotOnSwitch(p: Project): Alert[] {
       missing(t.nativeVlan, `trunks[${i}].nativeVlan`, `le trunk ${t.iface} a pour VLAN natif`);
       for (const id of new Set(t.allowedVlans)) missing(id, `trunks[${i}].allowedVlans`, `le trunk ${t.iface} autorise`);
     });
+    if (d.mgmt) missing(d.mgmt.vlanId, 'mgmt.vlanId', "l'administration utilise");
   }
   return out;
+}
+
+/** Adresse d'administration hors du réseau (plan) de son VLAN. */
+function mgmtIpOutsideVlan(p: Project): Alert[] {
+  return p.devices.flatMap((d) => {
+    const ip = d.kind === 'switch' ? mgmtCidr(d) : null;
+    const vlan = d.kind === 'switch' && d.mgmt ? p.vlans.find((v) => v.id === d.mgmt!.vlanId) : undefined;
+    const net = vlan?.network.trim() ? parseCidr(vlan.network) : null;
+    return ip && vlan && net && !inNetwork(ip.ip, net.ip, net.prefix)
+      ? [warning('mgmt-ip-outside-vlan',
+        `${label(d)} : l'adresse d'administration ${formatIp(ip.ip)} n'est pas dans le réseau du VLAN ${vlan.id} (${vlan.network}).`, d.id, 'mgmt.ip')]
+      : [];
+  });
+}
+
+/** VLAN étendus créés sur un switch : il passera en mode VTP transparent. */
+function vlanExtended(p: Project): Alert[] {
+  return p.devices.flatMap((d) => {
+    const ids = d.kind === 'switch' ? createdVlans(p, d).filter(isExtendedVlan) : [];
+    return ids.length
+      ? [warning('vlan-extended',
+        `${label(d)} : ${ids.length > 1 ? 'les VLAN' : 'le VLAN'} ${ids.join(', ')} ${ids.length > 1 ? 'sont des VLAN étendus' : 'est un VLAN étendu'} (1006 à 4094) : le switch passera en mode VTP transparent (« vtp mode transparent »), indispensable pour les créer.`,
+        d.id, 'vlanIds')]
+      : [];
+  });
 }
 
 function mgmtGatewayOutside(p: Project): Alert[] {
@@ -214,4 +241,6 @@ export const deviceRules: Rule[] = [
   { name: 'vlan-not-in-plan', run: vlanNotInPlan },
   { name: 'vlan-not-on-switch', run: vlanNotOnSwitch },
   { name: 'mgmt-gateway-outside', run: mgmtGatewayOutside },
+  { name: 'mgmt-ip-outside-vlan', run: mgmtIpOutsideVlan },
+  { name: 'vlan-extended', run: vlanExtended },
 ];

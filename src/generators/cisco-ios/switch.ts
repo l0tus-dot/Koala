@@ -6,6 +6,7 @@ import { isBuiltinVlan, isUsableVlanId, isVlanId } from '../../model/vlan';
 import { toIosWord } from '../sanitize';
 import type { Block } from '../types';
 import { block, commonBlocks } from './common';
+import { EXTENDED_VLANS_TEXT } from './explanations';
 
 /** Bloc « vlan N » ; aucun pour le VLAN 1 et les réservés 1002 à 1005, qui existent toujours. */
 function vlanLines(id: number, name: string): string[] {
@@ -72,9 +73,25 @@ function trunkLines(sw: SwitchDevice): string[] {
   return lines;
 }
 
+/** VLAN des ports inutilisés, s'il est utilisable et que le modèle est connu. */
+function parkVlan(sw: SwitchDevice): number | null {
+  return sw.parkUnused && getModel(sw.model) && isUsableVlanId(sw.parkUnused.vlanId) ? sw.parkUnused.vlanId : null;
+}
+
+/** VLAN que la configuration crée avec un bloc « vlan N » (plan, natifs absents du plan, parking). */
+export function createdVlans(project: Project, sw: SwitchDevice): number[] {
+  const { created } = vlansPlan(project, sw);
+  const park = parkVlan(sw);
+  if (park !== null && !isBuiltinVlan(park)) created.add(park);
+  return [...created].filter((id) => !isBuiltinVlan(id)).sort((a, b) => a - b);
+}
+
+/** VLAN étendu (1006 à 4094) : sa création exige le mode VTP transparent. */
+export const isExtendedVlan = (id: number): boolean => id >= 1006;
+
 function unusedLines(sw: SwitchDevice, created: Set<number>): string[] {
   const model = getModel(sw.model);
-  if (!sw.parkUnused || !model || !isUsableVlanId(sw.parkUnused.vlanId)) return [];
+  if (!sw.parkUnused || !model || parkVlan(sw) === null) return [];
   const { vlanId, name } = sw.parkUnused;
   const used = new Set<string>();
   for (const a of sw.access) expandPortSpec(a.ports)?.forEach((p) => used.add(p));
@@ -101,9 +118,13 @@ function mgmtLines(sw: SwitchDevice): string[] {
 export function generateSwitch(project: Project, sw: SwitchDevice): Block[] {
   const { head, vty, save } = commonBlocks(sw);
   const vlans = vlansPlan(project, sw);
+  const extended = createdVlans(project, sw).some(isExtendedVlan);
+  const vlanBlock = extended
+    ? { ...block('vlans', ['vtp mode transparent', ...vlans.lines]), explanation: `${block('vlans', []).explanation} ${EXTENDED_VLANS_TEXT}` }
+    : block('vlans', vlans.lines);
   return [
     ...head,
-    block('vlans', vlans.lines),
+    vlanBlock,
     block('access', accessLines(project, sw)),
     block('trunks', trunkLines(sw)),
     block('unused', unusedLines(sw, vlans.created)),

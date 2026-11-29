@@ -132,3 +132,30 @@ describe('adresse d’administration refusée par l’IOS (I2)', () => {
     }
   });
 });
+
+describe('VLAN étendus (M4)', () => {
+  it('ajoute vtp mode transparent en tête du bloc vlans et l’explique', () => {
+    const { project, sw } = fixture();
+    project.vlans.push({ id: 1500, name: 'Etendu', network: '' });
+    sw.vlanIds.push(1500);
+    const vlans = generateSwitch(project, sw).find((b) => b.id === 'vlans')!;
+    expect(vlans.lines[0]).toBe('vtp mode transparent');
+    expect(vlans.lines.slice(-3)).toEqual(['vlan 1500', ' name Etendu', ' exit']);
+    expect(vlans.explanation).toContain('VLAN étendus');
+  });
+
+  it('parking étendu seul : la ligne vtp précède quand même sa création', () => {
+    const { project, sw } = fixture();
+    sw.parkUnused = { vlanId: 4000, name: 'Parking' };
+    const blocks = generateSwitch(project, sw);
+    expect(linesOf(blocks, 'vlans')[0]).toBe('vtp mode transparent');
+    expect(linesOf(blocks, 'unused')[0]).toBe('vlan 4000');
+  });
+
+  it('sans VLAN étendu : ni ligne vtp ni explication supplémentaire', () => {
+    const { project, sw } = fixture();
+    const vlans = generateSwitch(project, sw).find((b) => b.id === 'vlans')!;
+    expect(vlans.lines).not.toContain('vtp mode transparent');
+    expect(vlans.explanation).not.toContain('VLAN étendus');
+  });
+});

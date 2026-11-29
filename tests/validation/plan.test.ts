@@ -45,7 +45,8 @@ describe('règles du plan', () => {
 
   it('ip-duplicate : même adresse utilisée deux fois', () => {
     const a = withDefect((p) => { sw1(p).mgmt!.ip = '192.168.20.1/24'; sw1(p).mgmt!.defaultGateway = '192.168.20.1'; });
-    expect(codes(a)).toEqual(['ip-duplicate']);
+    // L'adresse est aussi hors du VLAN d'administration (10) : avertissement M5.
+    expect(codes(a)).toEqual(['ip-duplicate', 'mgmt-ip-outside-vlan']);
     const dup = withDefect((p) => { r1(p).interfaces.push({ iface: 'Gi0/2', ip: '10.0.0.1/30', description: '' }); });
     // Même adresse sur deux interfaces : doublon, et réseaux qui se chevauchent (I2).
     expect(codes(dup)).toEqual(['ip-duplicate', 'iface-overlap']);

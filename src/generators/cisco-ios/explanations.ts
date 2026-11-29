@@ -59,6 +59,10 @@ export const EXPLANATIONS: Record<BlockId, { title: string; text: string }> = {
   },
 };
 
+/** Complément de l'explication du bloc vlans quand un VLAN étendu est créé. */
+export const EXTENDED_VLANS_TEXT =
+  "Les VLAN étendus (1006 à 4094) ne peuvent être créés qu'en mode VTP transparent : « vtp mode transparent » est donc placé en tête. Le switch ne partage alors plus ses VLAN par VTP avec ses voisins.";
+
 const VTY_PASSWORD_TEXT =
   "Les lignes VTY reçoivent les connexions distantes. « login » impose le mot de passe défini sur les lignes VTY ; sans mot de passe, la connexion est refusée, et avec « no login » elle serait acceptée sans contrôle. Ici Telnet reste possible : active SSH pour chiffrer la session.";
 

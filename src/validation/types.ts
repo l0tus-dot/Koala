@@ -10,6 +10,7 @@ export type AlertCode =
   | 'dhcp-pool-no-gateway' | 'dhcp-exclusion-outside' | 'dhcp-fixed-not-excluded'
   | 'vlan1-rename' | 'ip-not-host' | 'iface-overlap'
   | 'password-question-mark' | 'text-question-mark'
+  | 'mgmt-ip-outside-vlan' | 'vlan-extended'
   | 'validation-internal';
 
 export type Alert = {

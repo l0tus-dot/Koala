@@ -113,3 +113,35 @@ describe('règles des équipements', () => {
     expect(codes(a)).toEqual(['mgmt-gateway-outside']);
   });
 });
+
+describe('VLAN d’administration (M5)', () => {
+  it('vlan-not-on-switch : VLAN d’administration au plan mais absent du switch', () => {
+    const a = withDefect((p) => { sw1(p).mgmt!.vlanId = 20; sw1(p).mgmt!.ip = '192.168.20.2/24'; sw1(p).mgmt!.defaultGateway = '192.168.20.1'; sw1(p).vlanIds = [10]; sw1(p).access.pop(); sw1(p).trunks[0].allowedVlans = [10]; r1(p).roas!.vlanIds = [10, 20]; });
+    expect(a.filter((x) => x.code === 'vlan-not-on-switch').map((x) => x.field)).toEqual(['mgmt.vlanId']);
+  });
+
+  it('VLAN 1 d’administration : toujours présent', () => {
+    const a = withDefect((p) => {
+      p.vlans.push({ id: 1, name: '', network: '192.168.1.0/24' });
+      sw1(p).mgmt = { vlanId: 1, ip: '192.168.1.2/24', defaultGateway: '192.168.1.1' };
+    });
+    expect(codes(a)).toEqual([]);
+  });
+
+  it('mgmt-ip-outside-vlan : adresse hors du réseau du VLAN d’administration', () => {
+    const a = withDefect((p) => { sw1(p).mgmt!.ip = '192.168.20.2/24'; sw1(p).mgmt!.defaultGateway = '192.168.20.1'; });
+    expect(codes(a)).toEqual(['mgmt-ip-outside-vlan']);
+    expect(a[0]).toMatchObject({ level: 'warning', field: 'mgmt.ip', deviceId: 'sw1' });
+    expect(a[0].message).toContain('VLAN 10');
+  });
+});
+
+describe('VLAN étendus (M4)', () => {
+  it('vlan-extended : avertit qu’un VLAN 1006 à 4094 passe le switch en VTP transparent', () => {
+    const a = withDefect((p) => { sw1(p).parkUnused = { vlanId: 2000, name: 'Parking' }; });
+    expect(codes(a)).toEqual(['vlan-extended']);
+    expect(a[0]).toMatchObject({ level: 'warning', deviceId: 'sw1' });
+    expect(a[0].message).toContain('2000');
+    expect(a[0].message).toContain('vtp mode transparent');
+  });
+});
