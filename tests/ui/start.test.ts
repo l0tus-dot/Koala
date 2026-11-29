@@ -102,7 +102,8 @@ describe('barre de projet', () => {
       await fireEvent.click(screen.getByRole('button', { name: 'Télécharger' }));
       expect(names).toEqual([projectFileName(app.project!)]);
       expect(await blobs[0].text()).not.toContain('topsecret');
-      await vi.advanceTimersByTimeAsync(1);
+      expect(URL.revokeObjectURL).not.toHaveBeenCalled();
+      await vi.advanceTimersByTimeAsync(1000);
       expect(URL.revokeObjectURL).toHaveBeenCalledWith('blob:x');
     });
 

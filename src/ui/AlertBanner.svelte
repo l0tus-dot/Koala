@@ -18,7 +18,7 @@
       <p role="status">Aucune alerte.</p>
     {:else}
       <p role="status">{summary}</p>
-      <button type="button" aria-expanded={open} aria-controls="alert-list" onclick={() => (open = !open)}>
+      <button type="button" aria-expanded={open} aria-controls={open ? 'alert-list' : undefined} onclick={() => (open = !open)}>
         {open ? 'Masquer les alertes' : 'Afficher les alertes'}
       </button>
     {/if}

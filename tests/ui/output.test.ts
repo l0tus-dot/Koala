@@ -83,6 +83,16 @@ describe('panneau de configuration', () => {
     }
   });
 
+  it('les explications suivent la case Commentaires', async () => {
+    openProject(switchProject());
+    render(App);
+    const open = () => [...document.querySelectorAll('.output details')].map((d) => (d as HTMLDetailsElement).open);
+    expect(open().length).toBeGreaterThan(0);
+    expect(open().every(Boolean)).toBe(true);
+    await fireEvent.click(screen.getByLabelText('Commentaires'));
+    expect(open().some(Boolean)).toBe(false);
+  });
+
   it("état vide sans équipement", () => {
     openProject(newProject('Vide', 'project'));
     render(App);
@@ -95,6 +105,7 @@ describe('panneau de configuration', () => {
     let blobs: Blob[];
     let names: string[];
     beforeEach(() => {
+      vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
       blobs = [];
       names = [];
       URL.createObjectURL = vi.fn((b: Blob) => { blobs.push(b); return 'blob:x'; });
@@ -104,6 +115,7 @@ describe('panneau de configuration', () => {
       });
     });
     afterEach(() => {
+      vi.useRealTimers();
       URL.createObjectURL = origCreate;
       URL.revokeObjectURL = origRevoke;
     });
@@ -116,6 +128,28 @@ describe('panneau de configuration', () => {
       await fireEvent.click(screen.getByRole('button', { name: 'Télécharger .txt' }));
       expect(names).toEqual(['Salle_profs.txt']);
       expect(await blobs[0].text()).toBe(expected(true));
+      expect(URL.revokeObjectURL).not.toHaveBeenCalled();
+      await vi.advanceTimersByTimeAsync(1000);
+      expect(URL.revokeObjectURL).toHaveBeenCalledWith('blob:x');
+    });
+
+    it('retombe sur equipement.txt si le hostname est vide après nettoyage', async () => {
+      const p = switchProject();
+      p.devices[0].hostname = '???';
+      openProject(p);
+      render(App);
+      await fireEvent.click(screen.getByRole('button', { name: 'Télécharger .txt' }));
+      expect(names).toEqual(['equipement.txt']);
+    });
+
+    it('Tout télécharger garde les titres de blocs avec les commentaires', async () => {
+      const p = switchProject();
+      openProject(p);
+      render(App);
+      await fireEvent.click(screen.getByRole('button', { name: 'Tout télécharger' }));
+      expect(await blobs[0].text()).toMatch(/! === [A-Za-z]/);
+      await vi.advanceTimersByTimeAsync(1000);
+      expect(URL.revokeObjectURL).toHaveBeenCalledTimes(1);
     });
 
     it('Tout télécharger produit un seul fichier avec séparateurs', async () => {

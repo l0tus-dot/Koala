@@ -17,6 +17,7 @@
   let message = $state('');
   $effect(() => {
     void app.selectedDeviceId;
+    void app.comments;
     message = '';
   });
 
@@ -29,14 +30,22 @@
     a.href = url;
     a.download = name;
     a.click();
-    setTimeout(() => URL.revokeObjectURL(url), 0);
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+  }
+
+  /** Configuration de l'équipement sélectionné, générée depuis un instantané du projet. */
+  function currentConfig(): { text: string; name: string } | null {
+    if (!app.project || !device) return null;
+    const project = $state.snapshot(app.project) as Project;
+    const d = project.devices.find((x) => x.id === device.id);
+    return d ? { text: configOf(project, d), name: word(d) } : null;
   }
 
   async function copy() {
-    if (!device) return;
-    const text = renderConfig(blocks, { comments: app.comments });
+    const cur = currentConfig();
+    if (!cur) return;
     try {
-      await navigator.clipboard.writeText(text);
+      await navigator.clipboard.writeText(cur.text);
       message = 'Configuration copiée.';
     } catch {
       message = 'Copie impossible : sélectionne le texte et copie-le à la main.';
@@ -44,9 +53,8 @@
   }
 
   function downloadOne() {
-    if (!device) return;
-    const text = renderConfig(blocks, { comments: app.comments });
-    save(text, `${toIosWord(device.hostname, 63) || 'equipement'}.txt`);
+    const cur = currentConfig();
+    if (cur) save(cur.text, `${cur.name}.txt`);
   }
 
   function downloadAll() {
