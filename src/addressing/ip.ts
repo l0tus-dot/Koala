@@ -28,26 +28,32 @@ export function parseCidr(s: string): { ip: number; prefix: number } | null {
   return { ip, prefix };
 }
 
+/** prefix doit être un entier entre 0 et 32. */
 function maskOf(prefix: number): number {
   return prefix === 0 ? 0 : (0xffffffff << (32 - prefix)) >>> 0;
 }
 
+/** prefix doit être un entier entre 0 et 32. */
 export function networkOf(ip: number, prefix: number): number {
   return (ip & maskOf(prefix)) >>> 0;
 }
 
+/** prefix doit être un entier entre 0 et 32. */
 export function broadcastOf(network: number, prefix: number): number {
   return (network | ~maskOf(prefix)) >>> 0;
 }
 
+/** prefix doit être un entier entre 0 et 32. */
 export function prefixToMask(prefix: number): string {
   return formatIp(maskOf(prefix));
 }
 
+/** prefix doit être un entier entre 0 et 32. */
 export function inNetwork(ip: number, network: number, prefix: number): boolean {
   return networkOf(ip, prefix) === networkOf(network, prefix);
 }
 
+/** prefix doit être un entier entre 0 et 32. */
 export function overlaps(a: Cidr, b: Cidr): boolean {
   const p = Math.min(a.prefix, b.prefix);
   return networkOf(a.network, p) === networkOf(b.network, p);

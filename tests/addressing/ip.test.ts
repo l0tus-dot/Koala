@@ -29,4 +29,27 @@ describe('ip', () => {
     expect(overlaps({ network: n, prefix: 24 }, { network: parseIp('192.168.1.128')!, prefix: 25 })).toBe(true);
     expect(overlaps({ network: n, prefix: 25 }, { network: parseIp('192.168.1.128')!, prefix: 25 })).toBe(false);
   });
+  it('bornes de parseIp', () => {
+    expect(parseIp('255.255.255.255')).toBe(4294967295);
+    expect(parseIp('0.0.0.0')).toBe(0);
+    for (const bad of ['1.2.3.4.5', 'a.b.c.d', '1.2.3.', '256.0.0.1']) expect(parseIp(bad)).toBeNull();
+    expect(parseIp(' 10.0.0.1 ')).toBe(parseIp('10.0.0.1'));
+  });
+  it('bornes de parseCidr', () => {
+    expect(parseCidr('1.2.3.4/0')).toEqual({ ip: parseIp('1.2.3.4'), prefix: 0 });
+    expect(parseCidr('1.2.3.4/32')).toEqual({ ip: parseIp('1.2.3.4'), prefix: 32 });
+    for (const bad of ['1.2.3.4/08', '1.2.3.4/-1', '/24']) expect(parseCidr(bad)).toBeNull();
+  });
+  it('bornes réseau, broadcast, appartenance, chevauchement', () => {
+    const ip = parseIp('10.1.2.3')!;
+    expect(networkOf(ip, 0)).toBe(0);
+    expect(networkOf(ip, 32)).toBe(ip);
+    expect(broadcastOf(0, 0)).toBe(4294967295);
+    expect(broadcastOf(ip, 32)).toBe(ip);
+    expect(inNetwork(ip, 0, 0)).toBe(true);
+    expect(inNetwork(ip, ip, 32)).toBe(true);
+    expect(inNetwork(ip + 1, ip, 32)).toBe(false);
+    expect(overlaps({ network: 0, prefix: 0 }, { network: ip, prefix: 32 })).toBe(true);
+    expect(overlaps({ network: ip, prefix: 32 }, { network: 0, prefix: 0 })).toBe(true);
+  });
 });
