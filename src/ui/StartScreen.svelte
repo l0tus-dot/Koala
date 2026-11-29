@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { newProject, newSwitch } from '../model/factories';
+  import { newProject, newRouter, newSwitch } from '../model/factories';
   import { loadDraft } from '../persistence/draft';
   import { openFile, openProject } from './state.svelte';
 
@@ -9,9 +9,11 @@
   function startProject() {
     openProject(newProject('Mon projet', 'project'));
   }
-  function startSingle() {
+  let singleChoice = $state(false);
+
+  function startSingle(kind: 'switch' | 'router') {
     const p = newProject('Équipement seul', 'single');
-    p.devices.push(newSwitch());
+    p.devices.push(kind === 'switch' ? newSwitch() : newRouter());
     openProject(p);
   }
   async function onFile(e: Event) {
@@ -27,12 +29,19 @@
   <p>Génère une configuration Cisco IOS commentée, sans connexion Internet.</p>
   <div class="actions">
     <button class="primary" onclick={startProject}>Nouveau projet</button>
-    <button onclick={startSingle}>Un seul équipement</button>
+    <button aria-expanded={singleChoice} aria-controls={singleChoice ? 'single-choice' : undefined}
+      onclick={() => (singleChoice = !singleChoice)}>Un seul équipement</button>
     <button onclick={() => fileInput.click()}>Ouvrir</button>
     {#if draft}
       <button onclick={() => openProject(draft)}>Reprendre « {draft.name} »</button>
     {/if}
   </div>
+  {#if singleChoice}
+    <div class="actions" id="single-choice" role="group" aria-label="Type d'équipement">
+      <button onclick={() => startSingle('switch')}>Un switch</button>
+      <button onclick={() => startSingle('router')}>Un routeur</button>
+    </div>
+  {/if}
   <p class="hint">ou glisse un fichier .json dans la fenêtre</p>
   <input bind:this={fileInput} type="file" accept=".json" hidden onchange={onFile} aria-label="Fichier projet" />
 </section>

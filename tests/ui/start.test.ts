@@ -25,9 +25,22 @@ describe('accueil', () => {
     expect(screen.queryByRole('button', { name: /Reprendre/ })).toBeNull();
   });
 
-  it('« Un seul équipement » crée un projet single avec un switch', async () => {
+  it('« Un seul équipement » propose Un switch ou Un routeur (M8)', async () => {
+    render(App);
+    const single = screen.getByRole('button', { name: 'Un seul équipement' });
+    expect(single.getAttribute('aria-expanded')).toBe('false');
+    expect(screen.queryByRole('button', { name: 'Un switch' })).toBeNull();
+    await fireEvent.click(single);
+    expect(single.getAttribute('aria-expanded')).toBe('true');
+    await fireEvent.click(screen.getByRole('button', { name: 'Un routeur' }));
+    expect(app.project?.mode).toBe('single');
+    expect(app.project?.devices.map((d) => d.kind)).toEqual(['router']);
+  });
+
+  it('« Un seul équipement » puis « Un switch » crée un projet single avec un switch', async () => {
     render(App);
     await fireEvent.click(screen.getByRole('button', { name: 'Un seul équipement' }));
+    await fireEvent.click(screen.getByRole('button', { name: 'Un switch' }));
     expect(app.project?.mode).toBe('single');
     expect(app.project?.devices.map((d) => d.kind)).toEqual(['switch']);
     expect(screen.getByRole('heading', { name: 'Configuration générée' })).toBeTruthy();

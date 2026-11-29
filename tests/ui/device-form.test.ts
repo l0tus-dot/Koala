@@ -160,6 +160,42 @@ describe('mode équipement seul', () => {
   });
 });
 
+describe('mode équipement seul : plan dans l’éditeur de VLAN (M8)', () => {
+  function single(kind: 'switch' | 'router') {
+    const p = newProject('Seul', 'single');
+    p.vlans.push(
+      { id: 10, name: 'A', network: '192.168.10.0/24' },
+      { id: 20, name: 'B', network: '192.168.10.0/25' },
+      { id: 30, name: 'C', network: 'abc' },
+    );
+    p.devices.push(kind === 'switch' ? newSwitch() : newRouter('2911'));
+    openProject(p);
+    render(App);
+  }
+
+  it('liste les VLAN du plan avec leurs alertes et permet de les supprimer', async () => {
+    single('switch');
+    const editor = screen.getByRole('group', { name: 'VLANs' });
+    expect(within(editor).getByText(/se chevauchent/)).toBeTruthy();
+    expect(within(editor).getByText(/« abc » est illisible/)).toBeTruthy();
+    const msg = within(editor).getByText(/« abc » est illisible/);
+    const del = within(editor).getByRole('button', { name: 'Supprimer le VLAN 30' });
+    expect(msg.closest('[id]')!.id).toBe(del.getAttribute('aria-describedby'));
+    await fireEvent.click(del);
+    expect(app.project!.vlans.map((v) => v.id)).toEqual([10, 20]);
+    expect(within(editor).queryByText(/« abc » est illisible/)).toBeNull();
+  });
+
+  it('aussi dans l’éditeur du ROAS d’un routeur seul', async () => {
+    single('router');
+    await fireEvent.click(screen.getByLabelText('Activer le router-on-a-stick'));
+    const editor = screen.getByRole('group', { name: 'Ajouter un VLAN au ROAS' });
+    expect(within(editor).getByText(/se chevauchent/)).toBeTruthy();
+    await fireEvent.click(within(editor).getByRole('button', { name: 'Supprimer le VLAN 20' }));
+    expect(app.project!.vlans.map((v) => v.id)).toEqual([10, 30]);
+  });
+});
+
 function switchProject(mode: 'project' | 'single' = 'project') {
   const p = newProject('TP', mode);
   p.vlans.push(

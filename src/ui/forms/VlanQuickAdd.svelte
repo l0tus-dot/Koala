@@ -1,11 +1,14 @@
 <script lang="ts">
   import type { Project } from '../../model/types';
   import { isUsableVlanId } from '../../model/vlan';
-  import { upsertVlan } from '../state.svelte';
+  import { alerts, upsertVlan } from '../state.svelte';
+  import FieldAlerts from './FieldAlerts.svelte';
+  import { describedBy, vlanLabel } from './helpers';
 
   /**
    * Saisie rapide d'un VLAN (mode équipement seul) : ajouté au plan, ou mis à jour (seuls les champs remplis
-   * remplacent l'existant), puis onadded(id).
+   * remplacent l'existant), puis onadded(id). Liste aussi les VLAN du plan, avec leurs alertes (réseau,
+   * passerelle, chevauchement) et un bouton de suppression : en mode seul, le plan n'est visible qu'ici.
    */
   let { project, legend, onadded }: { project: Project; legend: string; onadded: (id: number) => void } = $props();
 
@@ -16,6 +19,7 @@
   let error = $state('');
   let status = $state('');
   const errId = $props.id();
+  const vlanAlerts = (i: number) => alerts().filter((a) => a.field?.startsWith(`vlans[${i}].`));
 
   function add() {
     if (!isUsableVlanId(id)) {
@@ -40,6 +44,19 @@
 
 <fieldset>
   <legend>{legend}</legend>
+  {#if project.vlans.length}
+    <ul class="plan">
+      {#each project.vlans as v, i (v)}
+        {@const list = vlanAlerts(i)}
+        {@const desc = describedBy(list, `${errId}-v${i}`)}
+        <li>
+          <span>{vlanLabel(v)}{v.network ? ` (${v.network})` : ''}</span>
+          <button type="button" aria-describedby={desc} onclick={() => project.vlans.splice(i, 1)}>Supprimer le VLAN {v.id}</button>
+          <FieldAlerts {list} id="{errId}-v{i}" />
+        </li>
+      {/each}
+    </ul>
+  {/if}
   <p class="hint">Un numéro déjà présent met à jour ce VLAN (seuls les champs remplis sont remplacés).</p>
   <div class="entry">
     <label>ID du VLAN <input type="number" min="1" max="4094" bind:value={id}
@@ -52,3 +69,8 @@
     {#if status}<p class="hint" role="status">{status}</p>{/if}
   </div>
 </fieldset>
+
+<style>
+  .plan { list-style: none; margin: 0 0 0.6rem; padding: 0; display: grid; gap: 0.3rem; }
+  .plan li { display: flex; flex-wrap: wrap; gap: 0.5rem; align-items: center; font-size: 0.9rem; }
+</style>
