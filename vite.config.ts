@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import { defineConfig } from 'vitest/config';
 import { svelte } from '@sveltejs/vite-plugin-svelte';
 import { VitePWA } from 'vite-plugin-pwa';
@@ -11,7 +12,17 @@ export default defineConfig(({ mode }) => {
     plugins: [
       svelte(),
       ...(single
-        ? [viteSingleFile()]
+        ? [
+            viteSingleFile(),
+            {
+              name: 'favicon-inline',
+              transformIndexHtml: (html: string) =>
+                html.replace(
+                  './favicon.svg',
+                  'data:image/svg+xml,' + encodeURIComponent(readFileSync('public/favicon.svg', 'utf8').trim()),
+                ),
+            },
+          ]
         : [
             VitePWA({
               registerType: 'autoUpdate',
