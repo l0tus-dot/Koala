@@ -61,6 +61,7 @@ Décisions de l'utilisateur : générateur **commenté** (B), **projet de résea
 src/
   model/        types du projet (TypeScript) + format de fichier versionné
   catalog/      modèles d'équipements Cisco (noms et nombre d'interfaces)
+  addressing/   calcul VLSM et utilitaires IP (indépendant de Cisco)
   validation/   règles de cohérence → liste d'alertes (erreur / avertissement)
   generators/
     cisco-ios/  une fonction pure : (projet, équipement) → blocs de config
@@ -93,7 +94,7 @@ Equipement {
 
 **Mode équipement seul** *(choix de Claude)* : c'est un projet à un seul équipement, affiché dans une vue simplifiée du même modèle. Les VLANs saisis sur l'équipement créent ou modifient directement les entrées du plan. Il n'y a donc pas de synchronisation à gérer. Un bouton « Passer en projet complet » affiche la vue complète, sans conversion.
 
-### 5.3 Fonctionnalités v1 *(périmètre proposé par Claude ; DHCP ajouté par l'utilisateur)*
+### 5.3 Fonctionnalités v1 *(périmètre proposé par Claude ; DHCP et VLSM ajoutés par l'utilisateur)*
 
 **Commun à tous les équipements**
 - Hostname, bannière MOTD, `no ip domain-lookup`, `logging synchronous`.
@@ -114,6 +115,14 @@ Equipement {
 - Routes statiques et route par défaut.
 - **Serveur DHCP** *(demandé par l'utilisateur)* : un pool par VLAN coché, prérempli depuis le plan (`network`, `default-router` = passerelle), avec DNS et nom de domaine au choix, et adresses exclues (`ip dhcp excluded-address`, par défaut la passerelle et une plage modifiable en début de réseau). Option `ip helper-address` sur une sous-interface quand le serveur DHCP est ailleurs.
 - Contrôles associés : plage exclue hors du réseau, pool pour un VLAN sans passerelle, adresse fixe (SVI d'administration, passerelle) non exclue du pool.
+
+**Découpage VLSM** *(demandé par l'utilisateur ; détails choisis par Claude)*
+- Assistant dans le panneau « Plan d'adressage » : on donne un réseau de départ (ex. `192.168.1.0/24`) et, pour chaque VLAN, un **nombre d'hôtes voulus**. On peut aussi ajouter des liaisons point à point entre routeurs (2 hôtes, donc en /30).
+- Calcul classique : tri du plus grand besoin au plus petit, plus petit masque qui couvre hôtes + réseau + broadcast, attribution des sous-réseaux à la suite.
+- Résultat : le plan est **rempli automatiquement** (réseau en CIDR, passerelle). La passerelle prend la **première** adresse utilisable par défaut, ou la dernière au choix. Le plan reste modifiable à la main après le calcul.
+- **Mode pédagogique** : un tableau montre le calcul pour chaque sous-réseau (hôtes demandés, puissance de 2 retenue, masque en CIDR et en décimal, pas, adresse réseau, première/dernière utilisable, broadcast, adresses perdues). Il est exportable en texte, utile pour un compte-rendu de TP.
+- Contrôles : besoin total qui dépasse le réseau de départ (erreur, avec le nombre d'adresses manquantes), réseau de départ mal aligné (ex. `192.168.1.5/24` → proposer `192.168.1.0/24`), avertissement si un sous-réseau est plein à plus de 90 % (aucune marge de croissance).
+- Le moteur VLSM est un module pur (`src/addressing/`), testé à part, indépendant de Cisco.
 
 **Plus tard** (ordre indicatif) : switch L3 (SVI + `ip routing`), OSPF, ACL, NAT/PAT, port-security, EtherChannel, STP, HP.
 
