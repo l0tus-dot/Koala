@@ -21,3 +21,21 @@ describe('factories', () => {
     expect(newId()).not.toBe(newId());
   });
 });
+
+describe('newId hors contexte sécurisé', () => {
+  it('produit un UUID v4 valide sans crypto.randomUUID', async () => {
+    const { vi } = await import('vitest');
+    const { newId } = await import('../../src/model/factories');
+    const orig = crypto.randomUUID;
+    vi.stubGlobal('crypto', { getRandomValues: crypto.getRandomValues.bind(crypto) });
+    try {
+      const a = newId();
+      const b = newId();
+      expect(a).toMatch(/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/);
+      expect(a).not.toBe(b);
+    } finally {
+      vi.unstubAllGlobals();
+    }
+    expect(crypto.randomUUID).toBe(orig);
+  });
+});

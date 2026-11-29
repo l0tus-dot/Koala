@@ -61,3 +61,19 @@ describe('brouillon', () => {
     spy.mockRestore();
   });
 });
+
+describe('stockage inaccessible', () => {
+  it("tolère un accès à localStorage qui lève une exception", () => {
+    const spy = vi.spyOn(window, 'localStorage', 'get').mockImplementation(() => {
+      throw new DOMException('denied', 'SecurityError');
+    });
+    try {
+      expect(loadDraft()).toBeNull();
+      expect(() => clearDraft()).not.toThrow();
+      expect(() => saveDraft(newProject('x', 'project'))).not.toThrow();
+    } finally {
+      spy.mockRestore();
+      vi.unstubAllGlobals();
+    }
+  });
+});
