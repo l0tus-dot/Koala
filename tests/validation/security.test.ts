@@ -32,10 +32,10 @@ describe('règles de sécurité', () => {
   });
 
   it('ssh-default-hostname : SSH avec un nom d\'équipement par défaut', () => {
-    for (const hostname of ['Router', 'switch']) {
+    for (const hostname of ['Router', 'switch', ' Switch ']) {
       const a = withDefect((p) => { r1(p).hostname = hostname; });
       expect(codes(a)).toEqual(['ssh-default-hostname']);
-      expect(a[0].level).toBe('warning');
+      expect(a[0].level).toBe('error');
     }
   });
 

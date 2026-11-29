@@ -45,6 +45,12 @@ export function toHostname(s: string): string {
   return /^[A-Za-z]/.test(word) ? word : '';
 }
 
+/** Nom propre à l'équipement (ni vide, ni invalide, ni « Switch » / « Router ») : exigé pour générer la clé RSA. */
+export function isCustomHostname(s: string): boolean {
+  const h = toHostname(s).toLowerCase();
+  return h !== '' && h !== 'switch' && h !== 'router';
+}
+
 /** Supprime les sauts de ligne. */
 export const oneLine = (s: string): string => s.replace(/[\r\n]+/g, '');
 

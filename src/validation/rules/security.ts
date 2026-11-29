@@ -1,3 +1,4 @@
+import { isCustomHostname } from '../../generators/sanitize';
 import type { Device, Project } from '../../model/types';
 import type { Alert } from '../types';
 import { error, label, warning } from '../util';
@@ -48,9 +49,9 @@ const sshIncomplete = (p: Project): Alert[] => p.devices.flatMap((d) => {
 });
 
 const sshDefaultHostname = (p: Project): Alert[] => p.devices.flatMap((d) =>
-  d.security.ssh.enabled && ['', 'switch', 'router'].includes(d.hostname.trim().toLowerCase())
-    ? [warning('ssh-default-hostname',
-      `${label(d)} : SSH exige un nom d'équipement personnalisé (ni vide, ni « Switch », ni « Router ») pour générer la clé RSA.`, d.id, 'hostname')]
+  d.security.ssh.enabled && !isCustomHostname(d.hostname)
+    ? [error('ssh-default-hostname',
+      `${label(d)} : SSH exige un nom d'équipement personnalisé et valide (ni vide, ni « Switch », ni « Router ») : sans lui, la clé RSA ne sera pas générée.`, d.id, 'hostname')]
     : []);
 
 export const securityRules: Rule[] = [

@@ -29,11 +29,22 @@ describe('règles des équipements', () => {
     expect(a[0].field).toBe(field);
   });
 
-  it('hostname-invalid : espace, accent ou premier caractère non alphabétique', () => {
-    for (const hostname of ['Salle 1', 'Élève', '1SW', '']) {
+  it('hostname-invalid : espace, accent ou souligné corrigés (avertissement), vide (avertissement)', () => {
+    for (const [hostname, written] of [['Salle 1', 'Salle-1'], ['Élève', 'Eleve'], ['SW_1', 'SW-1'], ['', '']]) {
       const a = withDefect((p) => { sw1(p).hostname = hostname; });
       expect(codes(a)).toEqual(['hostname-invalid']);
       expect(a[0].level).toBe('warning');
+      if (written) expect(a[0].message).toContain(`« ${written} »`);
+    }
+    expect(withDefect((p) => { sw1(p).hostname = '  SW1 '; })).toEqual([]);
+  });
+
+  it('hostname-invalid : erreur si le nom ne commence pas par une lettre (M2)', () => {
+    for (const hostname of ['1SW', '-a', '???']) {
+      const a = withDefect((p) => { sw1(p).hostname = hostname; });
+      expect(codes(a)).toEqual(['hostname-invalid']);
+      expect(a[0]).toMatchObject({ level: 'error', field: 'hostname' });
+      expect(a[0].message).toContain('commence par une lettre');
     }
   });
 

@@ -22,7 +22,7 @@ describe('commonBlocks', () => {
     const { head, vty, save } = commonBlocks(sw);
     expect(head.map((x) => x.id)).toEqual(['base', 'security']);
     const lines = head.flatMap((x) => x.lines);
-    expect(lines).toContain('hostname SW_1');
+    expect(lines).toContain('hostname SW-1');
     expect(lines).toContain('no ip domain-lookup');
     expect(lines.find((l) => l.startsWith('banner motd'))).toMatch(/^banner motd (\S)Acces #reserve\1$/);
     expect(lines.find((l) => l.startsWith('banner motd'))![12]).not.toBe('#');
@@ -101,5 +101,28 @@ describe('bannière en ASCII sans « ? » (I4, M3)', () => {
   it('translittère et retire le point d’interrogation', () => {
     const sw = newSwitch(); sw.motd = 'Accès réservé ? Sortez !';
     expect(commonBlocks(sw).head[0].lines).toContain('banner motd #Acces reserve Sortez !#');
+  });
+});
+
+describe('hostname et SSH (M1, M2)', () => {
+  const host = (name: string) => {
+    const sw = newSwitch(); sw.hostname = name;
+    return commonBlocks(sw).head[0].lines.find((l) => l.startsWith('hostname'));
+  };
+  it('nettoie le nom : espaces et _ deviennent -, rien que lettres, chiffres et tirets', () => {
+    expect(host('  Salle_B 2 ')).toBe('hostname Salle-B-2');
+    expect(host('Élève.1')).toBe('hostname Eleve1');
+    expect(host('x'.repeat(70))).toBe(`hostname ${'x'.repeat(63)}`);
+  });
+  it('omet la commande si le nom ne commence pas par une lettre', () => {
+    expect(host('1SW')).toBeUndefined();
+    expect(host('-SW')).toBeUndefined();
+  });
+  it('SSH avec un nom par défaut : ni clé RSA ni ip ssh version 2', () => {
+    for (const name of ['Switch', 'router', '', '1SW']) {
+      const sw = newSwitch(); sw.hostname = name;
+      sw.security.ssh = { enabled: true, domainName: 'lab.local', username: 'a', userSecret: 'b', modulus: 2048 };
+      expect(commonBlocks(sw).head.find((x) => x.id === 'ssh')!.lines).toEqual(['ip domain-name lab.local', 'username a secret b']);
+    }
   });
 });

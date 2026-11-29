@@ -1,6 +1,6 @@
 import { formatIp, inNetwork, parseIp } from '../../addressing/ip';
 import { modelPorts } from '../../catalog/ports';
-import { toIosWord } from '../../generators/sanitize';
+import { toHostname } from '../../generators/sanitize';
 import type { Device, Project } from '../../model/types';
 import { isUsableVlanId, isVlanId } from '../../model/vlan';
 import type { Alert } from '../types';
@@ -59,12 +59,12 @@ function hostnameInvalid(p: Project): Alert[] {
     if (!d.hostname.trim()) {
       return [warning('hostname-invalid', "Un équipement n'a pas de nom : la commande « hostname » sera omise.", d.id, 'hostname')];
     }
-    const written = toIosWord(d.hostname, 63);
-    if (written === d.hostname && /^[A-Za-z]/.test(d.hostname)) return [];
-    const result = written ? `sera écrit « ${written} »` : 'ne sera pas écrit';
-    return [warning('hostname-invalid',
-      `${label(d)} : le nom ${result} : un hostname commence par une lettre et ne contient que lettres, chiffres, - , _ ou . (63 caractères max).`,
-      d.id, 'hostname')];
+    const written = toHostname(d.hostname);
+    if (written === d.hostname.trim()) return [];
+    const rule = 'un hostname commence par une lettre et ne contient que lettres, chiffres et tirets (63 caractères max).';
+    return written
+      ? [warning('hostname-invalid', `${label(d)} : le nom sera écrit « ${written} » : ${rule}`, d.id, 'hostname')]
+      : [error('hostname-invalid', `${label(d)} : le nom ne sera pas écrit (commande « hostname » omise) : ${rule}`, d.id, 'hostname')];
   });
 }
 

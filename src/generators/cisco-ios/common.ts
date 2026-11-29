@@ -1,6 +1,6 @@
 import { getModel } from '../../catalog/models';
 import type { Device } from '../../model/types';
-import { oneLine, pickBannerDelimiter, toDomainName, toIosText, toIosWord } from '../sanitize';
+import { isCustomHostname, oneLine, pickBannerDelimiter, toDomainName, toHostname, toIosText, toIosWord } from '../sanitize';
 import type { Block, BlockId } from '../types';
 import { EXPLANATIONS, vtyExplanation } from './explanations';
 
@@ -12,7 +12,7 @@ export function block(id: BlockId, lines: string[], mode: 'config' | 'exec' = 'c
 
 function baseLines(d: Device): string[] {
   const lines: string[] = [];
-  const hostname = toIosWord(d.hostname, 63);
+  const hostname = toHostname(d.hostname);
   if (hostname) lines.push(`hostname ${hostname}`);
   if (d.noDomainLookup) lines.push('no ip domain-lookup');
   const motd = toIosText(d.motd);
@@ -52,7 +52,8 @@ function sshLines(d: Device): string[] {
   const lines: string[] = [];
   if (domain) lines.push(`ip domain-name ${domain}`);
   if (user && secret) lines.push(`username ${user} secret ${secret}`);
-  if (domain && toIosWord(d.hostname, 63)) {
+  // La clé RSA exige un nom d'équipement autre que celui par défaut.
+  if (domain && isCustomHostname(d.hostname)) {
     lines.push(`crypto key generate rsa general-keys modulus ${modulus}`, 'ip ssh version 2');
   }
   return lines;
