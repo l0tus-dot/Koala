@@ -51,3 +51,22 @@ describe('règles de sécurité', () => {
     expect(a[0].level).toBe('warning');
   });
 });
+
+describe('point d’interrogation (I4)', () => {
+  it('password-question-mark : erreur sur un mot de passe utilisé qui contient « ? »', () => {
+    const a = withDefect((p) => { sw1(p).security.enableSecret = 'abc?1'; });
+    expect(codes(a)).toEqual(['password-question-mark']);
+    expect(a[0]).toMatchObject({ level: 'error', deviceId: 'sw1', field: 'security.enableSecret' });
+    expect(a[0].message).toContain('SW1');
+    // VTY inutilisé quand SSH est activé : pas d'alerte.
+    expect(withDefect((p) => { r1(p).security.vtyPassword = 'a?'; })).toEqual([]);
+  });
+
+  it('text-question-mark : avertissement pour la bannière et la description', () => {
+    const a = withDefect((p) => { sw1(p).motd = 'Qui ?'; r1(p).interfaces[0].description = 'FAI ?'; });
+    expect(a.map((x) => [x.code, x.level, x.field])).toEqual([
+      ['text-question-mark', 'warning', 'motd'],
+      ['text-question-mark', 'warning', 'interfaces[0].description'],
+    ]);
+  });
+});

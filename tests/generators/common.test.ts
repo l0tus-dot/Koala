@@ -24,7 +24,7 @@ describe('commonBlocks', () => {
     const lines = head.flatMap((x) => x.lines);
     expect(lines).toContain('hostname SW_1');
     expect(lines).toContain('no ip domain-lookup');
-    expect(lines.find((l) => l.startsWith('banner motd'))).toMatch(/^banner motd (\S)Accès #réservé\1$/);
+    expect(lines.find((l) => l.startsWith('banner motd'))).toMatch(/^banner motd (\S)Acces #reserve\1$/);
     expect(lines.find((l) => l.startsWith('banner motd'))![12]).not.toBe('#');
     expect(lines).toEqual(expect.arrayContaining(['enable secret cisco', 'service password-encryption', 'line console 0', ' password con', ' login', ' logging synchronous', ' exit']));
     expect(vty.lines).toEqual(['line vty 0 15', ' password vty', ' login', ' exit']);
@@ -94,5 +94,12 @@ describe('mots de passe blancs', () => {
     expect(lines.some((l) => l.startsWith('enable secret') || l.includes('password '))).toBe(false);
     sw.security.ssh = { enabled: true, domainName: 'lab.local', username: 'a', userSecret: '  ', modulus: 2048 };
     expect(commonBlocks(sw).head.find((x) => x.id === 'ssh')!.lines.some((l) => l.startsWith('username'))).toBe(false);
+  });
+});
+
+describe('bannière en ASCII sans « ? » (I4, M3)', () => {
+  it('translittère et retire le point d’interrogation', () => {
+    const sw = newSwitch(); sw.motd = 'Accès réservé ? Sortez !';
+    expect(commonBlocks(sw).head[0].lines).toContain('banner motd #Acces reserve Sortez !#');
   });
 });

@@ -1,6 +1,6 @@
 import { getModel } from '../../catalog/models';
 import type { Device } from '../../model/types';
-import { oneLine, pickBannerDelimiter, toDomainName, toIosWord } from '../sanitize';
+import { oneLine, pickBannerDelimiter, toDomainName, toIosText, toIosWord } from '../sanitize';
 import type { Block, BlockId } from '../types';
 import { EXPLANATIONS, vtyExplanation } from './explanations';
 
@@ -15,7 +15,7 @@ function baseLines(d: Device): string[] {
   const hostname = toIosWord(d.hostname, 63);
   if (hostname) lines.push(`hostname ${hostname}`);
   if (d.noDomainLookup) lines.push('no ip domain-lookup');
-  const motd = d.motd.replace(/\s*[\r\n]+\s*/g, ' ').trim();
+  const motd = toIosText(d.motd);
   if (motd) {
     const delim = pickBannerDelimiter(motd);
     const text = motd.split(delim).join('');

@@ -11,6 +11,7 @@
   const s = $derived(device.security);
   const uid = $props.id();
   const hostList = $derived(at('hostname'));
+  const motdList = $derived(at('motd'));
   const sshList = $derived(at('security.ssh'));
 </script>
 
@@ -18,8 +19,9 @@
   <legend>Général</legend>
   <div class="entry">
     <label>Nom (hostname) <input type="text" aria-describedby={describedBy(hostList, `${uid}-host`)} bind:value={device.hostname} /></label>
-    <label>Bannière (MOTD) <input type="text" bind:value={device.motd} placeholder="Accès réservé" /></label>
+    <label>Bannière (MOTD) <input type="text" aria-describedby={describedBy(motdList, `${uid}-motd`)} bind:value={device.motd} placeholder="Acces reserve" /></label>
     <FieldAlerts list={hostList} id="{uid}-host" />
+    <FieldAlerts list={motdList} id="{uid}-motd" />
   </div>
   <div class="checks">
     <label><input type="checkbox" bind:checked={device.noDomainLookup} /> Désactiver la résolution DNS des commandes</label>

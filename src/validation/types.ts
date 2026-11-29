@@ -9,6 +9,7 @@ export type AlertCode =
   | 'ssh-incomplete' | 'ssh-default-hostname'
   | 'dhcp-pool-no-gateway' | 'dhcp-exclusion-outside' | 'dhcp-fixed-not-excluded'
   | 'vlan1-rename' | 'ip-not-host' | 'iface-overlap'
+  | 'password-question-mark' | 'text-question-mark'
   | 'validation-internal';
 
 export type Alert = {

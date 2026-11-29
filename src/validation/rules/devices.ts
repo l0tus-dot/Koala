@@ -38,6 +38,22 @@ function ipInvalid(p: Project): Alert[] {
   return out;
 }
 
+/** « ? » retiré de la bannière ou d'une description : il déclencherait l'aide de l'IOS. */
+function textQuestionMark(p: Project): Alert[] {
+  const out: Alert[] = [];
+  const why = "le « ? » sera retiré : collé dans l'IOS, il afficherait l'aide au lieu du texte.";
+  for (const d of p.devices) {
+    if (d.motd.includes('?')) out.push(warning('text-question-mark', `${label(d)} : dans la bannière, ${why}`, d.id, 'motd'));
+    if (d.kind !== 'router') continue;
+    d.interfaces.forEach((itf, i) => {
+      if (itf.description.includes('?')) {
+        out.push(warning('text-question-mark', `${label(d)} : dans la description de ${itf.iface}, ${why}`, d.id, `interfaces[${i}].description`));
+      }
+    });
+  }
+  return out;
+}
+
 function hostnameInvalid(p: Project): Alert[] {
   return p.devices.flatMap((d) => {
     if (!d.hostname.trim()) {
@@ -191,6 +207,7 @@ function vlanIdInvalid(p: Project): Alert[] {
 export const deviceRules: Rule[] = [
   { name: 'ip-invalid (équipements)', run: ipInvalid },
   { name: 'hostname-invalid', run: hostnameInvalid },
+  { name: 'text-question-mark', run: textQuestionMark },
   { name: 'iface-unknown', run: ifaceUnknown },
   { name: 'iface-used-twice', run: ifaceUsedTwice },
   { name: 'vlan-id-invalid (équipements)', run: vlanIdInvalid },

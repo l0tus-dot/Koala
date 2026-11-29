@@ -2,7 +2,7 @@ import { fullIfaceName, modelPorts } from '../../catalog/ports';
 import { broadcastOf, formatIp, isHostAddress, networkOf, overlaps, parseCidr, parseIp, prefixToMask } from '../../addressing/ip';
 import type { DhcpPool, Project, RouterDevice, Vlan } from '../../model/types';
 import { isVlanId } from '../../model/vlan';
-import { oneLine, toDomainName } from '../sanitize';
+import { toDomainName, toIosText } from '../sanitize';
 import type { Block } from '../types';
 import { block, commonBlocks } from './common';
 
@@ -87,7 +87,7 @@ function interfaceLines(r: RouterDevice, written: Subnet[]): string[] {
     const name = validIface(r, i.iface);
     if (!name) return;
     lines.push(`interface ${name}`);
-    const desc = oneLine(i.description).trim();
+    const desc = toIosText(i.description);
     if (desc) lines.push(` description ${desc}`);
     const s = written.find((x) => x.source.kind === 'iface' && x.source.index === index);
     if (s) lines.push(ipLine(s));

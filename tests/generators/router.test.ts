@@ -85,7 +85,7 @@ describe('generateRouter', () => {
     ];
     r.roas = { iface: 'Gi0/9', vlanIds: [10], helperAddress: '' };
     const blocks = generateRouter(project, r);
-    expect(linesOf(blocks, 'interfaces')).toEqual(['interface GigabitEthernet0/2', ' description ab', ' no shutdown', ' exit']);
+    expect(linesOf(blocks, 'interfaces')).toEqual(['interface GigabitEthernet0/2', ' description a b', ' no shutdown', ' exit']);
     expect(linesOf(blocks, 'roas')).toEqual([]);
   });
 
@@ -149,5 +149,13 @@ describe('adresses refusées par l’IOS (I2)', () => {
     expect(lines.filter((l) => l.startsWith(' ip address'))).toEqual([' ip address 10.0.0.1 255.255.255.252']);
     r.interfaces = [{ iface: 'Gi0/1', ip: '192.168.20.5/24', description: '' }];
     expect(linesOf(generateRouter(project, r), 'roas').join('\n')).not.toContain('GigabitEthernet0/0.20');
+  });
+});
+
+describe('description en ASCII sans « ? » (I4, M3)', () => {
+  it('translittère la description et retire « ? »', () => {
+    const { project, r } = fixture();
+    r.interfaces[0].description = 'Vers l’étage ?';
+    expect(linesOf(generateRouter(project, r), 'interfaces')).toContain(" description Vers l'etage");
   });
 });

@@ -35,6 +35,11 @@ const passwordSpace = (p: Project): Alert[] => each(p, (d, s) => s.value.trim() 
     `${label(d)} : ${s.what} contient un espace : évite-les, ils posent souvent problème à la saisie et dans Packet Tracer.`, d.id, s.field)]
   : []);
 
+const passwordQuestionMark = (p: Project): Alert[] => each(p, (d, s) => s.value.includes('?')
+  ? [error('password-question-mark',
+    `${label(d)} : ${s.what} contient « ? » : en le collant, l'IOS afficherait l'aide au lieu de l'enregistrer. Choisis un autre caractère.`, d.id, s.field)]
+  : []);
+
 const sshIncomplete = (p: Project): Alert[] => p.devices.flatMap((d) => {
   const { enabled, domainName, username } = d.security.ssh;
   return enabled && (!domainName.trim() || !username.trim())
@@ -52,6 +57,7 @@ export const securityRules: Rule[] = [
   { name: 'password-empty', run: passwordEmpty },
   { name: 'password-type-prefix', run: passwordTypePrefix },
   { name: 'password-space', run: passwordSpace },
+  { name: 'password-question-mark', run: passwordQuestionMark },
   { name: 'ssh-incomplete', run: sshIncomplete },
   { name: 'ssh-default-hostname', run: sshDefaultHostname },
 ];
