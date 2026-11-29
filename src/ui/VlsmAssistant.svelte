@@ -1,0 +1,111 @@
+<script lang="ts">
+  import { computeVlsm, type VlsmError, type VlsmRow } from '../addressing/vlsm';
+  import type { Project } from '../model/types';
+  import { applyVlsm } from './state.svelte';
+  import VlsmTable from './VlsmTable.svelte';
+
+  let { project, onclose }: { project: Project; onclose: () => void } = $props();
+
+  type Need = { label: string; hosts: number | null; kind: 'vlan' | 'link'; vlanId: number | null };
+
+  let base = $state('');
+  let gateway = $state<'first' | 'last'>('first');
+  // svelte-ignore state_referenced_locally
+  let needs = $state<Need[]>(
+    project.vlans.map((v) => ({ label: v.name, hosts: v.hostsWanted ?? null, kind: 'vlan', vlanId: v.id })),
+  );
+  let result = $state<{ rows: VlsmRow[]; errors: VlsmError[] } | null>(null);
+
+  function compute() {
+    result = computeVlsm(
+      base.trim(),
+      needs.map((n) => ({
+        label: n.label,
+        hosts: n.hosts ?? 0,
+        kind: n.kind,
+        ...(n.kind === 'vlan' && n.vlanId !== null ? { vlanId: n.vlanId } : {}),
+      })),
+      gateway,
+    );
+  }
+
+  function useSuggestion(s: string) {
+    base = s;
+    compute();
+  }
+
+  function apply() {
+    if (!result || result.errors.length > 0) return;
+    applyVlsm(project, result.rows);
+  }
+
+  const canApply = $derived(!!result && result.errors.length === 0 && result.rows.length > 0);
+</script>
+
+<div class="assistant" oninput={() => (result = null)} onchange={() => (result = null)} role="group" aria-label="Assistant VLSM">
+  <h3>Assistant VLSM</h3>
+  <label>Réseau de départ <input type="text" bind:value={base} placeholder="192.168.1.0/24" /></label>
+  <fieldset>
+    <legend>Passerelle</legend>
+    <label><input type="radio" name="gw" value="first" bind:group={gateway} /> Première adresse</label>
+    <label><input type="radio" name="gw" value="last" bind:group={gateway} /> Dernière adresse</label>
+  </fieldset>
+
+  {#each needs as n, i (i)}
+    <div class="need">
+      <label>Nom du besoin {i + 1} <input type="text" bind:value={n.label} /></label>
+      <label>Hôtes du besoin {i + 1} <input type="number" min="1" bind:value={n.hosts} /></label>
+      <label>Type du besoin {i + 1}
+        <select bind:value={n.kind}>
+          <option value="vlan">VLAN</option>
+          <option value="link">Liaison</option>
+        </select>
+      </label>
+      {#if n.kind === 'vlan'}
+        <label>VLAN lié du besoin {i + 1} <input type="number" min="1" max="4094" bind:value={n.vlanId} /></label>
+      {/if}
+      <button onclick={() => { needs.splice(i, 1); result = null; }}>Retirer le besoin {i + 1}</button>
+    </div>
+  {/each}
+  <div class="row">
+    <button onclick={() => { needs.push({ label: '', hosts: null, kind: 'vlan', vlanId: null }); result = null; }}>+ Besoin</button>
+    <button class="primary" onclick={compute}>Calculer</button>
+  </div>
+
+  {#if result}
+    {#each result.errors as e}
+      <p class="err" role="alert">
+        {#if e.code === 'base-invalid'}
+          Réseau de départ illisible (format attendu : 192.168.1.0/24).
+        {:else if e.code === 'base-misaligned'}
+          Le réseau de départ n'est pas une adresse de réseau.
+          <button onclick={() => useSuggestion(e.suggestion)}>Utiliser {e.suggestion}</button>
+        {:else if e.code === 'hosts-invalid'}
+          Indique au moins 1 hôte pour {e.label}.
+        {:else}
+          Il manque {e.missing} adresses : choisis un réseau de départ plus grand.
+        {/if}
+      </p>
+    {/each}
+    {#if result.rows.length > 0}
+      <VlsmTable rows={result.rows} />
+    {/if}
+  {/if}
+
+  <div class="row">
+    <button class="primary" disabled={!canApply} onclick={apply}>Appliquer au plan</button>
+    <button onclick={onclose}>Fermer l'assistant</button>
+  </div>
+</div>
+
+<style>
+  .assistant { display: grid; gap: 0.7rem; }
+  h3 { margin: 0; font-size: 0.95rem; }
+  fieldset { border: 1px solid var(--border); border-radius: 6px; display: flex; gap: 1rem; }
+  .need { display: flex; flex-wrap: wrap; gap: 0.5rem; align-items: end; padding-bottom: 0.5rem; border-bottom: 1px solid var(--border); }
+  .need label { flex-direction: column; align-items: start; gap: 0.15rem; font-size: 0.85rem; }
+  input[type='number'], select { padding: 0.4rem 0.6rem; border: 1px solid var(--border); border-radius: 6px; background: var(--surface); width: 7rem; }
+  .row { display: flex; gap: 0.6rem; flex-wrap: wrap; }
+  .err { margin: 0; padding: 0.5rem 0.7rem; background: var(--danger-bg); color: var(--danger); border-radius: 6px; }
+  button:disabled { opacity: 0.5; cursor: not-allowed; }
+</style>

@@ -1,3 +1,4 @@
+import type { VlsmRow } from '../addressing/vlsm';
 import { newRouter, newSwitch } from '../model/factories';
 import type { Device, Project } from '../model/types';
 import { saveDraft } from '../persistence/draft';
@@ -85,4 +86,20 @@ export function initAutosave(): void {
       return () => clearTimeout(timer);
     });
   });
+}
+
+/** Reporte un calcul VLSM dans le plan : met à jour ou crée chaque VLAN ; les liaisons sont ignorées. */
+export function applyVlsm(project: Project, rows: VlsmRow[]): void {
+  for (const row of rows) {
+    if (row.kind !== 'vlan' || row.vlanId === undefined) continue;
+    const network = `${row.network}/${row.prefix}`;
+    const existing = project.vlans.find((v) => v.id === row.vlanId);
+    if (existing) {
+      existing.network = network;
+      existing.gateway = row.gateway;
+      existing.hostsWanted = row.hostsWanted;
+    } else {
+      project.vlans.push({ id: row.vlanId, name: row.label, network, gateway: row.gateway, hostsWanted: row.hostsWanted });
+    }
+  }
 }
