@@ -1,0 +1,45 @@
+const PORT_RE = /^(Fa|Gi)((?:\d+\/)+)(\d+)(?:-(\d+))?$/;
+const FULL: Record<string, string> = { Fa: 'FastEthernet', Gi: 'GigabitEthernet' };
+
+export function expandPortSpec(spec: string): string[] | null {
+  const m = PORT_RE.exec(spec);
+  if (!m) return null;
+  const [, type, path, first, last] = m;
+  const from = Number(first);
+  const to = last === undefined ? from : Number(last);
+  if (to < from) return null;
+  return Array.from({ length: to - from + 1 }, (_, i) => `${type}${path}${from + i}`);
+}
+
+export function fullIfaceName(short: string): string {
+  const m = /^(Fa|Gi)(.*)$/.exec(short);
+  return m ? FULL[m[1]] + m[2] : short;
+}
+
+export function rangeCommand(spec: string): string {
+  const m = PORT_RE.exec(spec);
+  if (!m) return `interface ${spec}`;
+  const [, type, path, first, last] = m;
+  const name = `${FULL[type]}${path}${first}`;
+  return last === undefined ? `interface ${name}` : `interface range ${name} - ${last}`;
+}
+
+export function groupContiguous(ifaces: string[]): string[] {
+  const out: string[] = [];
+  let i = 0;
+  while (i < ifaces.length) {
+    const start = PORT_RE.exec(ifaces[i]);
+    if (!start || start[4] !== undefined) { out.push(ifaces[i]); i++; continue; }
+    let end = i;
+    while (end + 1 < ifaces.length) {
+      const next = PORT_RE.exec(ifaces[end + 1]);
+      const cur = PORT_RE.exec(ifaces[end])!;
+      if (!next || next[4] !== undefined || next[1] !== start[1] || next[2] !== start[2]
+        || Number(next[3]) !== Number(cur[3]) + 1) break;
+      end++;
+    }
+    out.push(end === i ? ifaces[i] : `${ifaces[i]}-${PORT_RE.exec(ifaces[end])![3]}`);
+    i = end + 1;
+  }
+  return out;
+}
