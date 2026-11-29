@@ -1,5 +1,4 @@
-import { getModel } from '../../catalog/models';
-import { expandPortSpec, fullIfaceName } from '../../catalog/ports';
+import { fullIfaceName, modelPorts } from '../../catalog/ports';
 import { broadcastOf, formatIp, networkOf, parseCidr, parseIp, prefixToMask } from '../../addressing/ip';
 import type { DhcpPool, Project, RouterDevice, Vlan } from '../../model/types';
 import { oneLine, toDomainName } from '../sanitize';
@@ -9,11 +8,8 @@ import { block, commonBlocks } from './common';
 
 /** Nom complet d'une interface valide (un seul port, présent dans le modèle connu) ; null sinon. */
 function validIface(r: RouterDevice, iface: string): string | null {
-  const ports = expandPortSpec(iface);
-  if (!ports || ports.length !== 1) return null;
-  const model = getModel(r.model);
-  if (model && !model.interfaces.includes(ports[0])) return null;
-  return fullIfaceName(ports[0]);
+  const ports = modelPorts(r.model, iface);
+  return ports?.length === 1 ? fullIfaceName(ports[0]) : null;
 }
 
 function interfaceLines(r: RouterDevice): string[] {
@@ -41,10 +37,10 @@ function roasLines(project: Project, r: RouterDevice): string[] {
   const ids = roas.nativeVlan === undefined ? tagged : [...tagged, roas.nativeVlan];
   for (const id of ids) {
     const vlan = project.vlans.find((v) => v.id === id);
-    if (!vlan) continue;
     const native = id === roas.nativeVlan;
-    const cidr = parseCidr(vlan.network);
-    const gw = vlan.gateway ? parseIp(vlan.gateway) : null;
+    if (!vlan && !native) continue;
+    const cidr = vlan ? parseCidr(vlan.network) : null;
+    const gw = vlan?.gateway ? parseIp(vlan.gateway) : null;
     const ip = cidr && gw !== null ? ` ip address ${formatIp(gw)} ${prefixToMask(cidr.prefix)}` : null;
     if (!native && !ip) continue;
     lines.push(

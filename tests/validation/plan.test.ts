@@ -17,8 +17,8 @@ describe('règles du plan', () => {
 
   it('ip-invalid : passerelle de VLAN illisible', () => {
     const a = withDefect((p) => { p.vlans[1].gateway = '300.1.1.1'; });
-    expect(codes(a)).toContain('ip-invalid');
-    expect(a.find((x) => x.code === 'ip-invalid')?.field).toBe('vlans[1].gateway');
+    expect(codes(a)).toEqual(['ip-invalid']);
+    expect(a[0].field).toBe('vlans[1].gateway');
   });
 
   it('vlan-id-invalid : hors plage et 1002 à 1005', () => {
@@ -45,7 +45,7 @@ describe('règles du plan', () => {
 
   it('ip-duplicate : même adresse utilisée deux fois', () => {
     const a = withDefect((p) => { sw1(p).mgmt!.ip = '192.168.20.1/24'; sw1(p).mgmt!.defaultGateway = '192.168.20.1'; });
-    expect(codes(a)).toContain('ip-duplicate');
+    expect(codes(a)).toEqual(['ip-duplicate']);
     const dup = withDefect((p) => { r1(p).interfaces.push({ iface: 'Gi0/2', ip: '10.0.0.1/30', description: '' }); });
     expect(codes(dup)).toEqual(['ip-duplicate']);
     expect(dup[0].deviceId).toBe('r1');

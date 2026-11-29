@@ -7,7 +7,8 @@ export type AlertCode =
   | 'link-native-mismatch' | 'link-allowed-mismatch'
   | 'password-empty' | 'password-space' | 'password-type-prefix'
   | 'ssh-incomplete' | 'ssh-default-hostname'
-  | 'dhcp-pool-no-gateway' | 'dhcp-exclusion-outside' | 'dhcp-fixed-not-excluded';
+  | 'dhcp-pool-no-gateway' | 'dhcp-exclusion-outside' | 'dhcp-fixed-not-excluded'
+  | 'validation-internal';
 
 export type Alert = {
   level: 'error' | 'warning';

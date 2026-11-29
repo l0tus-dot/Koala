@@ -101,13 +101,14 @@ describe('generateRouter', () => {
       'interface GigabitEthernet0/0/0.10', ' description VLAN 10', ' encapsulation dot1Q 10', ' ip address 192.168.10.1 255.255.255.0', ' exit']);
   });
 
-  it('natif avec passerelle : ip address ; natif absent du plan : pas de sous-interface', () => {
+  it('natif avec passerelle : ip address ; natif absent du plan : sous-interface native sans IP', () => {
     const { project, r } = fixture();
     project.vlans[2] = { id: 99, name: 'Natif', network: '10.99.0.0/24', gateway: '10.99.0.1' };
     expect(linesOf(generateRouter(project, r), 'roas').slice(-5)).toEqual([
       'interface GigabitEthernet0/0.99', ' description VLAN 99 natif', ' encapsulation dot1Q 99 native', ' ip address 10.99.0.1 255.255.255.0', ' exit']);
     r.roas!.nativeVlan = 88;
-    expect(linesOf(generateRouter(project, r), 'roas').some((l) => l.includes('.88'))).toBe(false);
+    expect(linesOf(generateRouter(project, r), 'roas').slice(-4)).toEqual([
+      'interface GigabitEthernet0/0.88', ' description VLAN 88 natif', ' encapsulation dot1Q 88 native', ' exit']);
   });
 
   it('description blanche : pas de ligne ; exclusion inversée ou invalide : ignorée', () => {

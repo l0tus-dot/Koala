@@ -1,9 +1,12 @@
+import { modelPorts } from '../../catalog/ports';
 import type { Device, LinkRef, Project } from '../../model/types';
 import type { Alert } from '../types';
-import { error, label, singlePort, warning } from '../util';
+import { error, label, warning } from '../util';
+import type { Rule } from '../util';
 
 type Link = { iface: string; link: LinkRef; field: string };
 type Endpoint = { native: number; allowed: number[]; kind: 'trunk' | 'roas' };
+type Pair = { a: Device; b: Device; l: Link; ea: Endpoint; eb: Endpoint };
 
 function linksOf(d: Device): Link[] {
   const out: Link[] = [];
@@ -27,45 +30,77 @@ function endpoint(d: Device, iface: string): Endpoint | null {
     : null;
 }
 
+const portUsable = (d: Device, iface: string): boolean => modelPorts(d.model, iface)?.length === 1;
+
+/** Liens dont la cible existe et dont l'interface est utilisable. */
+function resolved(p: Project): { a: Device; b: Device; l: Link }[] {
+  return p.devices.flatMap((a) => linksOf(a).flatMap((l) => {
+    const b = p.devices.find((d) => d.id === l.link.deviceId);
+    return b && portUsable(b, l.link.iface) ? [{ a, b, l }] : [];
+  }));
+}
+
+function linkTargetMissing(p: Project): Alert[] {
+  const out: Alert[] = [];
+  for (const a of p.devices) {
+    for (const { iface, link, field } of linksOf(a)) {
+      const b = p.devices.find((d) => d.id === link.deviceId);
+      if (!b) {
+        out.push(error('link-target-missing', `${label(a)} : le lien de ${iface} pointe vers un équipement qui n'existe plus.`, a.id, field));
+      } else if (!portUsable(b, link.iface)) {
+        out.push(error('link-target-missing', `${label(a)} : le lien de ${iface} pointe vers l'interface « ${link.iface} », absente de ${label(b)}.`, a.id, field));
+      }
+    }
+  }
+  return out;
+}
+
+function linkNotReciprocal(p: Project): Alert[] {
+  return resolved(p)
+    .filter(({ a, b, l }) => !linksOf(b).some((x) => x.link.deviceId === a.id && x.link.iface === l.iface))
+    .map(({ a, b, l }) => warning('link-not-reciprocal',
+      `${label(a)} ${l.iface} est relié à ${label(b)} ${l.link.iface}, mais ${label(b)} ne pointe pas vers ${label(a)}.`, a.id, l.field));
+}
+
+/** Liens trunk (ou ROAS) dont les deux extrémités sont configurées, une fois par paire. */
+function trunkPairs(p: Project): Pair[] {
+  const done = new Set<string>();
+  const out: Pair[] = [];
+  for (const { a, b, l } of resolved(p)) {
+    const key = [`${a.id}|${l.iface}`, `${b.id}|${l.link.iface}`].sort().join('~');
+    if (done.has(key)) continue;
+    done.add(key);
+    const ea = endpoint(a, l.iface);
+    const eb = endpoint(b, l.link.iface);
+    if (ea && eb) out.push({ a, b, l, ea, eb });
+  }
+  return out;
+}
+
+const names = (a: Device, b: Device, l: Link): string => `${label(a)} ${l.iface} et ${label(b)} ${l.link.iface}`;
+
+function linkNativeMismatch(p: Project): Alert[] {
+  return trunkPairs(p)
+    .filter(({ ea, eb }) => ea.native !== eb.native)
+    .map(({ a, b, l, ea, eb }) => error('link-native-mismatch',
+      `${names(a, b, l)} : le VLAN natif diffère (${ea.native} et ${eb.native}).`, a.id, l.field));
+}
+
 const sameSet = (a: number[], b: number[]): boolean => {
   const x = [...new Set(a)].sort((m, n) => m - n);
   const y = [...new Set(b)].sort((m, n) => m - n);
   return x.length === y.length && x.every((v, i) => v === y[i]);
 };
 
-export function linkRules(p: Project): Alert[] {
-  const out: Alert[] = [];
-  const checkedPairs = new Set<string>();
-  for (const a of p.devices) {
-    for (const { iface, link, field } of linksOf(a)) {
-      const b = p.devices.find((d) => d.id === link.deviceId);
-      if (!b) {
-        out.push(error('link-target-missing', `${label(a)} : le lien de ${iface} pointe vers un équipement qui n'existe plus.`, a.id, field));
-        continue;
-      }
-      if (!singlePort(b, link.iface)) {
-        out.push(error('link-target-missing', `${label(a)} : le lien de ${iface} pointe vers l'interface « ${link.iface} », absente de ${label(b)}.`, a.id, field));
-        continue;
-      }
-      if (!linksOf(b).some((l) => l.link.deviceId === a.id && l.link.iface === iface)) {
-        out.push(warning('link-not-reciprocal',
-          `${label(a)} ${iface} est relié à ${label(b)} ${link.iface}, mais ${label(b)} ne pointe pas vers ${label(a)}.`, a.id, field));
-      }
-
-      const pair = [`${a.id}|${iface}`, `${b.id}|${link.iface}`].sort().join('~');
-      if (checkedPairs.has(pair)) continue;
-      checkedPairs.add(pair);
-      const ea = endpoint(a, iface);
-      const eb = endpoint(b, link.iface);
-      if (!ea || !eb) continue;
-      const what = `${label(a)} ${iface} et ${label(b)} ${link.iface}`;
-      if (ea.native !== eb.native) {
-        out.push(error('link-native-mismatch', `${what} : le VLAN natif diffère (${ea.native} et ${eb.native}).`, a.id, field));
-      }
-      if (ea.kind === 'trunk' && eb.kind === 'trunk' && !sameSet(ea.allowed, eb.allowed)) {
-        out.push(warning('link-allowed-mismatch', `${what} : les VLAN autorisés diffèrent entre les deux trunks.`, a.id, field));
-      }
-    }
-  }
-  return out;
+function linkAllowedMismatch(p: Project): Alert[] {
+  return trunkPairs(p)
+    .filter(({ ea, eb }) => ea.kind === 'trunk' && eb.kind === 'trunk' && !sameSet(ea.allowed, eb.allowed))
+    .map(({ a, b, l }) => warning('link-allowed-mismatch', `${names(a, b, l)} : les VLAN autorisés diffèrent entre les deux trunks.`, a.id, l.field));
 }
+
+export const linkRules: Rule[] = [
+  { name: 'link-target-missing', run: linkTargetMissing },
+  { name: 'link-not-reciprocal', run: linkNotReciprocal },
+  { name: 'link-native-mismatch', run: linkNativeMismatch },
+  { name: 'link-allowed-mismatch', run: linkAllowedMismatch },
+];

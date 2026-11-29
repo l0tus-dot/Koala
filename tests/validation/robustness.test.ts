@@ -1,4 +1,5 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
+import type { Project } from '../../src/model/types';
 import { validateProject } from '../../src/validation';
 import { r1, sw1, validProject } from './helpers';
 
@@ -24,7 +25,7 @@ describe('validateProject ne lève jamais', () => {
     r1(p).dhcp = [{ vlanId: NaN, dns: '', domainName: '', excluded: [{ from: '', to: '' }] }];
     r1(p).staticRoutes = [{ network: '', nextHop: '' }];
     expect(() => validateProject(p)).not.toThrow();
-    expect(Array.isArray(validateProject(p))).toBe(true);
+    expect(validateProject(p).map((a) => a.code)).not.toContain('validation-internal');
   });
 
   it('lien d\'un équipement vers lui-même et doublons d\'identifiants', () => {
@@ -32,5 +33,18 @@ describe('validateProject ne lève jamais', () => {
     sw1(p).trunks[0].link = { deviceId: 'sw1', iface: 'Gi0/1' };
     p.devices.push(structuredClone(sw1(p)));
     expect(() => validateProject(p)).not.toThrow();
+    expect(validateProject(p).map((a) => a.code)).not.toContain('validation-internal');
+  });
+
+  it('un contrôle qui plante est signalé par validation-internal sans bloquer les autres', () => {
+    const spy = vi.spyOn(console, 'error').mockImplementation(() => {});
+    const p = validProject();
+    (sw1(p) as unknown as { access: unknown }).access = undefined;
+    p.vlans[0].network = 'x';
+    const a = validateProject(p as Project);
+    expect(a.some((x) => x.code === 'validation-internal' && x.level === 'warning')).toBe(true);
+    expect(a.some((x) => x.code === 'ip-invalid')).toBe(true);
+    expect(spy).toHaveBeenCalled();
+    spy.mockRestore();
   });
 });

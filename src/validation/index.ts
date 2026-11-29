@@ -6,21 +6,28 @@ import { linkRules } from './rules/links';
 import { planRules } from './rules/plan';
 import { securityRules } from './rules/security';
 import type { Alert } from './types';
+import { warning } from './util';
+import type { Rule } from './util';
 
 export type { Alert, AlertCode } from './types';
 
-const RULES: ((p: Project) => Alert[])[] = [
-  planRules, deviceRules, gatewayRules, linkRules, dhcpRules, securityRules,
+const RULES: Rule[] = [
+  ...planRules, ...deviceRules, ...gatewayRules, ...linkRules, ...dhcpRules, ...securityRules,
 ];
 
-/** Concatène toutes les règles. Ne lève jamais : une famille de règles qui échoue sur une saisie inattendue est ignorée. */
+/**
+ * Concatène tous les contrôles. Ne lève jamais : un contrôle qui plante est signalé par une alerte
+ * « validation-internal » (et journalisé) sans empêcher les autres de s'exécuter.
+ */
 export function validateProject(p: Project): Alert[] {
   const out: Alert[] = [];
   for (const rule of RULES) {
     try {
-      out.push(...rule(p));
-    } catch {
-      // saisie inexploitable : les autres contrôles restent affichés
+      out.push(...rule.run(p));
+    } catch (e) {
+      console.error(`Contrôle « ${rule.name} » en échec`, e);
+      out.push(warning('validation-internal',
+        `Un contrôle interne (${rule.name}) n'a pas pu s'exécuter : vérifie la saisie et signale le problème.`));
     }
   }
   return out;

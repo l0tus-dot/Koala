@@ -1,5 +1,5 @@
 import { getModel } from '../../catalog/models';
-import { expandPortSpec, groupContiguous, rangeCommand } from '../../catalog/ports';
+import { expandPortSpec, groupContiguous, modelPorts, rangeCommand } from '../../catalog/ports';
 import { formatIp, parseCidr, parseIp, prefixToMask } from '../../addressing/ip';
 import type { Project, SwitchDevice } from '../../model/types';
 import { toIosWord } from '../sanitize';
@@ -11,21 +11,11 @@ function vlanLines(id: number, name: string): string[] {
   return [`vlan ${id}`, ...(word ? [` name ${word}`] : []), ' exit'];
 }
 
-function inModel(sw: SwitchDevice, ports: string[]): boolean {
-  const model = getModel(sw.model);
-  return !model || ports.every((p) => model.interfaces.includes(p));
-}
-
-function validTrunkIface(iface: string): string | null {
-  const ports = expandPortSpec(iface);
-  return ports && ports.length === 1 ? ports[0] : null;
-}
-
 function configuredTrunks(sw: SwitchDevice): { iface: string; trunk: SwitchDevice['trunks'][number] }[] {
   const out: { iface: string; trunk: SwitchDevice['trunks'][number] }[] = [];
   for (const trunk of sw.trunks) {
-    const iface = validTrunkIface(trunk.iface);
-    if (iface && inModel(sw, [iface])) out.push({ iface, trunk });
+    const ports = modelPorts(sw.model, trunk.iface);
+    if (ports?.length === 1) out.push({ iface: ports[0], trunk });
   }
   return out;
 }
@@ -54,8 +44,7 @@ function vlansPlan(project: Project, sw: SwitchDevice): { lines: string[]; creat
 
 function configuredAccess(project: Project, sw: SwitchDevice): SwitchDevice['access'] {
   return sw.access.filter((a) => {
-    const ports = expandPortSpec(a.ports);
-    return ports && inModel(sw, ports) && project.vlans.some((v) => v.id === a.vlanId);
+    return modelPorts(sw.model, a.ports) !== null && project.vlans.some((v) => v.id === a.vlanId);
   });
 }
 

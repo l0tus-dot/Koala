@@ -15,6 +15,17 @@ describe('règles de sécurité', () => {
     expect(codes(withDefect((p) => { r1(p).security.ssh.userSecret = ''; }))).toEqual(['password-empty']);
   });
 
+  it('password-empty : un mot de passe fait d’espaces compte comme vide', () => {
+    const a = withDefect((p) => { sw1(p).security.enableSecret = '   '; });
+    expect(codes(a)).toEqual(['password-empty']);
+  });
+
+  it('password-space et type-prefix ne portent que sur les champs utilisés', () => {
+    expect(codes(withDefect((p) => { r1(p).security.vtyPassword = 'a b'; }))).toEqual([]);
+    expect(codes(withDefect((p) => { sw1(p).security.ssh.userSecret = 'a b'; }))).toEqual([]);
+    expect(codes(withDefect((p) => { r1(p).security.ssh.userSecret = 'a b'; }))).toEqual(['password-space']);
+  });
+
   it('ssh-incomplete : domaine ou utilisateur manquant', () => {
     expect(codes(withDefect((p) => { r1(p).security.ssh.domainName = ''; }))).toEqual(['ssh-incomplete']);
     expect(codes(withDefect((p) => { r1(p).security.ssh.username = ' '; }))).toEqual(['ssh-incomplete']);

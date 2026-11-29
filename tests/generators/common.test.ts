@@ -70,3 +70,17 @@ describe('commonBlocks', () => {
     expect(Object.keys(EXPLANATIONS)).toHaveLength(14);
   });
 });
+
+describe('mots de passe blancs', () => {
+  it('un mot de passe fait seulement d\'espaces est omis', () => {
+    const sw = newSwitch();
+    sw.security.enableSecret = '   ';
+    sw.security.consolePassword = ' \t ';
+    sw.security.vtyPassword = '  ';
+    const all = commonBlocks(sw);
+    const lines = [...all.head.flatMap((x) => x.lines), ...all.vty.lines];
+    expect(lines.some((l) => l.startsWith('enable secret') || l.includes('password '))).toBe(false);
+    sw.security.ssh = { enabled: true, domainName: 'lab.local', username: 'a', userSecret: '  ', modulus: 2048 };
+    expect(commonBlocks(sw).head.find((x) => x.id === 'ssh')!.lines.some((l) => l.startsWith('username'))).toBe(false);
+  });
+});

@@ -15,7 +15,7 @@ describe('règles des liens', () => {
 
   it('link-target-missing : interface cible absente du modèle', () => {
     const a = withDefect((p) => { sw1(p).trunks[0].link = { deviceId: 'r1', iface: 'Gi0/9' }; });
-    expect(codes(a)).toContain('link-target-missing');
+    expect(codes(a)).toEqual(['link-target-missing', 'link-not-reciprocal']);
   });
 
   it('link-not-reciprocal : B ne pointe pas vers A', () => {
@@ -42,8 +42,7 @@ describe('règles des liens', () => {
       sw1(p).trunks.push({ iface: 'Gi0/2', allowedVlans: [10, 20], nativeVlan: 1, link: { deviceId: 'sw2', iface: 'Gi0/1' } });
       p.devices.push(sw2);
     });
-    expect(codes(a)).toContain('link-native-mismatch');
-    expect(codes(a).filter((c) => c === 'link-native-mismatch')).toHaveLength(1);
+    expect(codes(a)).toEqual(['link-native-mismatch']);
   });
 
   it('link-allowed-mismatch : deux trunks avec des VLAN autorisés différents', () => {

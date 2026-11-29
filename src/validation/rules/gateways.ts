@@ -1,41 +1,68 @@
+import { modelPorts } from '../../catalog/ports';
 import type { Project } from '../../model/types';
 import type { Alert } from '../types';
-import { error, label, singlePort, warning } from '../util';
+import { error, label, warning } from '../util';
+import type { Rule } from '../util';
 
-export function gatewayRules(p: Project): Alert[] {
+/** Routeurs dont le ROAS est utilisable (le générateur ignore un ROAS sur une interface inconnue). */
+function roasRouters(p: Project) {
+  return p.devices.flatMap((d) =>
+    d.kind === 'router' && d.roas && modelPorts(d.model, d.roas.iface)?.length === 1 ? [{ r: d, roas: d.roas }] : []);
+}
+
+/** Routeurs qui desservent chaque VLAN : ceux du ROAS, natif compris. */
+function servers(p: Project): Map<number, { id: string; name: string }[]> {
+  const map = new Map<number, { id: string; name: string }[]>();
+  for (const { r, roas } of roasRouters(p)) {
+    const ids = new Set(roas.vlanIds);
+    if (roas.nativeVlan !== undefined) ids.add(roas.nativeVlan);
+    for (const id of ids) map.set(id, [...(map.get(id) ?? []), { id: r.id, name: label(r) }]);
+  }
+  return map;
+}
+
+function roasVlanNoGateway(p: Project): Alert[] {
   const out: Alert[] = [];
-  const routers = p.devices.filter((d) => d.kind === 'router');
-
-  // VLAN desservis par un routeur : ceux du ROAS, natif compris (le générateur ignore un ROAS sur une interface inconnue).
-  const servedBy = new Map<number, string[]>();
-  for (const r of routers) {
-    if (!r.roas || !singlePort(r, r.roas.iface)) continue;
-    const ids = new Set(r.roas.vlanIds);
-    if (r.roas.nativeVlan !== undefined) ids.add(r.roas.nativeVlan);
-    for (const id of ids) servedBy.set(id, [...(servedBy.get(id) ?? []), label(r)]);
-
-    const native = r.roas.nativeVlan;
-    for (const id of new Set(r.roas.vlanIds)) {
+  for (const { r, roas } of roasRouters(p)) {
+    for (const id of new Set(roas.vlanIds)) {
       const vlan = p.vlans.find((v) => v.id === id);
-      if (vlan && id !== native && !vlan.gateway?.trim()) {
+      if (vlan && id !== roas.nativeVlan && !vlan.gateway?.trim()) {
         out.push(error('roas-vlan-no-gateway',
           `${label(r)} : le VLAN ${id} est coché sur le ROAS mais n'a pas de passerelle dans le plan d'adressage.`, r.id, 'roas.vlanIds'));
       }
     }
   }
-
-  const seen = new Set<number>();
-  p.vlans.forEach((v, i) => {
-    if (!v.gateway?.trim() || routers.length === 0 || seen.has(v.id)) return;
-    seen.add(v.id);
-    const servers = servedBy.get(v.id) ?? [];
-    if (servers.length === 0) {
-      out.push(warning('gateway-unserved',
-        `Le VLAN ${v.id} a une passerelle (${v.gateway}) mais aucun routeur ne la porte.`, undefined, `vlans[${i}].gateway`));
-    } else if (servers.length > 1) {
-      out.push(error('gateway-served-twice',
-        `Le VLAN ${v.id} est desservi par plusieurs routeurs (${servers.join(', ')}).`, undefined, `vlans[${i}].gateway`));
-    }
-  });
   return out;
 }
+
+function gatewayUnserved(p: Project): Alert[] {
+  if (!p.devices.some((d) => d.kind === 'router')) return [];
+  const served = servers(p);
+  const seen = new Set<number>();
+  return p.vlans.flatMap((v, i) => {
+    if (!v.gateway?.trim() || seen.has(v.id)) return [];
+    seen.add(v.id);
+    return served.has(v.id) ? [] : [warning('gateway-unserved',
+      `Le VLAN ${v.id} a une passerelle (${v.gateway}) mais aucun routeur ne la porte : coche ce VLAN sur le router-on-a-stick d'un routeur.`,
+      undefined, `vlans[${i}].gateway`)];
+  });
+}
+
+function gatewayServedTwice(p: Project): Alert[] {
+  const served = servers(p);
+  const seen = new Set<number>();
+  return p.vlans.flatMap((v, i) => {
+    const list = served.get(v.id) ?? [];
+    if (!v.gateway?.trim() || list.length < 2 || seen.has(v.id)) return [];
+    seen.add(v.id);
+    return [error('gateway-served-twice',
+      `Le VLAN ${v.id} est desservi par plusieurs routeurs (${list.map((x) => x.name).join(', ')}) : une seule passerelle par VLAN.`,
+      list[1].id, `vlans[${i}].gateway`)];
+  });
+}
+
+export const gatewayRules: Rule[] = [
+  { name: 'roas-vlan-no-gateway', run: roasVlanNoGateway },
+  { name: 'gateway-unserved', run: gatewayUnserved },
+  { name: 'gateway-served-twice', run: gatewayServedTwice },
+];

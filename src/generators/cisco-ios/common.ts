@@ -24,13 +24,21 @@ function baseLines(d: Device): string[] {
   return lines;
 }
 
+/** Mot de passe sur une ligne ; vide s'il ne contient que des espaces. */
+const secretOf = (s: string): string => {
+  const v = oneLine(s);
+  return v.trim() ? v : '';
+};
+
 function securityLines(d: Device): string[] {
   const s = d.security;
   const lines: string[] = [];
-  if (oneLine(s.enableSecret)) lines.push(`enable secret ${oneLine(s.enableSecret)}`);
+  const enable = secretOf(s.enableSecret);
+  if (enable) lines.push(`enable secret ${enable}`);
   if (s.encryptPasswords) lines.push('service password-encryption');
   const con: string[] = [];
-  if (oneLine(s.consolePassword)) con.push(` password ${oneLine(s.consolePassword)}`, ' login');
+  const console_ = secretOf(s.consolePassword);
+  if (console_) con.push(` password ${console_}`, ' login');
   if (d.loggingSync) con.push(' logging synchronous');
   if (con.length > 0) lines.push('line console 0', ...con, ' exit');
   return lines;
@@ -40,7 +48,7 @@ function sshLines(d: Device): string[] {
   const { username, userSecret, modulus } = d.security.ssh;
   const domain = toDomainName(d.security.ssh.domainName);
   const user = toIosWord(username, 64);
-  const secret = oneLine(userSecret);
+  const secret = secretOf(userSecret);
   const lines: string[] = [];
   if (domain) lines.push(`ip domain-name ${domain}`);
   if (user && secret) lines.push(`username ${user} secret ${secret}`);
@@ -55,8 +63,8 @@ function vtyLines(d: Device): string[] {
   const lines = [`line vty ${range}`];
   if (d.security.ssh.enabled) {
     lines.push(' login local', ' transport input ssh');
-  } else if (oneLine(d.security.vtyPassword)) {
-    lines.push(` password ${oneLine(d.security.vtyPassword)}`, ' login');
+  } else if (secretOf(d.security.vtyPassword)) {
+    lines.push(` password ${secretOf(d.security.vtyPassword)}`, ' login');
   }
   if (lines.length === 1) return [];
   lines.push(' exit');

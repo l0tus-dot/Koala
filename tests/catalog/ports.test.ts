@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { expandPortSpec, fullIfaceName, groupContiguous, rangeCommand } from '../../src/catalog/ports';
+import { expandPortSpec, fullIfaceName, groupContiguous, modelPorts, rangeCommand } from '../../src/catalog/ports';
 import { MODELS, getModel } from '../../src/catalog/models';
 
 describe('expandPortSpec', () => {
@@ -84,5 +84,20 @@ describe('catalogue', () => {
     expect(MODELS.map((m) => m.key)).toEqual(['2960-24TT', '1941', '2911', '4321']);
     expect(getModel('2960-24TT')?.interfaces).toHaveLength(26);
     expect(getModel('nope')).toBeUndefined();
+  });
+});
+
+describe('modelPorts', () => {
+  it('développe les ports présents dans le modèle', () => {
+    expect(modelPorts('2960-24TT', 'Fa0/1-3')).toEqual(['Fa0/1', 'Fa0/2', 'Fa0/3']);
+  });
+  it('refuse les ports absents du modèle ou illisibles', () => {
+    expect(modelPorts('2960-24TT', 'Fa0/20-30')).toBeNull();
+    expect(modelPorts('2911', 'Gi0/3')).toBeNull();
+    expect(modelPorts('2911', 'x')).toBeNull();
+  });
+  it('modèle inconnu : seule la syntaxe est vérifiée', () => {
+    expect(modelPorts('inconnu', 'Gi9/9')).toEqual(['Gi9/9']);
+    expect(modelPorts('inconnu', 'zz')).toBeNull();
   });
 });

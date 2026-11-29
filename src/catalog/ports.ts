@@ -1,3 +1,5 @@
+import { getModel } from './models';
+
 const PORT_RE = /^(Fa|Gi)((?:\d+\/)+)(\d+)(?:-(\d+))?$/;
 const MAX_PORTS = 1000;
 const FULL: Record<string, string> = { Fa: 'FastEthernet', Gi: 'GigabitEthernet' };
@@ -43,4 +45,12 @@ export function groupContiguous(ifaces: string[]): string[] {
     i = end + 1;
   }
   return out;
+}
+
+/** Ports développés d'une saisie, ou null si illisible ou (modèle connu) si un port n'existe pas sur ce modèle. */
+export function modelPorts(modelKey: string, spec: string): string[] | null {
+  const ports = expandPortSpec(spec);
+  if (!ports) return null;
+  const model = getModel(modelKey);
+  return !model || ports.every((p) => model.interfaces.includes(p)) ? ports : null;
 }

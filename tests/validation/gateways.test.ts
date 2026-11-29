@@ -48,5 +48,6 @@ describe('règles des passerelles', () => {
       p.devices.push(r2);
     });
     expect(codes(a)).toEqual(['gateway-served-twice']);
+    expect(a[0].deviceId).toBe('r2');
   });
 });

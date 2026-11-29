@@ -1,39 +1,57 @@
-import type { Project } from '../../model/types';
+import type { Device, Project } from '../../model/types';
 import type { Alert } from '../types';
 import { error, label, warning } from '../util';
+import type { Rule } from '../util';
 
-export function securityRules(p: Project): Alert[] {
-  const out: Alert[] = [];
-  for (const d of p.devices) {
-    const s = d.security;
-    const name = label(d);
-    const fields: { key: 'enableSecret' | 'consolePassword' | 'vtyPassword' | 'userSecret'; what: string; required: boolean }[] = [
-      { key: 'enableSecret', what: 'le mot de passe enable', required: true },
-      { key: 'consolePassword', what: 'le mot de passe de la console', required: true },
-      { key: 'vtyPassword', what: 'le mot de passe des accès à distance (VTY)', required: !s.ssh.enabled },
-      { key: 'userSecret', what: "le mot de passe de l'utilisateur SSH", required: s.ssh.enabled },
-    ];
-    for (const f of fields) {
-      const value = f.key === 'userSecret' ? s.ssh.userSecret : s[f.key];
-      const field = f.key === 'userSecret' ? 'security.ssh.userSecret' : `security.${f.key}`;
-      if (!value) {
-        if (f.required) out.push(error('password-empty', `${name} : ${f.what} est vide, la commande correspondante sera omise.`, d.id, field));
-      } else if (/^\d\s/.test(value)) {
-        out.push(warning('password-type-prefix',
-          `${name} : ${f.what} commence par un chiffre suivi d'un espace ; l'IOS le lirait comme un type de chiffrement.`, d.id, field));
-      } else if (/\s/.test(value)) {
-        out.push(warning('password-space', `${name} : ${f.what} contient un espace ; l'IOS le tronquerait ou le refuserait.`, d.id, field));
-      }
-    }
-    if (s.ssh.enabled) {
-      if (!s.ssh.domainName.trim() || !s.ssh.username.trim()) {
-        out.push(error('ssh-incomplete', `${name} : SSH est activé mais le nom de domaine ou le nom d'utilisateur est manquant.`, d.id, 'security.ssh'));
-      }
-      if (['', 'switch', 'router'].includes(d.hostname.trim().toLowerCase())) {
-        out.push(warning('ssh-default-hostname',
-          `${name} : SSH exige un nom d'équipement personnalisé (ni vide, ni « Switch », ni « Router ») pour générer la clé RSA.`, d.id, 'hostname'));
-      }
-    }
-  }
-  return out;
+type Secret = { value: string; what: string; field: string };
+
+/** Mots de passe réellement utilisés dans la configuration générée. */
+function usedSecrets(d: Device): Secret[] {
+  const s = d.security;
+  return [
+    { value: s.enableSecret, what: 'le mot de passe enable', field: 'security.enableSecret' },
+    { value: s.consolePassword, what: 'le mot de passe de la console', field: 'security.consolePassword' },
+    s.ssh.enabled
+      ? { value: s.ssh.userSecret, what: "le mot de passe de l'utilisateur SSH", field: 'security.ssh.userSecret' }
+      : { value: s.vtyPassword, what: 'le mot de passe des accès à distance (VTY)', field: 'security.vtyPassword' },
+  ];
 }
+
+function each(p: Project, f: (d: Device, s: Secret) => Alert[]): Alert[] {
+  return p.devices.flatMap((d) => usedSecrets(d).flatMap((s) => f(d, s)));
+}
+
+const passwordEmpty = (p: Project): Alert[] => each(p, (d, s) => s.value.trim()
+  ? []
+  : [error('password-empty', `${label(d)} : ${s.what} est vide, la commande correspondante sera omise.`, d.id, s.field)]);
+
+const passwordTypePrefix = (p: Project): Alert[] => each(p, (d, s) => /^\d\s/.test(s.value)
+  ? [warning('password-type-prefix',
+    `${label(d)} : ${s.what} commence par un chiffre suivi d'un espace ; l'IOS le lirait comme un type de chiffrement.`, d.id, s.field)]
+  : []);
+
+const passwordSpace = (p: Project): Alert[] => each(p, (d, s) => s.value.trim() && !/^\d\s/.test(s.value) && /\s/.test(s.value)
+  ? [warning('password-space',
+    `${label(d)} : ${s.what} contient un espace : évite-les, ils posent souvent problème à la saisie et dans Packet Tracer.`, d.id, s.field)]
+  : []);
+
+const sshIncomplete = (p: Project): Alert[] => p.devices.flatMap((d) => {
+  const { enabled, domainName, username } = d.security.ssh;
+  return enabled && (!domainName.trim() || !username.trim())
+    ? [error('ssh-incomplete', `${label(d)} : SSH est activé mais le nom de domaine ou le nom d'utilisateur est manquant.`, d.id, 'security.ssh')]
+    : [];
+});
+
+const sshDefaultHostname = (p: Project): Alert[] => p.devices.flatMap((d) =>
+  d.security.ssh.enabled && ['', 'switch', 'router'].includes(d.hostname.trim().toLowerCase())
+    ? [warning('ssh-default-hostname',
+      `${label(d)} : SSH exige un nom d'équipement personnalisé (ni vide, ni « Switch », ni « Router ») pour générer la clé RSA.`, d.id, 'hostname')]
+    : []);
+
+export const securityRules: Rule[] = [
+  { name: 'password-empty', run: passwordEmpty },
+  { name: 'password-type-prefix', run: passwordTypePrefix },
+  { name: 'password-space', run: passwordSpace },
+  { name: 'ssh-incomplete', run: sshIncomplete },
+  { name: 'ssh-default-hostname', run: sshDefaultHostname },
+];

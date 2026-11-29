@@ -42,15 +42,17 @@ describe('règles des équipements', () => {
     expect(codes(withDefect((p) => { sw1(p).access.push({ ports: 'n importe quoi', vlanId: 10 }); }))).toEqual(['iface-unknown']);
     expect(codes(withDefect((p) => { sw1(p).trunks.push({ iface: 'Gi0/9', allowedVlans: [10], nativeVlan: 1 }); }))).toEqual(['iface-unknown']);
     expect(codes(withDefect((p) => { r1(p).interfaces.push({ iface: 'Gi0/9', ip: '', description: '' }); }))).toEqual(['iface-unknown']);
-    expect(codes(withDefect((p) => { r1(p).roas!.iface = 'Gi0/9'; }))).toContain('iface-unknown');
+    expect(codes(withDefect((p) => { r1(p).roas!.iface = 'Gi0/9'; }))).toEqual(['iface-unknown', 'gateway-unserved', 'gateway-unserved', 'link-not-reciprocal']);
   });
 
   it('iface-used-twice : port d\'accès et trunk, ou ROAS et IP sur la même interface', () => {
     const a = withDefect((p) => { sw1(p).access.push({ ports: 'Gi0/1', vlanId: 10 }); });
     expect(codes(a)).toEqual(['iface-used-twice']);
+    expect(a[0].field).toBe('trunks[0].iface');
     const b = withDefect((p) => { r1(p).interfaces.push({ iface: 'Gi0/0', ip: '10.9.0.1/30', description: '' }); });
     expect(codes(b)).toEqual(['iface-used-twice']);
     expect(b[0].deviceId).toBe('r1');
+    expect(b[0].field).toBe('roas.iface');
   });
 
   it('vlan-not-in-plan : VLAN supprimé mais encore sur un port d\'accès (Review Focus 4)', () => {
@@ -74,7 +76,25 @@ describe('règles des équipements', () => {
 
   it('vlan-not-on-switch : port d\'accès vers un VLAN absent de vlanIds', () => {
     const a = withDefect((p) => { sw1(p).vlanIds = [10]; });
-    expect(codes(a)).toEqual(['vlan-not-on-switch']);
+    expect(codes(a)).toEqual(['vlan-not-on-switch', 'vlan-not-on-switch']);
+    expect(a.map((x) => x.field)).toEqual(['access[1].vlanId', 'trunks[0].allowedVlans']);
+  });
+
+  it('vlan-not-on-switch : natif et VLAN autorisés du trunk présents au plan mais absents du switch', () => {
+    const native = withDefect((p) => { sw1(p).trunks[0].nativeVlan = 20; sw1(p).vlanIds = [10]; sw1(p).access = [{ ports: 'Fa0/1-10', vlanId: 10 }]; r1(p).roas!.nativeVlan = 20; });
+    expect(codes(native)).toEqual(['vlan-not-on-switch', 'vlan-not-on-switch']);
+    expect(native.map((a) => a.field)).toEqual(['trunks[0].nativeVlan', 'trunks[0].allowedVlans']);
+    const allowed = withDefect((p) => { sw1(p).vlanIds = [10]; sw1(p).access = [{ ports: 'Fa0/1-10', vlanId: 10 }]; });
+    expect(codes(allowed)).toEqual(['vlan-not-on-switch']);
+    expect(allowed[0].field).toBe('trunks[0].allowedVlans');
+  });
+
+  it('VLAN natif absent du plan : ni alerte, ni plantage du générateur', () => {
+    const p = validProject();
+    sw1(p).trunks[0].nativeVlan = 99;
+    r1(p).roas!.nativeVlan = 99;
+    expect(codes(validateProject(p))).toEqual([]);
+    expect(() => p.devices.forEach((d) => generateDevice(p, d))).not.toThrow();
   });
 
   it('mgmt-gateway-outside : passerelle du switch hors du réseau de gestion', () => {
