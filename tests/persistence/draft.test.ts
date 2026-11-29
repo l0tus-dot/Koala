@@ -73,7 +73,6 @@ describe('stockage inaccessible', () => {
       expect(() => saveDraft(newProject('x', 'project'))).not.toThrow();
     } finally {
       spy.mockRestore();
-      vi.unstubAllGlobals();
     }
   });
 });

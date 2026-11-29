@@ -19,13 +19,16 @@ export default defineConfig(({ mode }) => {
               transformIndexHtml: (html: string) =>
                 html.replace(
                   './favicon.svg',
-                  'data:image/svg+xml,' + encodeURIComponent(readFileSync('public/favicon.svg', 'utf8').trim()),
+                  'data:image/svg+xml,' + encodeURIComponent(readFileSync(new URL('./public/favicon.svg', import.meta.url), 'utf8').trim()),
                 ),
             },
           ]
-        : [
+        : mode === 'test'
+          ? []
+          : [
             VitePWA({
               registerType: 'autoUpdate',
+              includeAssets: ['favicon.svg'],
               manifest: {
                 name: 'Koala — Générateur de configurations Cisco',
                 short_name: 'Koala',
@@ -36,7 +39,7 @@ export default defineConfig(({ mode }) => {
                 background_color: '#ffffff',
                 icons: [
                   { src: 'icon-192.png', sizes: '192x192', type: 'image/png' },
-                  { src: 'icon-512.png', sizes: '512x512', type: 'image/png' },
+                  { src: 'icon-512.png', sizes: '512x512', type: 'image/png', purpose: 'any maskable' },
                 ],
               },
             }),
