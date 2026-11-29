@@ -1,6 +1,6 @@
 # Générateur de configurations Cisco — Conception
 
-*29/11/2026 — statut : relu, en attente de validation*
+*29/11/2026 — statut : validé le 29/11/2026*
 
 ## 1. Intention
 
