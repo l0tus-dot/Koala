@@ -159,3 +159,21 @@ describe('VLAN étendus (M4)', () => {
     expect(vlans.explanation).not.toContain('VLAN étendus');
   });
 });
+
+describe('VLAN 1 et VLAN d’administration (derniers ajustements)', () => {
+  it('administration sur le VLAN 1 : interface vlan 1 ; port d’accès dans le VLAN 1 écrit', () => {
+    const { project, sw } = fixture();
+    sw.mgmt = { vlanId: 1, ip: '172.16.0.2/24', defaultGateway: '' };
+    sw.access = [{ ports: 'Fa0/1-2', vlanId: 1 }];
+    const blocks = generateSwitch(project, sw);
+    expect(linesOf(blocks, 'mgmt')[0]).toBe('interface vlan 1');
+    expect(linesOf(blocks, 'access')).toContain(' switchport access vlan 1');
+    expect(linesOf(blocks, 'vlans')).not.toContain('vlan 1');
+  });
+
+  it('administration sur un VLAN réservé 1002 à 1005 : rien n’est écrit', () => {
+    const { project, sw } = fixture();
+    sw.mgmt = { vlanId: 1002, ip: '172.16.0.2/24', defaultGateway: '' };
+    expect(linesOf(generateSwitch(project, sw), 'mgmt')).toEqual([]);
+  });
+});

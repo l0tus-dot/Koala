@@ -17,6 +17,12 @@
   const mgmtList = $derived(fieldAlerts(all, sw.id, 'mgmt', true));
   const parkList = $derived(fieldAlerts(all, sw.id, 'parkUnused', true));
 
+  /** VLAN supprimé du plan : il n'est plus créé sur ce switch. */
+  function removeVlan(id: number) {
+    const i = sw.vlanIds.indexOf(id);
+    if (i >= 0) sw.vlanIds.splice(i, 1);
+  }
+
   function toggleMgmt(on: boolean) {
     if (on) sw.mgmt = { vlanId: sw.vlanIds[0] ?? 1, ip: '', defaultGateway: '' };
     else delete sw.mgmt;
@@ -29,7 +35,7 @@
 </script>
 
 {#if project.mode === 'single'}
-  <VlanQuickAdd {project} legend="VLANs" onadded={(id) => addSorted(sw.vlanIds, id)} />
+  <VlanQuickAdd {project} legend="VLANs" onadded={(id) => addSorted(sw.vlanIds, id)} onremoved={removeVlan} />
 {/if}
 
 <div class="spaced">

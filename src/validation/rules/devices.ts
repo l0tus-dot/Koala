@@ -122,7 +122,8 @@ function vlanNotInPlan(p: Project): Alert[] {
   for (const d of p.devices) {
     const who = label(d);
     const missing = (id: number, field: string, text: string): void => {
-      if (isVlanId(id) && !plan.has(id)) out.push(error('vlan-not-in-plan', `${who} : ${text} le VLAN ${id}, absent du plan d'adressage.`, d.id, field));
+      // Le VLAN 1 existe toujours : il n'a pas besoin d'être au plan.
+      if (isVlanId(id) && id !== 1 && !plan.has(id)) out.push(error('vlan-not-in-plan', `${who} : ${text} le VLAN ${id}, absent du plan d'adressage.`, d.id, field));
     };
     if (d.kind === 'switch') {
       d.access.forEach((a, i) => missing(a.vlanId, `access[${i}].vlanId`, `les ports « ${a.ports} » sont dans`));
@@ -219,7 +220,7 @@ function vlanIdInvalid(p: Project): Alert[] {
         check(t.allowedVlans, `trunks[${i}].allowedVlans`, `la liste des VLANs autorisés du trunk ${t.iface}`);
       });
       if (d.parkUnused) check([d.parkUnused.vlanId], 'parkUnused.vlanId', 'le VLAN des ports inutilisés', true);
-      if (d.mgmt) check([d.mgmt.vlanId], 'mgmt.vlanId', "le VLAN d'administration");
+      if (d.mgmt) check([d.mgmt.vlanId], 'mgmt.vlanId', "le VLAN d'administration", true);
     } else {
       if (d.roas) {
         check(d.roas.vlanIds, 'roas.vlanIds', 'la liste des VLANs du ROAS');

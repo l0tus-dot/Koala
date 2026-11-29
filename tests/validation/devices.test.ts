@@ -145,3 +145,22 @@ describe('VLAN étendus (M4)', () => {
     expect(a[0].message).toContain('vtp mode transparent');
   });
 });
+
+describe('VLAN 1 toujours valide (derniers ajustements)', () => {
+  it('administration et trunk sur le VLAN 1 absent du plan : pas de vlan-not-in-plan', () => {
+    const a = withDefect((p) => {
+      sw1(p).mgmt = { vlanId: 1, ip: '172.16.0.2/24', defaultGateway: '172.16.0.1' };
+      sw1(p).trunks[0].allowedVlans.push(1);
+      sw1(p).access[0].vlanId = 1;
+    });
+    expect(codes(a)).toEqual([]);
+  });
+
+  it('VLAN d’administration 1002 à 1005 refusé', () => {
+    const a = withDefect((p) => { sw1(p).mgmt!.vlanId = 1003; });
+    const hit = a.filter((x) => x.code === 'vlan-id-invalid');
+    expect(hit).toHaveLength(1);
+    expect(hit[0]).toMatchObject({ field: 'mgmt.vlanId' });
+    expect(hit[0].message).toContain('hors 1002 à 1005');
+  });
+});

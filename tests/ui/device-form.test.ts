@@ -194,6 +194,36 @@ describe('mode équipement seul : plan dans l’éditeur de VLAN (M8)', () => {
     await fireEvent.click(within(editor).getByRole('button', { name: 'Supprimer le VLAN 20' }));
     expect(app.project!.vlans.map((v) => v.id)).toEqual([10, 30]);
   });
+
+  it('supprimer un VLAN le retire aussi du switch', async () => {
+    single('switch');
+    (app.project!.devices[0] as SwitchDevice).vlanIds = [10, 20];
+    await tick();
+    const editor = screen.getByRole('group', { name: 'VLANs' });
+    await fireEvent.click(within(editor).getByRole('button', { name: 'Supprimer le VLAN 20' }));
+    expect((app.project!.devices[0] as SwitchDevice).vlanIds).toEqual([10]);
+  });
+
+  it('supprimer un VLAN le retire du ROAS, natif compris', async () => {
+    single('router');
+    const r = app.project!.devices[0] as RouterDevice;
+    r.roas = { iface: 'Gi0/0', vlanIds: [10, 20], nativeVlan: 20, helperAddress: '' };
+    await tick();
+    const editor = screen.getByRole('group', { name: 'Ajouter un VLAN au ROAS' });
+    await fireEvent.click(within(editor).getByRole('button', { name: 'Supprimer le VLAN 20' }));
+    expect(r.roas.vlanIds).toEqual([10]);
+    expect('nativeVlan' in r.roas).toBe(false);
+  });
+
+  it('routeur seul sans ROAS : les VLAN du plan et leurs alertes restent visibles', async () => {
+    single('router');
+    const plan = screen.getByRole('group', { name: 'VLANs du plan' });
+    expect(within(plan).getByText(/se chevauchent/)).toBeTruthy();
+    await fireEvent.click(within(plan).getByRole('button', { name: 'Supprimer le VLAN 30' }));
+    expect(app.project!.vlans.map((v) => v.id)).toEqual([10, 20]);
+    await fireEvent.click(screen.getByLabelText('Activer le router-on-a-stick'));
+    expect(screen.queryByRole('group', { name: 'VLANs du plan' })).toBeNull();
+  });
 });
 
 function switchProject(mode: 'project' | 'single' = 'project') {

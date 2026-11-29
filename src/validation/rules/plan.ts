@@ -72,8 +72,11 @@ function gatewayOutsideNetwork(p: Project): Alert[] {
   });
 }
 
-/** gatewayIn : passerelle d'un VLAN, dans le réseau de ce VLAN ; routerIface : interface physique d'un routeur. */
-type Use = { owner: string; deviceId?: string; field: string; gatewayIn?: boolean; routerIface?: boolean };
+/**
+ * gatewayPrefix : passerelle d'un VLAN dans son réseau (préfixe du VLAN) ;
+ * ifacePrefix : interface physique d'un routeur (son préfixe).
+ */
+type Use = { owner: string; deviceId?: string; field: string; gatewayPrefix?: number; ifacePrefix?: number };
 
 function ipDuplicate(p: Project): Alert[] {
   const uses = new Map<number, Use[]>();
@@ -83,8 +86,8 @@ function ipDuplicate(p: Project): Alert[] {
   p.vlans.forEach((v, i) => {
     const gw = v.gateway?.trim() ? parseIp(v.gateway) : null;
     const net = v.network.trim() ? parseCidr(v.network) : null;
-    const gatewayIn = gw !== null && net !== null && inNetwork(gw, net.ip, net.prefix);
-    add(gw, { owner: `la passerelle du VLAN ${v.id}`, field: `vlans[${i}].gateway`, gatewayIn });
+    const gatewayPrefix = gw !== null && net !== null && inNetwork(gw, net.ip, net.prefix) ? net.prefix : undefined;
+    add(gw, { owner: `la passerelle du VLAN ${v.id}`, field: `vlans[${i}].gateway`, gatewayPrefix });
   });
   for (const d of p.devices) {
     if (d.kind === 'switch') {
@@ -92,14 +95,14 @@ function ipDuplicate(p: Project): Alert[] {
     } else {
       d.interfaces.forEach((itf, i) => {
         const c = itf.ip.trim() ? parseCidr(itf.ip) : null;
-        add(c ? c.ip : null, { owner: `l'interface ${itf.iface} de ${label(d)}`, deviceId: d.id, field: `interfaces[${i}].ip`, routerIface: true });
+        add(c ? c.ip : null, { owner: `l'interface ${itf.iface} de ${label(d)}`, deviceId: d.id, field: `interfaces[${i}].ip`, ifacePrefix: c?.prefix });
       });
     }
   }
   const out: Alert[] = [];
   for (const [ip, all] of uses) {
-    // Une interface de routeur qui porte la passerelle d'un VLAN la dessert : ce n'est pas un doublon.
-    const list = all.some((u) => u.routerIface) ? all.filter((u) => !u.gatewayIn) : all;
+    // Une interface de routeur qui porte la passerelle d'un VLAN, avec le préfixe du VLAN, la dessert : pas un doublon.
+    const list = all.filter((u) => u.gatewayPrefix === undefined || !all.some((x) => x.ifacePrefix === u.gatewayPrefix));
     if (list.length < 2) continue;
     const first = list.find((u) => u.deviceId) ?? list[0];
     out.push(error('ip-duplicate',

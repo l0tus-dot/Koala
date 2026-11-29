@@ -48,7 +48,8 @@ function vlansPlan(project: Project, sw: SwitchDevice): { lines: string[]; creat
 
 function configuredAccess(project: Project, sw: SwitchDevice): SwitchDevice['access'] {
   return sw.access.filter((a) => {
-    return modelPorts(sw.model, a.ports) !== null && isVlanId(a.vlanId) && project.vlans.some((v) => v.id === a.vlanId);
+    return modelPorts(sw.model, a.ports) !== null && isVlanId(a.vlanId)
+      && (a.vlanId === 1 || project.vlans.some((v) => v.id === a.vlanId));
   });
 }
 
@@ -105,7 +106,7 @@ function unusedLines(sw: SwitchDevice, created: Set<number>): string[] {
 }
 
 function mgmtLines(sw: SwitchDevice): string[] {
-  if (!sw.mgmt || !isVlanId(sw.mgmt.vlanId)) return [];
+  if (!sw.mgmt || !isUsableVlanId(sw.mgmt.vlanId)) return [];
   const lines = [`interface vlan ${sw.mgmt.vlanId}`];
   const cidr = parseCidr(sw.mgmt.ip);
   if (cidr && isHostAddress(cidr.ip, cidr.prefix)) lines.push(` ip address ${formatIp(cidr.ip)} ${prefixToMask(cidr.prefix)}`);

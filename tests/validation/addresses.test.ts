@@ -95,3 +95,35 @@ describe('interface physique passerelle d’un VLAN (I3)', () => {
     expect(codes(validateProject(p))).toContain('ip-duplicate');
   });
 });
+
+describe('interface physique passerelle : routeur compté une fois, même préfixe exigé', () => {
+  function base(): Project {
+    const p = newProject('Lab', 'project');
+    p.vlans = [{ id: 10, name: 'LAN', network: '192.168.10.0/24', gateway: '192.168.10.1' }];
+    const r = newRouter('1941');
+    r.id = 'r1';
+    r.hostname = 'R1';
+    r.interfaces = [{ iface: 'Gi0/0', ip: '192.168.10.1/24', description: '' }];
+    r.security.enableSecret = 'a';
+    r.security.consolePassword = 'b';
+    r.security.vtyPassword = 'c';
+    p.devices = [r];
+    return p;
+  }
+
+  it('même routeur par le ROAS et une interface physique : pas de gateway-served-twice', () => {
+    const p = base();
+    const r = p.devices[0];
+    if (r.kind === 'router') r.roas = { iface: 'Gi0/1', vlanIds: [10], helperAddress: '' };
+    expect(codes(validateProject(p))).not.toContain('gateway-served-twice');
+  });
+
+  it('préfixe différent de celui du VLAN : ne dessert pas le VLAN, doublon signalé', () => {
+    const p = base();
+    const r = p.devices[0];
+    if (r.kind === 'router') r.interfaces[0].ip = '192.168.10.1/25';
+    const c = codes(validateProject(p));
+    expect(c).toContain('ip-duplicate');
+    expect(c).toContain('gateway-unserved');
+  });
+});

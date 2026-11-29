@@ -13,12 +13,14 @@ function roasRouters(p: Project) {
 
 /**
  * Routeurs qui desservent chaque VLAN : ceux du ROAS, natif compris, et ceux dont une interface physique
- * porte l'adresse de passerelle du VLAN (dans le réseau du VLAN).
+ * porte l'adresse de passerelle du VLAN avec le préfixe du VLAN.
  */
 function servers(p: Project): Map<number, { id: string; name: string }[]> {
   const map = new Map<number, { id: string; name: string }[]>();
+  // Un même routeur (ROAS et interface physique) ne compte qu'une fois.
   const serve = (vlanId: number, r: Device): void => {
-    map.set(vlanId, [...(map.get(vlanId) ?? []), { id: r.id, name: label(r) }]);
+    const list = map.get(vlanId) ?? [];
+    if (!list.some((x) => x.id === r.id)) map.set(vlanId, [...list, { id: r.id, name: label(r) }]);
   };
   for (const { r, roas } of roasRouters(p)) {
     const ids = new Set(roas.vlanIds);
@@ -33,7 +35,7 @@ function servers(p: Project): Map<number, { id: string; name: string }[]> {
       for (const v of p.vlans) {
         const net = v.network.trim() ? parseCidr(v.network) : null;
         const gw = v.gateway?.trim() ? parseIp(v.gateway) : null;
-        if (net && gw === c.ip && inNetwork(gw, net.ip, net.prefix)) serve(v.id, r);
+        if (net && gw === c.ip && c.prefix === net.prefix && inNetwork(gw, net.ip, net.prefix)) serve(v.id, r);
       }
     }
   }

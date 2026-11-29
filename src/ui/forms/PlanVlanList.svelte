@@ -1,0 +1,38 @@
+<script lang="ts">
+  import type { Project } from '../../model/types';
+  import { alerts } from '../state.svelte';
+  import FieldAlerts from './FieldAlerts.svelte';
+  import { describedBy, vlanLabel } from './helpers';
+
+  /**
+   * VLAN du plan (mode équipement seul, où le plan n'a pas de colonne) : chacun avec ses alertes
+   * (réseau, passerelle, chevauchement) et un bouton de suppression ; onremove(id) est appelé après.
+   */
+  let { project, onremove }: { project: Project; onremove?: (id: number) => void } = $props();
+  const uid = $props.id();
+  const vlanAlerts = (i: number) => alerts().filter((a) => a.field?.startsWith(`vlans[${i}].`));
+
+  function remove(i: number) {
+    const [v] = project.vlans.splice(i, 1);
+    if (v) onremove?.(v.id);
+  }
+</script>
+
+{#if project.vlans.length}
+  <ul class="plan">
+    {#each project.vlans as v, i (v)}
+      {@const list = vlanAlerts(i)}
+      {@const desc = describedBy(list, `${uid}-v${i}`)}
+      <li>
+        <span>{vlanLabel(v)}{v.network ? ` (${v.network})` : ''}</span>
+        <button type="button" aria-describedby={desc} onclick={() => remove(i)}>Supprimer le VLAN {v.id}</button>
+        <FieldAlerts {list} id="{uid}-v{i}" />
+      </li>
+    {/each}
+  </ul>
+{/if}
+
+<style>
+  .plan { list-style: none; margin: 0 0 0.6rem; padding: 0; display: grid; gap: 0.3rem; }
+  .plan li { display: flex; flex-wrap: wrap; gap: 0.5rem; align-items: center; font-size: 0.9rem; }
+</style>
