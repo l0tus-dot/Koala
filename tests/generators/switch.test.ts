@@ -48,7 +48,8 @@ describe('generateSwitch', () => {
     expect(linesOf(blocks, 'mgmt').some((l) => l.includes('ip address'))).toBe(false);
     expect(linesOf(blocks, 'access')).toHaveLength(8);
     expect(linesOf(blocks, 'trunks')).toHaveLength(5);
-    expect(linesOf(blocks, 'unused').join('\n')).toContain('FastEthernet0/21 - 24');
+    expect(linesOf(blocks, 'unused').join('
+')).toContain('FastEthernet0/22 - 24');
   });
 
   it('VLAN natif absent du plan : créé avec le nom NATIF', () => {
@@ -76,5 +77,17 @@ describe('generateDevice', () => {
     const r = newRouter();
     r.security.vtyPassword = 'v';
     expect(generateDevice(project, r).map((b) => b.id)).toEqual(['base', 'security', 'vty', 'save']);
+  });
+});
+
+describe('ports affectés à un VLAN absent du plan', () => {
+  it('ne sont pas parqués', () => {
+    const { project, sw } = fixture();
+    sw.access = [{ ports: 'Fa0/1-10', vlanId: 42 }];
+    const blocks = generateSwitch(project, sw);
+    expect(linesOf(blocks, 'access')).toEqual([]);
+    const unused = linesOf(blocks, 'unused').join('\n');
+    expect(unused).not.toMatch(/FastEthernet0\/(1|2|10)\b/);
+    expect(unused).toContain('FastEthernet0/11 - 24');
   });
 });
