@@ -1,9 +1,10 @@
 import type { VlsmRow } from '../addressing/vlsm';
 import { newRouter, newSwitch } from '../model/factories';
-import type { Device, Project } from '../model/types';
+import type { Device, Project, Vlan } from '../model/types';
 import { saveDraft } from '../persistence/draft';
 import { parseProjectFile } from '../persistence/file';
 import { validateProject } from '../validation';
+import type { Alert } from '../validation/types';
 
 export const app: { project: Project | null; selectedDeviceId: string | null; comments: boolean } = $state({
   project: null,
@@ -102,4 +103,28 @@ export function applyVlsm(project: Project, rows: VlsmRow[]): void {
       project.vlans.push({ id: row.vlanId, name: row.label, network, gateway: row.gateway, hostsWanted: row.hostsWanted });
     }
   }
+}
+
+/** Ajoute un VLAN au plan, ou met à jour celui qui a le même identifiant. */
+export function upsertVlan(project: Project, v: Vlan): void {
+  const existing = project.vlans.find((x) => x.id === v.id);
+  if (!existing) {
+    project.vlans.push({ ...v });
+    return;
+  }
+  existing.name = v.name;
+  existing.network = v.network;
+  if (v.gateway) existing.gateway = v.gateway;
+  else delete existing.gateway;
+}
+
+/** Quitte le mode « équipement seul » : le plan d'adressage devient visible. */
+export function switchToFullProject(): void {
+  if (app.project) app.project.mode = 'project';
+}
+
+/** Alertes d'un équipement pour un champ exact, ou pour une ligne entière (« trunks[0] » couvre « trunks[0].iface »…). */
+export function fieldAlerts(list: Alert[], deviceId: string, field: string, row = false): Alert[] {
+  return list.filter((a) => a.deviceId === deviceId && a.field !== undefined
+    && (a.field === field || (row && (a.field.startsWith(`${field}.`) || a.field.startsWith(`${field}[`)))));
 }
