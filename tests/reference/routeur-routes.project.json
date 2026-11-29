@@ -1,0 +1,57 @@
+{
+  "app": "koala",
+  "schemaVersion": 1,
+  "name": "routeur-routes",
+  "mode": "project",
+  "vlans": [],
+  "devices": [
+    {
+      "id": "routes-r1",
+      "kind": "router",
+      "model": "1941",
+      "hostname": "R1",
+      "motd": "Acces reserve aux personnes autorisees",
+      "noDomainLookup": true,
+      "loggingSync": true,
+      "save": true,
+      "security": {
+        "enableSecret": "Classe2026",
+        "consolePassword": "Console2026",
+        "vtyPassword": "Distant2026",
+        "encryptPasswords": true,
+        "ssh": { "enabled": false, "domainName": "lab.local", "username": "admin", "userSecret": "", "modulus": 2048 }
+      },
+      "interfaces": [
+        { "iface": "Gi0/0", "ip": "192.168.10.1/24", "description": "LAN siege" },
+        { "iface": "Gi0/1", "ip": "10.0.0.1/30", "description": "Lien vers R2", "link": { "deviceId": "routes-r2", "iface": "Gi0/1" } }
+      ],
+      "staticRoutes": [{ "network": "192.168.20.0/24", "nextHop": "10.0.0.2" }],
+      "defaultRoute": "",
+      "dhcp": []
+    },
+    {
+      "id": "routes-r2",
+      "kind": "router",
+      "model": "1941",
+      "hostname": "R2",
+      "motd": "Acces reserve aux personnes autorisees",
+      "noDomainLookup": true,
+      "loggingSync": true,
+      "save": true,
+      "security": {
+        "enableSecret": "Classe2026",
+        "consolePassword": "Console2026",
+        "vtyPassword": "Distant2026",
+        "encryptPasswords": true,
+        "ssh": { "enabled": false, "domainName": "lab.local", "username": "admin", "userSecret": "", "modulus": 2048 }
+      },
+      "interfaces": [
+        { "iface": "Gi0/0", "ip": "192.168.20.1/24", "description": "LAN agence" },
+        { "iface": "Gi0/1", "ip": "10.0.0.2/30", "description": "Lien vers R1", "link": { "deviceId": "routes-r1", "iface": "Gi0/1" } }
+      ],
+      "staticRoutes": [{ "network": "192.168.10.0/24", "nextHop": "10.0.0.1" }],
+      "defaultRoute": "10.0.0.1",
+      "dhcp": []
+    }
+  ]
+}

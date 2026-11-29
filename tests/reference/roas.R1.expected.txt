@@ -1,0 +1,99 @@
+enable
+configure terminal
+! === Configuration de base ===
+! Le nom d'équipement (hostname) permet de reconnaître la machine dans
+! l'invite de commandes et dans les journaux. « no ip domain-lookup » évite
+! que l'IOS tente une résolution DNS (et reste bloqué un long moment) quand on
+! tape une commande avec une faute. La bannière s'affiche à la connexion et
+! sert d'avertissement légal.
+hostname R1
+no ip domain-lookup
+banner motd #Acces reserve aux personnes autorisees#
+!
+! === Sécurité des accès ===
+! « enable secret » protège le mode privilégié avec un vrai hachage,
+! contrairement à « enable password » qui est stocké en clair. « service
+! password-encryption » chiffre les autres mots de passe en type 7, mais ce
+! chiffrement est réversible : il ne protège que d'un regard par-dessus
+! l'épaule. Sur la console (line console 0), « password » et « login »
+! protègent l'accès physique. « logging synchronous » empêche les messages du
+! système de couper ce que vous êtes en train de taper.
+enable secret Classe2026
+service password-encryption
+line console 0
+ password Console2026
+ login
+ logging synchronous
+ exit
+!
+! === Accès distant SSH ===
+! Telnet fait circuler les mots de passe en clair sur le réseau ; SSH chiffre
+! toute la session. Il faut un nom de domaine, un utilisateur local et une clé
+! RSA d'au moins 768 bits pour pouvoir utiliser SSH version 2. La génération
+! de la clé exige aussi un nom d'équipement (hostname) autre que celui par
+! défaut.
+ip domain-name lab.local
+username admin secret Admin2026
+crypto key generate rsa general-keys modulus 2048
+ip ssh version 2
+!
+! === Router on a stick (ROAS) ===
+! Avec un seul câble vers le switch, le routeur crée une sous-interface par
+! VLAN, chacune étiquetée en 802.1Q avec « encapsulation dot1Q ». Cela permet
+! le routage entre VLAN avec une seule interface physique. Le VLAN natif se
+! déclare avec le mot-clé « native ».
+interface GigabitEthernet0/0
+ no shutdown
+ exit
+interface GigabitEthernet0/0.10
+ description VLAN 10
+ encapsulation dot1Q 10
+ ip address 192.168.1.1 255.255.255.128
+ exit
+interface GigabitEthernet0/0.20
+ description VLAN 20
+ encapsulation dot1Q 20
+ ip address 192.168.1.129 255.255.255.192
+ exit
+interface GigabitEthernet0/0.99
+ description VLAN 99 natif
+ encapsulation dot1Q 99 native
+ exit
+!
+! === Serveur DHCP ===
+! Le DHCP distribue automatiquement adresse, passerelle et DNS aux postes. Les
+! adresses exclues sont réservées aux équipements fixes (passerelle, serveurs)
+! pour éviter qu'elles soient attribuées par erreur.
+ip dhcp excluded-address 192.168.1.1 192.168.1.10
+ip dhcp pool VLAN10
+ network 192.168.1.0 255.255.255.128
+ default-router 192.168.1.1
+ dns-server 8.8.8.8
+ domain-name lab.local
+ exit
+ip dhcp excluded-address 192.168.1.129 192.168.1.138
+ip dhcp pool VLAN20
+ network 192.168.1.128 255.255.255.192
+ default-router 192.168.1.129
+ dns-server 8.8.8.8
+ domain-name lab.local
+ exit
+!
+! === Lignes VTY (accès distant) ===
+! Les lignes VTY reçoivent les connexions distantes (Telnet ou SSH). « login »
+! impose une authentification : sans mot de passe défini, la connexion est
+! refusée ; avec « no login », elle serait acceptée sans aucun contrôle. «
+! login local » utilise les comptes créés par « username », et « transport
+! input ssh » interdit Telnet.
+line vty 0 4
+ login local
+ transport input ssh
+ exit
+!
+end
+! === Sauvegarde ===
+! La configuration en cours (running-config) est en mémoire vive et disparaît
+! au redémarrage. « write memory » la copie dans la mémoire permanente
+! (startup-config).
+write memory
+!
