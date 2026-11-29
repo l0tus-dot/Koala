@@ -70,12 +70,12 @@ describe('generateSwitch', () => {
 });
 
 describe('generateDevice', () => {
-  it('aiguille selon le type ; routeur : blocs communs', () => {
+  it('aiguille selon le type', () => {
     const { project, sw } = fixture();
     expect(generateDevice(project, sw)).toEqual(generateSwitch(project, sw));
     const r = newRouter();
     r.security.vtyPassword = 'v';
-    expect(generateDevice(project, r).map((b) => b.id)).toEqual(['base', 'security', 'vty', 'save']);
+    expect(generateDevice(project, r).map((b) => b.id)).toEqual(['base', 'security', 'interfaces', 'roas', 'dhcp', 'routes', 'vty', 'save']);
   });
 });
 

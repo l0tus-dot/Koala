@@ -1,0 +1,108 @@
+import { describe, expect, it } from 'vitest';
+import { generateDevice } from '../../src/generators/cisco-ios/index';
+import { defaultExclusions, generateRouter } from '../../src/generators/cisco-ios/router';
+import { newProject, newRouter } from '../../src/model/factories';
+import type { Block } from '../../src/generators/types';
+
+function fixture() {
+  const project = newProject('Lab', 'project');
+  project.vlans = [
+    { id: 10, name: 'Eleves', network: '192.168.10.0/24', gateway: '192.168.10.1' },
+    { id: 20, name: 'Profs', network: '192.168.20.0/24', gateway: '192.168.20.254' },
+    { id: 99, name: 'Natif', network: '' },
+  ];
+  const r = newRouter('2911');
+  r.interfaces = [{ iface: 'Gi0/1', ip: '10.0.0.1/30', description: 'Vers R2' }];
+  r.roas = { iface: 'Gi0/0', vlanIds: [10, 20], nativeVlan: 99, helperAddress: '' };
+  r.staticRoutes = [{ network: '172.16.0.0/16', nextHop: '10.0.0.2' }];
+  r.defaultRoute = '10.0.0.2';
+  r.dhcp = [{ vlanId: 10, dns: '8.8.8.8', domainName: 'lab.local', excluded: defaultExclusions(project.vlans[0]) }];
+  project.devices = [r];
+  return { project, r };
+}
+const linesOf = (blocks: Block[], id: string) => blocks.find((b) => b.id === id)!.lines;
+
+describe('generateRouter', () => {
+  it('génère tous les blocs', () => {
+    const { project, r } = fixture();
+    const blocks = generateDevice(project, r);
+    const lines = (id: string) => linesOf(blocks, id);
+    expect(lines('interfaces')).toEqual(['interface GigabitEthernet0/1', ' description Vers R2', ' ip address 10.0.0.1 255.255.255.252', ' no shutdown', ' exit']);
+    expect(lines('roas')).toEqual([
+      'interface GigabitEthernet0/0', ' no shutdown', ' exit',
+      'interface GigabitEthernet0/0.10', ' description VLAN 10', ' encapsulation dot1Q 10', ' ip address 192.168.10.1 255.255.255.0', ' exit',
+      'interface GigabitEthernet0/0.20', ' description VLAN 20', ' encapsulation dot1Q 20', ' ip address 192.168.20.254 255.255.255.0', ' exit',
+      'interface GigabitEthernet0/0.99', ' description VLAN 99 natif', ' encapsulation dot1Q 99 native', ' exit']);
+    expect(lines('routes')).toEqual(['ip route 172.16.0.0 255.255.0.0 10.0.0.2', 'ip route 0.0.0.0 0.0.0.0 10.0.0.2']);
+    expect(lines('dhcp')).toEqual([
+      'ip dhcp excluded-address 192.168.10.1 192.168.10.10',
+      'ip dhcp pool VLAN10', ' network 192.168.10.0 255.255.255.0', ' default-router 192.168.10.1', ' dns-server 8.8.8.8', ' domain-name lab.local', ' exit']);
+    expect(blocks.map((b) => b.id)).toEqual(['base', 'security', 'interfaces', 'roas', 'dhcp', 'routes', 'vty', 'save']);
+  });
+
+  it('calcule les exclusions par défaut', () => {
+    const { project } = fixture();
+    expect(defaultExclusions(project.vlans[0])).toEqual([{ from: '192.168.10.1', to: '192.168.10.10' }]);
+    expect(defaultExclusions(project.vlans[1])).toEqual([{ from: '192.168.20.1', to: '192.168.20.10' }, { from: '192.168.20.254', to: '192.168.20.254' }]);
+    expect(defaultExclusions(project.vlans[2])).toEqual([]);
+  });
+
+  it('ajoute le helper-address sur chaque sous-interface', () => {
+    const { project, r } = fixture();
+    r.roas!.helperAddress = '192.168.1.5';
+    const roas = linesOf(generateRouter(project, r), 'roas');
+    expect(roas.filter((l) => l === ' ip helper-address 192.168.1.5')).toHaveLength(3);
+  });
+
+  it('ignore un pool DHCP sans passerelle, sans exception', () => {
+    const { project, r } = fixture();
+    r.dhcp = [{ vlanId: 99, dns: '', domainName: '', excluded: [] }];
+    expect(linesOf(generateRouter(project, r), 'dhcp')).toEqual([]);
+  });
+
+  it('émet une seule adresse quand from === to et omet dns/domaine vides', () => {
+    const { project, r } = fixture();
+    r.dhcp = [{ vlanId: 10, dns: '', domainName: '', excluded: [{ from: '192.168.10.5', to: '192.168.10.5' }] }];
+    expect(linesOf(generateRouter(project, r), 'dhcp')).toEqual([
+      'ip dhcp excluded-address 192.168.10.5',
+      'ip dhcp pool VLAN10', ' network 192.168.10.0 255.255.255.0', ' default-router 192.168.10.1', ' exit']);
+  });
+
+  it('enchaîne plusieurs pools dans l’ordre', () => {
+    const { project, r } = fixture();
+    r.dhcp.push({ vlanId: 20, dns: '', domainName: '', excluded: defaultExclusions(project.vlans[1]) });
+    const dhcp = linesOf(generateRouter(project, r), 'dhcp');
+    expect(dhcp.filter((l) => l.startsWith('ip dhcp pool'))).toEqual(['ip dhcp pool VLAN10', 'ip dhcp pool VLAN20']);
+    expect(dhcp.indexOf('ip dhcp excluded-address 192.168.20.1 192.168.20.10')).toBeGreaterThan(dhcp.indexOf('ip dhcp pool VLAN10'));
+  });
+
+  it('ignore les interfaces invalides ou hors modèle, sans exception', () => {
+    const { project, r } = fixture();
+    r.interfaces = [
+      { iface: 'Gi0/0-1', ip: '', description: '' },
+      { iface: 'Gi0/9', ip: '', description: '' },
+      { iface: 'Gi0/2', ip: 'nimporte', description: 'a\r\nb' },
+    ];
+    r.roas = { iface: 'Gi0/9', vlanIds: [10], helperAddress: '' };
+    const blocks = generateRouter(project, r);
+    expect(linesOf(blocks, 'interfaces')).toEqual(['interface GigabitEthernet0/2', ' description ab', ' no shutdown', ' exit']);
+    expect(linesOf(blocks, 'roas')).toEqual([]);
+  });
+
+  it('ignore les VLAN ROAS absents ou sans passerelle, et nomme les sous-interfaces d’un 4321', () => {
+    const { project, r } = fixture();
+    r.model = '4321';
+    r.interfaces = [];
+    r.roas = { iface: 'Gi0/0/0', vlanIds: [10, 20, 77], helperAddress: '' };
+    project.vlans[1].gateway = undefined;
+    const roas = linesOf(generateRouter(project, r), 'roas');
+    expect(roas.filter((l) => l.startsWith('interface'))).toEqual(['interface GigabitEthernet0/0/0', 'interface GigabitEthernet0/0/0.10']);
+  });
+
+  it('omet les routes invalides', () => {
+    const { project, r } = fixture();
+    r.staticRoutes = [{ network: 'x', nextHop: '10.0.0.2' }, { network: '10.1.0.0/16', nextHop: '' }];
+    r.defaultRoute = '';
+    expect(linesOf(generateRouter(project, r), 'routes')).toEqual([]);
+  });
+});
