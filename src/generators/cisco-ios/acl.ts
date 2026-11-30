@@ -1,15 +1,18 @@
 import { formatIp, networkOf, parseCidr, parseIp, prefixToWildcard } from '../../addressing/ip';
 import type { Acl, AclAddr, AclRule, Device, Project, RouterDevice } from '../../model/types';
-import { oneLine, toIosWord } from '../sanitize';
-import { natAclValid, roasSubInterfaces, validIface } from './router';
+import { toIosText, toIosWord } from '../sanitize';
+import { natAclValid, roasSubInterfaces, validIface } from './router-ifaces';
 
 /** Plage des numéros d'ACL : standard 1 à 99, étendue 100 à 199. */
 const inRange = (acl: Acl, n: number): boolean =>
   Number.isInteger(n) && (acl.type === 'extended' ? n >= 100 && n <= 199 : n >= 1 && n <= 99);
 
-/** Référence IOS de l'ACL : son numéro (dans la plage de son type) ou son nom nettoyé ; null si inutilisable. */
+/** Référence IOS de l'ACL : son numéro (dans la plage de son type) ou son nom nettoyé, qui doit commencer par une lettre ; null si inutilisable. */
 export function aclRef(acl: Acl): string | null {
-  if (acl.naming === 'named') return toIosWord(acl.name, 64) || null;
+  if (acl.naming === 'named') {
+    const name = toIosWord(acl.name, 64);
+    return /^[A-Za-z]/.test(name) ? name : null;
+  }
   return inRange(acl, acl.number) ? String(acl.number) : null;
 }
 
@@ -48,6 +51,9 @@ function addrText(a: AclAddr): string | null {
   return `${formatIp(networkOf(cidr.ip, cidr.prefix))} ${prefixToWildcard(cidr.prefix)}`;
 }
 
+/** Longueur maximale d'une remarque d'ACL sur l'IOS. */
+const REMARK_MAX = 100;
+
 const validPort = (p: unknown): p is number => typeof p === 'number' && Number.isInteger(p) && p >= 1 && p <= 65535;
 
 /** Corps de la règle (« permit … ») ; null si elle ne peut pas être écrite. */
@@ -77,7 +83,7 @@ function definitionLines(acl: Acl, ref: string): string[] {
   for (const rule of acl.rules) {
     const text = ruleText(acl, rule);
     if (text === null) continue;
-    const remark = oneLine(rule.remark ?? '').trim();
+    const remark = toIosText(rule.remark ?? '').slice(0, REMARK_MAX).trim();
     if (remark) lines.push(`${prefix}remark ${remark}`);
     lines.push(`${prefix}${text}`);
   }

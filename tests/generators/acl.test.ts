@@ -99,14 +99,14 @@ describe('génération des ACL', () => {
     ]);
   });
 
-  it('standard : protocole, destination et port ignorés ; remarque vide ou multiligne', () => {
+  it('standard : protocole, destination et port ignorés ; remarque vide ou sur plusieurs lignes', () => {
     expect(aclLines([acl({ rules: [
       rule({ action: 'deny', protocol: 'tcp', src: { kind: 'host', ip: '10.0.0.1' }, dst: { kind: 'host', ip: '10.0.0.2' }, port: 22, remark: '  ' }),
       rule({ protocol: 'icmp', port: 99999, remark: 'tout\nle reste' }),
     ] })])).toEqual([
       'no access-list 10',
       'access-list 10 deny host 10.0.0.1',
-      'access-list 10 remark toutle reste',
+      'access-list 10 remark tout le reste',
       'access-list 10 permit any',
     ]);
   });
@@ -145,6 +145,33 @@ describe('génération des ACL', () => {
     expect(aclRef(acl({ type: 'extended', number: 99 }))).toBeNull();
     expect(aclRef(acl({ naming: 'named', name: 'Élèves ?' }))).toBe('Eleves_');
     expect(aclRef(acl({ naming: 'named', name: ' ?! ' }))).toBeNull();
+    expect(aclRef(acl({ naming: 'named', name: '10ADMIN' }))).toBeNull();
+    expect(aclRef(acl({ naming: 'named', name: '_ADMIN' }))).toBeNull();
+  });
+
+  it('remarque : ASCII, sans « ? », 100 caractères au plus', () => {
+    const lines = aclLines([acl({ rules: [
+      rule({ remark: '  Élèves ? vers « web »  ' }),
+      rule({ remark: 'x'.repeat(150) }),
+      rule({ remark: '???' }),
+    ] })]);
+    expect(lines).toEqual([
+      'no access-list 10',
+      'access-list 10 remark Eleves vers " web "',
+      'access-list 10 permit any',
+      `access-list 10 remark ${'x'.repeat(100)}`,
+      'access-list 10 permit any',
+      'access-list 10 permit any',
+    ]);
+  });
+
+  it('ACL nommée dont le nom ne commence pas par une lettre : ni écrite, ni appliquée', () => {
+    const { project, r } = lab();
+    r.acls![1].name = '10ADMIN';
+    r.aclBindings = [{ aclId: 'B', iface: 'Gi0/1', direction: 'in' }];
+    const blocks = generateDevice(project, r);
+    expect(get(blocks, 'acl').some((l) => l.includes('ADMIN'))).toBe(false);
+    expect(blocks.flatMap((b) => b.lines).some((l) => l.includes('access-group') || l.includes('access-class'))).toBe(false);
   });
 
   it('une ACL 300 étendue n\'est pas écrite, ni son application', () => {

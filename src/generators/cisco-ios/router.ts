@@ -1,98 +1,17 @@
-import { fullIfaceName, modelPorts } from '../../catalog/ports';
-import { broadcastOf, formatIp, isHostAddress, networkOf, overlaps, parseCidr, parseIp, prefixToMask, prefixToWildcard } from '../../addressing/ip';
+import { broadcastOf, formatIp, networkOf, parseCidr, parseIp, prefixToMask, prefixToWildcard } from '../../addressing/ip';
 import type { DhcpPool, NatStatic, Project, RouterDevice, RouterIface, Vlan } from '../../model/types';
 import { isVlanId } from '../../model/vlan';
 import { toDomainName, toIosText } from '../sanitize';
 import type { Block } from '../types';
 import { accessGroupWriter, deviceAclLines, vtyAclRef } from './acl';
 import { block, commonBlocks } from './common';
+import { generatedRoasIds, natAclValid, roasIds, routerSubnets, validIface, writtenSubnets } from './router-ifaces';
+import type { Subnet } from './router-ifaces';
 
-
-/** Nom complet d'une interface valide (un seul port, présent dans le modèle connu) ; null sinon. */
-export function validIface(r: RouterDevice, iface: string): string | null {
-  const ports = modelPorts(r.model, iface);
-  return ports?.length === 1 ? fullIfaceName(ports[0]) : null;
-}
-
-/** Adresse IP d'une interface ou sous-interface, telle qu'elle serait écrite. */
-export type Subnet = {
-  ip: number; prefix: number; what: string;
-  /** Interface physique : son index ; sous-interface ROAS : son VLAN. */
-  source: { kind: 'iface'; index: number } | { kind: 'roas'; vlanId: number };
-};
-
-/** Identifiants des sous-interfaces ROAS, VLAN natif en dernier. */
-function roasIds(r: RouterDevice): { ids: number[]; nativeVlan: number | undefined } {
-  const roas = r.roas;
-  if (!roas) return { ids: [], nativeVlan: undefined };
-  const nativeVlan = isVlanId(roas.nativeVlan) ? roas.nativeVlan : undefined;
-  const tagged = [...new Set(roas.vlanIds)].filter((id) => isVlanId(id) && id !== nativeVlan);
-  return { ids: nativeVlan === undefined ? tagged : [...tagged, nativeVlan], nativeVlan };
-}
-
-/** Adresse de la sous-interface d'un VLAN : la passerelle du plan avec le préfixe du réseau, si c'est une adresse d'hôte. */
-function vlanGateway(vlan: Vlan | undefined): { ip: number; prefix: number } | null {
-  const cidr = vlan ? parseCidr(vlan.network) : null;
-  const gw = vlan?.gateway ? parseIp(vlan.gateway) : null;
-  return cidr && gw !== null && isHostAddress(gw, cidr.prefix)
-    ? { ip: gw, prefix: cidr.prefix }
-    : null;
-}
-
-/**
- * Adresses candidates du routeur, dans l'ordre d'écriture (interfaces physiques puis sous-interfaces ROAS) :
- * seulement les interfaces connues du modèle et les adresses d'hôte valides.
- */
-export function routerSubnets(project: Project, r: RouterDevice): Subnet[] {
-  const out: Subnet[] = [];
-  r.interfaces.forEach((i, index) => {
-    const cidr = validIface(r, i.iface) ? parseCidr(i.ip) : null;
-    if (cidr && isHostAddress(cidr.ip, cidr.prefix)) {
-      out.push({ ...cidr, what: `l'interface ${i.iface}`, source: { kind: 'iface', index } });
-    }
-  });
-  if (r.roas && validIface(r, r.roas.iface)) {
-    for (const id of roasIds(r).ids) {
-      const gw = vlanGateway(project.vlans.find((v) => v.id === id));
-      if (gw) out.push({ ...gw, what: `la sous-interface du VLAN ${id}`, source: { kind: 'roas', vlanId: id } });
-    }
-  }
-  return out;
-}
-
-/** Pour chaque adresse candidate, la première adresse déjà écrite qu'elle chevauche (l'IOS la refuserait). */
-export function subnetConflicts(subnets: Subnet[]): Map<Subnet, Subnet> {
-  const kept: Subnet[] = [];
-  const conflicts = new Map<Subnet, Subnet>();
-  const net = (s: Subnet) => ({ network: networkOf(s.ip, s.prefix), prefix: s.prefix });
-  for (const s of subnets) {
-    const other = kept.find((k) => overlaps(net(k), net(s)));
-    if (other) conflicts.set(s, other);
-    else kept.push(s);
-  }
-  return conflicts;
-}
-
-/** Adresses réellement écrites : candidates sans chevauchement avec une précédente. */
-export function writtenSubnets(project: Project, r: RouterDevice): Subnet[] {
-  const all = routerSubnets(project, r);
-  const conflicts = subnetConflicts(all);
-  return all.filter((s) => !conflicts.has(s));
-}
+export { natAclValid, roasSubInterfaces, routerSubnets, subnetConflicts, validIface, writtenSubnets } from './router-ifaces';
+export type { Subnet } from './router-ifaces';
 
 const ipLine = (s: Subnet): string => ` ip address ${formatIp(s.ip)} ${prefixToMask(s.prefix)}`;
-
-/** VLAN des sous-interfaces ROAS réellement générées (native toujours, les autres si leur adresse est écrite). */
-function generatedRoasIds(r: RouterDevice, written: Subnet[]): number[] {
-  if (!r.roas || !validIface(r, r.roas.iface)) return [];
-  const { ids, nativeVlan } = roasIds(r);
-  return ids.filter((id) => id === nativeVlan || written.some((x) => x.source.kind === 'roas' && x.source.vlanId === id));
-}
-
-/** VLAN des sous-interfaces ROAS générées, VLAN natif en dernier. */
-export function roasSubInterfaces(project: Project, r: RouterDevice): number[] {
-  return generatedRoasIds(r, writtenSubnets(project, r));
-}
 
 type AccessGroups = (iface: string) => string[];
 
@@ -209,9 +128,6 @@ export function natSourceCandidates(project: Project, r: RouterDevice): string[]
   }
   return out;
 }
-
-/** Numéro d'ACL standard utilisable pour le NAT : entier de 1 à 99. */
-export const natAclValid = (n: number): boolean => Number.isInteger(n) && n >= 1 && n <= 99;
 
 /** Port de NAT statique utilisable : entier de 1 à 65535. */
 export const validNatPort = (p: unknown): p is number => typeof p === 'number' && Number.isInteger(p) && p >= 1 && p <= 65535;
