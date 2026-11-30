@@ -119,7 +119,10 @@ const onlyDeny = (d: Device, a: Acl): boolean => {
 };
 
 function noPermit(p: Project): Alert[] {
-  return p.devices.flatMap((d) => aclsOf(d).filter((a) => onlyDeny(d, a)).map((a) => warning('acl-no-permit',
+  // Une ACL refus-seulement utilisée uniquement par les VTY est déjà signalée par acl-vty-no-permit.
+  const vtyOnly = (d: Device, a: Acl): boolean =>
+    d.vtyAcl === a.id && !(routerOf(d)?.aclBindings ?? []).some((b) => b.aclId === a.id);
+  return p.devices.flatMap((d) => aclsOf(d).filter((a) => onlyDeny(d, a) && !vtyOnly(d, a)).map((a) => warning('acl-no-permit',
     `${label(d)} : ${aclName(a)} n'a aucune règle « permit » : tout sera bloqué (deny implicite).`, d.id, `acls[${indexOfAcl(d, a)}]`)));
 }
 
@@ -150,8 +153,8 @@ function addrMisaligned(p: Project): Alert[] {
     if (!c) return [];
     const net = networkOf(c.ip, c.prefix);
     if (net === c.ip) return [];
-    return [error('acl-addr-misaligned',
-      `${label(d)} : la ${text} « ${addr.cidr} » de la règle ${k + 1} de ${aclName(a)} n'est pas une adresse réseau ; écris ${formatIp(net)}/${c.prefix}.`,
+    return [warning('acl-addr-misaligned',
+      `${label(d)} : la ${text} « ${addr.cidr} » de la règle ${k + 1} de ${aclName(a)} n'est pas une adresse réseau ; écris ${formatIp(net)}/${c.prefix}. Koala écrit le réseau corrigé.`,
       d.id, `acls[${i}].rules[${k}].${key}`)];
   })));
 }

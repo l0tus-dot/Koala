@@ -122,8 +122,8 @@ describe('contrôles des ACL', () => {
   it('acl-addr-misaligned : réseau qui n\'est pas une adresse réseau', () => {
     const a = withAcls((r) => { r.acls![0].rules = [rule({ src: { kind: 'net', cidr: '192.168.10.5/24' } })]; });
     expect(codes(a)).toEqual(['acl-addr-misaligned']);
-    expect(a[0]).toMatchObject({ level: 'error', field: 'acls[0].rules[0].src' });
-    expect(a[0].message).toBe("R1 : la source « 192.168.10.5/24 » de la règle 1 de l'ACL 10 n'est pas une adresse réseau ; écris 192.168.10.0/24.");
+    expect(a[0]).toMatchObject({ level: 'warning', field: 'acls[0].rules[0].src' });
+    expect(a[0].message).toBe("R1 : la source « 192.168.10.5/24 » de la règle 1 de l'ACL 10 n'est pas une adresse réseau ; écris 192.168.10.0/24. Koala écrit le réseau corrigé.");
   });
 
   it('acl-port-invalid : port avec ip/icmp ou hors plage, étendue seulement', () => {
@@ -175,9 +175,17 @@ describe('contrôles des ACL', () => {
 
   it('acl-vty-no-permit : VTY sans règle permit', () => {
     const a = withAcls((r) => { r.acls![1].rules = [rule({ action: 'deny', src: { kind: 'host', ip: '192.168.10.5' } })]; });
+    expect(codes(a)).toEqual(['acl-vty-no-permit']);
+    expect(a[0]).toMatchObject({ level: 'warning', field: 'vtyAcl' });
+    expect(a[0].message).toContain('plus personne ne pourra se connecter à distance');
+  });
+
+  it('refus-seulement sur VTY et interface : acl-no-permit et acl-vty-no-permit', () => {
+    const a = withAcls((r) => {
+      r.acls![1].rules = [rule({ action: 'deny', src: { kind: 'host', ip: '192.168.10.5' } })];
+      r.aclBindings!.push({ aclId: 'b', iface: 'Gi0/0.10', direction: 'in' });
+    });
     expect(codes(a)).toEqual(['acl-no-permit', 'acl-vty-no-permit']);
-    expect(a[1]).toMatchObject({ level: 'warning', field: 'vtyAcl' });
-    expect(a[1].message).toContain('plus personne ne pourra se connecter à distance');
   });
 
   it('acl-switch-extended : ACL étendue sur un switch', () => {
