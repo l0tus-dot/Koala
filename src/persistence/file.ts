@@ -61,8 +61,14 @@ function withLink<T extends object>(out: T, raw: Record<string, unknown>): T {
   return out;
 }
 
-function linked<T extends object>(raw: unknown, defaults: T): T[] {
-  return Array.isArray(raw) ? raw.filter(isObject).map((x) => withLink(normalize(x, defaults), x)) : [];
+function linked<T extends object>(raw: unknown, defaults: T, extra?: (raw: Record<string, unknown>, out: T) => void): T[] {
+  return Array.isArray(raw)
+    ? raw.filter(isObject).map((x) => {
+      const out = withLink(normalize(x, defaults), x);
+      extra?.(x, out);
+      return out;
+    })
+    : [];
 }
 
 function completeSwitch(raw: Record<string, unknown>, device: Record<string, unknown>): void {
@@ -94,14 +100,10 @@ function normalizeNat(raw: Record<string, unknown>): NatConfig {
 }
 
 function completeRouter(raw: Record<string, unknown>, device: Record<string, unknown>): void {
-  device.interfaces = Array.isArray(raw.interfaces)
-    ? raw.interfaces.filter(isObject).map((x) => {
-      const iface = withLink(normalize(x, { iface: '', ip: '', description: '' }), x) as { nat?: NatRole };
-      const nat = natRole(x.nat);
-      if (nat) iface.nat = nat;
-      return iface;
-    })
-    : [];
+  device.interfaces = linked(raw.interfaces, { iface: '', ip: '', description: '' }, (x, out) => {
+    const nat = natRole(x.nat);
+    if (nat) (out as { nat?: NatRole }).nat = nat;
+  });
   device.staticRoutes = objects(raw.staticRoutes, { network: '', nextHop: '' });
   device.dhcp = objects(raw.dhcp, { vlanId: NO_ID, dns: '', domainName: '', excluded: [] as unknown[] })
     .map((pool) => ({ ...pool, excluded: objects(pool.excluded, { from: '', to: '' }) }));

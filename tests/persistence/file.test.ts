@@ -221,7 +221,26 @@ describe('fichier projet', () => {
     });
 
     it('fichier v1 sans nat', () => {
-      expect('nat' in route({})).toBe(false);
+      const ifaces = [{ iface: 'Gi0/1', ip: '10.0.0.1/24', description: 'lan' }];
+      const roas = { iface: 'Gi0/0', vlanIds: [10], helperAddress: '' };
+      const r = route({ interfaces: ifaces, roas });
+      expect('nat' in r).toBe(false);
+      expect('nat' in r.interfaces[0]).toBe(false);
+      expect('natInside' in r.roas!).toBe(false);
+      expect(r.interfaces).toEqual(ifaces);
+      expect(r.roas).toEqual(roas);
+    });
+
+    it('natInside non booléen vrai : clé absente', () => {
+      const roas = { iface: 'Gi0/0', vlanIds: [], helperAddress: '' };
+      expect('natInside' in route({ roas: { ...roas, natInside: 'yes' } }).roas!).toBe(false);
+      expect('natInside' in route({ roas: { ...roas, natInside: false } }).roas!).toBe(false);
+    });
+
+    it('ports NaN ou Infinity : null', () => {
+      const r = route({ nat: { statics: [{ protocol: 'tcp', localPort: 'NaN', publicPort: 1e999 }] } });
+      expect(r.nat!.statics[0].localPort).toBeNull();
+      expect(r.nat!.statics[0].publicPort).toBeNull();
     });
   });
 });
