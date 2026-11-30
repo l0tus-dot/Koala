@@ -185,7 +185,6 @@ function staticDuplicate(p: Project): Alert[] {
   return out;
 }
 
-/** Rôles inside/outside posés alors que le NAT est désactivé ou ne traduit rien. */
 /** Deux statiques sur la même IP locale : l'IOS refuse la seconde (« similar static entry already exists »). */
 function staticLocalDuplicate(p: Project): Alert[] {
   const out: Alert[] = [];
@@ -214,6 +213,7 @@ function staticLocalDuplicate(p: Project): Alert[] {
   return out;
 }
 
+/** Rôles inside/outside posés alors que le NAT est désactivé ou ne traduit rien. */
 function rolesWithoutNat(p: Project): Alert[] {
   return p.devices.flatMap((r) => {
     if (r.kind !== 'router' || !(r.interfaces.some((i) => i.nat) || r.roas?.natInside === true)) return [];
