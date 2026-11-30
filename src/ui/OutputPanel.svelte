@@ -27,6 +27,14 @@
     return snap ? (safeGenerate(project, snap)?.filter((b) => b.lines.length > 0) ?? null) : [];
   });
 
+  /** Explications ouvertes, par identifiant de bloc : toutes repliées par défaut. */
+  let opened = $state<Record<string, boolean>>({});
+  const allOpen = $derived((blocks ?? []).length > 0 && (blocks ?? []).every((b) => opened[b.id]));
+  function toggleAll() {
+    const next = !allOpen;
+    opened = Object.fromEntries((blocks ?? []).map((b) => [b.id, next]));
+  }
+
   let message = $state('');
   $effect(() => {
     void app.selectedDeviceId;
@@ -101,10 +109,15 @@
     {#if blocks === null}
       <p class="field-err" role="alert">{FAILED}</p>
     {/if}
+    {#if (blocks ?? []).length > 0}
+      <div class="actions">
+        <button type="button" onclick={toggleAll}>{allOpen ? 'Tout replier' : 'Tout déplier'}</button>
+      </div>
+    {/if}
     {#each blocks ?? [] as b (b.id)}
       <article>
         <h3>{b.title}</h3>
-        <details open={app.comments}>
+        <details open={opened[b.id] ?? false} ontoggle={(e) => (opened[b.id] = e.currentTarget.open)}>
           <summary>Explication</summary>
           <p>{b.explanation}</p>
         </details>

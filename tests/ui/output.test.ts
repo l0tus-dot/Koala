@@ -10,7 +10,7 @@ import type { Project, SwitchDevice } from '../../src/model/types';
 
 beforeEach(() => {
   closeProject();
-  app.comments = true;
+  app.comments = false; // valeur par défaut de l'application
   localStorage.clear();
 });
 afterEach(() => {
@@ -40,12 +40,17 @@ const expected = (comments: boolean) => {
 };
 
 describe('panneau de configuration', () => {
-  it('affiche vlan 10 et masque les lignes ! sans commentaires', async () => {
+  it('la case Commentaires est décochée au démarrage', async () => {
+    vi.resetModules();
+    const fresh = await import('../../src/ui/state.svelte');
+    expect(fresh.app.comments).toBe(false);
+  });
+
+  it('affiche vlan 10 sans lignes ! dans les blocs', async () => {
     openProject(switchProject());
     render(App);
+    expect((screen.getByLabelText('Commentaires') as HTMLInputElement).checked).toBe(false);
     const pre = () => [...document.querySelectorAll('.output pre')].map((e) => e.textContent ?? '').join('\n');
-    expect(pre()).toContain('vlan 10');
-    await fireEvent.click(screen.getByLabelText('Commentaires'));
     expect(pre()).toContain('vlan 10');
     expect(pre().split('\n').some((l) => l.startsWith('!'))).toBe(false);
   });
@@ -59,8 +64,13 @@ describe('panneau de configuration', () => {
     try {
       await fireEvent.click(screen.getByRole('button', { name: 'Copier' }));
       await tick();
-      expect(writeText).toHaveBeenCalledWith(expected(true));
+      expect(writeText).toHaveBeenCalledWith(expected(false));
+      expect(expected(false).split('\n').some((l) => l.startsWith('!'))).toBe(false);
       expect(await screen.findByText('Configuration copiée.')).toBeTruthy();
+      await fireEvent.click(screen.getByLabelText('Commentaires'));
+      await fireEvent.click(screen.getByRole('button', { name: 'Copier' }));
+      await tick();
+      expect(writeText).toHaveBeenLastCalledWith(expected(true));
     } finally {
       if (orig) Object.defineProperty(navigator, 'clipboard', orig);
       else delete (navigator as unknown as Record<string, unknown>).clipboard;
@@ -83,14 +93,45 @@ describe('panneau de configuration', () => {
     }
   });
 
-  it('les explications suivent la case Commentaires', async () => {
+  it('les explications sont repliées par défaut, même avec Commentaires coché', async () => {
     openProject(switchProject());
     render(App);
     const open = () => [...document.querySelectorAll('.output details')].map((d) => (d as HTMLDetailsElement).open);
     expect(open().length).toBeGreaterThan(0);
-    expect(open().every(Boolean)).toBe(true);
+    expect(open().some(Boolean)).toBe(false);
     await fireEvent.click(screen.getByLabelText('Commentaires'));
     expect(open().some(Boolean)).toBe(false);
+  });
+
+  it('Tout déplier / Tout replier ouvre et ferme toutes les explications', async () => {
+    openProject(switchProject());
+    render(App);
+    const open = () => [...document.querySelectorAll('.output details')].map((d) => (d as HTMLDetailsElement).open);
+    await fireEvent.click(screen.getByRole('button', { name: 'Tout déplier' }));
+    expect(open().every(Boolean)).toBe(true);
+    await fireEvent.click(screen.getByRole('button', { name: 'Tout replier' }));
+    expect(open().some(Boolean)).toBe(false);
+    expect(screen.getByRole('button', { name: 'Tout déplier' })).toBeTruthy();
+  });
+
+  it('une explication s’ouvre seule, sans ouvrir les autres', async () => {
+    openProject(switchProject());
+    render(App);
+    const details = [...document.querySelectorAll('.output details')] as HTMLDetailsElement[];
+    expect(details.length).toBeGreaterThan(1);
+    details[0].open = true;
+    await fireEvent(details[0], new Event('toggle'));
+    expect(details[0].open).toBe(true);
+    expect(details.slice(1).some((d) => d.open)).toBe(false);
+  });
+
+  it('la case Commentaires ne touche pas aux explications dépliées', async () => {
+    openProject(switchProject());
+    render(App);
+    await fireEvent.click(screen.getByRole('button', { name: 'Tout déplier' }));
+    await fireEvent.click(screen.getByLabelText('Commentaires'));
+    await fireEvent.click(screen.getByLabelText('Commentaires'));
+    expect([...document.querySelectorAll('.output details')].every((d) => (d as HTMLDetailsElement).open)).toBe(true);
   });
 
   it('une génération qui plante affiche un message au lieu de casser l’interface', async () => {
@@ -146,7 +187,7 @@ describe('panneau de configuration', () => {
       render(App);
       await fireEvent.click(screen.getByRole('button', { name: 'Télécharger .txt' }));
       expect(names).toEqual(['Salle_profs.txt']);
-      expect(await blobs[0].text()).toBe(expected(true));
+      expect(await blobs[0].text()).toBe(expected(false));
       expect(URL.revokeObjectURL).not.toHaveBeenCalled();
       await vi.advanceTimersByTimeAsync(1000);
       expect(URL.revokeObjectURL).toHaveBeenCalledWith('blob:x');
@@ -165,6 +206,7 @@ describe('panneau de configuration', () => {
       const p = switchProject();
       openProject(p);
       render(App);
+      await fireEvent.click(screen.getByLabelText('Commentaires'));
       await fireEvent.click(screen.getByRole('button', { name: 'Tout télécharger' }));
       expect(await blobs[0].text()).toMatch(/! === [A-Za-z]/);
       await vi.advanceTimersByTimeAsync(1000);
@@ -179,7 +221,6 @@ describe('panneau de configuration', () => {
       p.devices.push(r);
       openProject(p);
       render(App);
-      await fireEvent.click(screen.getByLabelText('Commentaires'));
       await fireEvent.click(screen.getByRole('button', { name: 'Tout télécharger' }));
       expect(names).toEqual(['Mon_TP-configs.txt']);
       const text = await blobs[0].text();

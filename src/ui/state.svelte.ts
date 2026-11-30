@@ -9,7 +9,7 @@ import type { Alert } from '../validation/types';
 export const app: { project: Project | null; selectedDeviceId: string | null; comments: boolean } = $state({
   project: null,
   selectedDeviceId: null,
-  comments: true,
+  comments: false,
 });
 
 /** Message d'erreur affiché dans le bandeau (ouverture de fichier). */
