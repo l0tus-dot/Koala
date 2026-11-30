@@ -32,3 +32,20 @@ describe.each(PROJECTS)('projet de référence %s', (name) => {
     await expect(config).toMatchFileSnapshot(`./${name}.${hostname}.expected.txt`);
   });
 });
+
+describe('exemple du TP (docs/exemples/lycee-koala.json)', () => {
+  const dir = join(HERE, '../../docs/exemples');
+  const read = (file: string) => readFileSync(join(dir, file), 'utf8').replace(/\r\n/g, '\n');
+  const result = parseProjectFile(read('lycee-koala.json'));
+  if (!result.ok) throw new Error(`lycee-koala.json : ${result.error}`);
+  const project = result.project;
+
+  it('est valide (ni erreur ni avertissement)', () => {
+    expect(validateProject(project)).toEqual([]);
+  });
+
+  it.each(project.devices.map((d) => [d.hostname, d] as const))('docs/exemples/%s.txt est identique à la génération sans commentaires', (hostname, device) => {
+    const config = renderConfig(generateDevice(project, device), { comments: false });
+    expect(config.replace(/\r\n/g, '\n')).toBe(read(`${hostname}.txt`));
+  });
+});
