@@ -118,13 +118,13 @@
           20,
           30
         ],
-        "nativeVlan": 99,
         "helperAddress": "",
+        "nativeVlan": 99,
+        "natInside": true,
         "link": {
           "deviceId": "0e1c15e7-2612-4efb-9fbe-48553298b7e1",
           "iface": "Gi0/1"
-        },
-        "natInside": true
+        }
       },
       "nat": {
         "pat": true,
@@ -135,7 +135,32 @@
           "172.16.0.0/25"
         ],
         "statics": []
-      }
+      },
+      "acls": [
+        {
+          "id": "bfc2a5dc-71a5-40c2-8870-a77a2cebeda0",
+          "type": "standard",
+          "naming": "named",
+          "number": 1,
+          "name": "ADMIN",
+          "rules": [
+            {
+              "action": "permit",
+              "protocol": "ip",
+              "src": {
+                "kind": "net",
+                "cidr": "172.16.0.192/27"
+              },
+              "dst": {
+                "kind": "any"
+              },
+              "port": null,
+              "remark": ""
+            }
+          ]
+        }
+      ],
+      "vtyAcl": "bfc2a5dc-71a5-40c2-8870-a77a2cebeda0"
     },
     {
       "motd": "Acces reserve au personnel du lycee",
@@ -215,7 +240,32 @@
       "parkUnused": {
         "vlanId": 999,
         "name": "Parking"
-      }
+      },
+      "acls": [
+        {
+          "id": "5921787b-eae8-47ec-9d9d-84e46c38ec1b",
+          "type": "standard",
+          "naming": "numbered",
+          "number": 10,
+          "name": "",
+          "rules": [
+            {
+              "action": "permit",
+              "protocol": "ip",
+              "src": {
+                "kind": "net",
+                "cidr": "172.16.0.192/27"
+              },
+              "dst": {
+                "kind": "any"
+              },
+              "port": null,
+              "remark": ""
+            }
+          ]
+        }
+      ],
+      "vtyAcl": "5921787b-eae8-47ec-9d9d-84e46c38ec1b"
     },
     {
       "motd": "Acces reserve au personnel du lycee",
@@ -278,7 +328,32 @@
       "parkUnused": {
         "vlanId": 999,
         "name": "Parking"
-      }
+      },
+      "acls": [
+        {
+          "id": "7dc90cbe-9b3e-47c1-8a02-8fb019bc04fb",
+          "type": "standard",
+          "naming": "numbered",
+          "number": 10,
+          "name": "",
+          "rules": [
+            {
+              "action": "permit",
+              "protocol": "ip",
+              "src": {
+                "kind": "net",
+                "cidr": "172.16.0.192/27"
+              },
+              "dst": {
+                "kind": "any"
+              },
+              "port": null,
+              "remark": ""
+            }
+          ]
+        }
+      ],
+      "vtyAcl": "7dc90cbe-9b3e-47c1-8a02-8fb019bc04fb"
     }
   ]
 }

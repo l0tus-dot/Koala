@@ -52,6 +52,8 @@ interface GigabitEthernet0/2
  switchport access vlan 999
  shutdown
  exit
+no access-list 10
+access-list 10 permit 172.16.0.192 0.0.0.31
 interface vlan 10
  ip address 172.16.0.194 255.255.255.224
  no shutdown
@@ -60,6 +62,7 @@ ip default-gateway 172.16.0.222
 line vty 0 15
  login local
  transport input ssh
+ access-class 10 in
  exit
 end
 write memory

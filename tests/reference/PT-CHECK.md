@@ -277,6 +277,70 @@ Note : depuis un PC du LAN, `http://203.0.113.2` n'atteint **pas** le serveur (l
 
 ---
 
+## 6. Projet `acl` — `acl.R1.expected.txt` et `acl.SW1.expected.txt`
+
+But : vérifier une ACL étendue numérotée appliquée en entrée sur une sous-interface ROAS (les élèves n'atteignent du VLAN 10 que le serveur web), et les ACL standard (nommée sur R1, numérotée sur SW1) qui réservent le SSH au VLAN 10.
+
+### Topologie
+
+- **R1** : routeur **2911**. **SW1** : switch **2960** (2960-24TT).
+- Câble droit : **R1 Gi0/0 ↔ SW1 Gi0/1** (trunk, VLAN natif 99).
+- **SRV** (Server-PT) sur **SW1 Fa0/10** (VLAN 10, Serveurs) : adresse fixe 192.168.10.200/24, passerelle 192.168.10.1 ; onglet Services : **HTTP** et **HTTPS** sur On.
+- **PC-ADMIN** sur **SW1 Fa0/1** (VLAN 10) et **PC-ELEVE** sur **SW1 Fa0/11** (VLAN 20, Eleves), en **DHCP**.
+- SW1 est administré en 192.168.10.2/24 (VLAN 10), passerelle 192.168.10.1.
+
+ACL 110, en entrée sur `Gi0/0.20` (trafic venant des élèves) : HTTP (80) et HTTPS (443) vers 192.168.10.200 autorisés, tout le reste vers 192.168.10.0/24 refusé, tout le reste autorisé. ACL standard `ADMIN` sur les VTY de R1 et ACL standard 10 sur les VTY de SW1 : seul 192.168.10.0/24 peut ouvrir une session SSH.
+
+### Points à surveiller
+
+- [ ] `no ip access-list standard ADMIN` sur un routeur neuf (l'ACL n'existe pas encore) : acceptée sans message ? OK / KO
+- [ ] `no access-list 110` et `no access-list 10` sur un équipement neuf : acceptées sans message ? OK / KO
+- [ ] `access-list 110 remark …` puis ` remark …` dans `ip access-list standard ADMIN` : acceptés ? Les remarques apparaissent-elles dans `show running-config` ? OK / KO
+- [ ] `ip access-group 110 in` sur `Gi0/0.20` collé **avant** la définition de l'ACL 110 (l'ordre de la config) : accepté sans message ? OK / KO
+- [ ] `access-class ADMIN in` (ACL nommée) sous `line vty 0 4` : accepté ? OK / KO
+- [ ] Facultatif (Koala ne le génère pas aujourd'hui, mais un élève peut nommer l'ACL d'un switch) : sur SW1, taper à la main `configure terminal`, `ip access-list standard TEST`, ` remark essai`, ` permit 192.168.10.0 0.0.0.255`, `exit`, `line vty 0 15`, ` access-class TEST in`, puis `end`. Chaque ligne est-elle acceptée par le 2960 ? Remettre ensuite `access-class 10 in` sur les VTY et supprimer `TEST` (`no ip access-list standard TEST`). OK / KO
+
+### `acl.R1.expected.txt` (2911)
+
+- [ ] Config collée sans erreur. OK / KO
+- [ ] `show running-config` : `ip access-group 110 in` sous `interface GigabitEthernet0/0.20` (et nulle part ailleurs), `access-list 110` avec ses 4 règles et 2 `remark`, `ip access-list standard ADMIN` avec sa remarque et `permit 192.168.10.0 0.0.0.255`, `access-class ADMIN in` sous `line vty 0 4`. OK / KO
+- [ ] `show ip interface GigabitEthernet0/0.20` : « Inbound access list is 110 » et « Outgoing access list is not set ». OK / KO
+- [ ] `show access-lists` : `Extended IP access list 110` et `Standard IP access list ADMIN`, avec un compteur « (n match(es)) » qui augmente sur les bonnes lignes après les tests de bout en bout (`eq 80` / `eq 443` après le navigateur, `deny ip` après le ping refusé, `ADMIN` après le SSH depuis PC-ADMIN). OK / KO
+
+Lignes refusées :
+
+```
+(aucune / copier ici les lignes et le message exact)
+```
+
+### `acl.SW1.expected.txt` (2960)
+
+- [ ] Config collée sans erreur. OK / KO
+- [ ] `show running-config` : `access-list 10 permit 192.168.10.0 0.0.0.255` et `access-class 10 in` sous `line vty 0 15`. OK / KO
+- [ ] `show access-lists` : `Standard IP access list 10`, compteur qui augmente après le SSH depuis PC-ADMIN (Packet Tracer peut ne pas compter les correspondances d'`access-class` : noter ce qui s'affiche). OK / KO
+- [ ] `show vlan brief` : 10 Serveurs (Fa0/1-10), 20 Eleves (Fa0/11-20), 99 Natif. OK / KO
+
+Lignes refusées :
+
+```
+(aucune / copier ici les lignes et le message exact)
+```
+
+### Tests de bout en bout
+
+- [ ] PC-ADMIN et PC-ELEVE obtiennent une adresse en DHCP (192.168.10.11 et suivantes, 192.168.20.11 et suivantes) : le DHCP de PC-ELEVE traverse l'ACL 110 grâce au `permit ip any any` final. OK / KO
+- [ ] PC-ELEVE : Desktop → Web Browser → `http://192.168.10.200` affiche la page du serveur. OK / KO
+- [ ] PC-ELEVE : Web Browser → `https://192.168.10.200` affiche la page du serveur. OK / KO
+- [ ] Ping PC-ELEVE → PC-ADMIN **échoue** (« Destination host unreachable » renvoyé par 192.168.20.1, ou délai dépassé). OK / KO
+- [ ] Ping PC-ELEVE → 192.168.10.200 **échoue** aussi (seuls les ports 80 et 443 sont autorisés vers le serveur). OK / KO
+- [ ] Ping PC-ADMIN → PC-ELEVE **échoue** également : la requête passe, mais la réponse entre par `Gi0/0.20` et tombe sur le `deny ip`. C'est attendu (l'ACL n'est pas « à états »). OK / KO
+- [ ] SSH depuis PC-ADMIN : `ssh -l admin 192.168.10.1` (R1) puis `ssh -l admin 192.168.10.2` (SW1), mot de passe `Admin2026` : connexion ouverte. OK / KO
+- [ ] SSH depuis PC-ELEVE vers R1 : `ssh -l admin 192.168.20.1` est **refusé** par `access-class ADMIN` (« % Connection refused by remote host », ou délai dépassé). OK / KO
+- [ ] SSH depuis PC-ELEVE vers SW1 : `ssh -l admin 192.168.10.2` **échoue** (délai dépassé : le paquet est déjà bloqué par l'ACL 110 sur R1, avant même l'`access-class 10` de SW1). OK / KO
+- [ ] Facultatif, pour voir l'`access-class` de SW1 seule à l'œuvre : sur R1, `configure terminal`, `interface GigabitEthernet0/0.20`, `no ip access-group 110 in`, `end` ; refaire `ssh -l admin 192.168.10.2` depuis PC-ELEVE : refusé (« % Connection refused by remote host » ou délai dépassé) ; puis remettre `ip access-group 110 in`. OK / KO
+
+---
+
 ## Bilan
 
 | Fichier | OK / KO | Lignes refusées |
@@ -289,3 +353,5 @@ Note : depuis un PC du LAN, `http://203.0.113.2` n'atteint **pas** le serveur (l
 | `switch-trunk-defaut.SW1.expected.txt` | | |
 | `nat.R1.expected.txt` | | |
 | `nat.SW1.expected.txt` | | |
+| `acl.R1.expected.txt` | | |
+| `acl.SW1.expected.txt` | | |

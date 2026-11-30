@@ -1,4 +1,4 @@
-# TP — Réseau du lycée Koala (router-on-a-stick, VLSM, DHCP, SSH, NAT/PAT)
+# TP — Réseau du lycée Koala (router-on-a-stick, VLSM, DHCP, SSH, NAT/PAT, ACL)
 
 ## Contexte
 
@@ -15,6 +15,7 @@ Le fournisseur d'accès a attribué au lycée le réseau privé **172.16.0.0/24*
 Contraintes de sécurité imposées par le proviseur :
 - mot de passe du mode privilégié chiffré (`enable secret`), mots de passe console et distants ;
 - administration à distance **uniquement en SSH** (compte `admin`, domaine `lycee.local`) ;
+- SSH vers R1, SW1 et SW2 **réservé au VLAN 10 Admin** (172.16.0.192/27) : une ACL standard sur les lignes VTY refuse les autres VLANs ;
 - bannière d'avertissement « Acces reserve au personnel du lycee » ;
 - les ports inutilisés des switchs sont éteints et placés dans un VLAN « Parking » (999) ;
 - le VLAN natif des trunks est le VLAN 99 (et non le VLAN 1).
@@ -75,9 +76,10 @@ Pour le refaire soi-même :
    - Router-on-a-stick : interface Gi0/0, VLANs 10, 20 et 30, VLAN natif 99, relié à SW1 Gi0/1, cocher « Sous-interfaces côté LAN (NAT inside) » ;
    - Route par défaut : `203.0.113.1` ;
    - DHCP : un pool par VLAN 10, 20, 30 (DNS `8.8.8.8`, domaine `lycee.local`, exclusions proposées par défaut) ;
-   - NAT / PAT : cocher « Activer le NAT » ; le PAT est coché, avec l'ACL n° 1, et les trois réseaux des VLANs (`172.16.0.192/27`, `172.16.0.128/26`, `172.16.0.0/25`) sont proposés comme sources et déjà cochés ; aucun NAT statique.
-5. **+ Switch** (2960, hostname SW1) : mêmes mots de passe et SSH ; VLANs 10, 20, 30, 99 ; ports access Fa0/1-4 → 10, Fa0/5-12 → 20, Fa0/13-20 → 30 ; trunks Gi0/1 (vers R1 Gi0/0) et Gi0/2 (vers SW2 Gi0/1), VLANs autorisés 10, 20, 30, natif 99 ; administration VLAN 10 `172.16.0.193/27`, passerelle `172.16.0.222` ; ports inutilisés dans le VLAN 999 « Parking ».
-6. **+ Switch** (SW2) : idem, ports Fa0/1-20 → 30 et Fa0/21-22 → 20 ; trunk Gi0/1 vers SW1 Gi0/2 ; administration `172.16.0.194/27`.
+   - NAT / PAT : cocher « Activer le NAT » ; le PAT est coché, avec l'ACL n° 1, et les trois réseaux des VLANs (`172.16.0.192/27`, `172.16.0.128/26`, `172.16.0.0/25`) sont proposés comme sources et déjà cochés ; aucun NAT statique ;
+   - ACL : **+ ACL standard**, identification « nommée », nom `ADMIN`, une règle `permit` avec la source « réseau » `172.16.0.192/27` (VLAN 10 Admin) ; puis « ACL sur les lignes VTY » : `ACL ADMIN`.
+5. **+ Switch** (2960, hostname SW1) : mêmes mots de passe et SSH ; VLANs 10, 20, 30, 99 ; ports access Fa0/1-4 → 10, Fa0/5-12 → 20, Fa0/13-20 → 30 ; trunks Gi0/1 (vers R1 Gi0/0) et Gi0/2 (vers SW2 Gi0/1), VLANs autorisés 10, 20, 30, natif 99 ; administration VLAN 10 `172.16.0.193/27`, passerelle `172.16.0.222` ; ports inutilisés dans le VLAN 999 « Parking » ; ACL : **+ ACL standard (administration)**, numéro `10`, une règle `permit` avec la source « réseau » `172.16.0.192/27`, puis « ACL sur les lignes VTY » : `ACL 10`.
+6. **+ Switch** (SW2) : idem, ports Fa0/1-20 → 30 et Fa0/21-22 → 20 ; trunk Gi0/1 vers SW1 Gi0/2 ; administration `172.16.0.194/27` ; même ACL standard 10 sur les lignes VTY.
 7. Le bandeau doit afficher **« Aucune alerte. »** et chaque carte **« ✓ Prêt »**.
 8. Pour chaque équipement : **Copier** et coller dans la CLI de Packet Tracer (sur un équipement vierge, répondre `no` au dialogue initial du routeur).
 
@@ -100,6 +102,9 @@ Générées par Koala, sans commentaires :
 | PC élève → PC prof | `ping` | réussi (routage inter-VLAN par R1) |
 | PC admin | `ssh -l admin 172.16.0.193` | connexion SSH à SW1 |
 | PC admin | `telnet 172.16.0.193` | refusé (SSH uniquement) |
+| PC admin | `ssh -l admin 172.16.0.222` puis `ssh -l admin 172.16.0.194` | connexion SSH à R1 puis à SW2 |
+| PC élève (VLAN 30) | `ssh -l admin 172.16.0.126`, puis `ssh -l admin 172.16.0.193` | refusé (« % Connection refused by remote host » ou délai dépassé) : l'ACL des lignes VTY n'autorise que le VLAN 10 |
+| R1, SW1, SW2 | `show access-lists` | `ADMIN` (R1) ou `10` (switchs) avec `permit 172.16.0.192 0.0.0.31` ; le compteur de correspondances augmente après une connexion SSH depuis le VLAN 10 |
 | PC (n'importe quel VLAN) | `ping 8.8.8.8` | réussi, avec le routeur FAI simulé décrit ci-dessous |
 | R1 | `show ip nat translations` | après le ping, une entrée `icmp 203.0.113.2:… 172.16.0.x:… 8.8.8.8:…` |
 | R1 | `show ip nat statistics` | Gi0/1 en outside, Gi0/0.10 .20 .30 en inside, compteur `Hits` qui augmente |
