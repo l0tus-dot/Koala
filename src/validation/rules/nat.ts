@@ -1,5 +1,5 @@
 import { formatIp, inNetwork, isPrivateIp, networkOf, parseCidr, parseIp } from '../../addressing/ip';
-import { natAclValid, natOutsideIface, natSourceCandidates, validNatPort } from '../../generators/cisco-ios/router';
+import { natAclValid, natOutsideIface, natSourceCandidates, validNatPort, writtenSubnets } from '../../generators/cisco-ios/router';
 import type { NatConfig, Project, RouterDevice } from '../../model/types';
 import type { Alert } from '../types';
 import { error, label, warning } from '../util';
@@ -18,8 +18,10 @@ const used = (n: Nat): boolean => n.nat.pat || n.nat.statics.length > 0;
 const outsideIndexes = (r: RouterDevice): number[] =>
   r.interfaces.flatMap((i, k) => i.nat === 'outside' ? [k] : []);
 
-const hasInside = (r: RouterDevice): boolean =>
-  r.interfaces.some((i) => i.nat === 'inside') || r.roas?.natInside === true;
+/** Une interface inside, ou des sous-interfaces ROAS inside dont au moins une reçoit une adresse (sinon « ip nat inside » n'est pas écrit). */
+const hasInside = (p: Project, r: RouterDevice): boolean =>
+  r.interfaces.some((i) => i.nat === 'inside')
+  || (r.roas?.natInside === true && writtenSubnets(p, r).some((s) => s.source.kind === 'roas'));
 
 /** Adresse de l'interface outside retenue par le générateur ; null si illisible. */
 function outsideIp(r: RouterDevice): number | null {
@@ -42,7 +44,7 @@ function manyOutside(p: Project): Alert[] {
 }
 
 function noInside(p: Project): Alert[] {
-  return natRouters(p).filter((n) => used(n) && !hasInside(n.r)).map(({ r }) => error('nat-no-inside',
+  return natRouters(p).filter((n) => used(n) && !hasInside(p, n.r)).map(({ r }) => error('nat-no-inside',
     `${label(r)} : le NAT n'a pas d'interface « inside ». Marque l'interface (ou les sous-interfaces ROAS) côté réseau local.`, r.id, 'nat'));
 }
 

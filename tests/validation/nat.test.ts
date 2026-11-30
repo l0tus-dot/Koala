@@ -95,6 +95,14 @@ describe('contrôles NAT', () => {
     expect(a[0]).toMatchObject({ level: 'error', field: 'nat' });
   });
 
+  it('nat-no-inside : ROAS inside sans aucune sous-interface adressée', () => {
+    const a = defect((r) => { r.roas!.vlanIds = []; });
+    expect(codes(a)).toContain('nat-no-inside');
+    const b = defect((r, p) => { for (const v of p.vlans) v.gateway = ''; });
+    expect(codes(b)).toContain('nat-no-inside');
+    expect(codes(defect((r) => { r.roas!.vlanIds = [30]; }))).not.toContain('nat-no-inside');
+  });
+
   it('nat-no-inside satisfait par une interface inside', () => {
     const a = defect((r) => {
       r.roas!.natInside = false;

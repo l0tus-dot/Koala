@@ -73,7 +73,7 @@ export function subnetConflicts(subnets: Subnet[]): Map<Subnet, Subnet> {
 }
 
 /** Adresses réellement écrites : candidates sans chevauchement avec une précédente. */
-function writtenSubnets(project: Project, r: RouterDevice): Subnet[] {
+export function writtenSubnets(project: Project, r: RouterDevice): Subnet[] {
   const all = routerSubnets(project, r);
   const conflicts = subnetConflicts(all);
   return all.filter((s) => !conflicts.has(s));
