@@ -188,6 +188,30 @@ describe('contrôles des ACL', () => {
     expect(codes(a)).toEqual(['acl-no-permit', 'acl-vty-no-permit']);
   });
 
+  it('acl-empty : ACL vide sur les VTY d un switch', () => {
+    const a = withAcls((_, s) => { s.acls = [acl({ id: 's', rules: [] })]; s.vtyAcl = 's'; });
+    expect(a).toMatchObject([{ code: 'acl-empty', deviceId: 'sw1', field: 'vtyAcl' }]);
+  });
+
+  it('acl-duplicate : deux ACL nommées du même type, première désignée par son nom', () => {
+    const a = withAcls((r) => {
+      r.acls!.push(acl({ id: 'c', naming: 'named', name: 'ADMIN', rules: [rule()] }));
+      r.aclBindings!.push({ aclId: 'c', iface: 'Gi0/0.10', direction: 'in' });
+    });
+    expect(codes(a)).toEqual(['acl-duplicate']);
+    expect(a[0].message).toBe("R1 : l'ACL « ADMIN » porte la même référence (ADMIN) que l'ACL « ADMIN » ; la seconde écraserait la première.");
+  });
+
+  it('acl-binding-duplicate : ignoré si une des ACL n est pas écrite', () => {
+    const a = withAcls((r) => { r.acls![1].naming = 'numbered'; r.acls![1].number = 500; r.aclBindings!.push({ aclId: 'b', iface: 'Gi0/1', direction: 'in' }); r.vtyAcl = undefined; });
+    expect(codes(a)).toEqual(['acl-number-range']);
+  });
+
+  it('acl-vty-extended : ignoré si l ACL étendue n est pas écrite', () => {
+    const a = withAcls((r) => { r.acls![1].type = 'extended'; r.acls![1].naming = 'numbered'; r.acls![1].number = 5; });
+    expect(codes(a)).toEqual(['acl-number-range']);
+  });
+
   it('acl-switch-extended : ACL étendue sur un switch', () => {
     const a = withAcls((_, s) => { s.acls = [acl({ id: 's', type: 'extended', number: 110 })]; });
     expect(a).toMatchObject([{ level: 'error', code: 'acl-switch-extended', deviceId: 'sw1', field: 'acls[0].type' }]);

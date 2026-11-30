@@ -39,7 +39,7 @@ function nameInvalid(p: Project): Alert[] {
   return eachAcl(p, (d, a, i) => {
     if (a.naming !== 'named' || aclRef(a) !== null) return [];
     return [error('acl-name-invalid',
-      `${label(d)} : ${aclName(a)} n'a pas de nom utilisable (il doit commencer par une lettre, sans espace ni accent) ; l'ACL ne sera pas écrite.`,
+      `${label(d)} : ${aclName(a)} n'a pas de nom utilisable (il doit commencer par une lettre une fois nettoyé) ; l'ACL ne sera pas écrite.`,
       d.id, `acls[${i}].name`)];
   });
 }
@@ -56,14 +56,13 @@ function nameChanged(p: Project): Alert[] {
 
 function duplicate(p: Project): Alert[] {
   return p.devices.flatMap((d) => {
-    const seen = new Map<string, number>();
-    return aclsOf(d).flatMap((a, i) => {
-      const ref = aclRef(a);
-      if (ref === null) return [];
+    const seen = new Map<string, Acl>();
+    return deviceAcls(d).flatMap(({ acl, ref }) => {
       const first = seen.get(ref);
-      if (first === undefined) { seen.set(ref, i); return []; }
+      if (first === undefined) { seen.set(ref, acl); return []; }
       return [error('acl-duplicate',
-        `${label(d)} : ${aclName(a)} porte la même référence (${ref}) que l'ACL ${first + 1} ; la seconde écraserait la première.`, d.id, `acls[${i}]`)];
+        `${label(d)} : ${aclName(acl)} porte la même référence (${ref}) que ${aclName(first)} ; la seconde écraserait la première.`,
+        d.id, `acls[${indexOfAcl(d, acl)}]`)];
     });
   });
 }
@@ -119,11 +118,12 @@ const onlyDeny = (d: Device, a: Acl): boolean => {
 };
 
 function noPermit(p: Project): Alert[] {
-  // Une ACL refus-seulement utilisée uniquement par les VTY est déjà signalée par acl-vty-no-permit.
-  const vtyOnly = (d: Device, a: Acl): boolean =>
-    d.vtyAcl === a.id && !(routerOf(d)?.aclBindings ?? []).some((b) => b.aclId === a.id);
-  return p.devices.flatMap((d) => aclsOf(d).filter((a) => onlyDeny(d, a) && !vtyOnly(d, a)).map((a) => warning('acl-no-permit',
-    `${label(d)} : ${aclName(a)} n'a aucune règle « permit » : tout sera bloqué (deny implicite).`, d.id, `acls[${indexOfAcl(d, a)}]`)));
+  // Appliquée seulement aux VTY : acl-vty-no-permit s'en charge ; appliquée nulle part : acl-unused.
+  return p.devices.flatMap((d) => appliedUses(p, d)
+    .filter((u) => u.field.startsWith('aclBindings') && onlyDeny(d, u.acl))
+    .filter((u, i, all) => all.findIndex((o) => o.acl === u.acl) === i)
+    .map((u) => warning('acl-no-permit',
+      `${label(d)} : ${aclName(u.acl)} n'a aucune règle « permit » : tout sera bloqué (deny implicite).`, d.id, `acls[${indexOfAcl(d, u.acl)}]`)));
 }
 
 /** Adresses d'une règle que le générateur lit : la destination seulement pour une ACL étendue. */
@@ -204,8 +204,9 @@ function ifaceUnknown(p: Project): Alert[] {
 function bindingDuplicate(p: Project): Alert[] {
   return p.devices.flatMap((d) => {
     const seen = new Map<string, number>();
+    const writtenIds = new Set(deviceAcls(d).map(({ acl }) => acl.id));
     return (routerOf(d)?.aclBindings ?? []).flatMap((b, j) => {
-      if (b.direction !== 'in' && b.direction !== 'out') return [];
+      if ((b.direction !== 'in' && b.direction !== 'out') || !writtenIds.has(b.aclId)) return [];
       const key = `${b.iface}|${b.direction}`;
       const first = seen.get(key);
       if (first === undefined) { seen.set(key, j); return []; }
@@ -219,7 +220,7 @@ function bindingDuplicate(p: Project): Alert[] {
 function vtyExtended(p: Project): Alert[] {
   return p.devices.flatMap((d) => {
     const a = routerOf(d) ? vtyAclOf(d) : undefined;
-    return a?.type === 'extended' ? [warning('acl-vty-extended',
+    return a?.type === 'extended' && deviceAcls(d).some((w) => w.acl === a) ? [warning('acl-vty-extended',
       `${label(d)} : les lignes VTY utilisent ${aclName(a)}, une ACL étendue ; une ACL standard (source seulement) suffit et se lit mieux.`, d.id, 'vtyAcl')] : [];
   });
 }
