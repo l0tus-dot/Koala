@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { newId, newProject, newRouter, newSwitch } from '../../src/model/factories';
+import { newAcl, newAclRule, newId, newProject, newRouter, newSwitch } from '../../src/model/factories';
 
 describe('factories', () => {
   it('newProject', () => {
@@ -36,5 +36,21 @@ describe('newId hors contexte sécurisé', () => {
   it('fixe version 4 et variante RFC 4122 (octets à 0x00)', () => {
     sansRandomUuid(0x00);
     expect(newId()).toBe('00000000-0000-4000-8000-000000000000');
+  });
+});
+
+describe('newAcl', () => {
+  it('premier numéro libre de la plage', () => {
+    expect(newAcl('standard', []).number).toBe(10);
+    expect(newAcl('standard', [newAcl('standard', [])]).number).toBe(11);
+    expect(newAcl('extended', []).number).toBe(100);
+    expect(newAcl('extended', [newAcl('standard', [])]).number).toBe(100);
+  });
+  it('numérotée, sans nom, règle par défaut permit any', () => {
+    const a = newAcl('extended', []);
+    expect(a).toMatchObject({ type: 'extended', naming: 'numbered', name: '' });
+    expect(a.id).toBeTruthy();
+    expect(a.rules).toEqual([{ action: 'permit', protocol: 'ip', src: { kind: 'any' }, dst: { kind: 'any' }, port: null, remark: '' }]);
+    expect(newAclRule()).toEqual(a.rules[0]);
   });
 });

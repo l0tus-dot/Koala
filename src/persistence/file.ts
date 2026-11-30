@@ -1,5 +1,5 @@
 import { newRouter, newSwitch } from '../model/factories';
-import type { Device, LinkRef, NatConfig, NatRole, NatStatic, Project, Vlan } from '../model/types';
+import type { Acl, AclAddr, AclBinding, AclRule, Device, LinkRef, NatConfig, NatRole, NatStatic, Project, Vlan } from '../model/types';
 import { toIosWord } from '../generators/sanitize';
 
 const NOT_KOALA = "Ce fichier n'est pas un projet Koala.";
@@ -71,6 +71,53 @@ function linked<T extends object>(raw: unknown, defaults: T, extra?: (raw: Recor
     : [];
 }
 
+function normalizeAddr(raw: unknown): AclAddr {
+  if (!isObject(raw)) return { kind: 'any' };
+  if (raw.kind === 'host') return { kind: 'host', ip: typeof raw.ip === 'string' ? raw.ip : '' };
+  if (raw.kind === 'net') return { kind: 'net', cidr: typeof raw.cidr === 'string' ? raw.cidr : '' };
+  return { kind: 'any' };
+}
+
+function normalizeAclRule(raw: Record<string, unknown>): AclRule {
+  const protocol = raw.protocol === 'tcp' || raw.protocol === 'udp' || raw.protocol === 'icmp' ? raw.protocol : 'ip';
+  return {
+    action: raw.action === 'deny' ? 'deny' : 'permit',
+    protocol,
+    src: normalizeAddr(raw.src),
+    dst: normalizeAddr(raw.dst),
+    port: portOrNull(raw.port),
+    remark: typeof raw.remark === 'string' ? raw.remark : '',
+  };
+}
+
+function normalizeAcls(raw: unknown): Acl[] {
+  return (Array.isArray(raw) ? raw.filter(isObject) : []).map((a) => ({
+    id: typeof a.id === 'string' ? a.id : '',
+    type: a.type === 'extended' ? 'extended' : 'standard',
+    naming: a.naming === 'named' ? 'named' : 'numbered',
+    number: isNumber(a.number) ? a.number : NO_ID,
+    name: typeof a.name === 'string' ? a.name : '',
+    rules: Array.isArray(a.rules) ? a.rules.filter(isObject).map(normalizeAclRule) : [],
+  }));
+}
+
+function normalizeAclBindings(raw: unknown): AclBinding[] {
+  return (Array.isArray(raw) ? raw.filter(isObject) : [])
+    .filter((b) => b.direction === 'in' || b.direction === 'out')
+    .map((b) => ({
+      aclId: typeof b.aclId === 'string' ? b.aclId : '',
+      iface: typeof b.iface === 'string' ? b.iface : '',
+      direction: b.direction as 'in' | 'out',
+    }));
+}
+
+/** Les champs ACL sont optionnels : absents du fichier, absents du projet. */
+function completeAcls(raw: Record<string, unknown>, device: Record<string, unknown>, withBindings: boolean): void {
+  if (Array.isArray(raw.acls)) device.acls = normalizeAcls(raw.acls);
+  if (withBindings && Array.isArray(raw.aclBindings)) device.aclBindings = normalizeAclBindings(raw.aclBindings);
+  if (typeof raw.vtyAcl === 'string') device.vtyAcl = raw.vtyAcl;
+}
+
 function completeSwitch(raw: Record<string, unknown>, device: Record<string, unknown>): void {
   device.vlanIds = numbers(raw.vlanIds);
   device.access = objects(raw.access, { ports: '', vlanId: NO_ID });
@@ -132,6 +179,7 @@ function completeDevice(raw: unknown): Device | null {
   device.security = security;
   if (raw.kind === 'switch') completeSwitch(raw, device);
   else completeRouter(raw, device);
+  completeAcls(raw, device, raw.kind === 'router');
   return device as unknown as Device;
 }
 

@@ -1,4 +1,4 @@
-import type { NatConfig, Project, RouterDevice, Security, SwitchDevice } from './types';
+import type { Acl, AclRule, NatConfig, Project, RouterDevice, Security, SwitchDevice } from './types';
 
 export function newId(): string {
   // randomUUID n'existe qu'en contexte sécurisé (https, localhost) ; getRandomValues marche partout.
@@ -40,4 +40,16 @@ export function newRouter(model = '2911'): RouterDevice {
 
 export function newNatConfig(): NatConfig {
   return { pat: true, aclNumber: 1, sources: [], statics: [] };
+}
+
+export function newAclRule(): AclRule {
+  return { action: 'permit', protocol: 'ip', src: { kind: 'any' }, dst: { kind: 'any' }, port: null, remark: '' };
+}
+
+/** ACL numérotée, au premier numéro libre de sa plage (standard dès 10, étendue dès 100). */
+export function newAcl(type: 'standard' | 'extended', existing: Acl[]): Acl {
+  const used = new Set(existing.filter((a) => a.naming === 'numbered').map((a) => a.number));
+  let number = type === 'standard' ? 10 : 100;
+  while (used.has(number)) number++;
+  return { id: newId(), type, naming: 'numbered', number, name: '', rules: [newAclRule()] };
 }

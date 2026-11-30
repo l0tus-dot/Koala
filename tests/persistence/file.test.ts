@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { generateDevice } from '../../src/generators/cisco-ios';
 import type { RouterDevice, SwitchDevice } from '../../src/model/types';
 import { validateProject } from '../../src/validation';
-import { newProject, newRouter, newSwitch } from '../../src/model/factories';
+import { newAcl, newProject, newRouter, newSwitch } from '../../src/model/factories';
 import { parseProjectFile, projectFileName, serializeProject, stripPasswords } from '../../src/persistence/file';
 
 function sample() {
@@ -248,6 +248,87 @@ describe('fichier projet', () => {
       expect(r.nat!.statics[0]).toEqual({ protocol: 'ip', localIp: '172.16.0.200', localPort: null, publicIp: '203.0.113.5', publicPort: null });
       const t = route({ nat: { statics: [{ protocol: 'tcp', localPort: 80, publicPort: 8080 }] } });
       expect([t.nat!.statics[0].localPort, t.nat!.statics[0].publicPort]).toEqual([80, 8080]);
+    });
+  });
+
+  describe('ACL', () => {
+    const load = (p: ReturnType<typeof newProject>, patch?: (d: Record<string, unknown>) => void) => {
+      const json = JSON.parse(serializeProject(p, { includePasswords: true }));
+      patch?.(json.devices[0]);
+      const r = parseProjectFile(JSON.stringify(json));
+      if (!r.ok) throw new Error(r.error);
+      return r.project;
+    };
+    const routerWithAcls = () => {
+      const p = newProject('x', 'project');
+      const r = newRouter();
+      const std = newAcl('standard', []);
+      std.naming = 'named'; std.name = 'ADMIN';
+      std.rules = [{ action: 'permit', protocol: 'ip', src: { kind: 'host', ip: '192.168.10.5' }, dst: { kind: 'any' }, port: null, remark: 'admin' }];
+      const ext = newAcl('extended', [std]);
+      ext.rules = [
+        { action: 'permit', protocol: 'tcp', src: { kind: 'host', ip: '192.168.10.5' }, dst: { kind: 'net', cidr: '10.0.0.0/24' }, port: 443, remark: '' },
+        { action: 'deny', protocol: 'ip', src: { kind: 'net', cidr: '192.168.20.0/24' }, dst: { kind: 'any' }, port: null, remark: 'bloque' },
+        { action: 'permit', protocol: 'ip', src: { kind: 'any' }, dst: { kind: 'any' }, port: null, remark: '' },
+      ];
+      r.acls = [std, ext];
+      r.aclBindings = [{ aclId: ext.id, iface: 'Gi0/1', direction: 'in' }, { aclId: std.id, iface: 'Gi0/0.10', direction: 'out' }];
+      r.vtyAcl = std.id;
+      p.devices.push(r);
+      return p;
+    };
+
+    it('aller-retour routeur', () => {
+      const p = routerWithAcls();
+      expect(load(p)).toEqual(p);
+    });
+
+    it('aller-retour switch', () => {
+      const p = newProject('x', 'project');
+      const s = newSwitch();
+      const a = newAcl('standard', []);
+      s.acls = [a];
+      s.vtyAcl = a.id;
+      p.devices.push(s);
+      expect(load(p)).toEqual(p);
+    });
+
+    it('valeurs inconnues normalisées', () => {
+      const p = routerWithAcls();
+      const out = load(p, (d) => {
+        const acls = d.acls as Record<string, unknown>[];
+        acls[0].type = 'zzz';
+        acls[0].naming = 'zzz';
+        const rules = acls[1].rules as Record<string, unknown>[];
+        rules[0].src = { kind: 'net' };
+        rules[1].src = { kind: 'zzz' };
+        rules[2].protocol = 'zzz';
+        rules[0].port = 'http';
+        (d.aclBindings as Record<string, unknown>[])[1].direction = 'sideways';
+      }).devices[0] as RouterDevice;
+      expect(out.acls![0]).toMatchObject({ type: 'standard', naming: 'numbered' });
+      expect(out.acls![1].rules[0].src).toEqual({ kind: 'net', cidr: '' });
+      expect(out.acls![1].rules[1].src).toEqual({ kind: 'any' });
+      expect(out.acls![1].rules[2].protocol).toBe('ip');
+      expect(out.acls![1].rules[0].port).toBeNull();
+      expect(out.aclBindings).toHaveLength(1);
+    });
+
+    it('switch avec ACL étendue : gardée telle quelle', () => {
+      const p = newProject('x', 'project');
+      const s = newSwitch();
+      s.acls = [newAcl('extended', [])];
+      p.devices.push(s);
+      expect((load(p).devices[0] as SwitchDevice).acls![0].type).toBe('extended');
+    });
+
+    it('fichier sans ACL : aucune clé', () => {
+      for (const d of [newRouter(), newSwitch()]) {
+        const p = newProject('x', 'project');
+        p.devices.push(d);
+        const out = load(p).devices[0];
+        for (const k of ['acls', 'aclBindings', 'vtyAcl']) expect(k in out).toBe(false);
+      }
     });
   });
 });

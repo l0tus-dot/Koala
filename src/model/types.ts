@@ -11,10 +11,29 @@ type DeviceBase = {
 };
 export type AccessPort = { ports: string; vlanId: number };          // ports = "Fa0/1-10" ou "Fa0/5"
 export type TrunkPort = { iface: string; allowedVlans: number[]; nativeVlan: number; link?: LinkRef };
+export type AclAddr = { kind: 'any' } | { kind: 'host'; ip: string } | { kind: 'net'; cidr: string };
+export type AclRule = {
+  action: 'permit' | 'deny';
+  protocol: 'ip' | 'tcp' | 'udp' | 'icmp';   // ignoré pour une ACL standard
+  src: AclAddr;
+  dst: AclAddr;                               // ignoré pour une ACL standard
+  port: number | null;                        // eq <port>, tcp/udp seulement
+  remark: string;                             // '' = pas de remark
+};
+export type Acl = {
+  id: string;                                 // newId(), référencé par les applications
+  type: 'standard' | 'extended';
+  naming: 'numbered' | 'named';
+  number: number;                             // utilisé si numbered
+  name: string;                               // utilisé si named
+  rules: AclRule[];
+};
+export type AclBinding = { aclId: string; iface: string; direction: 'in' | 'out' }; // iface : « Gi0/1 » ou « Gi0/0.10 »
 export type SwitchDevice = DeviceBase & {
   kind: 'switch'; vlanIds: number[]; access: AccessPort[]; trunks: TrunkPort[];
   mgmt?: { vlanId: number; ip: string; defaultGateway: string };   // ip = "192.168.10.2/24"
   parkUnused?: { vlanId: number; name: string };
+  acls?: Acl[]; vtyAcl?: string;             // standard seulement (la validation signale le reste)
 };
 export type NatRole = 'inside' | 'outside';
 export type NatStatic = { protocol: 'ip' | 'tcp' | 'udp'; localIp: string; localPort: number | null; publicIp: string; publicPort: number | null };
@@ -25,6 +44,7 @@ export type RouterDevice = DeviceBase & {
   kind: 'router'; interfaces: RouterIface[];
   roas?: { iface: string; vlanIds: number[]; nativeVlan?: number; helperAddress: string; link?: LinkRef; natInside?: boolean };
   staticRoutes: { network: string; nextHop: string }[]; defaultRoute: string; dhcp: DhcpPool[]; nat?: NatConfig;
+  acls?: Acl[]; aclBindings?: AclBinding[]; vtyAcl?: string;
 };
 export type Device = SwitchDevice | RouterDevice;
 export type Project = { app: 'koala'; schemaVersion: 1; name: string; mode: 'project' | 'single'; vlans: Vlan[]; devices: Device[] };
