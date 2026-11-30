@@ -4,7 +4,7 @@ import { toIosText, toIosWord } from '../sanitize';
 import { natAclWritten, roasSubInterfaces, validIface } from './router-ifaces';
 
 /** Plage des numéros d'ACL : standard 1 à 99, étendue 100 à 199. */
-const inRange = (acl: Acl, n: number): boolean =>
+export const inRange = (acl: Acl, n: number): boolean =>
   Number.isInteger(n) && (acl.type === 'extended' ? n >= 100 && n <= 199 : n >= 1 && n <= 99);
 
 /** Référence IOS de l'ACL : son numéro (dans la plage de son type) ou son nom nettoyé, qui doit commencer par une lettre ; null si inutilisable. */
@@ -17,7 +17,7 @@ export function aclRef(acl: Acl): string | null {
 }
 
 /** ACL réellement écrites : référence utilisable et pas de conflit avec l'ACL du NAT. */
-function writtenAcls(acls: Acl[], natNumber?: number): { acl: Acl; ref: string }[] {
+export function writtenAcls(acls: Acl[], natNumber?: number): { acl: Acl; ref: string }[] {
   const out: { acl: Acl; ref: string }[] = [];
   for (const acl of acls) {
     const ref = aclRef(acl);
@@ -29,13 +29,13 @@ function writtenAcls(acls: Acl[], natNumber?: number): { acl: Acl; ref: string }
 }
 
 /** ACL que l'équipement écrit : toutes sur un routeur, les standard seulement sur un switch. */
-function deviceAcls(d: Device): { acl: Acl; ref: string }[] {
+export function deviceAcls(d: Device): { acl: Acl; ref: string }[] {
   if (d.kind === 'switch') return writtenAcls((d.acls ?? []).filter((a) => a.type === 'standard'));
   // L'ACL réellement écrite par le NAT l'emporte sur une ACL de même numéro.
   return writtenAcls(d.acls ?? [], natAclWritten(d) ?? undefined);
 }
 
-function addrText(a: AclAddr): string | null {
+export function addrText(a: AclAddr): string | null {
   if (a.kind === 'any') return 'any';
   if (a.kind === 'host') {
     const ip = parseIp(a.ip);
@@ -50,10 +50,10 @@ function addrText(a: AclAddr): string | null {
 /** Longueur maximale d'une remarque d'ACL sur l'IOS. */
 const REMARK_MAX = 100;
 
-const validPort = (p: unknown): p is number => typeof p === 'number' && Number.isInteger(p) && p >= 1 && p <= 65535;
+export const validPort = (p: unknown): p is number => typeof p === 'number' && Number.isInteger(p) && p >= 1 && p <= 65535;
 
 /** Corps de la règle (« permit … ») ; null si elle ne peut pas être écrite. */
-function ruleText(acl: Acl, rule: AclRule): string | null {
+export function ruleText(acl: Acl, rule: AclRule): string | null {
   if (rule.action !== 'permit' && rule.action !== 'deny') return null;
   const src = addrText(rule.src);
   if (src === null) return null;

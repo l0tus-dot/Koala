@@ -16,6 +16,10 @@ export type AlertCode =
   | 'nat-acl-number' | 'nat-static-ports' | 'nat-static-ip' | 'nat-static-local-unknown'
   | 'nat-static-steals-pat' | 'nat-no-default-route' | 'nat-static-duplicate' | 'nat-roles-without-nat'
   | 'nat-empty' | 'nat-static-local-duplicate'
+  | 'acl-number-range' | 'acl-name-invalid' | 'acl-name-changed' | 'acl-duplicate' | 'acl-nat-conflict'
+  | 'acl-empty' | 'acl-no-permit' | 'acl-addr-invalid' | 'acl-addr-misaligned' | 'acl-port-invalid'
+  | 'acl-binding-missing' | 'acl-iface-unknown' | 'acl-binding-duplicate' | 'acl-vty-extended'
+  | 'acl-vty-no-permit' | 'acl-switch-extended' | 'acl-unused'
   | 'validation-internal';
 
 export type Alert = {

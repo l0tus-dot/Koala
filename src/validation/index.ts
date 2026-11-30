@@ -1,4 +1,5 @@
 import type { Project } from '../model/types';
+import { aclRules } from './rules/acl';
 import { addressRules } from './rules/addresses';
 import { dhcpRules } from './rules/dhcp';
 import { deviceRules } from './rules/devices';
@@ -14,7 +15,7 @@ import type { Rule } from './util';
 export type { Alert, AlertCode } from './types';
 
 const RULES: Rule[] = [
-  ...planRules, ...deviceRules, ...addressRules, ...gatewayRules, ...linkRules, ...dhcpRules, ...securityRules, ...natRules,
+  ...planRules, ...deviceRules, ...addressRules, ...gatewayRules, ...linkRules, ...dhcpRules, ...securityRules, ...natRules, ...aclRules,
 ];
 
 /**

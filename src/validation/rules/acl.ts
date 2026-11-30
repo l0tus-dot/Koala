@@ -1,0 +1,265 @@
+import { formatIp, networkOf, parseCidr } from '../../addressing/ip';
+import { aclRef, aclTargets, addrText, deviceAcls, inRange, ruleText, validPort } from '../../generators/cisco-ios/acl';
+import { natAclWritten } from '../../generators/cisco-ios/router-ifaces';
+import type { Acl, AclAddr, Device, Project, RouterDevice } from '../../model/types';
+import type { Alert } from '../types';
+import { error, label, warning } from '../util';
+import type { Rule } from '../util';
+
+const aclsOf = (d: Device): Acl[] => d.acls ?? [];
+const routerOf = (d: Device): RouterDevice | null => (d.kind === 'router' ? d : null);
+
+/** « l'ACL 10 » ou « l'ACL « ADMIN » » : l'ACL telle que l'élève l'a saisie. */
+function aclName(a: Acl): string {
+  if (a.naming === 'named') return a.name.trim() ? `l'ACL « ${a.name.trim()} »` : "l'ACL nommée sans nom";
+  return `l'ACL ${Number.isFinite(a.number) ? a.number : 'vide'}`;
+}
+
+/** Règles que le générateur écrit réellement. */
+const written = (a: Acl) => a.rules.filter((r) => ruleText(a, r) !== null);
+const bindingWhere = (iface: string, direction: string): string =>
+  `${iface} en ${direction === 'out' ? 'sortie' : 'entrée'}`;
+const indexOfAcl = (d: Device, a: Acl): number => aclsOf(d).indexOf(a);
+
+/** Parcourt chaque ACL de chaque équipement. */
+function eachAcl(p: Project, fn: (d: Device, a: Acl, i: number) => Alert[]): Alert[] {
+  return p.devices.flatMap((d) => aclsOf(d).flatMap((a, i) => fn(d, a, i)));
+}
+
+function numberRange(p: Project): Alert[] {
+  return eachAcl(p, (d, a, i) => {
+    if (a.naming === 'named' || inRange(a, a.number)) return [];
+    const range = a.type === 'extended' ? '100 à 199 (ACL étendue)' : '1 à 99 (ACL standard)';
+    return [error('acl-number-range',
+      `${label(d)} : le numéro de ${aclName(a)} doit être un entier de ${range} ; l'ACL ne sera pas écrite.`, d.id, `acls[${i}].number`)];
+  });
+}
+
+function nameInvalid(p: Project): Alert[] {
+  return eachAcl(p, (d, a, i) => {
+    if (a.naming !== 'named' || aclRef(a) !== null) return [];
+    return [error('acl-name-invalid',
+      `${label(d)} : ${aclName(a)} n'a pas de nom utilisable (il doit commencer par une lettre, sans espace ni accent) ; l'ACL ne sera pas écrite.`,
+      d.id, `acls[${i}].name`)];
+  });
+}
+
+function nameChanged(p: Project): Alert[] {
+  return eachAcl(p, (d, a, i) => {
+    const ref = a.naming === 'named' ? aclRef(a) : null;
+    if (ref === null || ref === a.name) return [];
+    return [warning('acl-name-changed',
+      `${label(d)} : le nom « ${a.name} » sera écrit « ${ref} » (espaces, accents et caractères spéciaux ne sont pas acceptés par l'IOS).`,
+      d.id, `acls[${i}].name`)];
+  });
+}
+
+function duplicate(p: Project): Alert[] {
+  return p.devices.flatMap((d) => {
+    const seen = new Map<string, number>();
+    return aclsOf(d).flatMap((a, i) => {
+      const ref = aclRef(a);
+      if (ref === null) return [];
+      const first = seen.get(ref);
+      if (first === undefined) { seen.set(ref, i); return []; }
+      return [error('acl-duplicate',
+        `${label(d)} : ${aclName(a)} porte la même référence (${ref}) que l'ACL ${first + 1} ; la seconde écraserait la première.`, d.id, `acls[${i}]`)];
+    });
+  });
+}
+
+function natConflict(p: Project): Alert[] {
+  return p.devices.flatMap((d) => {
+    const r = routerOf(d);
+    const nat = r ? natAclWritten(r) : null;
+    if (!r || nat === null) return [];
+    return aclsOf(r).flatMap((a, i) => a.naming !== 'named' && aclRef(a) !== null && a.number === nat
+      ? [error('acl-nat-conflict',
+        `${label(r)} : ${aclName(a)} a le même numéro que l'ACL du NAT (${nat}) ; l'ACL du NAT est écrite, celle-ci ne le sera pas. Change l'un des deux numéros.`,
+        r.id, `acls[${i}].number`)] : []);
+  });
+}
+
+type Use = { acl: Acl; where: string; field: string };
+
+/** ACL écrites qui sont réellement appliquées : interfaces valides du routeur et lignes VTY. */
+function appliedUses(p: Project, d: Device): Use[] {
+  const writtenIds = new Set(deviceAcls(d).map(({ acl }) => acl.id));
+  const uses: Use[] = [];
+  const r = routerOf(d);
+  if (r) {
+    const targets = new Set(aclTargets(p, r));
+    (r.aclBindings ?? []).forEach((b, j) => {
+      const acl = aclsOf(r).find((a) => a.id === b.aclId);
+      if (acl && writtenIds.has(acl.id) && targets.has(b.iface) && (b.direction === 'in' || b.direction === 'out')) {
+        uses.push({ acl, where: `l'interface ${bindingWhere(b.iface, b.direction)}`, field: `aclBindings[${j}]` });
+      }
+    });
+  }
+  const vty = vtyAclOf(d);
+  if (vty && writtenIds.has(vty.id)) uses.push({ acl: vty, where: 'les lignes VTY', field: 'vtyAcl' });
+  return uses;
+}
+
+/** ACL des lignes VTY, si elle existe. */
+function vtyAclOf(d: Device): Acl | undefined {
+  return d.vtyAcl ? aclsOf(d).find((a) => a.id === d.vtyAcl) : undefined;
+}
+
+function empty(p: Project): Alert[] {
+  return p.devices.flatMap((d) => appliedUses(p, d).filter((u) => written(u.acl).length === 0).map((u) => error('acl-empty',
+    `${label(d)} : ${aclName(u.acl)} est appliquée sur ${u.where} mais n'a aucune règle écrite : aucun effet, tout passe.`, d.id, u.field)));
+}
+
+/** Écrite, avec au moins une règle écrite, mais aucune n'est un permit. */
+const onlyDeny = (d: Device, a: Acl): boolean => {
+  if (!deviceAcls(d).some((w) => w.acl === a)) return false;
+  const rules = written(a);
+  return rules.length > 0 && !rules.some((r) => r.action === 'permit');
+};
+
+function noPermit(p: Project): Alert[] {
+  return p.devices.flatMap((d) => aclsOf(d).filter((a) => onlyDeny(d, a)).map((a) => warning('acl-no-permit',
+    `${label(d)} : ${aclName(a)} n'a aucune règle « permit » : tout sera bloqué (deny implicite).`, d.id, `acls[${indexOfAcl(d, a)}]`)));
+}
+
+/** Adresses d'une règle que le générateur lit : la destination seulement pour une ACL étendue. */
+function addrsOf(a: Acl, k: number): { key: 'src' | 'dst'; text: string; addr: AclAddr }[] {
+  const rule = a.rules[k];
+  const out: { key: 'src' | 'dst'; text: string; addr: AclAddr }[] = [{ key: 'src', text: 'source', addr: rule.src }];
+  if (a.type === 'extended') out.push({ key: 'dst', text: 'destination', addr: rule.dst });
+  return out;
+}
+
+function addrInvalid(p: Project): Alert[] {
+  return eachAcl(p, (d, a, i) => a.rules.flatMap((_, k) => addrsOf(a, k)
+    .filter(({ addr }) => addrText(addr) === null)
+    .map(({ key, text, addr }) => {
+      const value = addr.kind === 'host' ? addr.ip : addr.kind === 'net' ? addr.cidr : '';
+      const hint = addr.kind === 'net' ? ' (attendu : 192.168.10.0/24)' : '';
+      return error('acl-addr-invalid',
+        `${label(d)} : la règle ${k + 1} de ${aclName(a)} a une ${text} « ${value} » illisible${hint} ; la règle ne sera pas écrite.`,
+        d.id, `acls[${i}].rules[${k}].${key}`);
+    })));
+}
+
+function addrMisaligned(p: Project): Alert[] {
+  return eachAcl(p, (d, a, i) => a.rules.flatMap((_, k) => addrsOf(a, k).flatMap(({ key, text, addr }) => {
+    if (addr.kind !== 'net') return [];
+    const c = parseCidr(addr.cidr);
+    if (!c) return [];
+    const net = networkOf(c.ip, c.prefix);
+    if (net === c.ip) return [];
+    return [error('acl-addr-misaligned',
+      `${label(d)} : la ${text} « ${addr.cidr} » de la règle ${k + 1} de ${aclName(a)} n'est pas une adresse réseau ; écris ${formatIp(net)}/${c.prefix}.`,
+      d.id, `acls[${i}].rules[${k}].${key}`)];
+  })));
+}
+
+function portInvalid(p: Project): Alert[] {
+  return eachAcl(p, (d, a, i) => a.type !== 'extended' ? [] : a.rules.flatMap((r, k) => {
+    if (r.port === null || r.port === undefined) return [];
+    const tcpUdp = r.protocol === 'tcp' || r.protocol === 'udp';
+    if (tcpUdp && validPort(r.port)) return [];
+    const why = tcpUdp
+      ? `le port ${Number.isFinite(r.port) ? r.port : 'vide'} doit être un entier de 1 à 65535`
+      : `un port n'existe qu'avec tcp ou udp, pas avec ${r.protocol}`;
+    return [error('acl-port-invalid',
+      `${label(d)} : la règle ${k + 1} de ${aclName(a)} est incohérente : ${why} ; la règle ne sera pas écrite.`, d.id, `acls[${i}].rules[${k}].port`)];
+  }));
+}
+
+function bindingMissing(p: Project): Alert[] {
+  return p.devices.flatMap((d) => {
+    const exists = (id: string) => aclsOf(d).some((a) => a.id === id);
+    const out: Alert[] = [];
+    (routerOf(d)?.aclBindings ?? []).forEach((b, j) => {
+      if (exists(b.aclId)) return;
+      out.push(error('acl-binding-missing',
+        `${label(d)} : l'application sur ${bindingWhere(b.iface, b.direction)} désigne une ACL qui n'existe plus ; aucune ligne « ip access-group » ne sera écrite.`,
+        d.id, `aclBindings[${j}].aclId`));
+    });
+    if (d.vtyAcl && !exists(d.vtyAcl)) {
+      out.push(error('acl-binding-missing',
+        `${label(d)} : les lignes VTY désignent une ACL qui n'existe plus ; aucune ligne « access-class » ne sera écrite.`, d.id, 'vtyAcl'));
+    }
+    return out;
+  });
+}
+
+function ifaceUnknown(p: Project): Alert[] {
+  return p.devices.flatMap((d) => {
+    const r = routerOf(d);
+    if (!r) return [];
+    const targets = new Set(aclTargets(p, r));
+    return (r.aclBindings ?? []).flatMap((b, j) => targets.has(b.iface) ? [] : [error('acl-iface-unknown',
+      `${label(r)} : une ACL est appliquée sur « ${b.iface} », une interface qui n'existe pas ou n'est pas générée (sous-interface ROAS décochée ?) ; la ligne ne sera pas écrite.`,
+      r.id, `aclBindings[${j}].iface`)]);
+  });
+}
+
+function bindingDuplicate(p: Project): Alert[] {
+  return p.devices.flatMap((d) => {
+    const seen = new Map<string, number>();
+    return (routerOf(d)?.aclBindings ?? []).flatMap((b, j) => {
+      if (b.direction !== 'in' && b.direction !== 'out') return [];
+      const key = `${b.iface}|${b.direction}`;
+      const first = seen.get(key);
+      if (first === undefined) { seen.set(key, j); return []; }
+      return [error('acl-binding-duplicate',
+        `${label(d)} : deux ACL sont appliquées sur ${bindingWhere(b.iface, b.direction)} (applications ${first + 1} et ${j + 1}) ; l'IOS ne garde que la dernière.`,
+        d.id, `aclBindings[${j}]`)];
+    });
+  });
+}
+
+function vtyExtended(p: Project): Alert[] {
+  return p.devices.flatMap((d) => {
+    const a = routerOf(d) ? vtyAclOf(d) : undefined;
+    return a?.type === 'extended' ? [warning('acl-vty-extended',
+      `${label(d)} : les lignes VTY utilisent ${aclName(a)}, une ACL étendue ; une ACL standard (source seulement) suffit et se lit mieux.`, d.id, 'vtyAcl')] : [];
+  });
+}
+
+function vtyNoPermit(p: Project): Alert[] {
+  return p.devices.flatMap((d) => {
+    const a = vtyAclOf(d);
+    return a && onlyDeny(d, a) ? [warning('acl-vty-no-permit',
+      `${label(d)} : ${aclName(a)}, appliquée aux lignes VTY, n'a aucune règle « permit » : plus personne ne pourra se connecter à distance.`, d.id, 'vtyAcl')] : [];
+  });
+}
+
+function switchExtended(p: Project): Alert[] {
+  return p.devices.flatMap((d) => d.kind !== 'switch' ? [] : aclsOf(d).flatMap((a, i) => a.type === 'extended'
+    ? [error('acl-switch-extended',
+      `${label(d)} : ${aclName(a)} est étendue ; le switch ne gère que les ACL standard pour les lignes VTY, elle ne sera pas écrite.`, d.id, `acls[${i}].type`)] : []));
+}
+
+function unused(p: Project): Alert[] {
+  return p.devices.flatMap((d) => {
+    const used = new Set<string>(routerOf(d)?.aclBindings?.map((b) => b.aclId) ?? []);
+    if (d.vtyAcl) used.add(d.vtyAcl);
+    return deviceAcls(d).filter(({ acl }) => !used.has(acl.id)).map(({ acl }) => warning('acl-unused',
+      `${label(d)} : ${aclName(acl)} est définie mais appliquée nulle part ; elle n'a aucun effet.`, d.id, `acls[${indexOfAcl(d, acl)}]`));
+  });
+}
+
+export const aclRules: Rule[] = [
+  { name: 'acl-number-range', run: numberRange },
+  { name: 'acl-name-invalid', run: nameInvalid },
+  { name: 'acl-name-changed', run: nameChanged },
+  { name: 'acl-duplicate', run: duplicate },
+  { name: 'acl-nat-conflict', run: natConflict },
+  { name: 'acl-empty', run: empty },
+  { name: 'acl-no-permit', run: noPermit },
+  { name: 'acl-addr-invalid', run: addrInvalid },
+  { name: 'acl-addr-misaligned', run: addrMisaligned },
+  { name: 'acl-port-invalid', run: portInvalid },
+  { name: 'acl-binding-missing', run: bindingMissing },
+  { name: 'acl-iface-unknown', run: ifaceUnknown },
+  { name: 'acl-binding-duplicate', run: bindingDuplicate },
+  { name: 'acl-vty-extended', run: vtyExtended },
+  { name: 'acl-vty-no-permit', run: vtyNoPermit },
+  { name: 'acl-switch-extended', run: switchExtended },
+  { name: 'acl-unused', run: unused },
+];
