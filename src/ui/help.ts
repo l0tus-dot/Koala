@@ -31,7 +31,7 @@ export const HELP: Record<HelpKey, string> = {
   vtyPassword:
     "Mot de passe de Telnet sur les lignes VTY ; avec SSH activé, c'est le compte utilisateur qui le remplace. Commandes : « line vty 0 4 » (routeur) ou « line vty 0 15 » (2960), puis « password … » et « login ».",
   accessPortsSpec:
-    "Ports de la ligne : « Fa0/1-10 » (plage) ou « Fa0/5 » (un seul), placés dans le VLAN choisi ; si ce VLAN n'existe pas encore, l'IOS le crée sous un nom générique (VLAN0010 pour le VLAN 10). Koala génère « interface range FastEthernet0/1 - 10 » ou « interface FastEthernet0/5 ».",
+    "Plage « Fa0/1-10 » ou port seul « Fa0/5 », placés dans le VLAN choisi. Commande : « interface range FastEthernet0/1 - 10 » puis « switchport access vlan 10 ».",
   trunkAllowed:
     "VLANs autorisés à traverser le trunk : seulement ceux utiles en face, avec la même liste des deux côtés. Commande : « switchport trunk allowed vlan 10,20 ».",
   trunkNative:
@@ -51,7 +51,7 @@ export const HELP: Record<HelpKey, string> = {
   dhcpExclusions:
     "Adresses que le pool ne distribue jamais (passerelle, serveurs, imprimantes) ; par défaut, les 10 premières adresses et la passerelle. Commande : « ip dhcp excluded-address 192.168.10.1 192.168.10.10 ».",
   routeNextHop:
-    "Adresse du routeur voisin, directement connecté, à qui transmettre les paquets pour ce réseau. Commande : « ip route … 10.0.0.2 ».",
+    "Adresse du routeur voisin, en général directement connecté, à qui transmettre les paquets pour ce réseau. Commande : « ip route … 10.0.0.2 ».",
   defaultRoute:
     "Prochain saut pour toutes les destinations inconnues, souvent le routeur vers Internet. Commande : « ip route 0.0.0.0 0.0.0.0 10.0.0.2 ».",
   vlsmHosts:

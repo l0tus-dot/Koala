@@ -51,7 +51,7 @@ describe('textes d’aide', () => {
 
   it('chaque texte d’aide fait 2 phrases au plus, sans URL, avec la commande entre « »', () => {
     for (const [k, text] of Object.entries(HELP)) {
-      expect(text.split(/(?<=[.!?])\s+(?=[A-ZÀ-Ý«])/).length, k).toBeLessThanOrEqual(2);
+      expect(text.replace(/…/g, '').match(/[.!?](\s|$)/g)?.length ?? 0, k).toBeLessThanOrEqual(2);
       expect(text, k).not.toMatch(/https?:/);
     }
     expect(HELP.noDomainLookup).toContain('« no ip domain-lookup »');
@@ -64,38 +64,61 @@ describe('textes d’aide', () => {
     expect(HELP.defaultRoute).toContain('« ip route 0.0.0.0 0.0.0.0');
     expect(HELP.dhcpExclusions).toContain('« ip dhcp excluded-address');
     expect(HELP.vtyPassword).toContain('« line vty 0 4 » (routeur) ou « line vty 0 15 » (2960)');
-    expect(HELP.accessPortsSpec).toContain('VLAN0010');
+    expect(HELP.accessPortsSpec).toContain('« switchport access vlan 10 »');
   });
 
-  it('toutes les aides attendues par le formulaire sont rendues (switch et routeur)', () => {
-    const p = newProject('TP', 'project');
+  it('les 22 aides essentielles sont rendues quelque part (switch, routeur complet, assistant VLSM)', async () => {
+    const shown = new Set<string>();
+    const collect = () => {
+      for (const el of document.querySelectorAll('.bubble')) {
+        const key = (Object.keys(HELP) as (keyof typeof HELP)[]).find((k) => HELP[k] === el.textContent);
+        if (key) shown.add(key);
+      }
+    };
+    const vlans = [{ id: 10, name: 'Admin', network: '192.168.10.0/24', gateway: '192.168.10.1' }];
     const sw = newSwitch();
-    sw.mgmt = { vlanId: 1, ip: '', defaultGateway: '' };
+    sw.mgmt = { vlanId: 10, ip: '', defaultGateway: '' };
     sw.parkUnused = { vlanId: 999, name: 'Inutilises' };
-    sw.access.push({ ports: 'Fa0/1-10', vlanId: 1 });
-    sw.trunks.push({ iface: 'Gi0/1', allowedVlans: [], nativeVlan: 1 });
+    sw.access.push({ ports: 'Fa0/1-10', vlanId: 10 });
+    sw.trunks.push({ iface: 'Gi0/1', allowedVlans: [10], nativeVlan: 1 });
     sw.security.ssh.enabled = true;
-    p.devices.push(sw);
-    p.vlans.push({ id: 10, name: 'Admin', network: '192.168.10.0/24', gateway: '192.168.10.1' });
+    const swTelnet = newSwitch();
+    const r = newRouter();
+    r.roas = { iface: 'Gi0/0', vlanIds: [10], nativeVlan: 99, helperAddress: '', link: undefined };
+    r.staticRoutes.push({ network: '10.1.0.0/24', nextHop: '10.0.0.2' });
+    r.defaultRoute = '10.0.0.2';
+    r.dhcp.push({ vlanId: 10, dns: '', domainName: '', excluded: [{ from: '192.168.10.1', to: '192.168.10.10' }] });
+    for (const device of [sw, swTelnet, r]) {
+      const p = newProject('TP', 'project');
+      p.vlans.push(...vlans);
+      p.devices.push(device);
+      openProject(p);
+      render(App);
+      collect();
+      cleanup();
+    }
+    const p = newProject('TP', 'project');
+    p.devices.push(newRouter());
     openProject(p);
     render(App);
-    for (const name of ['Désactiver la résolution DNS des commandes', 'Messages de console synchronisés',
-      'Enregistrer la configuration (write memory)', 'Mot de passe enable', 'Chiffrer les mots de passe (service password-encryption)',
-      'Taille de la clé RSA', 'VLAN natif (trunk 1)', 'Ports (ligne 1)', 'Passerelle par défaut',
-      'Activer SSH', 'Ranger les ports inutilisés', 'Équipement relié au trunk 1', 'VLANs autorisés sur le trunk 1']) {
-      expect(screen.getAllByRole('button', { name: `Aide : ${name}` }).length, name).toBeGreaterThan(0);
-    }
+    await fireEvent.click(screen.getByRole('button', { name: 'Assistant VLSM' }));
+    await fireEvent.click(screen.getByRole('button', { name: '+ Besoin' }));
+    collect();
+    expect([...ESSENTIAL_HELP_KEYS].filter((k) => !shown.has(k))).toEqual([]);
   });
 });
 
 describe('infobulle HelpTip', () => {
-  it('pastille discrète : taille relative au texte', () => {
+  it('pastille discrète : glyphe dans un span interne, cercle de 0,85 em en border-box', () => {
+    oneRouter();
+    const dot = document.querySelector('.help-btn .dot')!;
+    expect(dot.querySelector('.glyph')?.textContent).toBe('?');
     const src = readFileSync(join(__dirname, '../../src/ui/HelpTip.svelte'), 'utf8');
-    expect(src).toMatch(/\.dot\s*\{[^}]*width:\s*0\.85em/);
-    expect(src).toMatch(/\.dot\s*\{[^}]*height:\s*0\.85em/);
+    expect(src).toMatch(/\.dot\s*\{[^}]*width:\s*0\.85em[^}]*height:\s*0\.85em/);
+    expect(src).toMatch(/\.dot\s*\{[^}]*box-sizing:\s*border-box/);
     expect(src).toMatch(/\.dot\s*\{[^}]*color:\s*var\(--muted\)/);
+    expect(src).toMatch(/\.glyph\s*\{[^}]*font-size:\s*0\.62em/);
   });
-
 
   it('aucune section n’a de « ? » (switch puis routeur complets)', () => {
     const sw = newSwitch();
@@ -113,13 +136,6 @@ describe('infobulle HelpTip', () => {
       expect(document.querySelectorAll('.has-help').length).toBe(0);
       cleanup();
     }
-  });
-
-  it('un champ sans aide garde son nom accessible, sans bouton d’aide', () => {
-    oneRouter();
-    expect(screen.getByLabelText('Nom (hostname)').tagName).toBe('INPUT');
-    expect(screen.getByRole('textbox', { name: 'Nom (hostname)' })).toBeTruthy();
-    expect(screen.queryByRole('button', { name: 'Aide : Nom (hostname)' })).toBeNull();
   });
 
   it('les lignes répétées ont des boutons d’aide distincts', () => {
@@ -188,10 +204,11 @@ describe('infobulle HelpTip', () => {
     expect(tip.hidden).toBe(true);
   });
 
-  it('le bouton d’aide ne change pas le nom accessible du champ', () => {
+  it('le bouton d’aide ne change pas le nom accessible ; un champ sans aide n’a pas de bouton', () => {
     oneRouter();
     expect(screen.getByLabelText('Nom (hostname)').tagName).toBe('INPUT');
     expect(screen.getByRole('textbox', { name: 'Nom (hostname)' })).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Aide : Nom (hostname)' })).toBeNull();
     expect(screen.getByRole('checkbox', { name: 'Désactiver la résolution DNS des commandes' })).toBeTruthy();
   });
 

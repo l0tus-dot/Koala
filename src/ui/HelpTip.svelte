@@ -94,7 +94,7 @@
 
 <span class="helptip" bind:this={wrap} onmouseleave={onleave} role="presentation">
   <button type="button" class="help-btn" aria-label="Aide : {helpLabel ?? label}" aria-describedby={id} data-open={open}
-    bind:this={button} onmouseenter={show} onfocus={show} onblur={hide} {onclick}><span class="dot" aria-hidden="true">?</span></button>
+    bind:this={button} onmouseenter={show} onfocus={show} onblur={hide} {onclick}><span class="dot" aria-hidden="true"><span class="glyph">?</span></span></button>
   <span class="bubble" role="tooltip" {id} hidden={!open} bind:this={bubble} onmouseenter={show}
     style:top="{top}px" style:left="{left}px">{HELP[help]}</span>
 </span>
@@ -107,10 +107,10 @@
     display: inline-grid; place-items: center; margin: -4px 0 -4px 0.25em; vertical-align: middle;
   }
   .dot {
-    width: 0.85em; height: 0.85em; border-radius: 50%; border: 1px solid currentColor; background: transparent;
-    display: grid; place-items: center; color: var(--muted); font-size: 0.7em; font-weight: 700; line-height: 1;
-    box-sizing: content-box;
+    width: 0.85em; height: 0.85em; box-sizing: border-box; border-radius: 50%; border: 1px solid currentColor;
+    background: transparent; display: grid; place-items: center; color: var(--muted);
   }
+  .glyph { font-size: 0.62em; font-weight: 700; line-height: 1; }
   .help-btn:hover .dot, .help-btn:focus-visible .dot { color: var(--accent); }
   .help-btn[data-open='true'] .dot { background: var(--accent); color: var(--accent-text); border-color: var(--accent); }
   .bubble {
