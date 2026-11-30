@@ -186,6 +186,34 @@ function staticDuplicate(p: Project): Alert[] {
 }
 
 /** Rôles inside/outside posés alors que le NAT est désactivé ou ne traduit rien. */
+/** Deux statiques sur la même IP locale : l'IOS refuse la seconde (« similar static entry already exists »). */
+function staticLocalDuplicate(p: Project): Alert[] {
+  const out: Alert[] = [];
+  for (const { r, nat } of natRouters(p)) {
+    // Seules les statiques lisibles (celles qui seraient écrites) sont comparées.
+    const keys = nat.statics.map((s) => {
+      const ip = parseIp(s.localIp);
+      if (ip === null) return null;
+      if (s.protocol === 'ip') return { ip, protocol: s.protocol, port: null };
+      if ((s.protocol === 'tcp' || s.protocol === 'udp') && validNatPort(s.localPort) && validNatPort(s.publicPort)) {
+        return { ip, protocol: s.protocol, port: s.localPort };
+      }
+      return null;
+    });
+    keys.forEach((k, i) => {
+      if (!k) return;
+      const first = keys.findIndex((o, j) => j < i && o !== null && o.ip === k.ip
+        && (o.protocol === 'ip' || k.protocol === 'ip' || (o.protocol === k.protocol && o.port === k.port)));
+      if (first < 0) return;
+      const s = nat.statics[i];
+      out.push(error('nat-static-local-duplicate',
+        `${label(r)} : le NAT statique ${i + 1} reprend la même adresse locale (${s.localIp}${k.port === null ? '' : `:${k.port}`}, ${s.protocol}) que le ${first + 1} ; l'IOS le refuserait (« similar static entry already exists »).`,
+        r.id, `nat.statics[${i}].localIp`));
+    });
+  }
+  return out;
+}
+
 function rolesWithoutNat(p: Project): Alert[] {
   return p.devices.flatMap((r) => {
     if (r.kind !== 'router' || !(r.interfaces.some((i) => i.nat) || r.roas?.natInside === true)) return [];
@@ -218,4 +246,5 @@ export const natRules: Rule[] = [
   { name: 'nat-static-steals-pat', run: staticStealsPat },
   { name: 'nat-no-default-route', run: noDefaultRoute },
   { name: 'nat-static-duplicate', run: staticDuplicate },
+  { name: 'nat-static-local-duplicate', run: staticLocalDuplicate },
 ];

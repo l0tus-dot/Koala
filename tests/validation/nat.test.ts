@@ -225,9 +225,24 @@ describe('contrôles NAT', () => {
     const a = defect((r) => { r.nat!.statics = [stat(t), stat({ ...t, localIp: '172.16.0.201' })]; });
     expect(codes(a)).toEqual(['nat-static-duplicate']);
     expect(a[0]).toMatchObject({ level: 'error', field: 'nat.statics[1]' });
-    const b = defect((r) => { r.nat!.statics = [stat(t), stat({ ...t, protocol: 'udp' }), stat({ ...t, publicPort: 81 })]; });
+    const b = defect((r) => { r.nat!.statics = [stat(t), stat({ ...t, protocol: 'udp' }), stat({ ...t, localPort: 81, publicPort: 81 })]; });
     expect(codes(b)).toEqual([]);
     const c = defect((r) => { r.nat!.statics = [stat({}), stat({ localIp: '172.16.0.201' })]; });
     expect(codes(c)).toEqual(['nat-static-duplicate']);
+  });
+
+  it('nat-static-local-duplicate : même IP locale (et même port local en tcp/udp)', () => {
+    const t = { protocol: 'tcp' as const, localPort: 80, publicPort: 80 };
+    const a = defect((r) => { r.nat!.statics = [stat(t), stat({ ...t, publicPort: 8080 })]; });
+    expect(codes(a)).toEqual(['nat-static-local-duplicate']);
+    expect(a[0]).toMatchObject({ level: 'error', deviceId: 'r1', field: 'nat.statics[1].localIp' });
+    expect(a[0].message).toBe("R1 : le NAT statique 2 reprend la même adresse locale (172.16.0.200:80, tcp) que le 1 ; l'IOS le refuserait (« similar static entry already exists »).");
+    const ok = defect((r) => {
+      r.nat!.statics = [stat(t), stat({ ...t, protocol: 'udp', publicPort: 8080 }), stat({ ...t, localPort: 443, publicPort: 443 })];
+    });
+    expect(codes(ok)).toEqual([]);
+    expect(codes(defect((r) => { r.nat!.statics = [stat({}), stat({ publicIp: '203.0.113.6' })]; }))).toEqual(['nat-static-local-duplicate']);
+    expect(codes(defect((r) => { r.nat!.statics = [stat(t), stat({ publicIp: '203.0.113.6' })]; }))).toEqual(['nat-static-local-duplicate']);
+    expect(codes(defect((r) => { r.nat!.statics = [stat({ publicIp: '203.0.113.6' }), stat(t)]; }))).toEqual(['nat-static-local-duplicate']);
   });
 });
