@@ -53,6 +53,10 @@ export const EXPLANATIONS: Record<BlockId, { title: string; text: string }> = {
     title: 'Serveur DHCP',
     text: "Le DHCP distribue automatiquement adresse, passerelle et DNS aux postes. Les adresses exclues sont réservées aux équipements fixes (passerelle, serveurs) pour éviter qu'elles soient attribuées par erreur.",
   },
+  nat: {
+    title: "NAT et PAT (traduction d'adresses)",
+    text: "Les adresses privées (RFC 1918 : 10.0.0.0/8, 172.16.0.0/12, 192.168.0.0/16) ne sont pas routées sur Internet : pour sortir, le routeur doit les traduire en adresse publique. « ip nat inside » marque l'interface côté réseau local (LAN) et « ip nat outside » celle côté fournisseur d'accès (FAI). Une liste d'accès standard désigne les réseaux autorisés à être traduits ; son wildcard est l'inverse du masque (/24 donne 0.0.0.255), et « no access-list » permet de repartir d'une liste vide pour ne pas empiler d'anciennes lignes. Avec « overload » (PAT), tous les postes partagent la seule adresse publique de l'interface outside, le routeur les distinguant par les numéros de port. Un NAT statique associe de façon fixe une adresse (et éventuellement un port) privée à une adresse publique : il sert à rendre un serveur joignable depuis l'extérieur.",
+  },
   save: {
     title: 'Sauvegarde',
     text: "La configuration en cours (running-config) est en mémoire vive et disparaît au redémarrage. « write memory » la copie dans la mémoire permanente (startup-config).",

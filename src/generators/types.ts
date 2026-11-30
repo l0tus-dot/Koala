@@ -1,6 +1,6 @@
 export type BlockId =
   | 'base' | 'security' | 'ssh' | 'vty' | 'vlans' | 'access' | 'trunks'
-  | 'unused' | 'mgmt' | 'interfaces' | 'roas' | 'routes' | 'dhcp' | 'save';
+  | 'unused' | 'mgmt' | 'interfaces' | 'roas' | 'routes' | 'dhcp' | 'nat' | 'save';
 
 export type Block = {
   id: BlockId;
