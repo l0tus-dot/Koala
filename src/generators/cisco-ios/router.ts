@@ -215,7 +215,7 @@ function natLines(r: RouterDevice): string[] {
   if (!nat) return [];
   const lines: string[] = [];
   const acl = nat.aclNumber;
-  if (Number.isInteger(acl) && acl >= 1 && acl <= 99) {
+  if (nat.pat && Number.isInteger(acl) && acl >= 1 && acl <= 99) {
     const permits: string[] = [];
     for (const src of nat.sources) {
       const cidr = parseCidr(src);
@@ -225,7 +225,7 @@ function natLines(r: RouterDevice): string[] {
       lines.push(`no access-list ${acl}`, ...permits);
       const outside = r.interfaces.find((i) => i.nat === 'outside' && validIface(r, i.iface));
       const name = outside && validIface(r, outside.iface);
-      if (nat.pat && name) lines.push(`ip nat inside source list ${acl} interface ${name} overload`);
+      if (name) lines.push(`ip nat inside source list ${acl} interface ${name} overload`);
     }
   }
   for (const s of nat.statics) {

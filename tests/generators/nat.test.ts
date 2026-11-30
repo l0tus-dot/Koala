@@ -45,7 +45,8 @@ describe('génération NAT', () => {
     expect(roas.filter((l) => l === ' ip nat inside')).toHaveLength(3);
     roas.forEach((l, i) => { if (l === ' ip nat inside') expect(roas[i + 1]).toBe(' exit'); });
     const nativeStart = roas.indexOf('interface GigabitEthernet0/0.99');
-    if (nativeStart >= 0) expect(roas.slice(nativeStart)).not.toContain(' ip nat inside');
+    expect(nativeStart).toBeGreaterThan(-1);
+    expect(roas.slice(nativeStart)).not.toContain(' ip nat inside');
     expect(blocks.map((b) => b.id).slice(-4)).toEqual(['routes', 'nat', 'vty', 'save']);
   });
 
@@ -73,6 +74,26 @@ describe('génération NAT', () => {
     const { project, r } = lycee();
     r.nat!.sources = ['172.16.0.5/24', 'abc'];
     expect(get(generateDevice(project, r), 'nat').slice(0, 2)).toEqual(['no access-list 1', 'access-list 1 permit 172.16.0.0 0.0.0.255']);
+  });
+
+  it('pat désactivé : seulement les statics', () => {
+    const { project, r } = lycee();
+    r.nat!.pat = false;
+    expect(get(generateDevice(project, r), 'nat')).toEqual(['ip nat inside source static tcp 172.16.0.200 80 203.0.113.2 80']);
+  });
+
+  it('aclNumber hors 1-99 : ni ACL ni overload, statics conservées', () => {
+    for (const n of [0, 100]) {
+      const { project, r } = lycee();
+      r.nat!.aclNumber = n;
+      expect(get(generateDevice(project, r), 'nat')).toEqual(['ip nat inside source static tcp 172.16.0.200 80 203.0.113.2 80']);
+    }
+  });
+
+  it('protocole inconnu : static omise', () => {
+    const { project, r } = lycee();
+    r.nat!.statics = [{ ...stat({}), protocol: 'icmp' as unknown as 'ip' }];
+    expect(get(generateDevice(project, r), 'nat').some((l) => l.includes('static'))).toBe(false);
   });
 
   it('routeur sans nat : bloc vide, aucune ligne ip nat', () => {
