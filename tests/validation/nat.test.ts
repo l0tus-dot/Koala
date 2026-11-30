@@ -97,6 +97,21 @@ describe('contrôles NAT', () => {
     expect(codes(defect((r) => { r.nat!.sources = []; r.nat!.pat = false; }))).toEqual([]);
   });
 
+  it('sources non contrôlées sans PAT', () => {
+    const a = defect((r) => { r.nat!.pat = false; r.nat!.sources = ['abc', '172.16.0.5/25', '8.8.8.0/24']; });
+    expect(codes(a)).toEqual([]);
+  });
+
+  it('IP outside illisible : seulement ip-invalid', () => {
+    expect(codes(defect((r) => { r.interfaces[0].ip = 'abc'; }))).toEqual(['ip-invalid']);
+  });
+
+  it('nat-static-ports : protocole inconnu', () => {
+    const a = defect((r) => { r.nat!.statics = [stat({ protocol: 'icmp' as never })]; });
+    expect(codes(a)).toEqual(['nat-static-ports']);
+    expect(a[0].message).toContain('protocole inconnu');
+  });
+
   it('nat-source-invalid', () => {
     const a = defect((r) => { r.nat!.sources[1] = 'abc'; });
     expect(codes(a)).toEqual(['nat-source-invalid']);

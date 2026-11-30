@@ -1,3 +1,4 @@
+import { modelPorts } from '../../catalog/ports';
 import { formatIp, inNetwork, networkOf, parseCidr, parseIp } from '../../addressing/ip';
 import { natSourceCandidates } from '../../generators/cisco-ios/router';
 import type { NatConfig, Project, RouterDevice } from '../../model/types';
@@ -21,13 +22,10 @@ const outsideIndexes = (r: RouterDevice): number[] =>
 const hasInside = (r: RouterDevice): boolean =>
   r.interfaces.some((i) => i.nat === 'inside') || r.roas?.natInside === true;
 
-/** Adresse de la première interface outside qui a une IP lisible ; null sinon. */
+/** Adresse de l'interface outside retenue par le générateur (la première, au nom d'interface valide) ; null si illisible. */
 function outsideIp(r: RouterDevice): number | null {
-  for (const k of outsideIndexes(r)) {
-    const c = parseCidr(r.interfaces[k].ip);
-    if (c) return c.ip;
-  }
-  return null;
+  const k = outsideIndexes(r).find((j) => modelPorts(r.model, r.interfaces[j].iface)?.length === 1);
+  return k === undefined ? null : parseCidr(r.interfaces[k].ip)?.ip ?? null;
 }
 
 function noOutside(p: Project): Alert[] {
@@ -50,10 +48,10 @@ function noInside(p: Project): Alert[] {
 }
 
 function outsideNoIp(p: Project): Alert[] {
-  return natRouters(p).flatMap(({ r }) => outsideIndexes(r)
-    .filter((k) => parseCidr(r.interfaces[k].ip) === null)
+  return natRouters(p).filter(used).flatMap(({ r }) => outsideIndexes(r)
+    .filter((k) => r.interfaces[k].ip.trim() === '')
     .map((k) => error('nat-outside-no-ip',
-      `${label(r)} : l'interface outside ${r.interfaces[k].iface} n'a pas d'adresse IP valide ; le NAT ne peut pas fonctionner sans elle.`,
+      `${label(r)} : l'interface outside ${r.interfaces[k].iface} n'a pas d'adresse IP ; le NAT ne peut pas fonctionner sans elle.`,
       r.id, `interfaces[${k}].ip`)));
 }
 
@@ -68,6 +66,7 @@ const isPrivate = (ip: number): boolean =>
 function sources(p: Project): Alert[] {
   const out: Alert[] = [];
   for (const { r, nat } of natRouters(p)) {
+    if (!nat.pat) continue;
     nat.sources.forEach((src, i) => {
       const field = `nat.sources[${i}]`;
       const who = `${label(r)} : la source NAT ${i + 1}`;
@@ -104,7 +103,9 @@ function staticPorts(p: Project): Alert[] {
     nat.statics.forEach((s, i) => {
       const who = `${label(r)} : le NAT statique ${i + 1}`;
       let why: string | null = null;
-      if (s.protocol === 'tcp' || s.protocol === 'udp') {
+      if (s.protocol !== 'ip' && s.protocol !== 'tcp' && s.protocol !== 'udp') {
+        why = 'protocole inconnu (attendu : ip, tcp ou udp)';
+      } else if (s.protocol === 'tcp' || s.protocol === 'udp') {
         if (s.localPort === null || s.publicPort === null) {
           why = `en ${s.protocol.toUpperCase()}, il faut le port local et le port public (un seul est renseigné)`;
         } else if (!validPort(s.localPort) || !validPort(s.publicPort)) {
