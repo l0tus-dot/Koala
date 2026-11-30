@@ -1,4 +1,5 @@
 <script lang="ts">
+  import Section from './Section.svelte';
   import type { Project, SwitchDevice } from '../../model/types';
   import type { Alert } from '../../validation/types';
   import { fieldAlerts } from '../state.svelte';
@@ -26,6 +27,7 @@
   }
 </script>
 
+<Section key="trunks" title="Trunks">
 <fieldset>
   <legend>Trunks</legend>
   <div bind:this={rows}>
@@ -44,3 +46,4 @@
   </div>
   <div class="actions"><button type="button" bind:this={addButton} onclick={add}>+ Trunk</button></div>
 </fieldset>
+</Section>

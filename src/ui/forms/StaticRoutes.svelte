@@ -1,4 +1,5 @@
 <script lang="ts">
+  import Section from './Section.svelte';
   import type { RouterDevice } from '../../model/types';
   import type { Alert } from '../../validation/types';
   import { fieldAlerts } from '../state.svelte';
@@ -22,6 +23,7 @@
   }
 </script>
 
+<Section key="routes" title="Routage statique">
 <fieldset>
   <legend>Routage statique</legend>
   <div bind:this={rows}>
@@ -43,3 +45,4 @@
     <FieldAlerts list={defList} id="{uid}-def" />
   </div>
 </fieldset>
+</Section>

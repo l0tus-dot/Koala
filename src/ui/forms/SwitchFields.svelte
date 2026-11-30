@@ -1,4 +1,5 @@
 <script lang="ts">
+  import Section from './Section.svelte';
   import type { Project, SwitchDevice } from '../../model/types';
   import type { Alert } from '../../validation/types';
   import { fieldAlerts } from '../state.svelte';
@@ -34,19 +35,21 @@
   }
 </script>
 
-{#if project.mode === 'single'}
-  <VlanQuickAdd {project} legend="VLANs" onadded={(id) => addSorted(sw.vlanIds, id)} onremoved={removeVlan} />
-{/if}
-
-<div class="spaced">
-  <VlanChecks ids={sw.vlanIds} vlans={project.vlans} legend="VLANs créés sur ce switch"
-    describedby={describedBy(vlanList, `${uid}-vlans`)} />
-  <FieldAlerts list={vlanList} id="{uid}-vlans" />
-</div>
+<Section key="vlans" title="VLANs">
+  {#if project.mode === 'single'}
+    <VlanQuickAdd {project} legend="VLANs" onadded={(id) => addSorted(sw.vlanIds, id)} onremoved={removeVlan} />
+  {/if}
+  <div class="spaced">
+    <VlanChecks ids={sw.vlanIds} vlans={project.vlans} legend="VLANs créés sur ce switch"
+      describedby={describedBy(vlanList, `${uid}-vlans`)} />
+    <FieldAlerts list={vlanList} id="{uid}-vlans" />
+  </div>
+</Section>
 
 <AccessPorts {sw} {project} {all} />
 <TrunkPorts {sw} {project} {all} />
 
+<Section key="mgmt" title="Administration à distance">
 <fieldset>
   <legend>Administration à distance</legend>
   <div class="checks">
@@ -63,7 +66,9 @@
     </div>
   {/if}
 </fieldset>
+</Section>
 
+<Section key="park" title="Ports inutilisés">
 <fieldset>
   <legend>Ports inutilisés</legend>
   <div class="checks">
@@ -79,7 +84,8 @@
     </div>
   {/if}
 </fieldset>
+</Section>
 
 <style>
-  .spaced { margin-bottom: 0.8rem; }
+  .spaced { padding: 0 0.7rem 0.6rem; }
 </style>

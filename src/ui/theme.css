@@ -2,6 +2,8 @@
   --bg: #f6f7f9; --surface: #ffffff; --text: #1d2330; --muted: #5b6475;
   --border: #d5d9e0; --accent: #1f5fbf; --accent-text: #ffffff;
   --danger: #b3261e; --danger-bg: #fdecea; --warn-bg: #fff4d6;
+  --warn: #8a4b00; --ok: #1d6b34; --ok-bg: #e6f4ea;
+  --switch-tint: #0b7285; --router-tint: #7c3aad;
   font-family: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
   color-scheme: light dark;
 }
@@ -10,6 +12,8 @@
     --bg: #14171d; --surface: #1d222b; --text: #e6e9ef; --muted: #9aa3b2;
     --border: #343b48; --accent: #6ea2f0; --accent-text: #0e1420;
     --danger: #f2a29b; --danger-bg: #3a1f1d; --warn-bg: #3a3118;
+    --warn: #f5c56b; --ok: #8fd6a1; --ok-bg: #1b3324;
+    --switch-tint: #5cc8d8; --router-tint: #c9a2ef;
   }
 }
 * { box-sizing: border-box; }
@@ -46,3 +50,6 @@ legend { font-weight: 600; padding: 0 0.3rem; }
 .checks { display: flex; flex-wrap: wrap; gap: 0.3rem 0.9rem; font-size: 0.9rem; grid-column: 1 / -1; }
 .hint { color: var(--muted); font-size: 0.85rem; margin: 0.2rem 0; }
 .actions { display: flex; flex-wrap: wrap; gap: 0.5rem; margin: 0.5rem 0; align-items: end; }
+.visually-hidden {
+  position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap;
+}

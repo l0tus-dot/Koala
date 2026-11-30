@@ -1,4 +1,5 @@
 <script lang="ts">
+  import Section from './Section.svelte';
   import { defaultExclusions } from '../../generators/cisco-ios/router';
   import type { DhcpPool, Project, RouterDevice } from '../../model/types';
   import type { Alert } from '../../validation/types';
@@ -49,6 +50,7 @@
   };
 </script>
 
+<Section key="dhcp" title="Pools DHCP">
 <fieldset>
   <legend>Pools DHCP</legend>
   <div bind:this={pools}>
@@ -97,6 +99,7 @@
     <p class="hint">{project.vlans.length ? 'Chaque VLAN du plan a déjà son pool.' : 'Ajoute un VLAN au plan pour créer un pool DHCP.'}</p>
   {/if}
 </fieldset>
+</Section>
 
 <style>
   .pool-title { grid-column: 1 / -1; margin: 0; font-weight: 600; font-size: 0.9rem; }

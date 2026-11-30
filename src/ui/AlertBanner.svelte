@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { plural } from './devices';
   import { alerts, selectDevice } from './state.svelte';
 
   const list = $derived(alerts());
@@ -6,7 +7,6 @@
   const warnings = $derived(list.length - errors);
   let open = $state(false);
 
-  const plural = (n: number, word: string) => `${n} ${word}${n > 1 ? 's' : ''}`;
   const summary = $derived(
     [plural(errors, 'erreur'), plural(warnings, 'avertissement')].join(', '),
   );

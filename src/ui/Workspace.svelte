@@ -4,10 +4,31 @@
   import DeviceList from './DeviceList.svelte';
   import OutputPanel from './OutputPanel.svelte';
   import PlanPanel from './PlanPanel.svelte';
-  import { app, selectedDevice, switchToFullProject } from './state.svelte';
+  import { tick } from 'svelte';
+  import { app, formFocus, neighbourDevice, selectedDevice, stepDevice, switchToFullProject } from './state.svelte';
 
   const single = $derived(app.project?.mode === 'single');
   const device = $derived(selectedDevice());
+
+  /**
+   * Alt + ↑/↓ dans la colonne Équipements : équipement précédent / suivant. Depuis la liste, le focus suit la
+   * carte ; depuis le formulaire, il va sur l'en-tête du nouveau formulaire. Une liste déroulante garde son
+   * Alt + ↓ natif (ouverture de la liste).
+   */
+  async function onKeydown(e: KeyboardEvent) {
+    if (!e.altKey || (e.key !== 'ArrowUp' && e.key !== 'ArrowDown')) return;
+    const target = e.target as HTMLElement;
+    if (target.tagName === 'SELECT') return;
+    const delta = e.key === 'ArrowUp' ? -1 : 1;
+    if (!neighbourDevice(delta)) return;
+    e.preventDefault();
+    const fromList = !!target.closest('.devices');
+    if (!fromList) formFocus.pending = true;
+    const id = stepDevice(delta);
+    if (!fromList) return;
+    await tick();
+    document.querySelector<HTMLElement>(`.card[data-device-id="${id}"]`)?.focus();
+  }
 </script>
 
 {#if app.project}<AlertBanner />{/if}
@@ -19,7 +40,9 @@
       <PlanPanel project={app.project} />
     </section>
   {/if}
-  <section aria-labelledby="col-devices">
+  <!-- Raccourci délégué : les touches viennent des cartes et des champs (interactifs) de la colonne. -->
+  <!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
+  <section aria-labelledby="col-devices" onkeydown={onKeydown}>
     <h2 id="col-devices">Équipements</h2>
     {#if app.project}
       {#if single}

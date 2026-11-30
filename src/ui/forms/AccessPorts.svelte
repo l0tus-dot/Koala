@@ -1,4 +1,5 @@
 <script lang="ts">
+  import Section from './Section.svelte';
   import { expandPortSpec } from '../../catalog/ports';
   import type { Project, SwitchDevice } from '../../model/types';
   import type { Alert } from '../../validation/types';
@@ -23,6 +24,7 @@
   }
 </script>
 
+<Section key="access" title="Ports d'accès">
 <fieldset>
   <legend>Ports d'accès</legend>
   <div bind:this={rows}>
@@ -44,3 +46,4 @@
   </div>
   <div class="actions"><button type="button" bind:this={addButton} onclick={add}>+ Ports d'accès</button></div>
 </fieldset>
+</Section>

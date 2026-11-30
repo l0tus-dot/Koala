@@ -1,4 +1,5 @@
 <script lang="ts">
+  import Section from './Section.svelte';
   import type { Device } from '../../model/types';
   import type { Alert } from '../../validation/types';
   import { fieldAlerts } from '../state.svelte';
@@ -15,6 +16,7 @@
   const sshList = $derived(at('security.ssh'));
 </script>
 
+<Section key="general" title="Général">
 <fieldset>
   <legend>Général</legend>
   <div class="entry">
@@ -29,7 +31,9 @@
     <label><input type="checkbox" bind:checked={device.save} /> Enregistrer la configuration (write memory)</label>
   </div>
 </fieldset>
+</Section>
 
+<Section key="passwords" title="Mots de passe">
 <fieldset>
   <legend>Mots de passe</legend>
   <div class="entry">
@@ -43,7 +47,9 @@
     <label><input type="checkbox" bind:checked={s.encryptPasswords} /> Chiffrer les mots de passe (service password-encryption)</label>
   </div>
 </fieldset>
+</Section>
 
+<Section key="ssh" title="SSH">
 <fieldset>
   <legend>SSH</legend>
   <div class="checks">
@@ -64,3 +70,4 @@
     </div>
   {/if}
 </fieldset>
+</Section>

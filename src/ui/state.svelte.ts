@@ -18,6 +18,7 @@ export const notice: { error: string } = $state({ error: '' });
 export function openProject(p: Project): void {
   app.project = p;
   app.selectedDeviceId = p.devices[0]?.id ?? null;
+  for (const k of Object.keys(sectionMemory)) delete sectionMemory[k];
   notice.error = '';
 }
 
@@ -41,6 +42,30 @@ export function selectDevice(id: string | null): void {
   app.selectedDeviceId = id;
 }
 
+/**
+ * Sections du formulaire ouvertes ou fermées à la main, par équipement puis par section.
+ * Mémoire de session seulement : jamais enregistrée dans le fichier projet.
+ */
+export const sectionMemory: Record<string, Record<string, boolean>> = $state({});
+
+/** Demande de focus sur l'en-tête du formulaire, consommée par le prochain formulaire affiché. */
+export const formFocus: { pending: boolean } = $state({ pending: false });
+
+/** Équipement voisin du sélectionné (delta -1 ou +1), sans boucler ; undefined aux extrémités. */
+export function neighbourDevice(delta: number): Device | undefined {
+  const list = app.project?.devices ?? [];
+  const i = list.findIndex((d) => d.id === app.selectedDeviceId);
+  return i < 0 ? undefined : list[i + delta];
+}
+
+/** Sélectionne l'équipement voisin ; renvoie son identifiant, ou null s'il n'y en a pas. */
+export function stepDevice(delta: number): string | null {
+  const next = neighbourDevice(delta);
+  if (!next) return null;
+  app.selectedDeviceId = next.id;
+  return next.id;
+}
+
 export function addDevice(kind: 'switch' | 'router'): void {
   const project = app.project;
   if (!project) return;
@@ -58,6 +83,7 @@ export function removeDevice(id: string): void {
   const project = app.project;
   if (!project) return;
   project.devices = project.devices.filter((d) => d.id !== id);
+  delete sectionMemory[id];
   if (app.selectedDeviceId === id) app.selectedDeviceId = project.devices[0]?.id ?? null;
 }
 

@@ -1,4 +1,5 @@
 <script lang="ts">
+  import Section from './Section.svelte';
   import type { Project, RouterDevice } from '../../model/types';
   import type { Alert } from '../../validation/types';
   import { fieldAlerts } from '../state.svelte';
@@ -38,6 +39,7 @@
   }
 </script>
 
+<Section key="roas" title="Router-on-a-stick">
 <fieldset>
   <legend>Router-on-a-stick (sous-interfaces par VLAN)</legend>
   <div class="checks">
@@ -68,3 +70,4 @@
     {/if}
   {/if}
 </fieldset>
+</Section>

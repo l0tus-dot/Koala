@@ -1,4 +1,5 @@
 <script lang="ts">
+  import Section from './Section.svelte';
   import type { Project, RouterDevice } from '../../model/types';
   import type { Alert } from '../../validation/types';
   import DhcpPools from './DhcpPools.svelte';
@@ -13,10 +14,12 @@
 <RouterIfaces {r} {project} {all} />
 <RoasFields {r} {project} {all} />
 {#if project.mode === 'single' && !r.roas && project.vlans.length}
-  <fieldset>
-    <legend>VLANs du plan</legend>
-    <PlanVlanList {project} />
-  </fieldset>
+  <Section key="vlans" title="VLANs du plan">
+    <fieldset>
+      <legend>VLANs du plan</legend>
+      <PlanVlanList {project} />
+    </fieldset>
+  </Section>
 {/if}
 <StaticRoutes {r} {all} />
 <DhcpPools {r} {project} {all} />

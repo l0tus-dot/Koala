@@ -1,18 +1,65 @@
 <script lang="ts">
-  import { MODELS } from '../catalog/models';
+  import { onMount, setContext, tick, untrack } from 'svelte';
+  import { getModel, MODELS } from '../catalog/models';
   import type { Device, Project } from '../model/types';
+  import DeviceIcon from './DeviceIcon.svelte';
+  import { defaultOpenSections, type SectionContext } from './devices';
   import CommonFields from './forms/CommonFields.svelte';
   import RouterFields from './forms/RouterFields.svelte';
   import SwitchFields from './forms/SwitchFields.svelte';
-  import { alerts } from './state.svelte';
+  import StatusBadge from './StatusBadge.svelte';
+  import { alerts, app, formFocus, neighbourDevice, removeDevice, selectDevice } from './state.svelte';
 
+  /** Formulaire d'un équipement ; recréé à chaque changement d'équipement (bloc {#key} de Workspace). */
   let { device, project }: { device: Device; project: Project } = $props();
 
   const all = $derived(alerts());
   const models = $derived(MODELS.filter((m) => m.kind === device.kind));
+  const nameOf = (d: Device) => d.hostname || '(sans nom)';
+  const title = $derived(`${nameOf(device)} — ${getModel(device.model)?.label ?? device.model}`);
+  const uid = $props.id();
+
+  // Sections ouvertes par défaut, décidées à l'affichage : elles ne se referment pas pendant la saisie.
+  setContext<SectionContext>('device-sections', {
+    deviceId: untrack(() => device.id),
+    defaults: untrack(() => defaultOpenSections(alerts(), device)),
+  });
+
+  const prev = $derived(app.selectedDeviceId === device.id ? neighbourDevice(-1) : undefined);
+  const next = $derived(app.selectedDeviceId === device.id ? neighbourDevice(1) : undefined);
+
+  let root = $state<HTMLElement>();
+  let head = $state<HTMLElement>();
+
+  onMount(() => {
+    if (!formFocus.pending) return;
+    formFocus.pending = false;
+    root?.scrollIntoView?.({ block: 'start' });
+    head?.focus({ preventScroll: true });
+  });
+
+  /** Passe à un autre équipement : défilement en haut de son formulaire et focus sur son en-tête. */
+  function go(id: string) {
+    formFocus.pending = true;
+    selectDevice(id);
+  }
+
+  async function remove() {
+    const name = nameOf(device);
+    if (!window.confirm(`Supprimer ${name} ?`)) return;
+    removeDevice(device.id);
+    await tick();
+    document.querySelector<HTMLElement>('.card[aria-current="true"], .add-switch')?.focus();
+  }
 </script>
 
-<div class="device-form">
+<div class="device-form" bind:this={root}>
+  <header class="device-head {device.kind}" tabindex="-1" role="group" aria-labelledby="{uid}-title" bind:this={head}>
+    <DeviceIcon kind={device.kind} />
+    <h3 id="{uid}-title">{title}</h3>
+    <StatusBadge deviceId={device.id} />
+    <button type="button" class="remove" onclick={remove}>Supprimer {nameOf(device)}</button>
+  </header>
   <div class="actions">
     <label class="stack">Modèle
       <select bind:value={device.model}>
@@ -31,4 +78,31 @@
   {:else}
     <RouterFields r={device} {project} {all} />
   {/if}
+  {#if prev || next}
+    <nav class="pager" aria-label="Autres équipements">
+      {#if prev}
+        {@const id = prev.id}
+        <button type="button" aria-label="Précédent : {nameOf(prev)}" onclick={() => go(id)}>← {nameOf(prev)}</button>
+      {/if}
+      {#if next}
+        {@const id = next.id}
+        <button type="button" class="next" aria-label="Suivant : {nameOf(next)}" onclick={() => go(id)}>{nameOf(next)} →</button>
+      {/if}
+    </nav>
+  {/if}
 </div>
+
+<style>
+  .device-form { margin-top: 0.8rem; scroll-margin-top: 0.5rem; }
+  .device-head {
+    position: sticky; top: 0; z-index: 2; display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem;
+    margin: 0 -0.2rem 0.4rem; padding: 0.5rem 0.6rem; background: var(--surface);
+    border: 1px solid var(--border); border-left: 4px solid; border-radius: 8px;
+  }
+  .device-head.switch { border-left-color: var(--switch-tint); }
+  .device-head.router { border-left-color: var(--router-tint); }
+  h3 { margin: 0; font-size: 1rem; flex: 1; min-width: 8rem; overflow-wrap: anywhere; }
+  .remove { padding: 0.25rem 0.6rem; font-size: 0.85rem; }
+  .pager { display: flex; gap: 0.5rem; margin-top: 0.8rem; }
+  .pager .next { margin-left: auto; }
+</style>

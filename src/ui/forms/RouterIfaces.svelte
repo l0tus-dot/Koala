@@ -1,4 +1,5 @@
 <script lang="ts">
+  import Section from './Section.svelte';
   import type { Project, RouterDevice } from '../../model/types';
   import type { Alert } from '../../validation/types';
   import { fieldAlerts } from '../state.svelte';
@@ -24,6 +25,7 @@
   }
 </script>
 
+<Section key="interfaces" title="Interfaces">
 <fieldset>
   <legend>Interfaces</legend>
   <div bind:this={rows}>
@@ -42,3 +44,4 @@
   </div>
   <div class="actions"><button type="button" bind:this={addButton} onclick={add}>+ Interface</button></div>
 </fieldset>
+</Section>

@@ -1,0 +1,205 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { cleanup, fireEvent, render, screen, within } from '@testing-library/svelte';
+import { tick } from 'svelte';
+import App from '../../src/App.svelte';
+import { app, closeProject, openProject } from '../../src/ui/state.svelte';
+import { newProject, newRouter, newSwitch } from '../../src/model/factories';
+import { deviceStatus, sectionOf } from '../../src/ui/devices';
+import type { Alert } from '../../src/validation/types';
+import type { Device, SwitchDevice } from '../../src/model/types';
+
+beforeEach(() => {
+  closeProject();
+  localStorage.clear();
+});
+afterEach(() => {
+  cleanup();
+  vi.restoreAllMocks();
+});
+
+function secure(d: Device) {
+  d.security.enableSecret = 'Secret1';
+  d.security.consolePassword = 'Console1';
+  d.security.vtyPassword = 'Vty1';
+}
+
+/** SW1 (complet), R1 (sans mots de passe), SW2 (complet). */
+function threeDevices() {
+  const p = newProject('TP', 'project');
+  const sw1 = newSwitch();
+  secure(sw1);
+  const r1 = newRouter('2911');
+  const sw2 = newSwitch();
+  sw2.hostname = 'SW2';
+  secure(sw2);
+  p.devices.push(sw1, r1, sw2);
+  openProject(p);
+  render(App);
+  return p;
+}
+
+const card = (name: string) => screen.getAllByRole('button').find((b) => b.classList.contains('card') && b.querySelector('.host')?.textContent === name)!;
+const header = () => document.querySelector<HTMLElement>('.device-head')!;
+const section = (title: string) =>
+  [...document.querySelectorAll<HTMLDetailsElement>('.device-form details.section')]
+    .find((d) => d.querySelector('summary .title')?.textContent === title)!;
+
+describe('état des équipements', () => {
+  it('calcule Prêt, avertissements et erreurs', () => {
+    const a = (level: Alert['level'], deviceId?: string): Alert => ({ level, code: 'ip-invalid', message: 'x', deviceId });
+    expect(deviceStatus([], 'd')).toEqual({ level: 'ok', text: 'Prêt', errors: 0, warnings: 0 });
+    expect(deviceStatus([a('warning', 'd'), a('error', 'autre')], 'd').text).toBe('1 avertissement');
+    expect(deviceStatus([a('warning', 'd'), a('warning', 'd')], 'd').text).toBe('2 avertissements');
+    expect(deviceStatus([a('error', 'd'), a('warning', 'd')], 'd')).toMatchObject({ level: 'error', text: '1 erreur' });
+    expect(deviceStatus([a('error', 'd'), a('error', 'd'), a('error')], 'd').text).toBe('2 erreurs');
+  });
+
+  it('range chaque champ dans sa section', () => {
+    expect(sectionOf('hostname')).toBe('general');
+    expect(sectionOf('security.enableSecret')).toBe('passwords');
+    expect(sectionOf('security.ssh.userSecret')).toBe('ssh');
+    expect(sectionOf('security.ssh')).toBe('ssh');
+    expect(sectionOf('access[0].ports')).toBe('access');
+    expect(sectionOf('trunks[1].link')).toBe('trunks');
+    expect(sectionOf('mgmt.ip')).toBe('mgmt');
+    expect(sectionOf('parkUnused.vlanId')).toBe('park');
+    expect(sectionOf('vlanIds')).toBe('vlans');
+    expect(sectionOf('interfaces[0].ip')).toBe('interfaces');
+    expect(sectionOf('roas.vlanIds')).toBe('roas');
+    expect(sectionOf('staticRoutes[0].network')).toBe('routes');
+    expect(sectionOf('defaultRoute')).toBe('routes');
+    expect(sectionOf('dhcp[0].excluded[1]')).toBe('dhcp');
+    expect(sectionOf(undefined)).toBeUndefined();
+  });
+
+  it('chaque carte affiche icône, hostname, modèle et badge texte', () => {
+    threeDevices();
+    const sw1 = card('SW1');
+    expect(sw1.querySelector('svg')).toBeTruthy();
+    expect(sw1.textContent).toContain('Switch Cisco 2960-24TT');
+    expect(within(sw1).getByText('Prêt')).toBeTruthy();
+    expect(within(card('R1')).getByText('3 erreurs')).toBeTruthy();
+    expect(card('R1').querySelector('.badge')?.classList.contains('error')).toBe(true);
+  });
+
+  it('la carte sélectionnée porte aria-current="true"', async () => {
+    threeDevices();
+    expect(card('SW1').getAttribute('aria-current')).toBe('true');
+    expect(card('R1').hasAttribute('aria-current')).toBe(false);
+    await fireEvent.click(card('R1'));
+    expect(card('R1').getAttribute('aria-current')).toBe('true');
+    expect(card('SW1').hasAttribute('aria-current')).toBe(false);
+  });
+});
+
+describe('en-tête du formulaire', () => {
+  it('affiche icône, « R1 — Routeur Cisco 2911 », badge et Supprimer', async () => {
+    threeDevices();
+    await fireEvent.click(card('R1'));
+    const head = header();
+    expect(head.querySelector('svg')).toBeTruthy();
+    expect(head.textContent).toContain('R1 — Routeur Cisco 2911');
+    expect(within(head).getByText('3 erreurs')).toBeTruthy();
+    expect(head.classList.contains('router')).toBe(true);
+    const confirm = vi.spyOn(window, 'confirm').mockReturnValue(true);
+    await fireEvent.click(within(head).getByRole('button', { name: 'Supprimer R1' }));
+    expect(confirm).toHaveBeenCalledWith('Supprimer R1 ?');
+    expect(app.project!.devices.map((d) => d.hostname)).toEqual(['SW1', 'SW2']);
+  });
+});
+
+describe('navigation entre équipements', () => {
+  it('boutons précédent / suivant, masqués aux extrémités, focus sur l’en-tête', async () => {
+    threeDevices();
+    expect(screen.queryByRole('button', { name: /^Précédent/ })).toBeNull();
+    await fireEvent.click(screen.getByRole('button', { name: 'Suivant : R1' }));
+    expect(app.selectedDeviceId).toBe(app.project!.devices[1].id);
+    await tick();
+    expect(document.activeElement).toBe(header());
+    expect(header().textContent).toContain('R1');
+    await fireEvent.click(screen.getByRole('button', { name: 'Suivant : SW2' }));
+    expect(screen.queryByRole('button', { name: /^Suivant/ })).toBeNull();
+    await fireEvent.click(screen.getByRole('button', { name: 'Précédent : R1' }));
+    expect(app.selectedDeviceId).toBe(app.project!.devices[1].id);
+  });
+
+  it('Alt + ↑/↓ change d’équipement dans la colonne Équipements', async () => {
+    threeDevices();
+    expect(screen.getByText('Alt + ↑/↓ pour changer d’équipement')).toBeTruthy();
+    card('SW1').focus();
+    await fireEvent.keyDown(card('SW1'), { key: 'ArrowDown', altKey: true });
+    expect(app.selectedDeviceId).toBe(app.project!.devices[1].id);
+    await tick();
+    expect(document.activeElement).toBe(card('R1'));
+    await fireEvent.keyDown(screen.getByLabelText('Nom (hostname)'), { key: 'ArrowDown', altKey: true });
+    expect(app.selectedDeviceId).toBe(app.project!.devices[2].id);
+    await tick();
+    expect(document.activeElement).toBe(header());
+    await fireEvent.keyDown(header(), { key: 'ArrowDown', altKey: true });
+    expect(app.selectedDeviceId).toBe(app.project!.devices[2].id); // pas de boucle
+    await fireEvent.keyDown(header(), { key: 'ArrowUp', altKey: true });
+    expect(app.selectedDeviceId).toBe(app.project!.devices[1].id);
+    await fireEvent.keyDown(header(), { key: 'ArrowUp' });
+    expect(app.selectedDeviceId).toBe(app.project!.devices[1].id); // sans Alt : rien
+  });
+
+  it('Alt + ↓ sur une liste déroulante garde son comportement natif', async () => {
+    threeDevices();
+    await fireEvent.keyDown(screen.getByLabelText('Modèle'), { key: 'ArrowDown', altKey: true });
+    expect(app.selectedDeviceId).toBe(app.project!.devices[0].id);
+  });
+});
+
+describe('sections repliables', () => {
+  it('Général ouvert, les autres fermés sur un équipement sans erreur', () => {
+    threeDevices();
+    expect(section('Général').open).toBe(true);
+    expect(section('Mots de passe').open).toBe(false);
+    expect(section('Trunks').open).toBe(false);
+    expect(section('Ports inutilisés').open).toBe(false);
+  });
+
+  it('la première section contenant une erreur est ouverte, avec son compteur', async () => {
+    const p = newProject('TP', 'project');
+    const sw = newSwitch() as SwitchDevice;
+    secure(sw);
+    sw.trunks.push({ iface: 'Fa9/9', allowedVlans: [], nativeVlan: 1 }, { iface: 'Fa8/8', allowedVlans: [], nativeVlan: 1 });
+    sw.access.push({ ports: 'Fa7/7', vlanId: 1 });
+    p.devices.push(sw);
+    openProject(p);
+    render(App);
+    expect(section('Général').open).toBe(true);
+    expect(section("Ports d'accès").open).toBe(true);
+    expect(section("Ports d'accès").querySelector('summary')?.textContent).toContain('1 erreur');
+    expect(section('Trunks').open).toBe(false);
+    expect(section('Trunks').querySelector('summary')?.textContent).toContain('2 erreurs');
+    expect(section('Mots de passe').querySelector('summary .count')).toBeNull();
+  });
+
+  it('routeur sans mot de passe : Mots de passe ouvert', () => {
+    threeDevices();
+    app.selectedDeviceId = app.project!.devices[1].id;
+    return tick().then(() => {
+      expect(section('Mots de passe').open).toBe(true);
+      expect(section('Interfaces').open).toBe(false);
+      expect(section('Pools DHCP').open).toBe(false);
+    });
+  });
+
+  it('l’état ouvert/fermé est mémorisé par équipement pendant la session', async () => {
+    threeDevices();
+    const gen = section('Général');
+    gen.open = false;
+    await fireEvent(gen, new Event('toggle'));
+    const trunks = section('Trunks');
+    trunks.open = true;
+    await fireEvent(trunks, new Event('toggle'));
+    await fireEvent.click(card('SW2'));
+    expect(section('Général').open).toBe(true);
+    expect(section('Trunks').open).toBe(false);
+    await fireEvent.click(card('SW1'));
+    expect(section('Général').open).toBe(false);
+    expect(section('Trunks').open).toBe(true);
+    expect(JSON.stringify(app.project)).not.toContain('Trunks');
+  });
+});
