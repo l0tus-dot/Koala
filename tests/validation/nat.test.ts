@@ -1,0 +1,185 @@
+import { describe, expect, it } from 'vitest';
+import { newProject, newRouter } from '../../src/model/factories';
+import type { NatStatic, Project, RouterDevice } from '../../src/model/types';
+import { validateProject } from '../../src/validation';
+import type { Alert } from '../../src/validation';
+
+function lycee(): { p: Project; r: RouterDevice } {
+  const p = newProject('Lycée', 'project');
+  p.vlans = [
+    { id: 10, name: 'A', network: '172.16.0.192/27', gateway: '172.16.0.193' },
+    { id: 20, name: 'B', network: '172.16.0.128/26', gateway: '172.16.0.129' },
+    { id: 30, name: 'C', network: '172.16.0.0/25', gateway: '172.16.0.1' },
+  ];
+  const r = newRouter('2911');
+  r.id = 'r1';
+  r.hostname = 'R1';
+  r.interfaces = [{ iface: 'Gi0/1', ip: '203.0.113.2/30', description: '', nat: 'outside' }];
+  r.roas = { iface: 'Gi0/0', vlanIds: [10, 20, 30], nativeVlan: 99, helperAddress: '', natInside: true };
+  r.defaultRoute = '203.0.113.1';
+  r.nat = {
+    pat: true, aclNumber: 1,
+    sources: ['172.16.0.0/25', '172.16.0.128/26', '172.16.0.192/27'],
+    statics: [{ protocol: 'tcp', localIp: '172.16.0.200', localPort: 80, publicIp: '203.0.113.2', publicPort: 80 }],
+  };
+  r.security.enableSecret = 'enable1';
+  r.security.consolePassword = 'console1';
+  r.security.vtyPassword = 'vty1';
+  r.security.ssh = { ...r.security.ssh, enabled: true, userSecret: 'secret1' };
+  p.devices = [r];
+  return { p, r };
+}
+
+const stat = (o: Partial<NatStatic>): NatStatic =>
+  ({ protocol: 'ip', localIp: '172.16.0.200', localPort: null, publicIp: '203.0.113.5', publicPort: null, ...o });
+const codes = (a: Alert[]) => a.map((x) => x.code);
+function defect(mutate: (r: RouterDevice, p: Project) => void): Alert[] {
+  const { p, r } = lycee();
+  mutate(r, p);
+  return validateProject(p);
+}
+
+describe('contrôles NAT', () => {
+  it('un projet NAT valide ne donne aucune alerte', () => {
+    expect(validateProject(lycee().p)).toEqual([]);
+  });
+
+  it('un routeur sans nat ne déclenche aucune règle NAT', () => {
+    const a = defect((r) => { r.nat = undefined; r.interfaces[0].nat = undefined; });
+    expect(codes(a).filter((c) => c.startsWith('nat-'))).toEqual([]);
+  });
+
+  it('nat-no-outside (interface outside retirée), sans validation-internal', () => {
+    const a = defect((r) => { r.interfaces[0].nat = undefined; });
+    expect(codes(a)).toEqual(['nat-no-outside']);
+    expect(a[0]).toMatchObject({ level: 'error', deviceId: 'r1', field: 'nat' });
+  });
+
+  it('nat-no-outside (interface supprimée)', () => {
+    expect(codes(defect((r) => { r.interfaces = []; }))).toEqual(['nat-no-outside']);
+  });
+
+  it('nat-no-outside aussi avec des statiques seules', () => {
+    const a = defect((r) => { r.nat!.pat = false; r.interfaces[0].nat = undefined; });
+    expect(codes(a)).toEqual(['nat-no-outside']);
+  });
+
+  it('nat-many-outside vise la deuxième interface', () => {
+    const a = defect((r) => { r.interfaces.push({ iface: 'Gi0/2', ip: '198.51.100.2/30', description: '', nat: 'outside' }); });
+    expect(codes(a)).toEqual(['nat-many-outside']);
+    expect(a[0]).toMatchObject({ level: 'error', field: 'interfaces[1].nat' });
+  });
+
+  it('nat-no-inside', () => {
+    const a = defect((r) => { r.roas!.natInside = false; });
+    expect(codes(a)).toEqual(['nat-no-inside']);
+    expect(a[0]).toMatchObject({ level: 'error', field: 'nat' });
+  });
+
+  it('nat-no-inside satisfait par une interface inside', () => {
+    const a = defect((r) => {
+      r.roas!.natInside = false;
+      r.interfaces.push({ iface: 'Gi0/2', ip: '172.16.5.1/24', description: '', nat: 'inside' });
+    });
+    expect(codes(a)).toEqual([]);
+  });
+
+  it('nat-outside-no-ip', () => {
+    const a = defect((r) => { r.interfaces[0].ip = ''; });
+    expect(codes(a)).toEqual(['nat-outside-no-ip']);
+    expect(a[0]).toMatchObject({ level: 'error', field: 'interfaces[0].ip' });
+  });
+
+  it('nat-no-sources (PAT seulement)', () => {
+    const a = defect((r) => { r.nat!.sources = []; });
+    expect(codes(a)).toEqual(['nat-no-sources']);
+    expect(a[0]).toMatchObject({ level: 'error', field: 'nat.sources' });
+    expect(codes(defect((r) => { r.nat!.sources = []; r.nat!.pat = false; }))).toEqual([]);
+  });
+
+  it('nat-source-invalid', () => {
+    const a = defect((r) => { r.nat!.sources[1] = 'abc'; });
+    expect(codes(a)).toEqual(['nat-source-invalid']);
+    expect(a[0]).toMatchObject({ level: 'error', field: 'nat.sources[1]' });
+  });
+
+  it('nat-source-misaligned', () => {
+    const a = defect((r) => { r.nat!.sources[0] = '172.16.0.5/25'; });
+    expect(codes(a)).toEqual(['nat-source-misaligned']);
+    expect(a[0]).toMatchObject({ level: 'warning', field: 'nat.sources[0]' });
+  });
+
+  it('nat-source-public, et bornes de la RFC 1918', () => {
+    const a = defect((r) => { r.nat!.sources[2] = '172.32.0.0/16'; });
+    expect(codes(a)).toEqual(['nat-source-public']);
+    expect(a[0]).toMatchObject({ level: 'warning', field: 'nat.sources[2]' });
+    for (const ok of ['10.1.0.0/16', '172.31.0.0/16', '192.168.1.0/24']) {
+      expect(codes(defect((r) => { r.nat!.sources[2] = ok; }))).toEqual([]);
+    }
+    expect(codes(defect((r) => { r.nat!.sources[2] = '172.15.0.0/16'; }))).toEqual(['nat-source-public']);
+  });
+
+  it('nat-acl-number (PAT seulement)', () => {
+    for (const n of [0, 100, 1.5, Number.NaN]) {
+      const a = defect((r) => { r.nat!.aclNumber = n; });
+      expect(codes(a)).toEqual(['nat-acl-number']);
+      expect(a[0]).toMatchObject({ level: 'error', field: 'nat.aclNumber' });
+    }
+    expect(codes(defect((r) => { r.nat!.aclNumber = 100; r.nat!.pat = false; }))).toEqual([]);
+  });
+
+  it('nat-static-ports : un seul port, hors bornes, non entier, ports avec ip', () => {
+    const cases: Partial<NatStatic>[] = [
+      { protocol: 'tcp', localPort: 80 },
+      { protocol: 'udp', publicPort: 53 },
+      { protocol: 'tcp', localPort: 0, publicPort: 80 },
+      { protocol: 'tcp', localPort: 80, publicPort: 70000 },
+      { protocol: 'tcp', localPort: 80.5, publicPort: 80 },
+      { protocol: 'ip', localPort: 80, publicPort: 80 },
+    ];
+    for (const c of cases) {
+      const a = defect((r) => { r.nat!.statics = [stat(c)]; });
+      expect(codes(a)).toEqual(['nat-static-ports']);
+      expect(a[0]).toMatchObject({ level: 'error', field: 'nat.statics[0]' });
+    }
+  });
+
+  it('nat-static-ip : locale et publique', () => {
+    const a = defect((r) => { r.nat!.statics = [stat({ localIp: 'x' }), stat({ publicIp: '' })]; });
+    expect(a.map((x) => [x.code, x.field])).toEqual([
+      ['nat-static-ip', 'nat.statics[0].localIp'],
+      ['nat-static-ip', 'nat.statics[1].publicIp'],
+    ]);
+  });
+
+  it('nat-static-local-unknown', () => {
+    const a = defect((r) => { r.nat!.statics = [stat({ localIp: '10.9.9.9' })]; });
+    expect(codes(a)).toEqual(['nat-static-local-unknown']);
+    expect(a[0]).toMatchObject({ level: 'warning', field: 'nat.statics[0].localIp' });
+  });
+
+  it('nat-static-steals-pat', () => {
+    const a = defect((r) => { r.nat!.statics = [stat({ publicIp: '203.0.113.2' })]; });
+    expect(codes(a)).toEqual(['nat-static-steals-pat']);
+    expect(a[0]).toMatchObject({ level: 'error', field: 'nat.statics[0].publicIp' });
+    expect(codes(defect((r) => { r.nat!.statics = [stat({ publicIp: '203.0.113.2' })]; r.nat!.pat = false; }))).toEqual([]);
+  });
+
+  it('nat-no-default-route (PAT seulement)', () => {
+    const a = defect((r) => { r.defaultRoute = ''; });
+    expect(codes(a)).toEqual(['nat-no-default-route']);
+    expect(a[0]).toMatchObject({ level: 'warning', field: 'defaultRoute' });
+    expect(codes(defect((r) => { r.defaultRoute = ''; r.nat!.pat = false; }))).toEqual([]);
+  });
+
+  it('nat-static-duplicate : même IP, port et protocole', () => {
+    const t = { protocol: 'tcp' as const, localPort: 80, publicPort: 80 };
+    const a = defect((r) => { r.nat!.statics = [stat(t), stat({ ...t, localIp: '172.16.0.201' })]; });
+    expect(codes(a)).toEqual(['nat-static-duplicate']);
+    expect(a[0]).toMatchObject({ level: 'error', field: 'nat.statics[1]' });
+    const b = defect((r) => { r.nat!.statics = [stat(t), stat({ ...t, protocol: 'udp' }), stat({ ...t, publicPort: 81 })]; });
+    expect(codes(b)).toEqual([]);
+    const c = defect((r) => { r.nat!.statics = [stat({}), stat({ localIp: '172.16.0.201' })]; });
+    expect(codes(c)).toEqual(['nat-static-duplicate']);
+  });
+});

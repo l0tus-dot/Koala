@@ -1,0 +1,207 @@
+import { formatIp, inNetwork, networkOf, parseCidr, parseIp } from '../../addressing/ip';
+import { natSourceCandidates } from '../../generators/cisco-ios/router';
+import type { NatConfig, Project, RouterDevice } from '../../model/types';
+import type { Alert } from '../types';
+import { error, label, warning } from '../util';
+import type { Rule } from '../util';
+
+type Nat = { r: RouterDevice; nat: NatConfig };
+
+/** Routeurs qui portent une configuration NAT. */
+function natRouters(p: Project): Nat[] {
+  return p.devices.flatMap((r) => r.kind === 'router' && r.nat ? [{ r, nat: r.nat }] : []);
+}
+
+/** Le NAT sert à quelque chose : PAT activé ou au moins un NAT statique. */
+const used = (n: Nat): boolean => n.nat.pat || n.nat.statics.length > 0;
+
+const outsideIndexes = (r: RouterDevice): number[] =>
+  r.interfaces.flatMap((i, k) => i.nat === 'outside' ? [k] : []);
+
+const hasInside = (r: RouterDevice): boolean =>
+  r.interfaces.some((i) => i.nat === 'inside') || r.roas?.natInside === true;
+
+/** Adresse de la première interface outside qui a une IP lisible ; null sinon. */
+function outsideIp(r: RouterDevice): number | null {
+  for (const k of outsideIndexes(r)) {
+    const c = parseCidr(r.interfaces[k].ip);
+    if (c) return c.ip;
+  }
+  return null;
+}
+
+function noOutside(p: Project): Alert[] {
+  return natRouters(p).filter((n) => used(n) && outsideIndexes(n.r).length === 0).map(({ r }) => error('nat-no-outside',
+    `${label(r)} : le NAT n'a pas d'interface « outside ». Choisis l'interface côté Internet dans le champ NAT des interfaces.`, r.id, 'nat'));
+}
+
+function manyOutside(p: Project): Alert[] {
+  return natRouters(p).flatMap(({ r, nat }) => {
+    const outs = outsideIndexes(r);
+    return nat.pat && outs.length > 1 ? [error('nat-many-outside',
+      `${label(r)} : le PAT ne peut utiliser qu'une interface « outside », or ${outs.length} sont marquées. Garde seulement celle qui porte le PAT.`,
+      r.id, `interfaces[${outs[1]}].nat`)] : [];
+  });
+}
+
+function noInside(p: Project): Alert[] {
+  return natRouters(p).filter((n) => used(n) && !hasInside(n.r)).map(({ r }) => error('nat-no-inside',
+    `${label(r)} : le NAT n'a pas d'interface « inside ». Marque l'interface (ou les sous-interfaces ROAS) côté réseau local.`, r.id, 'nat'));
+}
+
+function outsideNoIp(p: Project): Alert[] {
+  return natRouters(p).flatMap(({ r }) => outsideIndexes(r)
+    .filter((k) => parseCidr(r.interfaces[k].ip) === null)
+    .map((k) => error('nat-outside-no-ip',
+      `${label(r)} : l'interface outside ${r.interfaces[k].iface} n'a pas d'adresse IP valide ; le NAT ne peut pas fonctionner sans elle.`,
+      r.id, `interfaces[${k}].ip`)));
+}
+
+function noSources(p: Project): Alert[] {
+  return natRouters(p).filter((n) => n.nat.pat && n.nat.sources.length === 0).map(({ r }) => error('nat-no-sources',
+    `${label(r)} : le PAT n'a aucun réseau source, donc aucune ACL ni ligne de NAT ne sera écrite. Ajoute au moins un réseau.`, r.id, 'nat.sources'));
+}
+
+const isPrivate = (ip: number): boolean =>
+  inNetwork(ip, 0x0a000000, 8) || inNetwork(ip, 0xac100000, 12) || inNetwork(ip, 0xc0a80000, 16);
+
+function sources(p: Project): Alert[] {
+  const out: Alert[] = [];
+  for (const { r, nat } of natRouters(p)) {
+    nat.sources.forEach((src, i) => {
+      const field = `nat.sources[${i}]`;
+      const who = `${label(r)} : la source NAT ${i + 1}`;
+      const c = parseCidr(src);
+      if (!c) {
+        out.push(error('nat-source-invalid', `${who} « ${src} » est illisible (attendu : 192.168.10.0/24).`, r.id, field));
+        return;
+      }
+      const net = networkOf(c.ip, c.prefix);
+      if (net !== c.ip) {
+        out.push(warning('nat-source-misaligned',
+          `${who} « ${src} » n'est pas une adresse réseau ; l'ACL utilisera ${formatIp(net)}/${c.prefix}.`, r.id, field));
+      }
+      if (!isPrivate(net)) {
+        out.push(warning('nat-source-public',
+          `${who} (${formatIp(net)}/${c.prefix}) n'est pas une adresse privée (10.0.0.0/8, 172.16.0.0/12, 192.168.0.0/16) ; on ne traduit normalement que des réseaux privés.`, r.id, field));
+      }
+    });
+  }
+  return out;
+}
+
+function aclNumber(p: Project): Alert[] {
+  return natRouters(p).filter(({ nat }) => nat.pat && !(Number.isInteger(nat.aclNumber) && nat.aclNumber >= 1 && nat.aclNumber <= 99))
+    .map(({ r, nat }) => error('nat-acl-number',
+      `${label(r)} : le numéro d'ACL du NAT (${nat.aclNumber}) doit être un entier de 1 à 99 (ACL standard) ; l'ACL ne sera pas écrite.`, r.id, 'nat.aclNumber'));
+}
+
+const validPort = (n: number | null): boolean => typeof n === 'number' && Number.isInteger(n) && n >= 1 && n <= 65535;
+
+function staticPorts(p: Project): Alert[] {
+  const out: Alert[] = [];
+  for (const { r, nat } of natRouters(p)) {
+    nat.statics.forEach((s, i) => {
+      const who = `${label(r)} : le NAT statique ${i + 1}`;
+      let why: string | null = null;
+      if (s.protocol === 'tcp' || s.protocol === 'udp') {
+        if (s.localPort === null || s.publicPort === null) {
+          why = `en ${s.protocol.toUpperCase()}, il faut le port local et le port public (un seul est renseigné)`;
+        } else if (!validPort(s.localPort) || !validPort(s.publicPort)) {
+          why = 'les ports doivent être des entiers de 1 à 65535';
+        }
+      } else if (s.localPort !== null || s.publicPort !== null) {
+        why = 'un NAT statique « ip » ne prend pas de ports ; choisis tcp ou udp, ou retire les ports';
+      }
+      if (why) out.push(error('nat-static-ports', `${who} est incohérent : ${why}. La ligne ne sera pas écrite.`, r.id, `nat.statics[${i}]`));
+    });
+  }
+  return out;
+}
+
+function staticIps(p: Project): Alert[] {
+  const out: Alert[] = [];
+  for (const { r, nat } of natRouters(p)) {
+    nat.statics.forEach((s, i) => {
+      const who = `${label(r)} : le NAT statique ${i + 1}`;
+      if (parseIp(s.localIp) === null) {
+        out.push(error('nat-static-ip', `${who} a une IP locale « ${s.localIp} » illisible.`, r.id, `nat.statics[${i}].localIp`));
+      }
+      if (parseIp(s.publicIp) === null) {
+        out.push(error('nat-static-ip', `${who} a une IP publique « ${s.publicIp} » illisible.`, r.id, `nat.statics[${i}].publicIp`));
+      }
+    });
+  }
+  return out;
+}
+
+function staticLocalUnknown(p: Project): Alert[] {
+  const out: Alert[] = [];
+  for (const { r, nat } of natRouters(p)) {
+    const nets = natSourceCandidates(p, r).flatMap((c) => parseCidr(c) ?? []);
+    nat.statics.forEach((s, i) => {
+      const ip = parseIp(s.localIp);
+      if (ip === null || nets.some((n) => inNetwork(ip, n.ip, n.prefix))) return;
+      out.push(warning('nat-static-local-unknown',
+        `${label(r)} : l'IP locale ${s.localIp} du NAT statique ${i + 1} n'est dans aucun réseau connu (interfaces inside, VLAN du plan) ; vérifie-la.`,
+        r.id, `nat.statics[${i}].localIp`));
+    });
+  }
+  return out;
+}
+
+function staticStealsPat(p: Project): Alert[] {
+  const out: Alert[] = [];
+  for (const { r, nat } of natRouters(p)) {
+    const own = nat.pat ? outsideIp(r) : null;
+    if (own === null) continue;
+    nat.statics.forEach((s, i) => {
+      if (s.protocol === 'ip' && parseIp(s.publicIp) === own) {
+        out.push(error('nat-static-steals-pat',
+          `${label(r)} : le NAT statique ${i + 1} (ip) utilise ${s.publicIp}, l'adresse de l'interface outside : il capterait tout le trafic du PAT. Utilise une autre adresse publique, ou un NAT statique tcp/udp avec ports.`,
+          r.id, `nat.statics[${i}].publicIp`));
+      }
+    });
+  }
+  return out;
+}
+
+function noDefaultRoute(p: Project): Alert[] {
+  return natRouters(p).filter((n) => n.nat.pat && !n.r.defaultRoute.trim()).map(({ r }) => warning('nat-no-default-route',
+    `${label(r)} : le PAT n'a pas de route par défaut ; le trafic traduit ne saura pas sortir vers Internet.`, r.id, 'defaultRoute'));
+}
+
+function staticDuplicate(p: Project): Alert[] {
+  const out: Alert[] = [];
+  for (const { r, nat } of natRouters(p)) {
+    const seen = new Map<string, number>();
+    nat.statics.forEach((s, i) => {
+      const ip = parseIp(s.publicIp);
+      if (ip === null) return;
+      const port = s.protocol === 'ip' ? '' : String(s.publicPort);
+      const key = `${s.protocol}|${ip}|${port}`;
+      const first = seen.get(key);
+      if (first === undefined) { seen.set(key, i); return; }
+      out.push(error('nat-static-duplicate',
+        `${label(r)} : le NAT statique ${i + 1} reprend la même adresse publique (${s.publicIp}${port ? `:${port}` : ''}, ${s.protocol}) que le ${first + 1}.`,
+        r.id, `nat.statics[${i}]`));
+    });
+  }
+  return out;
+}
+
+export const natRules: Rule[] = [
+  { name: 'nat-no-outside', run: noOutside },
+  { name: 'nat-many-outside', run: manyOutside },
+  { name: 'nat-no-inside', run: noInside },
+  { name: 'nat-outside-no-ip', run: outsideNoIp },
+  { name: 'nat-no-sources', run: noSources },
+  { name: 'nat-sources', run: sources },
+  { name: 'nat-acl-number', run: aclNumber },
+  { name: 'nat-static-ports', run: staticPorts },
+  { name: 'nat-static-ip', run: staticIps },
+  { name: 'nat-static-local-unknown', run: staticLocalUnknown },
+  { name: 'nat-static-steals-pat', run: staticStealsPat },
+  { name: 'nat-no-default-route', run: noDefaultRoute },
+  { name: 'nat-static-duplicate', run: staticDuplicate },
+];
