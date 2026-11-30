@@ -1,7 +1,7 @@
 import { formatIp, networkOf, parseCidr, parseIp, prefixToWildcard } from '../../addressing/ip';
 import type { Acl, AclAddr, AclRule, Device, Project, RouterDevice } from '../../model/types';
 import { toIosText, toIosWord } from '../sanitize';
-import { natAclValid, roasSubInterfaces, validIface } from './router-ifaces';
+import { natAclWritten, roasSubInterfaces, validIface } from './router-ifaces';
 
 /** Plage des numéros d'ACL : standard 1 à 99, étendue 100 à 199. */
 const inRange = (acl: Acl, n: number): boolean =>
@@ -14,11 +14,6 @@ export function aclRef(acl: Acl): string | null {
     return /^[A-Za-z]/.test(name) ? name : null;
   }
   return inRange(acl, acl.number) ? String(acl.number) : null;
-}
-
-/** Numéro de l'ACL du NAT (PAT actif, numéro valide) ; elle l'emporte sur une ACL de même numéro. */
-export function natAclNumber(r: RouterDevice): number | undefined {
-  return r.nat?.pat && natAclValid(r.nat.aclNumber) ? r.nat.aclNumber : undefined;
 }
 
 /** ACL réellement écrites : référence utilisable et pas de conflit avec l'ACL du NAT. */
@@ -36,7 +31,8 @@ function writtenAcls(acls: Acl[], natNumber?: number): { acl: Acl; ref: string }
 /** ACL que l'équipement écrit : toutes sur un routeur, les standard seulement sur un switch. */
 function deviceAcls(d: Device): { acl: Acl; ref: string }[] {
   if (d.kind === 'switch') return writtenAcls((d.acls ?? []).filter((a) => a.type === 'standard'));
-  return writtenAcls(d.acls ?? [], natAclNumber(d));
+  // L'ACL réellement écrite par le NAT l'emporte sur une ACL de même numéro.
+  return writtenAcls(d.acls ?? [], natAclWritten(d) ?? undefined);
 }
 
 function addrText(a: AclAddr): string | null {

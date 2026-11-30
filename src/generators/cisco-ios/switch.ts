@@ -7,7 +7,7 @@ import { toIosWord } from '../sanitize';
 import type { Block } from '../types';
 import { deviceAclLines, vtyAclRef } from './acl';
 import { block, commonBlocks } from './common';
-import { EXTENDED_VLANS_TEXT } from './explanations';
+import { EXTENDED_VLANS_TEXT, SWITCH_ACL_TEXT } from './explanations';
 
 /** Bloc « vlan N » ; aucun pour le VLAN 1 et les réservés 1002 à 1005, qui existent toujours. */
 function vlanLines(id: number, name: string): string[] {
@@ -130,7 +130,7 @@ export function generateSwitch(project: Project, sw: SwitchDevice): Block[] {
     block('access', accessLines(project, sw)),
     block('trunks', trunkLines(sw)),
     block('unused', unusedLines(sw, vlans.created)),
-    block('acl', deviceAclLines(sw)),
+    { ...block('acl', deviceAclLines(sw)), explanation: SWITCH_ACL_TEXT },
     block('mgmt', mgmtLines(sw)),
     vty,
     ...(save ? [save] : []),

@@ -5,10 +5,10 @@ import { toDomainName, toIosText } from '../sanitize';
 import type { Block } from '../types';
 import { accessGroupWriter, deviceAclLines, vtyAclRef } from './acl';
 import { block, commonBlocks } from './common';
-import { generatedRoasIds, natAclValid, roasIds, routerSubnets, validIface, writtenSubnets } from './router-ifaces';
+import { generatedRoasIds, natAclWritten, roasIds, routerSubnets, validIface, writtenSubnets } from './router-ifaces';
 import type { Subnet } from './router-ifaces';
 
-export { natAclValid, roasSubInterfaces, routerSubnets, subnetConflicts, validIface, writtenSubnets } from './router-ifaces';
+export { natAclValid, natAclWritten, roasSubInterfaces, routerSubnets, subnetConflicts, validIface, writtenSubnets } from './router-ifaces';
 export type { Subnet } from './router-ifaces';
 
 const ipLine = (s: Subnet): string => ` ip address ${formatIp(s.ip)} ${prefixToMask(s.prefix)}`;
@@ -151,8 +151,8 @@ function natLines(r: RouterDevice): string[] {
   const nat = r.nat;
   if (!nat) return [];
   const lines: string[] = [];
-  const acl = nat.aclNumber;
-  if (nat.pat && natAclValid(acl)) {
+  const acl = natAclWritten(r);
+  if (acl !== null) {
     const permits: string[] = [];
     for (const src of nat.sources) {
       const cidr = parseCidr(src);

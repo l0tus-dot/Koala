@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { aclLines, aclRef, aclTargets } from '../../src/generators/cisco-ios/acl';
 import { generateDevice } from '../../src/generators/cisco-ios/index';
+import { EXPLANATIONS, SWITCH_ACL_TEXT, vtyExplanation } from '../../src/generators/cisco-ios/explanations';
+import { natAclWritten } from '../../src/generators/cisco-ios/router';
 import { renderConfig } from '../../src/generators/render';
 import type { Block } from '../../src/generators/types';
 import { newProject, newRouter, newSwitch } from '../../src/model/factories';
@@ -213,6 +215,15 @@ describe('génération des ACL', () => {
     const all = blocks.flatMap((b) => b.lines);
     expect(all.filter((l) => l === 'no access-list 1')).toHaveLength(1);
     expect(all.some((l) => l.includes('access-group') || l.includes('access-class'))).toBe(false);
+    // NAT sans source lisible : son ACL n'est pas écrite, celle du lot 2 l'est.
+    expect(natAclWritten(r)).toBe(1);
+    r.nat.sources = ['abc'];
+    expect(natAclWritten(r)).toBeNull();
+    const noSrc = generateDevice(project, r);
+    expect(get(noSrc, 'acl')).toEqual(['no access-list 1', 'access-list 1 permit any', 'no access-list 2', 'access-list 2 permit any']);
+    expect(get(noSrc, 'nat')).toEqual([]);
+    expect(get(noSrc, 'interfaces')).toContain(' ip access-group 1 in');
+    r.nat.sources = ['192.168.10.0/24'];
     // NAT désactivé : plus de conflit.
     r.nat.pat = false;
     expect(get(generateDevice(project, r), 'acl')[0]).toBe('no access-list 1');
@@ -221,9 +232,16 @@ describe('génération des ACL', () => {
   it('VTY sans mot de passe ni SSH : bloc généré pour l\'access-class seule', () => {
     const { project, r } = lab();
     r.security.vtyPassword = '';
-    expect(get(generateDevice(project, r), 'vty')).toEqual(['line vty 0 4', ' access-class ADMIN_SSH in', ' exit']);
+    const vty = generateDevice(project, r).find((b) => b.id === 'vty')!;
+    expect(vty.lines).toEqual(['line vty 0 4', ' access-class ADMIN_SSH in', ' exit']);
+    expect(vty.explanation).toBe(vtyExplanation(false, true, false));
+    expect(vty.explanation).toContain('Password required, but none set');
+    expect(vty.explanation).toContain('une fois un mot de passe ou SSH configuré');
     r.security.ssh = { enabled: true, domainName: 'lab.local', username: 'admin', userSecret: 's', modulus: 2048 };
-    expect(get(generateDevice(project, r), 'vty')).toEqual(['line vty 0 4', ' login local', ' transport input ssh', ' access-class ADMIN_SSH in', ' exit']);
+    const ssh = generateDevice(project, r).find((b) => b.id === 'vty')!;
+    expect(ssh.lines).toEqual(['line vty 0 4', ' login local', ' transport input ssh', ' access-class ADMIN_SSH in', ' exit']);
+    expect(ssh.explanation).toBe(vtyExplanation(true, true));
+    expect(ssh.explanation).not.toContain('Password required');
   });
 
   it('switch 2960 : ACL standard et access-class ; étendue non écrite', () => {
@@ -239,6 +257,9 @@ describe('génération des ACL', () => {
     const blocks = generateDevice(project, sw);
     expect(get(blocks, 'acl')).toEqual(['no access-list 10', 'access-list 10 permit 192.168.10.0 0.0.0.255']);
     expect(get(blocks, 'vty')).toEqual(['line vty 0 15', ' access-class 10 in', ' exit']);
+    expect(blocks.find((b) => b.id === 'acl')!.explanation).toBe(SWITCH_ACL_TEXT);
+    expect(SWITCH_ACL_TEXT).toContain('access-class');
+    expect(SWITCH_ACL_TEXT).toContain('deny implicite');
     const ids = blocks.map((b) => b.id);
     expect(ids.indexOf('acl')).toBe(ids.indexOf('unused') + 1);
     expect(ids.indexOf('mgmt')).toBe(ids.indexOf('acl') + 1);
@@ -257,6 +278,12 @@ describe('génération des ACL', () => {
     expect(roas.slice(roas.indexOf('interface GigabitEthernet0/0.99'))).toEqual([
       'interface GigabitEthernet0/0.99', ' description VLAN 99 natif', ' encapsulation dot1Q 99 native', ' ip access-group 110 in', ' exit',
     ]);
+  });
+
+  it('explication du bloc acl du routeur', () => {
+    const text = EXPLANATIONS.acl.text;
+    expect(text).toContain('« permit any » (standard) ou « permit ip any any » (étendue)');
+    expect(text).toContain('Colle la configuration par la console');
   });
 
   it('aucune ACL : pas de bloc acl rendu', () => {

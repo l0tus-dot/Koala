@@ -77,9 +77,10 @@ function vtyLines(d: Device, aclRef: string | null): string[] {
 export function commonBlocks(device: Device, vtyAcl: string | null = null): { head: Block[]; vty: Block; save: Block | null } {
   const head = [block('base', baseLines(device)), block('security', securityLines(device))];
   if (device.security.ssh.enabled) head.push(block('ssh', sshLines(device)));
+  const authenticated = device.security.ssh.enabled || secretOf(device.security.vtyPassword) !== '';
   return {
     head,
-    vty: { ...block('vty', vtyLines(device, vtyAcl)), explanation: vtyExplanation(device.security.ssh.enabled, vtyAcl !== null) },
+    vty: { ...block('vty', vtyLines(device, vtyAcl)), explanation: vtyExplanation(device.security.ssh.enabled, vtyAcl !== null, authenticated) },
     save: device.save ? block('save', ['write memory'], 'exec') : null,
   };
 }

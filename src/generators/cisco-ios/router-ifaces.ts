@@ -91,3 +91,10 @@ export function roasSubInterfaces(project: Project, r: RouterDevice): number[] {
 
 /** Numéro d'ACL standard utilisable pour le NAT : entier de 1 à 99. */
 export const natAclValid = (n: number): boolean => Number.isInteger(n) && n >= 1 && n <= 99;
+
+/** Numéro de l'ACL que le NAT écrit réellement (PAT actif, numéro valide, au moins une source lisible) ; null sinon. */
+export function natAclWritten(r: RouterDevice): number | null {
+  const nat = r.nat;
+  if (!nat?.pat || !natAclValid(nat.aclNumber)) return null;
+  return nat.sources.some((src) => parseCidr(src) !== null) ? nat.aclNumber : null;
+}

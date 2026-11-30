@@ -55,7 +55,7 @@ export const EXPLANATIONS: Record<BlockId, { title: string; text: string }> = {
   },
   acl: {
     title: "Listes de contrôle d'accès (ACL)",
-    text: "Une ACL est lue de haut en bas : la première règle qui correspond au paquet s'applique et les suivantes sont ignorées. Toute ACL se termine par un refus implicite (deny implicite) : ce qui n'est autorisé par aucune règle est rejeté, d'où l'éventuel « permit ip any any » final. Une ACL standard (1 à 99) ne filtre que l'adresse source : on la place près de la destination, pour ne pas bloquer d'autres trafics. Une ACL étendue (100 à 199) filtre le protocole, la source, la destination et le port : on la place près de la source, pour arrêter le trafic au plus tôt. Le wildcard est l'inverse du masque (/24 donne 0.0.0.255) ; « host » désigne une seule adresse et « any » toutes. « no access-list » (ou « no ip access-list » pour une ACL nommée) repart d'une liste vide, et « remark » ajoute un commentaire. « ip access-group … in » filtre ce qui entre dans le routeur par l'interface, « out » ce qui en sort ; une ACL sortante sur l'interface outside du NAT voit les adresses déjà traduites. « access-class … in » sur les lignes VTY filtre qui peut ouvrir une session à distance.",
+    text: "Une ACL est lue de haut en bas : la première règle qui correspond au paquet s'applique et les suivantes sont ignorées. Toute ACL se termine par un refus implicite (deny implicite) : ce qui n'est autorisé par aucune règle est rejeté, d'où l'éventuel « permit any » (standard) ou « permit ip any any » (étendue) final. Une ACL standard (1 à 99) ne filtre que l'adresse source : on la place près de la destination, pour ne pas bloquer d'autres trafics. Une ACL étendue (100 à 199) filtre le protocole, la source, la destination et le port : on la place près de la source, pour arrêter le trafic au plus tôt. Le wildcard est l'inverse du masque (/24 donne 0.0.0.255) ; « host » désigne une seule adresse et « any » toutes. « no access-list » (ou « no ip access-list » pour une ACL nommée) repart d'une liste vide, et « remark » ajoute un commentaire. « ip access-group … in » filtre ce qui entre dans le routeur par l'interface, « out » ce qui en sort ; une ACL sortante sur l'interface outside du NAT voit les adresses déjà traduites. « access-class … in » sur les lignes VTY filtre qui peut ouvrir une session à distance. Colle la configuration par la console : en SSH, une ACL qui se reconstruit ligne par ligne peut couper ta session.",
   },
   nat: {
     title: "NAT et PAT (traduction d'adresses)",
@@ -77,8 +77,19 @@ const VTY_PASSWORD_TEXT =
 const VTY_ACL_TEXT =
   "« access-class … in » n'accepte une session distante que si l'adresse de l'hôte qui se connecte est autorisée par l'ACL.";
 
-/** Explication du bloc VTY selon la variante générée (SSH ou mot de passe, avec ou sans access-class). */
-export function vtyExplanation(sshEnabled: boolean, withAcl = false): string {
+const VTY_ACL_ONLY_TEXT =
+  "Les lignes VTY reçoivent les connexions distantes. Aucun mot de passe VTY ni SSH n'est défini : « login », actif par défaut, refuse donc toute connexion (« Password required, but none set »). « access-class … in » ne limitera les hôtes autorisés qu'une fois un mot de passe ou SSH configuré.";
+
+/** Explication du bloc ACL d'un switch : ACL standard réservée aux lignes VTY. */
+export const SWITCH_ACL_TEXT =
+  "Sur ce switch, une ACL standard sert uniquement à filtrer l'accès aux lignes VTY avec « access-class » : elle ne regarde que l'adresse source de l'hôte qui se connecte. Elle est lue de haut en bas, la première règle qui correspond s'applique, et un refus implicite (deny implicite) termine la liste. Le wildcard est l'inverse du masque (/24 donne 0.0.0.255) ; « host » désigne une seule adresse et « any » toutes. Aucune ACL de filtrage du trafic n'est appliquée ici aux interfaces du 2960. Colle la configuration par la console : en SSH, une ACL qui se reconstruit ligne par ligne peut couper ta session.";
+
+/**
+ * Explication du bloc VTY selon la variante générée : SSH ou mot de passe, avec ou sans access-class.
+ * `authenticated` : un mot de passe VTY ou SSH est configuré.
+ */
+export function vtyExplanation(sshEnabled: boolean, withAcl = false, authenticated = true): string {
+  if (withAcl && !authenticated) return VTY_ACL_ONLY_TEXT;
   const text = sshEnabled ? EXPLANATIONS.vty.text : VTY_PASSWORD_TEXT;
   return withAcl ? `${text} ${VTY_ACL_TEXT}` : text;
 }
