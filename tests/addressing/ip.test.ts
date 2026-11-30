@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { parseIp, formatIp, parseCidr, networkOf, broadcastOf, prefixToMask, inNetwork, overlaps } from '../../src/addressing/ip';
+import { parseIp, formatIp, parseCidr, networkOf, broadcastOf, prefixToMask, prefixToWildcard, inNetwork, overlaps } from '../../src/addressing/ip';
 
 describe('ip', () => {
   it('parse et formate', () => {
@@ -51,5 +51,12 @@ describe('ip', () => {
     expect(inNetwork(ip + 1, ip, 32)).toBe(false);
     expect(overlaps({ network: 0, prefix: 0 }, { network: ip, prefix: 32 })).toBe(true);
     expect(overlaps({ network: ip, prefix: 32 }, { network: 0, prefix: 0 })).toBe(true);
+  });
+  it('wildcard', () => {
+    expect(prefixToWildcard(24)).toBe('0.0.0.255');
+    expect(prefixToWildcard(25)).toBe('0.0.0.127');
+    expect(prefixToWildcard(30)).toBe('0.0.0.3');
+    expect(prefixToWildcard(32)).toBe('0.0.0.0');
+    expect(prefixToWildcard(0)).toBe('255.255.255.255');
   });
 });

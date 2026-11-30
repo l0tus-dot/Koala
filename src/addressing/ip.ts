@@ -48,6 +48,11 @@ export function prefixToMask(prefix: number): string {
   return formatIp(maskOf(prefix));
 }
 
+/** Masque inversé (wildcard) des ACL ; prefix doit être un entier entre 0 et 32. */
+export function prefixToWildcard(prefix: number): string {
+  return formatIp(~maskOf(prefix) >>> 0);
+}
+
 /** prefix doit être un entier entre 0 et 32. */
 export function inNetwork(ip: number, network: number, prefix: number): boolean {
   return networkOf(ip, prefix) === networkOf(network, prefix);

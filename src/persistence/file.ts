@@ -1,5 +1,5 @@
 import { newRouter, newSwitch } from '../model/factories';
-import type { Device, LinkRef, Project, Vlan } from '../model/types';
+import type { Device, LinkRef, NatConfig, NatRole, NatStatic, Project, Vlan } from '../model/types';
 import { toIosWord } from '../generators/sanitize';
 
 const NOT_KOALA = "Ce fichier n'est pas un projet Koala.";
@@ -74,8 +74,34 @@ function completeSwitch(raw: Record<string, unknown>, device: Record<string, unk
   if (isObject(raw.parkUnused)) device.parkUnused = normalize(raw.parkUnused, { vlanId: NO_ID, name: '' });
 }
 
+const natRole = (v: unknown): NatRole | undefined => (v === 'inside' || v === 'outside' ? v : undefined);
+
+const portOrNull = (v: unknown): number | null => (isNumber(v) ? v : null);
+
+function normalizeStatic(raw: Record<string, unknown>): NatStatic {
+  const s = normalize(raw, { localIp: '', publicIp: '' });
+  const protocol = raw.protocol === 'tcp' || raw.protocol === 'udp' ? raw.protocol : 'ip';
+  return { protocol, ...s, localPort: portOrNull(raw.localPort), publicPort: portOrNull(raw.publicPort) };
+}
+
+function normalizeNat(raw: Record<string, unknown>): NatConfig {
+  return {
+    pat: typeof raw.pat === 'boolean' ? raw.pat : true,
+    aclNumber: Number.isInteger(raw.aclNumber) ? (raw.aclNumber as number) : 1,
+    sources: Array.isArray(raw.sources) ? raw.sources.filter((x): x is string => typeof x === 'string') : [],
+    statics: Array.isArray(raw.statics) ? raw.statics.filter(isObject).map(normalizeStatic) : [],
+  };
+}
+
 function completeRouter(raw: Record<string, unknown>, device: Record<string, unknown>): void {
-  device.interfaces = linked(raw.interfaces, { iface: '', ip: '', description: '' });
+  device.interfaces = Array.isArray(raw.interfaces)
+    ? raw.interfaces.filter(isObject).map((x) => {
+      const iface = withLink(normalize(x, { iface: '', ip: '', description: '' }), x) as { nat?: NatRole };
+      const nat = natRole(x.nat);
+      if (nat) iface.nat = nat;
+      return iface;
+    })
+    : [];
   device.staticRoutes = objects(raw.staticRoutes, { network: '', nextHop: '' });
   device.dhcp = objects(raw.dhcp, { vlanId: NO_ID, dns: '', domainName: '', excluded: [] as unknown[] })
     .map((pool) => ({ ...pool, excluded: objects(pool.excluded, { from: '', to: '' }) }));
@@ -83,8 +109,10 @@ function completeRouter(raw: Record<string, unknown>, device: Record<string, unk
     const roas: Record<string, unknown> = normalize(raw.roas, { iface: '', vlanIds: [] as number[], helperAddress: '' });
     roas.vlanIds = numbers(roas.vlanIds);
     if (isNumber(raw.roas.nativeVlan)) roas.nativeVlan = raw.roas.nativeVlan;
+    if (raw.roas.natInside === true) roas.natInside = true;
     device.roas = withLink(roas, raw.roas);
   }
+  if (isObject(raw.nat)) device.nat = normalizeNat(raw.nat);
 }
 
 /** Complète un équipement lu dans un fichier : chaque champ, et chaque élément de tableau, a le bon type. */

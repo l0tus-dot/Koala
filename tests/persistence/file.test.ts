@@ -179,4 +179,49 @@ describe('fichier projet', () => {
     for (const d of r.project.devices) expect(() => generateDevice(r.project, d)).not.toThrow();
     expect(validateProject(r.project).map((a) => a.code)).not.toContain('validation-internal');
   });
+
+  describe('NAT', () => {
+    const route = (raw: Record<string, unknown>): RouterDevice => {
+      const p = newProject('x', 'project');
+      p.devices.push(newRouter());
+      const json = JSON.parse(serializeProject(p, { includePasswords: true }));
+      Object.assign(json.devices[0], raw);
+      const r = parseProjectFile(JSON.stringify(json));
+      if (!r.ok) throw new Error(r.error);
+      return r.project.devices[0] as RouterDevice;
+    };
+
+    it('aller-retour', () => {
+      const p = newProject('x', 'project');
+      const r = newRouter();
+      r.interfaces.push({ iface: 'Gi0/1', ip: '203.0.113.1/30', description: '', nat: 'outside' });
+      r.roas = { iface: 'Gi0/0', vlanIds: [10], helperAddress: '', natInside: true };
+      r.nat = {
+        pat: true, aclNumber: 5, sources: ['172.16.0.0/25'],
+        statics: [{ protocol: 'tcp', localIp: '172.16.0.200', localPort: 80, publicIp: '203.0.113.2', publicPort: 8080 }],
+      };
+      p.devices.push(r);
+      expect(parseProjectFile(serializeProject(p, { includePasswords: true }))).toEqual({ ok: true, project: p });
+    });
+
+    it('normalise', () => {
+      const r = route({
+        nat: { pat: 'x', sources: [1, '10.0.0.0/8'], statics: [null, { protocol: 'ftp' }] },
+        interfaces: [{ iface: 'Gi0/0', ip: '', description: '', nat: 'dmz' }],
+      });
+      expect(r.nat!.pat).toBe(true);
+      expect(r.nat!.aclNumber).toBe(1);
+      expect(r.nat!.sources).toEqual(['10.0.0.0/8']);
+      expect(r.nat!.statics).toHaveLength(1);
+      expect(r.nat!.statics[0].protocol).toBe('ip');
+      expect(r.nat!.statics[0].localIp).toBe('');
+      expect(r.nat!.statics[0].localPort).toBeNull();
+      expect(r.interfaces[0].nat).toBeUndefined();
+      expect(route({ nat: { aclNumber: 2.5 } }).nat!.aclNumber).toBe(1);
+    });
+
+    it('fichier v1 sans nat', () => {
+      expect('nat' in route({})).toBe(false);
+    });
+  });
 });

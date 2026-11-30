@@ -1,4 +1,4 @@
-import type { Project, RouterDevice, Security, SwitchDevice } from './types';
+import type { NatConfig, Project, RouterDevice, Security, SwitchDevice } from './types';
 
 export function newId(): string {
   // randomUUID n'existe qu'en contexte sécurisé (https, localhost) ; getRandomValues marche partout.
@@ -36,4 +36,8 @@ export function newRouter(model = '2911'): RouterDevice {
     ...baseDefaults, id: newId(), model, hostname: 'R1', security: newSecurity(),
     kind: 'router', interfaces: [], staticRoutes: [], defaultRoute: '', dhcp: [],
   };
+}
+
+export function newNatConfig(): NatConfig {
+  return { pat: true, aclNumber: 1, sources: [], statics: [] };
 }

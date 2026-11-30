@@ -16,12 +16,15 @@ export type SwitchDevice = DeviceBase & {
   mgmt?: { vlanId: number; ip: string; defaultGateway: string };   // ip = "192.168.10.2/24"
   parkUnused?: { vlanId: number; name: string };
 };
-export type RouterIface = { iface: string; ip: string; description: string; link?: LinkRef };
+export type NatRole = 'inside' | 'outside';
+export type NatStatic = { protocol: 'ip' | 'tcp' | 'udp'; localIp: string; localPort: number | null; publicIp: string; publicPort: number | null };
+export type NatConfig = { pat: boolean; aclNumber: number; sources: string[]; statics: NatStatic[] };
+export type RouterIface = { iface: string; ip: string; description: string; link?: LinkRef; nat?: NatRole };
 export type DhcpPool = { vlanId: number; dns: string; domainName: string; excluded: { from: string; to: string }[] };
 export type RouterDevice = DeviceBase & {
   kind: 'router'; interfaces: RouterIface[];
-  roas?: { iface: string; vlanIds: number[]; nativeVlan?: number; helperAddress: string; link?: LinkRef };
-  staticRoutes: { network: string; nextHop: string }[]; defaultRoute: string; dhcp: DhcpPool[];
+  roas?: { iface: string; vlanIds: number[]; nativeVlan?: number; helperAddress: string; link?: LinkRef; natInside?: boolean };
+  staticRoutes: { network: string; nextHop: string }[]; defaultRoute: string; dhcp: DhcpPool[]; nat?: NatConfig;
 };
 export type Device = SwitchDevice | RouterDevice;
 export type Project = { app: 'koala'; schemaVersion: 1; name: string; mode: 'project' | 'single'; vlans: Vlan[]; devices: Device[] };
