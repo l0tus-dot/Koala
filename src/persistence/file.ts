@@ -1,4 +1,4 @@
-import { newRouter, newSwitch } from '../model/factories';
+import { newId, newRouter, newSwitch } from '../model/factories';
 import type { Acl, AclAddr, AclBinding, AclRule, Device, LinkRef, NatConfig, NatRole, NatStatic, Project, Vlan } from '../model/types';
 import { toIosWord } from '../generators/sanitize';
 
@@ -81,7 +81,7 @@ function normalizeAddr(raw: unknown): AclAddr {
 function normalizeAclRule(raw: Record<string, unknown>): AclRule {
   const protocol = raw.protocol === 'tcp' || raw.protocol === 'udp' || raw.protocol === 'icmp' ? raw.protocol : 'ip';
   return {
-    action: raw.action === 'deny' ? 'deny' : 'permit',
+    action: raw.action === 'permit' ? 'permit' : 'deny',  // inconnu : refus (échec fermé)
     protocol,
     src: normalizeAddr(raw.src),
     dst: normalizeAddr(raw.dst),
@@ -91,14 +91,19 @@ function normalizeAclRule(raw: Record<string, unknown>): AclRule {
 }
 
 function normalizeAcls(raw: unknown): Acl[] {
-  return (Array.isArray(raw) ? raw.filter(isObject) : []).map((a) => ({
-    id: typeof a.id === 'string' ? a.id : '',
+  const seen = new Set<string>();
+  return (Array.isArray(raw) ? raw.filter(isObject) : []).map((a) => {
+    // Identifiant absent, vide ou déjà pris dans l'équipement : un neuf, pour que chaque ACL reste adressable.
+    const id = typeof a.id === 'string' && a.id !== '' && !seen.has(a.id) ? a.id : newId();
+    seen.add(id);
+    return { id,
     type: a.type === 'extended' ? 'extended' : 'standard',
     naming: a.naming === 'named' ? 'named' : 'numbered',
     number: isNumber(a.number) ? a.number : NO_ID,
     name: typeof a.name === 'string' ? a.name : '',
     rules: Array.isArray(a.rules) ? a.rules.filter(isObject).map(normalizeAclRule) : [],
-  }));
+    } as Acl;
+  });
 }
 
 function normalizeAclBindings(raw: unknown): AclBinding[] {

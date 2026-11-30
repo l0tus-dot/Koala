@@ -330,5 +330,44 @@ describe('fichier projet', () => {
         for (const k of ['acls', 'aclBindings', 'vtyAcl']) expect(k in out).toBe(false);
       }
     });
+  
+    it('identifiant absent : neuf, la liaison orpheline ne résout rien', () => {
+      const p = routerWithAcls();
+      const out = load(p, (d) => {
+        delete (d.acls as Record<string, unknown>[])[0].id;
+        (d.aclBindings as Record<string, unknown>[])[1].aclId = '';
+        delete d.vtyAcl;
+      }).devices[0] as RouterDevice;
+      const ids = out.acls!.map((a) => a.id);
+      expect(ids[0]).toBeTruthy();
+      expect(out.aclBindings![1].aclId).toBe('');
+      expect(ids).not.toContain('');
+    });
+
+    it('identifiants en double : les suivants renouvelés', () => {
+      const p = routerWithAcls();
+      const first = p.devices[0] as RouterDevice;
+      const out = load(p, (d) => {
+        (d.acls as Record<string, unknown>[])[1].id = first.acls![0].id;
+      }).devices[0] as RouterDevice;
+      expect(out.acls![0].id).toBe(first.acls![0].id);
+      expect(out.acls![1].id).not.toBe(first.acls![0].id);
+      expect(out.acls![1].id).toBeTruthy();
+    });
+
+    it('action inconnue : deny', () => {
+      const p = routerWithAcls();
+      const out = load(p, (d) => {
+        ((d.acls as Record<string, unknown>[])[0].rules as Record<string, unknown>[])[0].action = 'allow';
+      }).devices[0] as RouterDevice;
+      expect(out.acls![0].rules[0].action).toBe('deny');
+    });
+
+    it('numéro NaN : null dans le JSON, NaN au chargement', () => {
+      const p = routerWithAcls();
+      (p.devices[0] as RouterDevice).acls![0].number = NaN;
+      expect(serializeProject(p, { includePasswords: true })).toContain('"number": null');
+      expect((load(p).devices[0] as RouterDevice).acls![0].number).toBeNaN();
+    });
   });
 });

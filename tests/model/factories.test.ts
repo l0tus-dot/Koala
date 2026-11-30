@@ -1,4 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import type { Acl } from '../../src/model/types';
 import { newAcl, newAclRule, newId, newProject, newRouter, newSwitch } from '../../src/model/factories';
 
 describe('factories', () => {
@@ -52,5 +53,18 @@ describe('newAcl', () => {
     expect(a.id).toBeTruthy();
     expect(a.rules).toEqual([{ action: 'permit', protocol: 'ip', src: { kind: 'any' }, dst: { kind: 'any' }, port: null, remark: '' }]);
     expect(newAclRule()).toEqual(a.rules[0]);
+  });
+  it('comble les trous, ignore les ACL nommées', () => {
+    const at = (n: number): Acl => ({ ...newAcl('standard', []), number: n });
+    expect(newAcl('standard', [at(10), at(12)]).number).toBe(11);
+    const named = { ...at(10), naming: 'named' as const, name: 'X' };
+    expect(newAcl('standard', [named]).number).toBe(10);
+  });
+  it('plage pleine ou débordante', () => {
+    const all = (from: number, to: number, type: 'standard' | 'extended'): Acl[] =>
+      Array.from({ length: to - from + 1 }, (_, i) => ({ ...newAcl(type, []), number: from + i }));
+    expect(newAcl('standard', all(10, 99, 'standard')).number).toBe(1);
+    expect(newAcl('standard', all(1, 99, 'standard')).number).toBe(10);
+    expect(newAcl('extended', all(100, 199, 'extended')).number).toBe(100);
   });
 });
