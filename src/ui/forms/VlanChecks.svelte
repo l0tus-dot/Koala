@@ -29,7 +29,7 @@
       <label><input type="checkbox" checked={ids.includes(v.id)} onchange={(e) => toggle(v.id, e.currentTarget.checked)} />
         {vlanLabel(v)}</label>
     {/each}
-    {#each orphans as id}
+    {#each orphans as id (id)}
       <label><input type="checkbox" checked onchange={() => toggle(id, false)} /> {id} (absent du plan)</label>
     {/each}
     {#if vlans.length === 0 && orphans.length === 0}

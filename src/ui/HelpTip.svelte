@@ -8,7 +8,8 @@
    * (le clic l'épingle, utile au doigt) ; Échap, la perte du focus ou un clic ailleurs la ferment.
    * Elle est positionnée en fixed et repliée au-dessus ou à gauche pour rester dans la fenêtre.
    */
-  let { help, label }: { help: HelpKey; label: string } = $props();
+  /** label : libellé du champ ; helpLabel le remplace dans « Aide : … » (lignes répétées : « Ports (ligne 2) »). */
+  let { help, label, helpLabel }: { help: HelpKey; label: string; helpLabel?: string } = $props();
   const id = $props.id();
   const MARGIN = 8;
   const GAP = 6;
@@ -65,48 +66,52 @@
     hideTimer = setTimeout(() => (open = false), 120);
   }
 
-  function onkeydown(e: KeyboardEvent) {
-    if (open && e.key === 'Escape') {
-      e.stopPropagation();
-      hide();
-    }
-  }
-
-  function onpointerdown(e: PointerEvent) {
-    if (open && wrap && !wrap.contains(e.target as Node)) hide();
-  }
-
-  // Bulle ouverte : elle suit le bouton pendant le défilement (même d'une colonne) et le redimensionnement.
+  // Écouteurs posés seulement pendant que la bulle est ouverte : Échap et clic ailleurs la ferment,
+  // et elle suit le bouton pendant le défilement (même d'une colonne) et le redimensionnement.
   $effect(() => {
     if (!open) return;
     const follow = () => place();
+    const onkeydown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') hide();
+    };
+    const onpointerdown = (e: PointerEvent) => {
+      if (wrap && !wrap.contains(e.target as Node)) hide();
+    };
     window.addEventListener('scroll', follow, true);
     window.addEventListener('resize', follow);
+    window.addEventListener('keydown', onkeydown);
+    window.addEventListener('pointerdown', onpointerdown);
     return () => {
       window.removeEventListener('scroll', follow, true);
       window.removeEventListener('resize', follow);
+      window.removeEventListener('keydown', onkeydown);
+      window.removeEventListener('pointerdown', onpointerdown);
     };
   });
 
   $effect(() => () => clearTimeout(hideTimer));
 </script>
 
-<svelte:window onkeydown={onkeydown} onpointerdown={onpointerdown} />
-
 <span class="helptip" bind:this={wrap} onmouseleave={onleave} role="presentation">
-  <button type="button" class="help-btn" aria-label="Aide : {label}" aria-describedby={id} aria-expanded={open}
-    bind:this={button} onmouseenter={show} onfocus={show} onblur={hide} {onclick}>?</button>
+  <button type="button" class="help-btn" aria-label="Aide : {helpLabel ?? label}" aria-describedby={id} data-open={open}
+    bind:this={button} onmouseenter={show} onfocus={show} onblur={hide} {onclick}><span class="dot" aria-hidden="true">?</span></button>
   <span class="bubble" role="tooltip" {id} hidden={!open} bind:this={bubble} onmouseenter={show}
     style:top="{top}px" style:left="{left}px">{HELP[help]}</span>
 </span>
 
 <style>
   .helptip { display: inline-flex; flex: none; vertical-align: middle; }
+  /* Zone cliquable de 24 × 24 px autour d'une pastille de 20 px. */
   .help-btn {
-    width: 1.25rem; height: 1.25rem; padding: 0; border-radius: 50%; font-size: 0.75rem; font-weight: 700; line-height: 1;
-    display: inline-grid; place-items: center; color: var(--accent); border-color: currentColor; background: var(--surface);
+    width: 24px; height: 24px; padding: 0; border: none; border-radius: 50%; background: transparent;
+    display: inline-grid; place-items: center; margin: -2px;
   }
-  .help-btn[aria-expanded='true'] { background: var(--accent); color: var(--accent-text); border-color: var(--accent); }
+  .dot {
+    width: 20px; height: 20px; border-radius: 50%; border: 1px solid currentColor; background: var(--surface);
+    display: grid; place-items: center; color: var(--accent); font-size: 0.75rem; font-weight: 700; line-height: 1;
+  }
+  .help-btn:hover .dot { background: color-mix(in srgb, var(--accent) 15%, var(--surface)); }
+  .help-btn[data-open='true'] .dot { background: var(--accent); color: var(--accent-text); border-color: var(--accent); }
   .bubble {
     position: fixed; z-index: 20; width: max-content; max-width: min(22rem, calc(100vw - 16px));
     padding: 0.5rem 0.7rem; border-radius: 6px; background: var(--text); color: var(--bg);

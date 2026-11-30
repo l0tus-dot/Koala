@@ -2,6 +2,7 @@
   import Field from './Field.svelte';
   import { getModel } from '../../catalog/models';
   import type { LinkRef, Project } from '../../model/types';
+  import { deviceName } from '../devices';
 
   /**
    * owner : l'élément qui porte le lien (trunk, interface, ROAS) ; « aucun » supprime owner.link.
@@ -24,7 +25,7 @@
   }
 </script>
 
-<Field label="Équipement relié" help="link">
+<Field label="Équipement relié" help="link" helpLabel="Équipement relié {what}">
   {#snippet children(id)}
   <select {id} aria-label="Équipement relié {what}" value={owner.link?.deviceId ?? ''} onchange={(e) => pickDevice(e.currentTarget.value)}>
     <option value="">aucun</option>
@@ -32,7 +33,7 @@
       <option value={owner.link.deviceId}>(équipement supprimé)</option>
     {/if}
     {#each others as d (d.id)}
-      <option value={d.id}>{d.hostname || '(sans nom)'}</option>
+      <option value={d.id}>{deviceName(d)}</option>
     {/each}
   </select>
   {/snippet}

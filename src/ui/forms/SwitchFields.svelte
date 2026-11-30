@@ -1,4 +1,5 @@
 <script lang="ts">
+  import HelpTip from '../HelpTip.svelte';
   import Field from './Field.svelte';
   import Section from './Section.svelte';
   import type { Project, SwitchDevice } from '../../model/types';
@@ -38,7 +39,7 @@
 
 <Section key="vlans" title="VLANs" help="switchVlans">
   {#if project.mode === 'single'}
-    <VlanQuickAdd {project} legend="VLANs" onadded={(id) => addSorted(sw.vlanIds, id)} onremoved={removeVlan} />
+    <VlanQuickAdd {project} legend="VLANs" hiddenLegend onadded={(id) => addSorted(sw.vlanIds, id)} onremoved={removeVlan} />
   {/if}
   <div class="spaced">
     <VlanChecks ids={sw.vlanIds} vlans={project.vlans} legend="VLANs créés sur ce switch"
@@ -52,10 +53,11 @@
 
 <Section key="mgmt" title="Administration à distance" help="mgmt">
 <fieldset>
-  <legend>Administration à distance</legend>
+  <legend class="visually-hidden">Administration à distance</legend>
   <div class="checks">
-    <label><input type="checkbox" checked={!!sw.mgmt} onchange={(e) => toggleMgmt(e.currentTarget.checked)} />
+    <span class="check"><label><input type="checkbox" checked={!!sw.mgmt} onchange={(e) => toggleMgmt(e.currentTarget.checked)} />
       Donner une adresse IP au switch (interface VLAN)</label>
+      <HelpTip help="mgmtEnable" label="Donner une adresse IP au switch" /></span>
   </div>
   {#if sw.mgmt}
     {@const desc = describedBy(mgmtList, `${uid}-mgmt`)}
@@ -78,10 +80,11 @@
 
 <Section key="park" title="Ports inutilisés" help="park">
 <fieldset>
-  <legend>Ports inutilisés</legend>
+  <legend class="visually-hidden">Ports inutilisés</legend>
   <div class="checks">
-    <label><input type="checkbox" checked={!!sw.parkUnused} onchange={(e) => togglePark(e.currentTarget.checked)} />
+    <span class="check"><label><input type="checkbox" checked={!!sw.parkUnused} onchange={(e) => togglePark(e.currentTarget.checked)} />
       Ranger les ports inutilisés dans un VLAN et les éteindre</label>
+      <HelpTip help="parkEnable" label="Ranger les ports inutilisés" /></span>
   </div>
   {#if sw.parkUnused}
     {@const desc = describedBy(parkList, `${uid}-park`)}

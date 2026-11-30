@@ -40,8 +40,8 @@ ip ssh version 2
 ! === Création des VLAN ===
 ! Un VLAN découpe le switch en réseaux logiques séparés, même s'ils partagent
 ! le même matériel. On le crée et on le nomme explicitement pour garder un
-! plan lisible ; l'IOS le créerait sinon sans nom dès qu'on lui affecte un
-! port.
+! plan lisible ; sinon, l'IOS le crée dès qu'on lui affecte un port, avec un
+! nom générique (VLAN0010).
 vlan 10
  name Eleves
  exit

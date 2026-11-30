@@ -1,10 +1,11 @@
 <script lang="ts">
-  import { plural } from './devices';
+  import { countLevels, plural } from './devices';
   import { alerts, selectDevice } from './state.svelte';
 
   const list = $derived(alerts());
-  const errors = $derived(list.filter((a) => a.level === 'error').length);
-  const warnings = $derived(list.length - errors);
+  const counts = $derived(countLevels(list));
+  const errors = $derived(counts.errors);
+  const warnings = $derived(counts.warnings);
   let open = $state(false);
 
   const summary = $derived(

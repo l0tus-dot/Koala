@@ -28,19 +28,19 @@
 
 <Section key="interfaces" title="Interfaces" help="routerIfaces">
 <fieldset>
-  <legend>Interfaces</legend>
+  <legend class="visually-hidden">Interfaces</legend>
   <div bind:this={rows}>
     {#each r.interfaces as x, i (x)}
       {@const list = fieldAlerts(all, r.id, `interfaces[${i}]`, true)}
       {@const desc = describedBy(list, `${uid}-${i}`)}
       <div class="entry">
-        <Field label="Interface" help="ifaceName">
+        <Field label="Interface" help="ifaceName" helpLabel="Interface (ligne {i + 1})">
           {#snippet children(id)}<IfaceSelect {id} bind:value={x.iface} model={r.model} label="Interface {i + 1}" describedby={desc} />{/snippet}
         </Field>
-        <Field label="IP/CIDR" help="ifaceIp">
+        <Field label="IP/CIDR" help="ifaceIp" helpLabel="IP/CIDR (interface {i + 1})">
           {#snippet children(id)}<input {id} type="text" aria-label="IP/CIDR de l'interface {i + 1}" aria-describedby={desc} bind:value={x.ip} placeholder="10.0.0.1/30" />{/snippet}
         </Field>
-        <Field label="Description" help="ifaceDescription">
+        <Field label="Description" help="ifaceDescription" helpLabel="Description (interface {i + 1})">
           {#snippet children(id)}<input {id} type="text" aria-label="Description de l'interface {i + 1}" bind:value={x.description} />{/snippet}
         </Field>
         <LinkPicker owner={x} {project} selfId={r.id} what="à l'interface {i + 1}" />

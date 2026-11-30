@@ -44,10 +44,10 @@ describe('textes d’aide', () => {
     for (const k of usedKeys) expect((HELP as Record<string, string>)[k].trim().length).toBeGreaterThan(20);
   });
 
-  it('textes courts, en français, avec la commande entre « »', () => {
+  it('textes courts (3 phrases au plus), avec la commande entre « »', () => {
     for (const [k, text] of Object.entries(HELP)) {
       const sentences = text.split(/[.!?](?:\s|$)/).filter((s) => s.trim()).length;
-      expect(sentences, k).toBeLessThanOrEqual(4);
+      expect(sentences, k).toBeLessThanOrEqual(3);
       expect(text, k).not.toMatch(/https?:/);
     }
     expect(HELP.noDomainLookup).toContain('« no ip domain-lookup »');
@@ -74,14 +74,39 @@ describe('textes d’aide', () => {
     openProject(p);
     render(App);
     for (const name of ['Nom (hostname)', 'Désactiver la résolution DNS des commandes', 'Mot de passe enable',
-      'Taille de la clé RSA', 'Modèle', 'VLAN natif', 'Adresse IP/CIDR', 'Passerelle par défaut', 'VLAN des ports inutilisés',
-      'Réseau du VLAN 1']) {
+      'Taille de la clé RSA', 'Modèle', 'VLAN natif (trunk 1)', 'Interface (trunk 1)', 'Ports (ligne 1)', 'VLAN (ligne 1)',
+      'Adresse IP/CIDR', 'Passerelle par défaut', 'VLAN des ports inutilisés', 'Réseau du VLAN 1', 'Activer SSH',
+      'Donner une adresse IP au switch', 'Ranger les ports inutilisés', 'Commentaires', 'Équipement relié au trunk 1']) {
       expect(screen.getAllByRole('button', { name: `Aide : ${name}` }).length, name).toBeGreaterThan(0);
     }
   });
 });
 
 describe('infobulle HelpTip', () => {
+  it('les lignes répétées ont des boutons d’aide distincts', () => {
+    const p = newProject('TP', 'project');
+    const sw = newSwitch();
+    sw.access.push({ ports: 'Fa0/1', vlanId: 1 }, { ports: 'Fa0/2', vlanId: 1 });
+    p.devices.push(sw);
+    openProject(p);
+    render(App);
+    expect(screen.getByRole('button', { name: 'Aide : Ports (ligne 1)' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Aide : Ports (ligne 2)' })).toBeTruthy();
+  });
+
+  it('un clic ailleurs ferme la bulle épinglée', async () => {
+    const p = newProject('TP', 'project');
+    p.devices.push(newRouter());
+    openProject(p);
+    render(App);
+    const button = screen.getByRole('button', { name: 'Aide : Nom (hostname)' });
+    const tip = document.getElementById(button.getAttribute('aria-describedby')!)!;
+    await fireEvent.click(button);
+    expect(tip.hidden).toBe(false);
+    await fireEvent.pointerDown(document.body);
+    expect(tip.hidden).toBe(true);
+  });
+
   function oneRouter() {
     const p = newProject('TP', 'project');
     p.devices.push(newRouter());
@@ -97,10 +122,12 @@ describe('infobulle HelpTip', () => {
     expect(tip.getAttribute('role')).toBe('tooltip');
     expect(tip.textContent).toBe(HELP.noDomainLookup);
     expect(tip.hidden).toBe(true);
+    expect(button.hasAttribute('aria-expanded')).toBe(false);
     await fireEvent.focus(button);
     expect(tip.hidden).toBe(false);
+    expect(button.dataset.open).toBe('true');
     expect(screen.getByRole('tooltip').textContent).toBe(HELP.noDomainLookup);
-    await fireEvent.keyDown(button, { key: 'Escape' });
+    await fireEvent.keyDown(window, { key: 'Escape' });
     expect(tip.hidden).toBe(true);
     expect(screen.queryByRole('tooltip')).toBeNull();
   });

@@ -8,10 +8,12 @@
   /**
    * Saisie rapide d'un VLAN (mode équipement seul) : ajouté au plan, ou mis à jour (seuls les champs remplis
    * remplacent l'existant), puis onadded(id). Liste aussi les VLAN du plan, avec leurs alertes et un bouton
-   * de suppression (onremoved(id) ensuite) : en mode seul, le plan n'est visible qu'ici.
+   * de suppression (onremoved(id) ensuite) : en mode seul, le plan n'est visible qu'ici. hiddenLegend : légende
+   * réservée aux lecteurs d'écran (titre déjà visible dans la section).
    */
-  let { project, legend, onadded, onremoved }:
-    { project: Project; legend: string; onadded: (id: number) => void; onremoved?: (id: number) => void } = $props();
+  let { project, legend, hiddenLegend = false, onadded, onremoved }: {
+    project: Project; legend: string; hiddenLegend?: boolean; onadded: (id: number) => void; onremoved?: (id: number) => void;
+  } = $props();
 
   let id = $state<number | null>(null);
   let name = $state('');
@@ -43,7 +45,7 @@
 </script>
 
 <fieldset>
-  <legend>{legend}</legend>
+  <legend class:visually-hidden={hiddenLegend}>{legend}</legend>
   <PlanVlanList {project} onremove={onremoved} />
   <p class="hint">Un numéro déjà présent met à jour ce VLAN (seuls les champs remplis sont remplacés).</p>
   <div class="entry">

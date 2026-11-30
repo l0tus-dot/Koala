@@ -7,11 +7,13 @@
    * Champ avec libellé et aide : <label for> puis le bouton « ? » (hors du label, pour ne pas polluer
    * le nom accessible du champ), puis le contrôle, rendu par children(id).
    */
-  let { label, help, children }: { label: string; help?: HelpKey; children: Snippet<[string]> } = $props();
+  /** helpLabel : nom donné au bouton d'aide quand le libellé se répète (« Ports (ligne 2) »). */
+  let { label, help, helpLabel, children }:
+    { label: string; help?: HelpKey; helpLabel?: string; children: Snippet<[string]> } = $props();
   const id = $props.id();
 </script>
 
 <div class="field">
-  <span class="field-label"><label for={id}>{label}</label>{#if help}<HelpTip {help} {label} />{/if}</span>
+  <span class="field-label"><label for={id}>{label}</label>{#if help}<HelpTip {help} {label} {helpLabel} />{/if}</span>
   {@render children(id)}
 </div>

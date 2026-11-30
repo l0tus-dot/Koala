@@ -2,7 +2,7 @@
   import { getContext, type Snippet } from 'svelte';
   import type { HelpKey } from '../help';
   import HelpTip from '../HelpTip.svelte';
-  import { plural, sectionAlerts, type SectionContext, type SectionKey } from '../devices';
+  import { countLevels, plural, sectionAlerts, type SectionContext, type SectionKey } from '../devices';
   import { alerts, sectionMemory } from '../state.svelte';
 
   /**
@@ -12,29 +12,33 @@
   let { key, title, help, children }: { key: SectionKey; title: string; help?: HelpKey; children: Snippet } = $props();
   const ctx = getContext<SectionContext>('device-sections');
 
-  const open = $derived(sectionMemory[ctx.deviceId]?.[key] ?? ctx.defaults.has(key));
-  const list = $derived(sectionAlerts(alerts(), ctx.deviceId, key));
-  const errors = $derived(list.filter((a) => a.level === 'error').length);
-  const warnings = $derived(list.length - errors);
+  const deviceId = $derived(ctx.device().id);
+  const open = $derived(sectionMemory[deviceId]?.[key] ?? ctx.defaults.has(key));
+  const counts = $derived(countLevels(sectionAlerts(alerts(), ctx.device(), ctx.project(), key)));
 
   function ontoggle(e: Event & { currentTarget: HTMLDetailsElement }) {
     const now = e.currentTarget.open;
     if (now === open) return; // ouverture programmée (rendu initial) : rien à mémoriser
-    (sectionMemory[ctx.deviceId] ??= {})[key] = now;
+    // Pas de « ??= » : il renverrait l'objet brut et non sa version réactive.
+    if (!sectionMemory[deviceId]) sectionMemory[deviceId] = {};
+    sectionMemory[deviceId][key] = now;
   }
 </script>
 
-<!-- Le bouton d'aide est hors du <summary> (pas de contrôle imbriqué) mais posé sur sa ligne. -->
+<!--
+  Le bouton d'aide est hors du <summary> (pas de contrôle imbriqué) : placé après <details> dans le DOM,
+  donc après le summary dans l'ordre de tabulation, mais affiché sur la ligne du summary.
+-->
 <div class="section-wrap" class:has-help={!!help}>
-{#if help}<span class="section-help"><HelpTip {help} label={title} /></span>{/if}
 <details class="section" {open} {ontoggle}>
   <summary>
     <span class="title">{title}</span>
-    {#if errors}<span class="count error">{plural(errors, 'erreur')}</span>
-    {:else if warnings}<span class="count warning">{plural(warnings, 'avertissement')}</span>{/if}
+    {#if counts.errors}<span class="count error">{plural(counts.errors, 'erreur')}</span>
+    {:else if counts.warnings}<span class="count warning">{plural(counts.warnings, 'avertissement')}</span>{/if}
   </summary>
   {@render children()}
 </details>
+{#if help}<span class="section-help"><HelpTip {help} label={title} /></span>{/if}
 </div>
 
 <style>
@@ -52,10 +56,7 @@
   .count { margin-left: auto; font-size: 0.78rem; padding: 0.05rem 0.45rem; border-radius: 999px; }
   .count.error { color: var(--danger); background: var(--danger-bg); }
   .count.warning { color: var(--warn); background: var(--warn-bg); }
-  /* Le fieldset garde sa légende pour les lecteurs d'écran ; le titre visible est dans le summary. */
+  /* Le titre visible est dans le summary ; la légende du fieldset (classe visually-hidden) reste pour les lecteurs d'écran. */
   .section > :global(fieldset:first-of-type) { border: none; margin: 0; padding: 0 0.7rem 0.6rem; }
-  .section > :global(fieldset:first-of-type > legend) {
-    position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap;
-  }
   @media (prefers-reduced-motion: reduce) { summary::before { transition: none; } }
 </style>

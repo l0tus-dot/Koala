@@ -19,7 +19,7 @@ export const EXPLANATIONS: Record<BlockId, { title: string; text: string }> = {
   },
   vlans: {
     title: 'Création des VLAN',
-    text: "Un VLAN découpe le switch en réseaux logiques séparés, même s'ils partagent le même matériel. On le crée et on le nomme explicitement pour garder un plan lisible ; l'IOS le créerait sinon sans nom dès qu'on lui affecte un port.",
+    text: "Un VLAN découpe le switch en réseaux logiques séparés, même s'ils partagent le même matériel. On le crée et on le nomme explicitement pour garder un plan lisible ; sinon, l'IOS le crée dès qu'on lui affecte un port, avec un nom générique (VLAN0010).",
   },
   access: {
     title: "Ports d'accès",

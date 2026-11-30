@@ -4,7 +4,7 @@
   import { getModel, MODELS } from '../catalog/models';
   import type { Device, Project } from '../model/types';
   import DeviceIcon from './DeviceIcon.svelte';
-  import { defaultOpenSections, type SectionContext } from './devices';
+  import { defaultOpenSections, deviceName as nameOf, type SectionContext } from './devices';
   import CommonFields from './forms/CommonFields.svelte';
   import RouterFields from './forms/RouterFields.svelte';
   import SwitchFields from './forms/SwitchFields.svelte';
@@ -16,14 +16,14 @@
 
   const all = $derived(alerts());
   const models = $derived(MODELS.filter((m) => m.kind === device.kind));
-  const nameOf = (d: Device) => d.hostname || '(sans nom)';
   const title = $derived(`${nameOf(device)} — ${getModel(device.model)?.label ?? device.model}`);
   const uid = $props.id();
 
   // Sections ouvertes par défaut, décidées à l'affichage : elles ne se referment pas pendant la saisie.
   setContext<SectionContext>('device-sections', {
-    deviceId: untrack(() => device.id),
-    defaults: untrack(() => defaultOpenSections(alerts(), device)),
+    device: () => device,
+    project: () => project,
+    defaults: untrack(() => defaultOpenSections(alerts(), device, project)),
   });
 
   const prev = $derived(app.selectedDeviceId === device.id ? neighbourDevice(-1) : undefined);

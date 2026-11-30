@@ -5,13 +5,13 @@
 export const HELP = {
   // Sections du formulaire d'équipement
   general:
-    "Identité de l'équipement et confort de la console. Ces commandes se tapent en mode configuration globale, après « configure terminal ».",
+    "Identité de l'équipement et confort de la console. La plupart de ces commandes se tapent en mode configuration globale, après « configure terminal » (« write memory » se tape en mode privilégié).",
   passwords:
     "Les trois accès à protéger : mode privilégié (enable), port console et accès à distance (lignes VTY). Sans mot de passe console, quiconque branche un câble console prend la main.",
   ssh:
     "Remplace Telnet, qui fait circuler les mots de passe en clair, par un accès à distance chiffré. Génère « ip domain-name », « username … secret … », « crypto key generate rsa general-keys modulus … », « ip ssh version 2 », puis « login local » et « transport input ssh » sur les lignes VTY.",
   switchVlans:
-    "VLANs créés dans la base VLAN de ce switch. Les créer et les nommer avant d'y affecter des ports garde « show vlan brief » lisible (sinon l'IOS les crée sans nom). Commandes : « vlan 10 » puis « name Admin ».",
+    "VLANs créés dans la base VLAN de ce switch. Sinon, l'IOS crée le VLAN dès qu'on lui affecte un port, avec un nom générique (VLAN0010) : le nommer garde « show vlan brief » lisible. Commandes : « vlan 10 » puis « name Admin ».",
   planVlans:
     "VLANs du plan d'adressage, utilisés par le router-on-a-stick et les pools DHCP. Le routeur ne crée pas de VLAN : ils sont créés sur les switchs.",
   accessPorts:
@@ -24,6 +24,16 @@ export const HELP = {
     "Bonne pratique de sécurité : les ports libres vont dans un VLAN « poubelle » inutilisé et sont éteints, pour qu'une prise oubliée ne donne pas accès au réseau. Commandes : « switchport access vlan 999 » puis « shutdown » sur chaque plage libre.",
   routerIfaces:
     "Interfaces physiques du routeur : chacune reçoit une adresse dans le réseau qu'elle dessert et en devient la passerelle. Elles sont éteintes par défaut, d'où le « no shutdown » généré.",
+  sshEnable:
+    "Les lignes VTY n'acceptent plus que SSH et vérifient le compte local ; le mot de passe VTY ne sert plus. Commandes : « login local » et « transport input ssh » sous « line vty … », avec la clé RSA et le compte ci-dessous.",
+  mgmtEnable:
+    "Crée l'interface VLAN qui donne une adresse au switch, pour le joindre par ping, Telnet ou SSH. Commandes : « interface vlan 10 », « ip address … », « no shutdown », et « ip default-gateway » si elle est remplie.",
+  parkEnable:
+    "Les ports qui ne sont ni des ports d'accès ni des trunks vont dans le VLAN poubelle, puis sont éteints. Commandes : « interface range … », « switchport mode access », « switchport access vlan 999 », « shutdown ».",
+  roasEnable:
+    "L'interface physique reliée en trunk au switch reçoit une sous-interface par VLAN coché, avec la passerelle du VLAN comme adresse. Commandes : « interface GigabitEthernet0/0.10 » puis « encapsulation dot1Q 10 » pour chaque VLAN.",
+  comments:
+    "Ajoute à la copie et au fichier téléchargé les lignes d'explication, qui commencent par un point d'exclamation. L'IOS ignore ces lignes de commentaire : la configuration commentée se colle sans erreur, elle est juste plus longue.",
   roas:
     "Router-on-a-stick : un seul câble trunk vers le switch, et une sous-interface par VLAN pour router entre les VLANs. Commandes : « interface GigabitEthernet0/0.10 », « encapsulation dot1Q 10 », « ip address … » (passerelle du VLAN dans le plan).",
   staticRoutes:
@@ -37,7 +47,7 @@ export const HELP = {
   hostname:
     "Nom affiché dans l'invite (SW1#) : il évite de taper sur le mauvais équipement. SSH exige un nom différent de celui par défaut (Switch, Router). Commande : « hostname SW1 ».",
   motd:
-    "Message affiché à chaque connexion (console, Telnet, SSH), avant le mot de passe : c'est l'avertissement « accès réservé ». Commande : « banner motd #Acces reserve# », le premier caractère délimitant le message.",
+    "Avertissement « accès réservé » affiché à la connexion : avant le mot de passe en console et en Telnet, après l'authentification en SSH. Commande : « banner motd #Acces reserve# », le premier caractère délimitant le message.",
   noDomainLookup:
     "Sans cette option, une commande mal tapée est prise pour un nom d'hôte : l'équipement cherche un serveur DNS et bloque la console une trentaine de secondes. Commande : « no ip domain-lookup ».",
   loggingSync:
@@ -51,7 +61,7 @@ export const HELP = {
   consolePassword:
     "Mot de passe demandé sur le port console (câble console). « login » oblige à le saisir : sans lui, le mot de passe est ignoré. Commandes : « line console 0 », « password … », « login ».",
   vtyPassword:
-    "Mot de passe des connexions Telnet (lignes VTY 0 4 sur un routeur, 0 15 sur un 2960) ; sans lui, Telnet est refusé. Remplacé par le compte utilisateur quand SSH est activé. Commandes : « line vty 0 15 », « password … », « login ».",
+    "Mot de passe des connexions Telnet ; sans lui, Telnet est refusé, et quand SSH est activé c'est le compte utilisateur qui le remplace. Commandes : « line vty 0 4 » (routeur) ou « line vty 0 15 » (2960), puis « password … » et « login ».",
   encryptPasswords:
     "Masque les mots de passe console et VTY dans « show running-config ». Chiffrement faible (type 7, réversible) : il protège seulement d'un regard par-dessus l'épaule. Commande : « service password-encryption ».",
 
@@ -107,7 +117,7 @@ export const HELP = {
   routeNetwork:
     "Réseau distant à joindre, en notation CIDR. Commande : « ip route 192.168.30.0 255.255.255.0 … ».",
   routeNextHop:
-    "Adresse du routeur voisin, directement connecté, à qui transmettre les paquets pour ce réseau. Commande : « ip route … 10.0.0.2 ».",
+    "Adresse du routeur voisin, en général directement connecté, à qui transmettre les paquets pour ce réseau. Commande : « ip route … 10.0.0.2 ».",
   defaultRoute:
     "Prochain saut pour toutes les destinations inconnues, souvent le routeur vers Internet. Commande : « ip route 0.0.0.0 0.0.0.0 10.0.0.2 ».",
   dhcpVlan:

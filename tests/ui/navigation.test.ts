@@ -4,7 +4,8 @@ import { tick } from 'svelte';
 import App from '../../src/App.svelte';
 import { app, closeProject, openProject } from '../../src/ui/state.svelte';
 import { newProject, newRouter, newSwitch } from '../../src/model/factories';
-import { deviceStatus, sectionOf } from '../../src/ui/devices';
+import { deviceStatus, renderedSections, sectionAlerts, sectionFor, sectionOf } from '../../src/ui/devices';
+import { validateProject } from '../../src/validation';
 import type { Alert } from '../../src/validation/types';
 import type { Device, SwitchDevice } from '../../src/model/types';
 
@@ -70,6 +71,32 @@ describe('état des équipements', () => {
     expect(sectionOf('defaultRoute')).toBe('routes');
     expect(sectionOf('dhcp[0].excluded[1]')).toBe('dhcp');
     expect(sectionOf(undefined)).toBeUndefined();
+  });
+
+  it('une alerte sans section affichée retombe dans Général', () => {
+    const a = (field?: string): Alert => ({ level: 'error', code: 'ip-invalid', message: 'x', deviceId: 'd', ...(field ? { field } : {}) });
+    const shown = renderedSections(newRouter(), newProject('P', 'project'));
+    expect(shown).not.toContain('vlans');
+    expect(sectionFor(a(), shown)).toBe('general');
+    expect(sectionFor(a('inconnu.champ'), shown)).toBe('general');
+    expect(sectionFor(a('vlanIds'), shown)).toBe('general'); // section VLANs absente du formulaire routeur
+    expect(sectionFor(a('roas.iface'), shown)).toBe('roas');
+    const single = newProject('S', 'single');
+    single.vlans.push({ id: 10, name: 'A', network: '' });
+    expect(renderedSections(newRouter(), single)).toContain('vlans');
+  });
+
+  it('les compteurs des sections totalisent le badge de la carte', () => {
+    const p = newProject('TP', 'project');
+    const sw = newSwitch() as SwitchDevice;
+    sw.hostname = 'mauvais nom';
+    sw.trunks.push({ iface: 'Fa9/9', allowedVlans: [], nativeVlan: 1 });
+    sw.mgmt = { vlanId: 1, ip: 'x', defaultGateway: '' };
+    p.devices.push(sw);
+    const list = validateProject(p);
+    const total = renderedSections(sw, p).reduce((n, k) => n + sectionAlerts(list, sw, p, k).length, 0);
+    expect(total).toBe(list.filter((a) => a.deviceId === sw.id).length);
+    expect(total).toBeGreaterThan(3);
   });
 
   it('chaque carte affiche icône, hostname, modèle et badge texte', () => {
@@ -200,6 +227,13 @@ describe('sections repliables', () => {
     await fireEvent.click(card('SW1'));
     expect(section('Général').open).toBe(false);
     expect(section('Trunks').open).toBe(true);
-    expect(JSON.stringify(app.project)).not.toContain('Trunks');
+    // Mémoire de session seulement : rien dans le projet ni dans le brouillon enregistré.
+    const snap = JSON.parse(JSON.stringify(app.project)) as typeof app.project & object;
+    expect(Object.keys(snap).sort()).toEqual(['app', 'devices', 'mode', 'name', 'schemaVersion', 'vlans']);
+    expect(Object.keys(snap.devices[0]).sort()).toEqual(Object.keys(newSwitch()).sort());
+    closeProject();
+    const draft = localStorage.getItem('koala:draft')!;
+    expect(Object.keys(JSON.parse(draft).devices[0]).sort()).toEqual(Object.keys(snap.devices[0]).sort());
+    expect(draft).not.toMatch(/"(general|trunks)":(true|false)/);
   });
 });

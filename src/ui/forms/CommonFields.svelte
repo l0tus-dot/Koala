@@ -20,7 +20,7 @@
 
 <Section key="general" title="Général" help="general">
 <fieldset>
-  <legend>Général</legend>
+  <legend class="visually-hidden">Général</legend>
   <div class="entry">
     <Field label="Nom (hostname)" help="hostname">
       {#snippet children(id)}
@@ -48,7 +48,7 @@
 
 <Section key="passwords" title="Mots de passe" help="passwords">
 <fieldset>
-  <legend>Mots de passe</legend>
+  <legend class="visually-hidden">Mots de passe</legend>
   <div class="entry">
     <PasswordField bind:value={s.enableSecret} what="enable" help="enableSecret" alerts={at('security.enableSecret')} />
     <PasswordField bind:value={s.consolePassword} what="console" help="consolePassword" alerts={at('security.consolePassword')} />
@@ -65,9 +65,10 @@
 
 <Section key="ssh" title="SSH" help="ssh">
 <fieldset>
-  <legend>SSH</legend>
+  <legend class="visually-hidden">SSH</legend>
   <div class="checks">
-    <label><input type="checkbox" bind:checked={s.ssh.enabled} /> Activer SSH (remplace le mot de passe VTY)</label>
+    <span class="check"><label><input type="checkbox" bind:checked={s.ssh.enabled} /> Activer SSH (remplace le mot de passe VTY)</label>
+      <HelpTip help="sshEnable" label="Activer SSH" /></span>
   </div>
   {#if s.ssh.enabled}
     <div class="entry">

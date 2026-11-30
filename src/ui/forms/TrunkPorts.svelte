@@ -30,16 +30,16 @@
 
 <Section key="trunks" title="Trunks" help="trunks">
 <fieldset>
-  <legend>Trunks</legend>
+  <legend class="visually-hidden">Trunks</legend>
   <div bind:this={rows}>
     {#each sw.trunks as t, i (t)}
       {@const list = fieldAlerts(all, sw.id, `trunks[${i}]`, true)}
       {@const desc = describedBy(list, `${uid}-${i}`)}
       <div class="entry">
-        <Field label="Interface" help="trunkIface">
+        <Field label="Interface" help="trunkIface" helpLabel="Interface (trunk {i + 1})">
           {#snippet children(id)}<IfaceSelect {id} bind:value={t.iface} model={sw.model} label="Interface du trunk {i + 1}" describedby={desc} />{/snippet}
         </Field>
-        <VlanIdInput bind:value={t.nativeVlan} text="VLAN natif" label="VLAN natif du trunk {i + 1}" help="trunkNative" describedby={desc} />
+        <VlanIdInput bind:value={t.nativeVlan} text="VLAN natif" label="VLAN natif du trunk {i + 1}" help="trunkNative" helpLabel="VLAN natif (trunk {i + 1})" describedby={desc} />
         <LinkPicker owner={t} {project} selfId={sw.id} what="au trunk {i + 1}" />
         <button type="button" onclick={() => remove(i)}>Retirer le trunk {i + 1}</button>
         <VlanChecks ids={t.allowedVlans} vlans={project.vlans} legend="VLANs autorisés sur le trunk {i + 1}" help="trunkAllowed" />

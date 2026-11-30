@@ -2,12 +2,12 @@
   import { getModel } from '../catalog/models';
   import type { Project } from '../model/types';
   import DeviceIcon from './DeviceIcon.svelte';
+  import { deviceName } from './devices';
   import StatusBadge from './StatusBadge.svelte';
   import { addDevice, app, selectDevice } from './state.svelte';
 
   let { project }: { project: Project } = $props();
 
-  const nameOf = (hostname: string) => hostname || '(sans nom)';
   const modelOf = (key: string) => getModel(key)?.label ?? key;
 
   // Mode équipement seul : pas d'ajout, sauf s'il ne reste aucun équipement.
@@ -22,7 +22,7 @@
         aria-keyshortcuts="Alt+ArrowUp Alt+ArrowDown" data-device-id={d.id} onclick={() => selectDevice(d.id)}>
         <DeviceIcon kind={d.kind} />
         <span class="names">
-          <strong class="host">{nameOf(d.hostname)}</strong>
+          <strong class="host">{deviceName(d)}</strong>
           <small class="model">{modelOf(d.model)}</small>
         </span>
         <StatusBadge deviceId={d.id} />

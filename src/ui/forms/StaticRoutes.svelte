@@ -26,16 +26,16 @@
 
 <Section key="routes" title="Routage statique" help="staticRoutes">
 <fieldset>
-  <legend>Routage statique</legend>
+  <legend class="visually-hidden">Routage statique</legend>
   <div bind:this={rows}>
     {#each r.staticRoutes as route, i (route)}
       {@const list = fieldAlerts(all, r.id, `staticRoutes[${i}]`, true)}
       {@const desc = describedBy(list, `${uid}-${i}`)}
       <div class="entry">
-        <Field label="Réseau" help="routeNetwork">
+        <Field label="Réseau" help="routeNetwork" helpLabel="Réseau (route {i + 1})">
           {#snippet children(id)}<input {id} type="text" aria-label="Réseau de la route {i + 1}" aria-describedby={desc} bind:value={route.network} placeholder="192.168.30.0/24" />{/snippet}
         </Field>
-        <Field label="Prochain saut" help="routeNextHop">
+        <Field label="Prochain saut" help="routeNextHop" helpLabel="Prochain saut (route {i + 1})">
           {#snippet children(id)}<input {id} type="text" aria-label="Prochain saut de la route {i + 1}" aria-describedby={desc} bind:value={route.nextHop} placeholder="10.0.0.2" />{/snippet}
         </Field>
         <button type="button" onclick={() => remove(i)}>Retirer la route {i + 1}</button>

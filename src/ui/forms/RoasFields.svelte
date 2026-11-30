@@ -1,4 +1,5 @@
 <script lang="ts">
+  import HelpTip from '../HelpTip.svelte';
   import Field from './Field.svelte';
   import Section from './Section.svelte';
   import type { Project, RouterDevice } from '../../model/types';
@@ -42,9 +43,10 @@
 
 <Section key="roas" title="Router-on-a-stick" help="roas">
 <fieldset>
-  <legend>Router-on-a-stick (sous-interfaces par VLAN)</legend>
+  <legend class="visually-hidden">Router-on-a-stick (sous-interfaces par VLAN)</legend>
   <div class="checks">
-    <label><input type="checkbox" checked={!!r.roas} onchange={(e) => toggle(e.currentTarget.checked)} /> Activer le router-on-a-stick</label>
+    <span class="check"><label><input type="checkbox" checked={!!r.roas} onchange={(e) => toggle(e.currentTarget.checked)} /> Activer le router-on-a-stick</label>
+      <HelpTip help="roasEnable" label="Activer le router-on-a-stick" /></span>
   </div>
   {#if r.roas}
     {@const roas = r.roas}
@@ -58,7 +60,7 @@
         <select {id} aria-label="VLAN natif du ROAS" aria-describedby={desc} value={roas.nativeVlan ?? ''}
           onchange={(e) => pickNative(e.currentTarget.value)}>
           <option value="">aucun</option>
-          {#each roas.vlanIds as vid}
+          {#each roas.vlanIds as vid (vid)}
             <option value={vid}>{vid}</option>
           {/each}
         </select>

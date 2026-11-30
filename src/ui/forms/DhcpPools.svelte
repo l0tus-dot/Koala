@@ -54,23 +54,23 @@
 
 <Section key="dhcp" title="Pools DHCP" help="dhcp">
 <fieldset>
-  <legend>Pools DHCP</legend>
+  <legend class="visually-hidden">Pools DHCP</legend>
   <div bind:this={pools}>
     {#each r.dhcp as pool, i (pool)}
       {@const list = [...fieldAlerts(all, r.id, `dhcp[${i}].vlanId`), ...fieldAlerts(all, r.id, `dhcp[${i}].dns`), ...fieldAlerts(all, r.id, `dhcp[${i}].excluded`)]}
       {@const desc = describedBy(list, `${uid}-${i}`)}
       <div class="entry pool">
         <p class="pool-title">Pool {i + 1} : VLAN {poolVlan(pool.vlanId)}</p>
-        <Field label="DNS" help="dhcpDns">
+        <Field label="DNS" help="dhcpDns" helpLabel="DNS (pool {i + 1})">
           {#snippet children(id)}<input {id} type="text" aria-label="DNS du pool {i + 1}" aria-describedby={desc} bind:value={pool.dns} placeholder="8.8.8.8" />{/snippet}
         </Field>
-        <Field label="Domaine" help="dhcpDomain">
+        <Field label="Domaine" help="dhcpDomain" helpLabel="Domaine (pool {i + 1})">
           {#snippet children(id)}<input {id} type="text" aria-label="Domaine du pool {i + 1}" bind:value={pool.domainName} placeholder="lab.local" />{/snippet}
         </Field>
         <button type="button" onclick={() => removePool(i)}>Retirer le pool {i + 1}</button>
         <FieldAlerts {list} id="{uid}-{i}" />
         <div class="excl">
-          <p class="hint excl-title">Adresses exclues de la distribution <HelpTip help="dhcpExclusions" label="Adresses exclues de la distribution" /></p>
+          <p class="hint excl-title">Adresses exclues de la distribution <HelpTip help="dhcpExclusions" label="Adresses exclues de la distribution" helpLabel="Adresses exclues (pool {i + 1})" /></p>
           <div bind:this={exclRows[i]}>
             {#each pool.excluded as e, j (e)}
               {@const elist = fieldAlerts(all, r.id, `dhcp[${i}].excluded[${j}]`, true)}

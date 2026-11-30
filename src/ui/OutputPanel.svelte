@@ -1,4 +1,5 @@
 <script lang="ts">
+  import HelpTip from './HelpTip.svelte';
   import { generateDevice } from '../generators/cisco-ios';
   import { renderConfig } from '../generators/render';
   import type { Block } from '../generators/types';
@@ -99,7 +100,8 @@
     <p class="hint">Ajoute un équipement pour voir sa configuration.</p>
   {:else}
     <div class="actions">
-      <label><input type="checkbox" bind:checked={app.comments} /> Commentaires</label>
+      <span class="check"><label><input type="checkbox" bind:checked={app.comments} /> Commentaires</label>
+        <HelpTip help="comments" label="Commentaires" /></span>
       <button type="button" class="primary" onclick={copy}>Copier</button>
       <button type="button" onclick={downloadOne}>Télécharger .txt</button>
       <button type="button" onclick={downloadAll}>Tout télécharger</button>
