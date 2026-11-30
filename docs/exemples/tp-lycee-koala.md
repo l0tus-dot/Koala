@@ -104,7 +104,7 @@ Générées par Koala, sans commentaires :
 | R1 | `show ip nat translations` | après le ping, une entrée `icmp 203.0.113.2:… 172.16.0.x:… 8.8.8.8:…` |
 | R1 | `show ip nat statistics` | Gi0/1 en outside, Gi0/0.10 .20 .30 en inside, compteur `Hits` qui augmente |
 
-Pour tester la sortie vers Internet dans Packet Tracer, ajouter un routeur 2911 « ISP » relié à R1 Gi0/1 par son Gi0/0, et le configurer à la main :
+Pour tester la sortie vers Internet dans Packet Tracer, ajouter un routeur 2911 « ISP » relié à R1 Gi0/1 par son Gi0/0, et le configurer à la main (réponds `no` au dialogue initial, puis colle) :
 
 ```
 enable

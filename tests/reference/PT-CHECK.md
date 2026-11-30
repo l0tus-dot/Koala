@@ -203,7 +203,7 @@ But : vérifier le PAT (sortie des deux VLANs par l'adresse de `Gi0/1`) et le NA
 - Câble croisé (ou automatique) : **R1 Gi0/1 ↔ ISP Gi0/0** (réseau 203.0.113.0/30 : R1 = 203.0.113.2, ISP = 203.0.113.1).
 - **SRV** (serveur Packet Tracer, service HTTP actif) sur **SW1 Fa0/10** (VLAN 10, Serveurs) : adresse fixe 192.168.10.200/24, passerelle 192.168.10.1.
 - **PC1** sur **SW1 Fa0/1** (VLAN 10) et **PC2** sur **SW1 Fa0/11** (VLAN 20, Postes), en **DHCP**.
-- Facultatif, pour tester le serveur avec un navigateur : **PC-EXT** sur **ISP Gi0/1**, 198.51.100.10/24, passerelle 198.51.100.1.
+- **PC-EXT** (client « Internet », pour tester le serveur avec un navigateur) sur **ISP Gi0/1**, adresse fixe 198.51.100.10/24, passerelle 198.51.100.1.
 - SW1 est administré en 192.168.10.2/24 (VLAN 10), passerelle 192.168.10.1.
 
 Config du routeur ISP (après avoir répondu `no` au dialogue initial) :
@@ -269,8 +269,8 @@ Lignes refusées :
 - [ ] Ping PC1 → 8.8.8.8 réussit (le premier ping peut échouer à cause d'ARP). OK / KO
 - [ ] Ping PC2 → 8.8.8.8 réussit. OK / KO
 - [ ] Sur ISP, `ping 192.168.10.11` **échoue** (réseau privé non routé : c'est attendu). OK / KO
-- [ ] NAT statique : sur ISP, `telnet 203.0.113.2 80` ouvre une connexion (écran vide, sortir avec Ctrl+Shift+6 puis `x`, ou `disconnect`) ; pendant ce temps, `show ip nat translations` sur R1 montre une entrée `tcp 203.0.113.2:80 192.168.10.200:80 203.0.113.1:<n> 203.0.113.1:<n>`. OK / KO
-- [ ] Facultatif : sur PC-EXT, Desktop → Web Browser → `http://203.0.113.2` affiche la page du serveur SRV. OK / KO
+- [ ] NAT statique : sur PC-EXT, Desktop → Web Browser → `http://203.0.113.2` affiche la page du serveur SRV ; juste après, `show ip nat translations` sur R1 montre une entrée `tcp 203.0.113.2:80 192.168.10.200:80 198.51.100.10:<n> 198.51.100.10:<n>`. OK / KO
+- [ ] Facultatif, sans PC-EXT : sur ISP, `telnet 203.0.113.2 80` ouvre une connexion (écran vide, sortir avec Ctrl+Shift+6 puis `x`, ou `disconnect`) ; pendant ce temps, `show ip nat translations` sur R1 montre une entrée `tcp 203.0.113.2:80 192.168.10.200:80 203.0.113.1:<n> 203.0.113.1:<n>`. OK / KO
 - [ ] Ping inter-VLAN PC1 → PC2 réussit toujours (le NAT ne gêne pas le routage interne). OK / KO
 
 Note : depuis un PC du LAN, `http://203.0.113.2` n'atteint **pas** le serveur (l'IOS ne fait pas de « NAT en épingle », hairpin) ; depuis le LAN on utilise directement 192.168.10.200. Ce n'est pas un défaut de la config.
