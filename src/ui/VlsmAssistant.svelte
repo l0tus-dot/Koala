@@ -71,7 +71,7 @@
   onsubmit={(e) => { e.preventDefault(); compute(); }}
 >
   <h3>Assistant VLSM</h3>
-  <Field label="Réseau de départ" help="vlsmBase">
+  <Field label="Réseau de départ">
     {#snippet children(id)}<input {id} type="text" bind:value={base} placeholder="192.168.1.0/24" />{/snippet}
   </Field>
   <fieldset>
@@ -87,7 +87,7 @@
       <Field label="Hôtes du besoin {i + 1}" help="vlsmHosts">
         {#snippet children(id)}<input {id} type="number" min="1" bind:value={n.hosts} />{/snippet}
       </Field>
-      <Field label="Type du besoin {i + 1}" help="vlsmKind">
+      <Field label="Type du besoin {i + 1}">
         {#snippet children(id)}
         <select {id} bind:value={n.kind}>
           <option value="vlan">VLAN</option>
@@ -96,7 +96,7 @@
         {/snippet}
       </Field>
       {#if n.kind === 'vlan'}
-        <Field label="VLAN du besoin {i + 1}" help="vlsmVlan">
+        <Field label="VLAN du besoin {i + 1}">
           {#snippet children(id)}<input {id} type="number" min="1" max="4094" bind:value={n.vlanId} />{/snippet}
         </Field>
       {/if}

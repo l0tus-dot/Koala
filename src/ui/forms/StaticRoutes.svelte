@@ -24,7 +24,7 @@
   }
 </script>
 
-<Section key="routes" title="Routage statique" help="staticRoutes">
+<Section key="routes" title="Routage statique">
 <fieldset>
   <legend class="visually-hidden">Routage statique</legend>
   <div bind:this={rows}>
@@ -32,7 +32,7 @@
       {@const list = fieldAlerts(all, r.id, `staticRoutes[${i}]`, true)}
       {@const desc = describedBy(list, `${uid}-${i}`)}
       <div class="entry">
-        <Field label="Réseau" help="routeNetwork" helpLabel="Réseau (route {i + 1})">
+        <Field label="Réseau">
           {#snippet children(id)}<input {id} type="text" aria-label="Réseau de la route {i + 1}" aria-describedby={desc} bind:value={route.network} placeholder="192.168.30.0/24" />{/snippet}
         </Field>
         <Field label="Prochain saut" help="routeNextHop" helpLabel="Prochain saut (route {i + 1})">

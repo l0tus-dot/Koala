@@ -18,16 +18,16 @@
   const sshList = $derived(at('security.ssh'));
 </script>
 
-<Section key="general" title="Général" help="general">
+<Section key="general" title="Général">
 <fieldset>
   <legend class="visually-hidden">Général</legend>
   <div class="entry">
-    <Field label="Nom (hostname)" help="hostname">
+    <Field label="Nom (hostname)">
       {#snippet children(id)}
         <input {id} type="text" aria-describedby={describedBy(hostList, `${uid}-host`)} bind:value={device.hostname} />
       {/snippet}
     </Field>
-    <Field label="Bannière (MOTD)" help="motd">
+    <Field label="Bannière (MOTD)">
       {#snippet children(id)}
         <input {id} type="text" aria-describedby={describedBy(motdList, `${uid}-motd`)} bind:value={device.motd} placeholder="Acces reserve" />
       {/snippet}
@@ -46,12 +46,12 @@
 </fieldset>
 </Section>
 
-<Section key="passwords" title="Mots de passe" help="passwords">
+<Section key="passwords" title="Mots de passe">
 <fieldset>
   <legend class="visually-hidden">Mots de passe</legend>
   <div class="entry">
     <PasswordField bind:value={s.enableSecret} what="enable" help="enableSecret" alerts={at('security.enableSecret')} />
-    <PasswordField bind:value={s.consolePassword} what="console" help="consolePassword" alerts={at('security.consolePassword')} />
+    <PasswordField bind:value={s.consolePassword} what="console" alerts={at('security.consolePassword')} />
     {#if !s.ssh.enabled}
       <PasswordField bind:value={s.vtyPassword} what="VTY (accès à distance)" help="vtyPassword" alerts={at('security.vtyPassword')} />
     {/if}
@@ -63,7 +63,7 @@
 </fieldset>
 </Section>
 
-<Section key="ssh" title="SSH" help="ssh">
+<Section key="ssh" title="SSH">
 <fieldset>
   <legend class="visually-hidden">SSH</legend>
   <div class="checks">
@@ -72,17 +72,17 @@
   </div>
   {#if s.ssh.enabled}
     <div class="entry">
-      <Field label="Nom de domaine" help="sshDomain">
+      <Field label="Nom de domaine">
         {#snippet children(id)}
           <input {id} type="text" aria-describedby={describedBy(sshList, `${uid}-ssh`)} bind:value={s.ssh.domainName} />
         {/snippet}
       </Field>
-      <Field label="Utilisateur SSH" help="sshUser">
+      <Field label="Utilisateur SSH">
         {#snippet children(id)}
           <input {id} type="text" aria-describedby={describedBy(sshList, `${uid}-ssh`)} bind:value={s.ssh.username} />
         {/snippet}
       </Field>
-      <PasswordField bind:value={s.ssh.userSecret} what="de l'utilisateur SSH" help="sshUserSecret" alerts={at('security.ssh.userSecret')} />
+      <PasswordField bind:value={s.ssh.userSecret} what="de l'utilisateur SSH" alerts={at('security.ssh.userSecret')} />
       <Field label="Taille de la clé RSA" help="sshModulus">
         {#snippet children(id)}
           <select {id} bind:value={s.ssh.modulus}>

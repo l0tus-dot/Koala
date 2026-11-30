@@ -36,14 +36,14 @@
     {@const list = vlanAlerts(i)}
     {@const desc = describedBy(list, `${uid}-${i}`)}
     <div class="vlan">
-      <VlanIdInput bind:value={v.id} text="ID du VLAN {i + 1}" help="planId" describedby={desc} />
-      <Field label="Nom du VLAN {i + 1}" help="planName">
+      <VlanIdInput bind:value={v.id} text="ID du VLAN {i + 1}" describedby={desc} />
+      <Field label="Nom du VLAN {i + 1}">
         {#snippet children(id)}<input {id} type="text" aria-describedby={desc} bind:value={v.name} />{/snippet}
       </Field>
-      <Field label="Réseau du VLAN {i + 1}" help="planNetwork">
+      <Field label="Réseau du VLAN {i + 1}">
         {#snippet children(id)}<input {id} type="text" aria-describedby={desc} bind:value={v.network} placeholder="192.168.10.0/24" />{/snippet}
       </Field>
-      <Field label="Passerelle du VLAN {i + 1}" help="planGateway">
+      <Field label="Passerelle du VLAN {i + 1}">
         {#snippet children(id)}<input {id} type="text" aria-describedby={desc} value={v.gateway ?? ''} oninput={(e) => (v.gateway = e.currentTarget.value || undefined)} placeholder="192.168.10.1" />{/snippet}
       </Field>
       <button onclick={() => project.vlans.splice(i, 1)}>Supprimer le VLAN {i + 1}</button>

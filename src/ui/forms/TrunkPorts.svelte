@@ -28,7 +28,7 @@
   }
 </script>
 
-<Section key="trunks" title="Trunks" help="trunks">
+<Section key="trunks" title="Trunks">
 <fieldset>
   <legend class="visually-hidden">Trunks</legend>
   <div bind:this={rows}>
@@ -36,7 +36,7 @@
       {@const list = fieldAlerts(all, sw.id, `trunks[${i}]`, true)}
       {@const desc = describedBy(list, `${uid}-${i}`)}
       <div class="entry">
-        <Field label="Interface" help="trunkIface" helpLabel="Interface (trunk {i + 1})">
+        <Field label="Interface">
           {#snippet children(id)}<IfaceSelect {id} bind:value={t.iface} model={sw.model} label="Interface du trunk {i + 1}" describedby={desc} />{/snippet}
         </Field>
         <VlanIdInput bind:value={t.nativeVlan} text="VLAN natif" label="VLAN natif du trunk {i + 1}" help="trunkNative" helpLabel="VLAN natif (trunk {i + 1})" describedby={desc} />

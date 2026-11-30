@@ -49,17 +49,17 @@
   <PlanVlanList {project} onremove={onremoved} />
   <p class="hint">Un numéro déjà présent met à jour ce VLAN (seuls les champs remplis sont remplacés).</p>
   <div class="entry">
-    <Field label="ID du VLAN" help="planId">
+    <Field label="ID du VLAN">
       {#snippet children(fid)}<input id={fid} type="number" min="1" max="4094" bind:value={id}
         aria-invalid={!!error} aria-describedby={error ? errId : undefined} />{/snippet}
     </Field>
-    <Field label="Nom du VLAN" help="planName">
+    <Field label="Nom du VLAN">
       {#snippet children(fid)}<input id={fid} type="text" bind:value={name} />{/snippet}
     </Field>
-    <Field label="Réseau du VLAN" help="planNetwork">
+    <Field label="Réseau du VLAN">
       {#snippet children(fid)}<input id={fid} type="text" bind:value={network} placeholder="192.168.10.0/24" />{/snippet}
     </Field>
-    <Field label="Passerelle du VLAN" help="planGateway">
+    <Field label="Passerelle du VLAN">
       {#snippet children(fid)}<input id={fid} type="text" bind:value={gateway} placeholder="192.168.10.1" />{/snippet}
     </Field>
     <button type="button" onclick={add}>Ajouter le VLAN</button>

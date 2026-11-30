@@ -3,7 +3,7 @@ import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, fireEvent, render, screen } from '@testing-library/svelte';
 import App from '../../src/App.svelte';
-import { HELP } from '../../src/ui/help';
+import { ESSENTIAL_HELP_KEYS, HELP } from '../../src/ui/help';
 import { closeProject, openProject } from '../../src/ui/state.svelte';
 import { newProject, newRouter, newSwitch } from '../../src/model/factories';
 
@@ -44,10 +44,14 @@ describe('textes d’aide', () => {
     for (const k of usedKeys) expect((HELP as Record<string, string>)[k].trim().length).toBeGreaterThan(20);
   });
 
-  it('textes courts (3 phrases au plus), avec la commande entre « »', () => {
+  it('help.ts ne contient que les aides essentielles', () => {
+    expect(Object.keys(HELP).sort()).toEqual([...ESSENTIAL_HELP_KEYS].sort());
+    expect(ESSENTIAL_HELP_KEYS.length).toBe(22);
+  });
+
+  it('chaque texte d’aide fait 2 phrases au plus, sans URL, avec la commande entre « »', () => {
     for (const [k, text] of Object.entries(HELP)) {
-      const sentences = text.split(/[.!?](?:\s|$)/).filter((s) => s.trim()).length;
-      expect(sentences, k).toBeLessThanOrEqual(3);
+      expect(text.split(/(?<=[.!?])\s+(?=[A-ZÀ-Ý«])/).length, k).toBeLessThanOrEqual(2);
       expect(text, k).not.toMatch(/https?:/);
     }
     expect(HELP.noDomainLookup).toContain('« no ip domain-lookup »');
@@ -59,6 +63,8 @@ describe('textes d’aide', () => {
     expect(HELP.roasHelper).toContain('« ip helper-address');
     expect(HELP.defaultRoute).toContain('« ip route 0.0.0.0 0.0.0.0');
     expect(HELP.dhcpExclusions).toContain('« ip dhcp excluded-address');
+    expect(HELP.vtyPassword).toContain('« line vty 0 4 » (routeur) ou « line vty 0 15 » (2960)');
+    expect(HELP.accessPortsSpec).toContain('VLAN0010');
   });
 
   it('toutes les aides attendues par le formulaire sont rendues (switch et routeur)', () => {
@@ -73,10 +79,10 @@ describe('textes d’aide', () => {
     p.vlans.push({ id: 10, name: 'Admin', network: '192.168.10.0/24', gateway: '192.168.10.1' });
     openProject(p);
     render(App);
-    for (const name of ['Nom (hostname)', 'Désactiver la résolution DNS des commandes', 'Mot de passe enable',
-      'Taille de la clé RSA', 'Modèle', 'VLAN natif (trunk 1)', 'Interface (trunk 1)', 'Ports (ligne 1)', 'VLAN (ligne 1)',
-      'Adresse IP/CIDR', 'Passerelle par défaut', 'VLAN des ports inutilisés', 'Réseau du VLAN 1', 'Activer SSH',
-      'Donner une adresse IP au switch', 'Ranger les ports inutilisés', 'Commentaires', 'Équipement relié au trunk 1']) {
+    for (const name of ['Désactiver la résolution DNS des commandes', 'Messages de console synchronisés',
+      'Enregistrer la configuration (write memory)', 'Mot de passe enable', 'Chiffrer les mots de passe (service password-encryption)',
+      'Taille de la clé RSA', 'VLAN natif (trunk 1)', 'Ports (ligne 1)', 'Passerelle par défaut',
+      'Activer SSH', 'Ranger les ports inutilisés', 'Équipement relié au trunk 1', 'VLANs autorisés sur le trunk 1']) {
       expect(screen.getAllByRole('button', { name: `Aide : ${name}` }).length, name).toBeGreaterThan(0);
     }
   });
@@ -90,6 +96,31 @@ describe('infobulle HelpTip', () => {
     expect(src).toMatch(/\.dot\s*\{[^}]*color:\s*var\(--muted\)/);
   });
 
+
+  it('aucune section n’a de « ? » (switch puis routeur complets)', () => {
+    const sw = newSwitch();
+    sw.mgmt = { vlanId: 1, ip: '', defaultGateway: '' };
+    sw.parkUnused = { vlanId: 999, name: 'Inutilises' };
+    sw.access.push({ ports: 'Fa0/1-10', vlanId: 1 });
+    sw.trunks.push({ iface: 'Gi0/1', allowedVlans: [], nativeVlan: 1 });
+    for (const device of [sw, newRouter()]) {
+      const p = newProject('TP', 'project');
+      p.devices.push(device);
+      openProject(p);
+      render(App);
+      expect(document.querySelectorAll('summary').length).toBeGreaterThan(3);
+      expect(document.querySelectorAll('.section-help').length).toBe(0);
+      expect(document.querySelectorAll('.has-help').length).toBe(0);
+      cleanup();
+    }
+  });
+
+  it('un champ sans aide garde son nom accessible, sans bouton d’aide', () => {
+    oneRouter();
+    expect(screen.getByLabelText('Nom (hostname)').tagName).toBe('INPUT');
+    expect(screen.getByRole('textbox', { name: 'Nom (hostname)' })).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Aide : Nom (hostname)' })).toBeNull();
+  });
 
   it('les lignes répétées ont des boutons d’aide distincts', () => {
     const p = newProject('TP', 'project');
@@ -107,7 +138,7 @@ describe('infobulle HelpTip', () => {
     p.devices.push(newRouter());
     openProject(p);
     render(App);
-    const button = screen.getByRole('button', { name: 'Aide : Nom (hostname)' });
+    const button = screen.getByRole('button', { name: 'Aide : Enregistrer la configuration (write memory)' });
     const tip = document.getElementById(button.getAttribute('aria-describedby')!)!;
     await fireEvent.click(button);
     expect(tip.hidden).toBe(false);
@@ -142,7 +173,7 @@ describe('infobulle HelpTip', () => {
 
   it('survol ouvre, sortie ferme ; un clic épingle puis referme', async () => {
     oneRouter();
-    const button = screen.getByRole('button', { name: 'Aide : Nom (hostname)' });
+    const button = screen.getByRole('button', { name: 'Aide : Enregistrer la configuration (write memory)' });
     const tip = document.getElementById(button.getAttribute('aria-describedby')!)!;
     await fireEvent.mouseEnter(button);
     expect(tip.hidden).toBe(false);
@@ -166,7 +197,7 @@ describe('infobulle HelpTip', () => {
 
   it('la bulle reste dans la fenêtre (repositionnée au-dessus / à gauche)', async () => {
     oneRouter();
-    const button = screen.getByRole('button', { name: 'Aide : Nom (hostname)' });
+    const button = screen.getByRole('button', { name: 'Aide : Enregistrer la configuration (write memory)' });
     const tip = document.getElementById(button.getAttribute('aria-describedby')!)!;
     vi.spyOn(button, 'getBoundingClientRect').mockReturnValue(
       { top: 740, bottom: 760, left: 1000, right: 1020, width: 20, height: 20, x: 1000, y: 740, toJSON: () => ({}) });

@@ -52,7 +52,7 @@
   };
 </script>
 
-<Section key="dhcp" title="Pools DHCP" help="dhcp">
+<Section key="dhcp" title="Pools DHCP">
 <fieldset>
   <legend class="visually-hidden">Pools DHCP</legend>
   <div bind:this={pools}>
@@ -61,10 +61,10 @@
       {@const desc = describedBy(list, `${uid}-${i}`)}
       <div class="entry pool">
         <p class="pool-title">Pool {i + 1} : VLAN {poolVlan(pool.vlanId)}</p>
-        <Field label="DNS" help="dhcpDns" helpLabel="DNS (pool {i + 1})">
+        <Field label="DNS">
           {#snippet children(id)}<input {id} type="text" aria-label="DNS du pool {i + 1}" aria-describedby={desc} bind:value={pool.dns} placeholder="8.8.8.8" />{/snippet}
         </Field>
-        <Field label="Domaine" help="dhcpDomain" helpLabel="Domaine (pool {i + 1})">
+        <Field label="Domaine">
           {#snippet children(id)}<input {id} type="text" aria-label="Domaine du pool {i + 1}" bind:value={pool.domainName} placeholder="lab.local" />{/snippet}
         </Field>
         <button type="button" onclick={() => removePool(i)}>Retirer le pool {i + 1}</button>
@@ -92,7 +92,7 @@
   </div>
   {#if free.length > 0}
     <div class="actions">
-      <Field label="VLAN du nouveau pool" help="dhcpVlan">
+      <Field label="VLAN du nouveau pool">
         {#snippet children(id)}
         <select {id} value={choice} onchange={(e) => (picked = Number(e.currentTarget.value))}>
           {#each free as v (v)}

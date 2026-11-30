@@ -62,7 +62,7 @@
     <button type="button" class="remove" onclick={remove}>Supprimer {nameOf(device)}</button>
   </header>
   <div class="actions">
-    <Field label="Modèle" help="model">
+    <Field label="Modèle">
       {#snippet children(id)}
       <select {id} bind:value={device.model}>
         {#if !models.some((m) => m.key === device.model)}

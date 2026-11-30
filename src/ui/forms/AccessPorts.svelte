@@ -25,7 +25,7 @@
   }
 </script>
 
-<Section key="access" title="Ports d'accès" help="accessPorts">
+<Section key="access" title="Ports d'accès">
 <fieldset>
   <legend class="visually-hidden">Ports d'accès</legend>
   <div bind:this={rows}>
@@ -38,7 +38,7 @@
           {#snippet children(id)}<input {id} type="text" aria-label="Ports d'accès {i + 1}" aria-describedby={desc} aria-invalid={bad}
             bind:value={a.ports} placeholder="Fa0/1-10" />{/snippet}
         </Field>
-        <Field label="VLAN" help="accessVlan" helpLabel="VLAN (ligne {i + 1})">
+        <Field label="VLAN">
           {#snippet children(id)}<VlanSelect {id} bind:value={a.vlanId} vlans={project.vlans} label="VLAN des ports d'accès {i + 1}" describedby={desc} />{/snippet}
         </Field>
         <button type="button" onclick={() => remove(i)}>Retirer les ports d'accès {i + 1}</button>

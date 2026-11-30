@@ -41,7 +41,7 @@
   }
 </script>
 
-<Section key="roas" title="Router-on-a-stick" help="roas">
+<Section key="roas" title="Router-on-a-stick">
 <fieldset>
   <legend class="visually-hidden">Router-on-a-stick (sous-interfaces par VLAN)</legend>
   <div class="checks">
@@ -52,7 +52,7 @@
     {@const roas = r.roas}
     {@const desc = describedBy(list, `${uid}-roas`)}
     <div class="entry">
-      <Field label="Interface" help="roasIface">
+      <Field label="Interface">
         {#snippet children(id)}<IfaceSelect {id} bind:value={roas.iface} model={r.model} label="Interface ROAS" describedby={desc} />{/snippet}
       </Field>
       <Field label="VLAN natif" help="roasNative">
@@ -71,7 +71,7 @@
           bind:value={roas.helperAddress} placeholder="laisser vide si le routeur distribue" />{/snippet}
       </Field>
       <LinkPicker owner={roas} {project} selfId={r.id} what="au ROAS" />
-      <VlanChecks ids={roas.vlanIds} vlans={project.vlans} legend="VLANs du ROAS" help="roasVlans" onremove={unchecked} />
+      <VlanChecks ids={roas.vlanIds} vlans={project.vlans} legend="VLANs du ROAS" onremove={unchecked} />
       <FieldAlerts {list} id="{uid}-roas" />
     </div>
     {#if project.mode === 'single'}

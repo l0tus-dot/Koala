@@ -37,7 +37,7 @@
   }
 </script>
 
-<Section key="vlans" title="VLANs" help="switchVlans">
+<Section key="vlans" title="VLANs">
   {#if project.mode === 'single'}
     <VlanQuickAdd {project} legend="VLANs" hiddenLegend onadded={(id) => addSorted(sw.vlanIds, id)} onremoved={removeVlan} />
   {/if}
@@ -51,22 +51,21 @@
 <AccessPorts {sw} {project} {all} />
 <TrunkPorts {sw} {project} {all} />
 
-<Section key="mgmt" title="Administration à distance" help="mgmt">
+<Section key="mgmt" title="Administration à distance">
 <fieldset>
   <legend class="visually-hidden">Administration à distance</legend>
   <div class="checks">
     <span class="check"><label><input type="checkbox" checked={!!sw.mgmt} onchange={(e) => toggleMgmt(e.currentTarget.checked)} />
-      Donner une adresse IP au switch (interface VLAN)</label>
-      <HelpTip help="mgmtEnable" label="Donner une adresse IP au switch" /></span>
+      Donner une adresse IP au switch (interface VLAN)</label></span>
   </div>
   {#if sw.mgmt}
     {@const desc = describedBy(mgmtList, `${uid}-mgmt`)}
     {@const mgmt = sw.mgmt}
     <div class="entry">
-      <Field label="VLAN d'administration" help="mgmtVlan">
+      <Field label="VLAN d'administration">
         {#snippet children(id)}<VlanSelect {id} bind:value={mgmt.vlanId} vlans={project.vlans} describedby={desc} />{/snippet}
       </Field>
-      <Field label="Adresse IP/CIDR" help="mgmtIp">
+      <Field label="Adresse IP/CIDR">
         {#snippet children(id)}<input {id} type="text" aria-describedby={desc} bind:value={mgmt.ip} placeholder="192.168.10.2/24" />{/snippet}
       </Field>
       <Field label="Passerelle par défaut" help="mgmtGateway">
@@ -78,7 +77,7 @@
 </fieldset>
 </Section>
 
-<Section key="park" title="Ports inutilisés" help="park">
+<Section key="park" title="Ports inutilisés">
 <fieldset>
   <legend class="visually-hidden">Ports inutilisés</legend>
   <div class="checks">
@@ -90,8 +89,8 @@
     {@const desc = describedBy(parkList, `${uid}-park`)}
     {@const park = sw.parkUnused}
     <div class="entry">
-      <VlanIdInput bind:value={park.vlanId} text="VLAN des ports inutilisés" help="parkVlan" describedby={desc} />
-      <Field label="Nom de ce VLAN" help="parkName">
+      <VlanIdInput bind:value={park.vlanId} text="VLAN des ports inutilisés" describedby={desc} />
+      <Field label="Nom de ce VLAN">
         {#snippet children(id)}<input {id} type="text" aria-describedby={desc} bind:value={park.name} />{/snippet}
       </Field>
       <FieldAlerts list={parkList} id="{uid}-park" />
