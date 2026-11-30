@@ -1,0 +1,69 @@
+enable
+configure terminal
+hostname SW1
+no ip domain-lookup
+banner motd #Acces reserve au personnel du lycee#
+enable secret Lycee2026
+service password-encryption
+line console 0
+ password Console2026
+ login
+ logging synchronous
+ exit
+ip domain-name lycee.local
+username admin secret Admin2026
+crypto key generate rsa general-keys modulus 2048
+ip ssh version 2
+vlan 10
+ name Admin
+ exit
+vlan 20
+ name Profs
+ exit
+vlan 30
+ name Eleves
+ exit
+vlan 99
+ name Natif
+ exit
+interface range FastEthernet0/1 - 4
+ switchport mode access
+ switchport access vlan 10
+ exit
+interface range FastEthernet0/5 - 12
+ switchport mode access
+ switchport access vlan 20
+ exit
+interface range FastEthernet0/13 - 20
+ switchport mode access
+ switchport access vlan 30
+ exit
+interface GigabitEthernet0/1
+ switchport mode trunk
+ switchport trunk native vlan 99
+ switchport trunk allowed vlan 10,20,30,99
+ exit
+interface GigabitEthernet0/2
+ switchport mode trunk
+ switchport trunk native vlan 99
+ switchport trunk allowed vlan 10,20,30,99
+ exit
+vlan 999
+ name Parking
+ exit
+interface range FastEthernet0/21 - 24
+ switchport mode access
+ switchport access vlan 999
+ shutdown
+ exit
+interface vlan 10
+ ip address 172.16.0.193 255.255.255.224
+ no shutdown
+ exit
+ip default-gateway 172.16.0.222
+line vty 0 15
+ login local
+ transport input ssh
+ exit
+end
+write memory

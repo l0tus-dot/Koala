@@ -1,0 +1,272 @@
+{
+  "app": "koala",
+  "schemaVersion": 1,
+  "name": "Lycee Koala - TP ROAS",
+  "mode": "project",
+  "vlans": [
+    {
+      "id": 10,
+      "name": "Admin",
+      "network": "172.16.0.192/27",
+      "gateway": "172.16.0.222",
+      "hostsWanted": 20
+    },
+    {
+      "id": 20,
+      "name": "Profs",
+      "network": "172.16.0.128/26",
+      "gateway": "172.16.0.190",
+      "hostsWanted": 50
+    },
+    {
+      "id": 30,
+      "name": "Eleves",
+      "network": "172.16.0.0/25",
+      "gateway": "172.16.0.126",
+      "hostsWanted": 100
+    },
+    {
+      "id": 99,
+      "name": "Natif",
+      "network": ""
+    }
+  ],
+  "devices": [
+    {
+      "motd": "Acces reserve au personnel du lycee",
+      "noDomainLookup": true,
+      "loggingSync": true,
+      "save": true,
+      "id": "8746aae4-2e42-4d91-899e-05b0a97423bf",
+      "model": "2911",
+      "hostname": "R1",
+      "security": {
+        "enableSecret": "Lycee2026",
+        "consolePassword": "Console2026",
+        "vtyPassword": "Distant2026",
+        "encryptPasswords": true,
+        "ssh": {
+          "enabled": true,
+          "domainName": "lycee.local",
+          "username": "admin",
+          "userSecret": "Admin2026",
+          "modulus": 2048
+        }
+      },
+      "kind": "router",
+      "interfaces": [
+        {
+          "iface": "Gi0/1",
+          "ip": "203.0.113.2/30",
+          "description": "Vers FAI"
+        }
+      ],
+      "staticRoutes": [],
+      "defaultRoute": "203.0.113.1",
+      "dhcp": [
+        {
+          "vlanId": 10,
+          "dns": "8.8.8.8",
+          "domainName": "lycee.local",
+          "excluded": [
+            {
+              "from": "172.16.0.193",
+              "to": "172.16.0.202"
+            },
+            {
+              "from": "172.16.0.222",
+              "to": "172.16.0.222"
+            }
+          ]
+        },
+        {
+          "vlanId": 20,
+          "dns": "8.8.8.8",
+          "domainName": "lycee.local",
+          "excluded": [
+            {
+              "from": "172.16.0.129",
+              "to": "172.16.0.138"
+            },
+            {
+              "from": "172.16.0.190",
+              "to": "172.16.0.190"
+            }
+          ]
+        },
+        {
+          "vlanId": 30,
+          "dns": "8.8.8.8",
+          "domainName": "lycee.local",
+          "excluded": [
+            {
+              "from": "172.16.0.1",
+              "to": "172.16.0.10"
+            },
+            {
+              "from": "172.16.0.126",
+              "to": "172.16.0.126"
+            }
+          ]
+        }
+      ],
+      "roas": {
+        "iface": "Gi0/0",
+        "vlanIds": [
+          10,
+          20,
+          30
+        ],
+        "nativeVlan": 99,
+        "helperAddress": "",
+        "link": {
+          "deviceId": "0e1c15e7-2612-4efb-9fbe-48553298b7e1",
+          "iface": "Gi0/1"
+        }
+      }
+    },
+    {
+      "motd": "Acces reserve au personnel du lycee",
+      "noDomainLookup": true,
+      "loggingSync": true,
+      "save": true,
+      "id": "0e1c15e7-2612-4efb-9fbe-48553298b7e1",
+      "model": "2960-24TT",
+      "hostname": "SW1",
+      "security": {
+        "enableSecret": "Lycee2026",
+        "consolePassword": "Console2026",
+        "vtyPassword": "Distant2026",
+        "encryptPasswords": true,
+        "ssh": {
+          "enabled": true,
+          "domainName": "lycee.local",
+          "username": "admin",
+          "userSecret": "Admin2026",
+          "modulus": 2048
+        }
+      },
+      "kind": "switch",
+      "vlanIds": [
+        10,
+        20,
+        30,
+        99
+      ],
+      "access": [
+        {
+          "ports": "Fa0/1-4",
+          "vlanId": 10
+        },
+        {
+          "ports": "Fa0/5-12",
+          "vlanId": 20
+        },
+        {
+          "ports": "Fa0/13-20",
+          "vlanId": 30
+        }
+      ],
+      "trunks": [
+        {
+          "iface": "Gi0/1",
+          "allowedVlans": [
+            10,
+            20,
+            30
+          ],
+          "nativeVlan": 99,
+          "link": {
+            "deviceId": "8746aae4-2e42-4d91-899e-05b0a97423bf",
+            "iface": "Gi0/0"
+          }
+        },
+        {
+          "iface": "Gi0/2",
+          "allowedVlans": [
+            10,
+            20,
+            30
+          ],
+          "nativeVlan": 99,
+          "link": {
+            "deviceId": "eaef50b4-54c1-4660-b8f9-0ef00650ca52",
+            "iface": "Gi0/1"
+          }
+        }
+      ],
+      "mgmt": {
+        "vlanId": 10,
+        "ip": "172.16.0.193/27",
+        "defaultGateway": "172.16.0.222"
+      },
+      "parkUnused": {
+        "vlanId": 999,
+        "name": "Parking"
+      }
+    },
+    {
+      "motd": "Acces reserve au personnel du lycee",
+      "noDomainLookup": true,
+      "loggingSync": true,
+      "save": true,
+      "id": "eaef50b4-54c1-4660-b8f9-0ef00650ca52",
+      "model": "2960-24TT",
+      "hostname": "SW2",
+      "security": {
+        "enableSecret": "Lycee2026",
+        "consolePassword": "Console2026",
+        "vtyPassword": "Distant2026",
+        "encryptPasswords": true,
+        "ssh": {
+          "enabled": true,
+          "domainName": "lycee.local",
+          "username": "admin",
+          "userSecret": "Admin2026",
+          "modulus": 2048
+        }
+      },
+      "kind": "switch",
+      "vlanIds": [
+        10,
+        20,
+        30,
+        99
+      ],
+      "access": [
+        {
+          "ports": "Fa0/1-20",
+          "vlanId": 30
+        },
+        {
+          "ports": "Fa0/21-22",
+          "vlanId": 20
+        }
+      ],
+      "trunks": [
+        {
+          "iface": "Gi0/1",
+          "allowedVlans": [
+            10,
+            20,
+            30
+          ],
+          "nativeVlan": 99,
+          "link": {
+            "deviceId": "0e1c15e7-2612-4efb-9fbe-48553298b7e1",
+            "iface": "Gi0/2"
+          }
+        }
+      ],
+      "mgmt": {
+        "vlanId": 10,
+        "ip": "172.16.0.194/27",
+        "defaultGateway": "172.16.0.222"
+      },
+      "parkUnused": {
+        "vlanId": 999,
+        "name": "Parking"
+      }
+    }
+  ]
+}
