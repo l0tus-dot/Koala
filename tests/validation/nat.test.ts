@@ -57,6 +57,17 @@ describe('contrôles NAT', () => {
     expect(codes(defect((r) => { r.nat = undefined; r.interfaces[0].nat = undefined; }))).toEqual(['nat-roles-without-nat']);
   });
 
+  it('nat-empty : NAT activé sans PAT ni statique (avec ou sans rôles)', () => {
+    const a = defect((r) => { r.nat!.pat = false; r.nat!.statics = []; });
+    expect(codes(a)).toEqual(['nat-roles-without-nat', 'nat-empty']);
+    expect(a[0]).toMatchObject({ level: 'warning', deviceId: 'r1', field: 'nat' });
+    expect(a[0].message).toBe("R1 : des interfaces ont un rôle NAT, mais le NAT ne traduit rien : les lignes « ip nat inside/outside » seront écrites sans traduction.");
+    expect(a[1]).toMatchObject({ level: 'warning', deviceId: 'r1', field: 'nat' });
+    expect(a[1].message).toBe('R1 : NAT activé sans PAT ni NAT statique : rien ne sera traduit.');
+    const b = defect((r) => { r.nat!.pat = false; r.nat!.statics = []; r.interfaces[0].nat = undefined; delete r.roas!.natInside; });
+    expect(codes(b)).toEqual(['nat-empty']);
+  });
+
   it('nat-no-outside (interface outside retirée), sans validation-internal', () => {
     const a = defect((r) => { r.interfaces[0].nat = undefined; });
     expect(codes(a)).toEqual(['nat-no-outside']);

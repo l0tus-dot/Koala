@@ -183,16 +183,26 @@ function staticDuplicate(p: Project): Alert[] {
   return out;
 }
 
+/** Rôles inside/outside posés alors que le NAT est désactivé ou ne traduit rien. */
 function rolesWithoutNat(p: Project): Alert[] {
-  return p.devices.flatMap((r) => r.kind === 'router' && !r.nat && (r.interfaces.some((i) => i.nat) || r.roas?.natInside === true)
-    ? [warning('nat-roles-without-nat',
-      `${label(r)} : des interfaces ont un rôle NAT, mais le NAT n'est pas activé : les lignes « ip nat inside/outside » seront écrites sans traduction.`,
-      r.id, 'nat')]
-    : []);
+  return p.devices.flatMap((r) => {
+    if (r.kind !== 'router' || !(r.interfaces.some((i) => i.nat) || r.roas?.natInside === true)) return [];
+    if (r.nat && used({ r, nat: r.nat })) return [];
+    const why = r.nat ? 'ne traduit rien' : "n'est pas activé";
+    return [warning('nat-roles-without-nat',
+      `${label(r)} : des interfaces ont un rôle NAT, mais le NAT ${why} : les lignes « ip nat inside/outside » seront écrites sans traduction.`,
+      r.id, 'nat')];
+  });
+}
+
+function empty(p: Project): Alert[] {
+  return natRouters(p).filter((n) => !used(n)).map(({ r }) => warning('nat-empty',
+    `${label(r)} : NAT activé sans PAT ni NAT statique : rien ne sera traduit.`, r.id, 'nat'));
 }
 
 export const natRules: Rule[] = [
   { name: 'nat-roles-without-nat', run: rolesWithoutNat },
+  { name: 'nat-empty', run: empty },
   { name: 'nat-no-outside', run: noOutside },
   { name: 'nat-many-outside', run: manyOutside },
   { name: 'nat-no-inside', run: noInside },
