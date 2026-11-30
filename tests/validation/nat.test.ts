@@ -151,14 +151,13 @@ describe('contrôles NAT', () => {
     expect(codes(defect((r) => { r.nat!.aclNumber = 100; r.nat!.pat = false; }))).toEqual([]);
   });
 
-  it('nat-static-ports : un seul port, hors bornes, non entier, ports avec ip', () => {
+  it('nat-static-ports : un seul port, hors bornes, non entier', () => {
     const cases: Partial<NatStatic>[] = [
       { protocol: 'tcp', localPort: 80 },
       { protocol: 'udp', publicPort: 53 },
       { protocol: 'tcp', localPort: 0, publicPort: 80 },
       { protocol: 'tcp', localPort: 80, publicPort: 70000 },
       { protocol: 'tcp', localPort: 80.5, publicPort: 80 },
-      { protocol: 'ip', localPort: 80, publicPort: 80 },
     ];
     for (const c of cases) {
       const a = defect((r) => { r.nat!.statics = [stat(c)]; });

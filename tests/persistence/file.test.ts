@@ -242,5 +242,12 @@ describe('fichier projet', () => {
       expect(r.nat!.statics[0].localPort).toBeNull();
       expect(r.nat!.statics[0].publicPort).toBeNull();
     });
+
+    it('NAT statique ip avec ports : ports vidés', () => {
+      const r = route({ nat: { statics: [{ protocol: 'ip', localIp: '172.16.0.200', localPort: 80, publicIp: '203.0.113.5', publicPort: 8080 }] } });
+      expect(r.nat!.statics[0]).toEqual({ protocol: 'ip', localIp: '172.16.0.200', localPort: null, publicIp: '203.0.113.5', publicPort: null });
+      const t = route({ nat: { statics: [{ protocol: 'tcp', localPort: 80, publicPort: 8080 }] } });
+      expect([t.nat!.statics[0].localPort, t.nat!.statics[0].publicPort]).toEqual([80, 8080]);
+    });
   });
 });

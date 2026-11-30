@@ -87,7 +87,9 @@ const portOrNull = (v: unknown): number | null => (isNumber(v) ? v : null);
 function normalizeStatic(raw: Record<string, unknown>): NatStatic {
   const s = normalize(raw, { localIp: '', publicIp: '' });
   const protocol = raw.protocol === 'tcp' || raw.protocol === 'udp' ? raw.protocol : 'ip';
-  return { protocol, ...s, localPort: portOrNull(raw.localPort), publicPort: portOrNull(raw.publicPort) };
+  // En « ip », pas de ports (comme dans le formulaire) : ceux du fichier sont ignorés.
+  const port = (v: unknown) => (protocol === 'ip' ? null : portOrNull(v));
+  return { protocol, ...s, localPort: port(raw.localPort), publicPort: port(raw.publicPort) };
 }
 
 function normalizeNat(raw: Record<string, unknown>): NatConfig {

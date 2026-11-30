@@ -108,8 +108,6 @@ function staticPorts(p: Project): Alert[] {
         } else if (!validPort(s.localPort) || !validPort(s.publicPort)) {
           why = 'les ports doivent être des entiers de 1 à 65535';
         }
-      } else if (s.localPort !== null || s.publicPort !== null) {
-        why = 'un NAT statique « ip » ne prend pas de ports ; choisis tcp ou udp, ou retire les ports';
       }
       if (why) out.push(error('nat-static-ports', `${who} est incohérent : ${why}. La ligne ne sera pas écrite.`, r.id, `nat.statics[${i}]`));
     });
