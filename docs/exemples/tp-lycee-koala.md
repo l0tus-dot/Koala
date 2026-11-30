@@ -1,4 +1,4 @@
-# TP — Réseau du lycée Koala (router-on-a-stick, VLSM, DHCP, SSH)
+# TP — Réseau du lycée Koala (router-on-a-stick, VLSM, DHCP, SSH, NAT/PAT)
 
 ## Contexte
 
@@ -10,7 +10,7 @@ Le lycée Koala refait son réseau. Il veut séparer trois populations sur un se
 | Professeurs | 20 — Profs | 50 |
 | Élèves | 30 — Eleves | 100 |
 
-Le fournisseur d'accès a attribué au lycée le réseau privé **172.16.0.0/24**, à découper au plus juste (VLSM). Un seul routeur Cisco 2911 assure le routage entre les VLANs (router-on-a-stick) et sert de serveur DHCP. Il est relié au FAI par un lien 203.0.113.0/30.
+Le fournisseur d'accès a attribué au lycée le réseau privé **172.16.0.0/24**, à découper au plus juste (VLSM). Un seul routeur Cisco 2911 assure le routage entre les VLANs (router-on-a-stick) et sert de serveur DHCP. Il est relié au FAI par un lien 203.0.113.0/30, et traduit les adresses privées des trois VLANs vers son adresse publique 203.0.113.2 (PAT) pour que les postes sortent sur Internet.
 
 Contraintes de sécurité imposées par le proviseur :
 - mot de passe du mode privilégié chiffré (`enable secret`), mots de passe console et distants ;
@@ -71,10 +71,11 @@ Pour le refaire soi-même :
 3. **+ VLAN** : ajouter le VLAN 99 « Natif », sans réseau ni passerelle.
 4. **+ Routeur** (modèle 2911, hostname R1) :
    - Général : bannière, mots de passe (enable `Lycee2026`, console `Console2026`, VTY `Distant2026`), SSH activé (domaine `lycee.local`, utilisateur `admin`, mot de passe `Admin2026`) ;
-   - Interfaces : Gi0/1, `203.0.113.2/30`, description « Vers FAI » ;
-   - Router-on-a-stick : interface Gi0/0, VLANs 10, 20 et 30, VLAN natif 99, relié à SW1 Gi0/1 ;
+   - Interfaces : Gi0/1, `203.0.113.2/30`, description « Vers FAI », NAT `outside` ;
+   - Router-on-a-stick : interface Gi0/0, VLANs 10, 20 et 30, VLAN natif 99, relié à SW1 Gi0/1, cocher « Sous-interfaces côté LAN (NAT inside) » ;
    - Route par défaut : `203.0.113.1` ;
-   - DHCP : un pool par VLAN 10, 20, 30 (DNS `8.8.8.8`, domaine `lycee.local`, exclusions proposées par défaut).
+   - DHCP : un pool par VLAN 10, 20, 30 (DNS `8.8.8.8`, domaine `lycee.local`, exclusions proposées par défaut) ;
+   - NAT / PAT : cocher « Activer le NAT » ; le PAT est coché, avec l'ACL n° 1, et les trois réseaux des VLANs (`172.16.0.192/27`, `172.16.0.128/26`, `172.16.0.0/25`) sont proposés comme sources et déjà cochés ; aucun NAT statique.
 5. **+ Switch** (2960, hostname SW1) : mêmes mots de passe et SSH ; VLANs 10, 20, 30, 99 ; ports access Fa0/1-4 → 10, Fa0/5-12 → 20, Fa0/13-20 → 30 ; trunks Gi0/1 (vers R1 Gi0/0) et Gi0/2 (vers SW2 Gi0/1), VLANs autorisés 10, 20, 30, natif 99 ; administration VLAN 10 `172.16.0.193/27`, passerelle `172.16.0.222` ; ports inutilisés dans le VLAN 999 « Parking ».
 6. **+ Switch** (SW2) : idem, ports Fa0/1-20 → 30 et Fa0/21-22 → 20 ; trunk Gi0/1 vers SW1 Gi0/2 ; administration `172.16.0.194/27`.
 7. Le bandeau doit afficher **« Aucune alerte. »** et chaque carte **« ✓ Prêt »**.
@@ -99,7 +100,24 @@ Générées par Koala, sans commentaires :
 | PC élève → PC prof | `ping` | réussi (routage inter-VLAN par R1) |
 | PC admin | `ssh -l admin 172.16.0.193` | connexion SSH à SW1 |
 | PC admin | `telnet 172.16.0.193` | refusé (SSH uniquement) |
+| PC (n'importe quel VLAN) | `ping 8.8.8.8` | réussi, avec le routeur FAI simulé décrit ci-dessous |
+| R1 | `show ip nat translations` | après le ping, une entrée `icmp 203.0.113.2:… 172.16.0.x:… 8.8.8.8:…` |
+| R1 | `show ip nat statistics` | Gi0/1 en outside, Gi0/0.10 .20 .30 en inside, compteur `Hits` qui augmente |
 
-## Pour aller plus loin
+Pour tester la sortie vers Internet dans Packet Tracer, ajouter un routeur 2911 « ISP » relié à R1 Gi0/1 par son Gi0/0, et le configurer à la main :
 
-Les PC ne sortent pas réellement vers Internet : il manque une traduction d'adresses (NAT/PAT) sur R1, car 172.16.0.0/24 est un réseau privé. Koala ne génère pas encore le NAT : c'est une bonne extension du TP à faire à la main (`ip nat inside` / `ip nat outside`, `access-list`, `ip nat inside source list … interface Gi0/1 overload`).
+```
+enable
+configure terminal
+hostname ISP
+interface GigabitEthernet0/0
+ ip address 203.0.113.1 255.255.255.252
+ no shutdown
+ exit
+interface Loopback0
+ ip address 8.8.8.8 255.255.255.255
+ exit
+end
+```
+
+L'ISP n'a aucune route vers 172.16.0.0/24 : il ne voit que l'adresse 203.0.113.2, à laquelle il est directement relié. Le ping vers 8.8.8.8 ne réussit donc que si le PAT fonctionne.

@@ -58,7 +58,8 @@
         {
           "iface": "Gi0/1",
           "ip": "203.0.113.2/30",
-          "description": "Vers FAI"
+          "description": "Vers FAI",
+          "nat": "outside"
         }
       ],
       "staticRoutes": [],
@@ -122,7 +123,18 @@
         "link": {
           "deviceId": "0e1c15e7-2612-4efb-9fbe-48553298b7e1",
           "iface": "Gi0/1"
-        }
+        },
+        "natInside": true
+      },
+      "nat": {
+        "pat": true,
+        "aclNumber": 1,
+        "sources": [
+          "172.16.0.192/27",
+          "172.16.0.128/26",
+          "172.16.0.0/25"
+        ],
+        "statics": []
       }
     },
     {

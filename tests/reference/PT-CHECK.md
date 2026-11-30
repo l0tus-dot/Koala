@@ -191,6 +191,92 @@ Lignes refusées :
 
 ---
 
+## 5. Projet `nat` — `nat.R1.expected.txt` et `nat.SW1.expected.txt`
+
+But : vérifier le PAT (sortie des deux VLANs par l'adresse de `Gi0/1`) et le NAT statique TCP 80 qui publie le serveur web du VLAN 10.
+
+### Topologie
+
+- **R1** : routeur **2911**. **SW1** : switch **2960** (2960-24TT).
+- **ISP** : un second routeur **2911**, **non configuré par Koala**, qui simule le fournisseur d'accès (config à taper à la main, ci-dessous).
+- Câble droit : **R1 Gi0/0 ↔ SW1 Gi0/1** (trunk, VLAN natif 99).
+- Câble croisé (ou automatique) : **R1 Gi0/1 ↔ ISP Gi0/0** (réseau 203.0.113.0/30 : R1 = 203.0.113.2, ISP = 203.0.113.1).
+- **SRV** (serveur Packet Tracer, service HTTP actif) sur **SW1 Fa0/10** (VLAN 10, Serveurs) : adresse fixe 192.168.10.200/24, passerelle 192.168.10.1.
+- **PC1** sur **SW1 Fa0/1** (VLAN 10) et **PC2** sur **SW1 Fa0/11** (VLAN 20, Postes), en **DHCP**.
+- Facultatif, pour tester le serveur avec un navigateur : **PC-EXT** sur **ISP Gi0/1**, 198.51.100.10/24, passerelle 198.51.100.1.
+- SW1 est administré en 192.168.10.2/24 (VLAN 10), passerelle 192.168.10.1.
+
+Config du routeur ISP (après avoir répondu `no` au dialogue initial) :
+
+```
+enable
+configure terminal
+hostname ISP
+interface GigabitEthernet0/0
+ ip address 203.0.113.1 255.255.255.252
+ no shutdown
+ exit
+interface Loopback0
+ ip address 8.8.8.8 255.255.255.255
+ exit
+interface GigabitEthernet0/1
+ ip address 198.51.100.1 255.255.255.0
+ no shutdown
+ exit
+end
+```
+
+L'ISP n'a **aucune route** vers 192.168.10.0/24 ni 192.168.20.0/24 : c'est voulu. Grâce au PAT, il ne voit que 203.0.113.2, qui lui est directement connecté. Si un ping vers 8.8.8.8 réussit, c'est donc bien la traduction qui fonctionne.
+
+### Points à surveiller
+
+Aucun point de doute connu pour ces commandes dans Packet Tracer 8.x. Signaler quand même toute ligne refusée, en particulier :
+
+- [ ] `no access-list 1` sur un routeur neuf (l'ACL n'existe pas encore) : acceptée sans message ? OK / KO
+- [ ] `ip nat inside` sur les sous-interfaces `Gi0/0.10` et `Gi0/0.20` : accepté ? OK / KO
+- [ ] `ip nat inside source static tcp 192.168.10.200 80 203.0.113.2 80` alors que 203.0.113.2 est l'adresse de `Gi0/1`, qui porte aussi le PAT : acceptée, sans message d'avertissement ? OK / KO
+
+### `nat.R1.expected.txt` (2911)
+
+- [ ] Config collée sans erreur. OK / KO
+- [ ] `show running-config` : `ip nat outside` sur `Gi0/1`, `ip nat inside` sur `Gi0/0.10` et `Gi0/0.20` (pas sur `Gi0/0.99`), `access-list 1` avec deux lignes `permit`, `ip nat inside source list 1 interface GigabitEthernet0/1 overload`, `ip nat inside source static tcp 192.168.10.200 80 203.0.113.2 80`, `ip route 0.0.0.0 0.0.0.0 203.0.113.1`. OK / KO
+- [ ] `show ip interface brief` : `Gi0/1` (203.0.113.2), `Gi0/0.10` et `Gi0/0.20` en `up / up`. OK / KO
+- [ ] `show ip nat translations` **avant** tout trafic : seule l'entrée statique `tcp 203.0.113.2:80 192.168.10.200:80` apparaît. OK / KO
+- [ ] `show ip nat translations` **après** le ping de PC1 vers 8.8.8.8 : une entrée `icmp 203.0.113.2:<n> 192.168.10.<x>:<n> 8.8.8.8:<n> 8.8.8.8:<n>`. OK / KO
+- [ ] `show ip nat statistics` : `Outside interfaces: GigabitEthernet0/1`, `Inside interfaces: GigabitEthernet0/0.10, GigabitEthernet0/0.20`, compteur `Hits` qui augmente après les pings. OK / KO
+
+Lignes refusées :
+
+```
+(aucune / copier ici les lignes et le message exact)
+```
+
+### `nat.SW1.expected.txt` (2960)
+
+- [ ] Config collée sans erreur. OK / KO
+- [ ] `show vlan brief` : 10 Serveurs (Fa0/1-10), 20 Postes (Fa0/11-20), 99 Natif. OK / KO
+- [ ] `show interfaces trunk` : `Gi0/1` en trunking, natif 99, VLANs 10,20,99. OK / KO
+
+Lignes refusées :
+
+```
+(aucune / copier ici les lignes et le message exact)
+```
+
+### Tests de bout en bout
+
+- [ ] PC1 et PC2 obtiennent une adresse en DHCP (192.168.10.11 et suivantes, 192.168.20.11 et suivantes) ; aucune ne vaut 192.168.10.200. OK / KO
+- [ ] Ping PC1 → 8.8.8.8 réussit (le premier ping peut échouer à cause d'ARP). OK / KO
+- [ ] Ping PC2 → 8.8.8.8 réussit. OK / KO
+- [ ] Sur ISP, `ping 192.168.10.11` **échoue** (réseau privé non routé : c'est attendu). OK / KO
+- [ ] NAT statique : sur ISP, `telnet 203.0.113.2 80` ouvre une connexion (écran vide, sortir avec Ctrl+Shift+6 puis `x`, ou `disconnect`) ; pendant ce temps, `show ip nat translations` sur R1 montre une entrée `tcp 203.0.113.2:80 192.168.10.200:80 203.0.113.1:<n> 203.0.113.1:<n>`. OK / KO
+- [ ] Facultatif : sur PC-EXT, Desktop → Web Browser → `http://203.0.113.2` affiche la page du serveur SRV. OK / KO
+- [ ] Ping inter-VLAN PC1 → PC2 réussit toujours (le NAT ne gêne pas le routage interne). OK / KO
+
+Note : depuis un PC du LAN, `http://203.0.113.2` n'atteint **pas** le serveur (l'IOS ne fait pas de « NAT en épingle », hairpin) ; depuis le LAN on utilise directement 192.168.10.200. Ce n'est pas un défaut de la config.
+
+---
+
 ## Bilan
 
 | Fichier | OK / KO | Lignes refusées |
@@ -201,3 +287,5 @@ Lignes refusées :
 | `routeur-routes.R1.expected.txt` | | |
 | `routeur-routes.R2.expected.txt` | | |
 | `switch-trunk-defaut.SW1.expected.txt` | | |
+| `nat.R1.expected.txt` | | |
+| `nat.SW1.expected.txt` | | |
