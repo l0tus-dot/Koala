@@ -7,6 +7,7 @@ import { newSwitch } from '../../src/model/factories';
 import { validateProject } from '../../src/validation';
 import { generateDevice } from '../../src/generators/cisco-ios';
 import { computeVlsm, vlsmTableText } from '../../src/addressing/vlsm';
+import { defaultExclusions } from '../../src/generators/cisco-ios/router';
 
 beforeEach(() => {
   closeProject();
@@ -44,9 +45,35 @@ describe('assistant VLSM', () => {
     expect(screen.getByText('Plan mis à jour : 2 VLAN.')).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Assistant VLSM' })).toBeTruthy();
     expect(app.project!.vlans.map((v) => [v.network, v.gateway])).toEqual([
-      ['192.168.1.0/25', '192.168.1.1'],
-      ['192.168.1.128/26', '192.168.1.129'],
+      ['192.168.1.0/25', '192.168.1.126'],
+      ['192.168.1.128/26', '192.168.1.190'],
     ]);
+  });
+
+  it('passerelle par défaut = dernière adresse utilisable, exclue du pool DHCP', async () => {
+    projectWith([100]);
+    await openAssistant('192.168.1.0/24');
+    expect((screen.getByLabelText('Dernière adresse utilisable') as HTMLInputElement).checked).toBe(true);
+    expect((screen.getByLabelText('Première adresse utilisable') as HTMLInputElement).checked).toBe(false);
+    await fireEvent.click(screen.getByRole('button', { name: 'Calculer' }));
+    await fireEvent.click(screen.getByRole('button', { name: 'Appliquer au plan' }));
+    const vlan = app.project!.vlans[0];
+    expect(vlan.network).toBe('192.168.1.0/25');
+    expect(vlan.gateway).toBe('192.168.1.126');
+    // la passerelle en fin de plage reçoit sa propre exclusion DHCP
+    expect(defaultExclusions(vlan)).toEqual([
+      { from: '192.168.1.1', to: '192.168.1.10' },
+      { from: '192.168.1.126', to: '192.168.1.126' },
+    ]);
+  });
+
+  it('la première adresse utilisable reste disponible', async () => {
+    projectWith([100]);
+    await openAssistant('192.168.1.0/24');
+    await fireEvent.click(screen.getByLabelText('Première adresse utilisable'));
+    await fireEvent.click(screen.getByRole('button', { name: 'Calculer' }));
+    await fireEvent.click(screen.getByRole('button', { name: 'Appliquer au plan' }));
+    expect(app.project!.vlans[0].gateway).toBe('192.168.1.1');
   });
 
   it('signale le dépassement et bloque Appliquer', async () => {
@@ -89,7 +116,7 @@ describe('assistant VLSM', () => {
     expect(screen.getByText(/Plus de 90 % utilisé : aucune marge pour de nouveaux postes\./)).toBeTruthy();
     expect(screen.getByText('100 %')).toBeTruthy();
     await fireEvent.click(screen.getByRole('button', { name: 'Copier le tableau' }));
-    const rows = computeVlsm('192.168.1.0/24', [{ label: 'V1', hosts: 62, kind: 'vlan', vlanId: 10 }], 'first').rows;
+    const rows = computeVlsm('192.168.1.0/24', [{ label: 'V1', hosts: 62, kind: 'vlan', vlanId: 10 }], 'last').rows;
     expect(writeText).toHaveBeenCalledWith(vlsmTableText(rows));
     expect(screen.getByText('192.168.1.0/26')).toBeTruthy();
     expect(await screen.findByText('Tableau copié.')).toBeTruthy();

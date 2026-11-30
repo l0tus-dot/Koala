@@ -9,7 +9,7 @@
   type Need = { label: string; hosts: number | null; kind: 'vlan' | 'link'; vlanId: number | null };
 
   let base = $state('');
-  let gateway = $state<'first' | 'last'>('first');
+  let gateway = $state<'first' | 'last'>('last');
   // svelte-ignore state_referenced_locally
   let needs = $state<Need[]>(
     project.vlans.map((v) => ({ label: v.name, hosts: v.hostsWanted ?? null, kind: 'vlan', vlanId: v.id })),
