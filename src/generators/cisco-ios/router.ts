@@ -1,6 +1,6 @@
 import { fullIfaceName, modelPorts } from '../../catalog/ports';
 import { broadcastOf, formatIp, isHostAddress, networkOf, overlaps, parseCidr, parseIp, prefixToMask, prefixToWildcard } from '../../addressing/ip';
-import type { DhcpPool, NatStatic, Project, RouterDevice, Vlan } from '../../model/types';
+import type { DhcpPool, NatStatic, Project, RouterDevice, RouterIface, Vlan } from '../../model/types';
 import { isVlanId } from '../../model/vlan';
 import { toDomainName, toIosText } from '../sanitize';
 import type { Block } from '../types';
@@ -198,7 +198,16 @@ export function natSourceCandidates(project: Project, r: RouterDevice): string[]
   return out;
 }
 
-const validPort = (p: number | null): p is number => typeof p === 'number' && Number.isInteger(p) && p >= 1 && p <= 65535;
+/** Numéro d'ACL standard utilisable pour le NAT : entier de 1 à 99. */
+export const natAclValid = (n: number): boolean => Number.isInteger(n) && n >= 1 && n <= 99;
+
+/** Port de NAT statique utilisable : entier de 1 à 65535. */
+export const validNatPort = (p: unknown): p is number => typeof p === 'number' && Number.isInteger(p) && p >= 1 && p <= 65535;
+
+/** Interface outside retenue pour le PAT : la première marquée outside au nom d'interface valide. */
+export function natOutsideIface(r: RouterDevice): RouterIface | undefined {
+  return r.interfaces.find((i) => i.nat === 'outside' && validIface(r, i.iface));
+}
 
 function staticLine(s: NatStatic): string | null {
   const local = parseIp(s.localIp);
@@ -206,7 +215,7 @@ function staticLine(s: NatStatic): string | null {
   if (local === null || pub === null) return null;
   if (s.protocol === 'ip') return `ip nat inside source static ${formatIp(local)} ${formatIp(pub)}`;
   if (s.protocol !== 'tcp' && s.protocol !== 'udp') return null;
-  if (!validPort(s.localPort) || !validPort(s.publicPort)) return null;
+  if (!validNatPort(s.localPort) || !validNatPort(s.publicPort)) return null;
   return `ip nat inside source static ${s.protocol} ${formatIp(local)} ${s.localPort} ${formatIp(pub)} ${s.publicPort}`;
 }
 
@@ -215,7 +224,7 @@ function natLines(r: RouterDevice): string[] {
   if (!nat) return [];
   const lines: string[] = [];
   const acl = nat.aclNumber;
-  if (nat.pat && Number.isInteger(acl) && acl >= 1 && acl <= 99) {
+  if (nat.pat && natAclValid(acl)) {
     const permits: string[] = [];
     for (const src of nat.sources) {
       const cidr = parseCidr(src);
@@ -223,7 +232,7 @@ function natLines(r: RouterDevice): string[] {
     }
     if (permits.length > 0) {
       lines.push(`no access-list ${acl}`, ...permits);
-      const outside = r.interfaces.find((i) => i.nat === 'outside' && validIface(r, i.iface));
+      const outside = natOutsideIface(r);
       const name = outside && validIface(r, outside.iface);
       if (name) lines.push(`ip nat inside source list ${acl} interface ${name} overload`);
     }

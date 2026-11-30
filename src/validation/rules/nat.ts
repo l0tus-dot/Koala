@@ -1,6 +1,5 @@
-import { modelPorts } from '../../catalog/ports';
 import { formatIp, inNetwork, isPrivateIp, networkOf, parseCidr, parseIp } from '../../addressing/ip';
-import { natSourceCandidates } from '../../generators/cisco-ios/router';
+import { natAclValid, natOutsideIface, natSourceCandidates, validNatPort } from '../../generators/cisco-ios/router';
 import type { NatConfig, Project, RouterDevice } from '../../model/types';
 import type { Alert } from '../types';
 import { error, label, warning } from '../util';
@@ -22,10 +21,10 @@ const outsideIndexes = (r: RouterDevice): number[] =>
 const hasInside = (r: RouterDevice): boolean =>
   r.interfaces.some((i) => i.nat === 'inside') || r.roas?.natInside === true;
 
-/** Adresse de l'interface outside retenue par le générateur (la première, au nom d'interface valide) ; null si illisible. */
+/** Adresse de l'interface outside retenue par le générateur ; null si illisible. */
 function outsideIp(r: RouterDevice): number | null {
-  const k = outsideIndexes(r).find((j) => modelPorts(r.model, r.interfaces[j].iface)?.length === 1);
-  return k === undefined ? null : parseCidr(r.interfaces[k].ip)?.ip ?? null;
+  const outside = natOutsideIface(r);
+  return outside ? parseCidr(outside.ip)?.ip ?? null : null;
 }
 
 function noOutside(p: Project): Alert[] {
@@ -87,12 +86,10 @@ function sources(p: Project): Alert[] {
 }
 
 function aclNumber(p: Project): Alert[] {
-  return natRouters(p).filter(({ nat }) => nat.pat && !(Number.isInteger(nat.aclNumber) && nat.aclNumber >= 1 && nat.aclNumber <= 99))
+  return natRouters(p).filter(({ nat }) => nat.pat && !natAclValid(nat.aclNumber))
     .map(({ r, nat }) => error('nat-acl-number',
       `${label(r)} : le numéro d'ACL du NAT (${nat.aclNumber}) doit être un entier de 1 à 99 (ACL standard) ; l'ACL ne sera pas écrite.`, r.id, 'nat.aclNumber'));
 }
-
-const validPort = (n: number | null): boolean => typeof n === 'number' && Number.isInteger(n) && n >= 1 && n <= 65535;
 
 function staticPorts(p: Project): Alert[] {
   const out: Alert[] = [];
@@ -105,7 +102,7 @@ function staticPorts(p: Project): Alert[] {
       } else if (s.protocol === 'tcp' || s.protocol === 'udp') {
         if (s.localPort === null || s.publicPort === null) {
           why = `en ${s.protocol.toUpperCase()}, il faut le port local et le port public (un seul est renseigné)`;
-        } else if (!validPort(s.localPort) || !validPort(s.publicPort)) {
+        } else if (!validNatPort(s.localPort) || !validNatPort(s.publicPort)) {
           why = 'les ports doivent être des entiers de 1 à 65535';
         }
       }

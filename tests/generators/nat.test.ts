@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { generateDevice } from '../../src/generators/cisco-ios/index';
-import { natSourceCandidates } from '../../src/generators/cisco-ios/router';
+import { natAclValid, natOutsideIface, natSourceCandidates, validNatPort } from '../../src/generators/cisco-ios/router';
 import { newNatConfig, newProject, newRouter } from '../../src/model/factories';
 import type { Block } from '../../src/generators/types';
 import type { NatStatic } from '../../src/model/types';
@@ -112,5 +112,26 @@ describe('génération NAT', () => {
     r.roas!.natInside = false;
     project.vlans.push({ id: 40, name: 'D', network: '10.0.0.0/24' });
     expect(natSourceCandidates(project, r)).toEqual(['172.16.0.192/27', '172.16.0.128/26', '172.16.0.0/25', '10.0.0.0/24']);
+  });
+});
+
+describe('aides NAT partagées avec la validation', () => {
+  it('natAclValid : entier de 1 à 99', () => {
+    expect([1, 50, 99].map(natAclValid)).toEqual([true, true, true]);
+    expect([0, 100, 1.5, Number.NaN, null as never].map(natAclValid)).toEqual([false, false, false, false, false]);
+  });
+
+  it('validNatPort : entier de 1 à 65535', () => {
+    expect([1, 80, 65535].map(validNatPort)).toEqual([true, true, true]);
+    expect([0, 65536, 80.5, null, '80', Number.NaN].map(validNatPort)).toEqual([false, false, false, false, false, false]);
+  });
+
+  it('natOutsideIface : la première interface outside au nom valide', () => {
+    const { r } = lycee();
+    expect(natOutsideIface(r)).toBe(r.interfaces[0]);
+    r.interfaces.unshift({ iface: 'Gi9/9', ip: '198.51.100.2/30', description: '', nat: 'outside' });
+    expect(natOutsideIface(r)).toBe(r.interfaces[1]);
+    r.interfaces[1].nat = 'inside';
+    expect(natOutsideIface(r)).toBeUndefined();
   });
 });
