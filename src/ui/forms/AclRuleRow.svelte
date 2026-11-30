@@ -81,5 +81,5 @@
   .head { grid-column: 1 / -1; display: flex; align-items: center; justify-content: space-between; gap: 0.4rem; }
   .title { font-weight: 600; font-size: 0.85rem; }
   .tools { display: inline-flex; gap: 0.25rem; }
-  @container acl (max-width: 360px) { .rule { grid-template-columns: 1fr; } }
+  @container acl (max-width: 300px) { .rule { grid-template-columns: 1fr; } }
 </style>

@@ -115,5 +115,6 @@
   .head { display: flex; align-items: center; justify-content: space-between; gap: 0.4rem; }
   .title { font-weight: 600; font-size: 0.9rem; }
   .ident { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0.4rem 0.6rem; align-items: end; margin: 0.3rem 0; }
-  @container acl (max-width: 360px) { .ident { grid-template-columns: 1fr; } }
+  /* Sous 360 px : Identification et Numéro, puis Type à la ligne. */
+  @container acl (max-width: 359px) { .ident { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 </style>

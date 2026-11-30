@@ -66,8 +66,12 @@
 </main>
 
 <style>
-  .workspace { display: grid; grid-template-columns: repeat(3, 1fr); gap: 1rem; padding: 1rem; align-items: start; }
-  .workspace.single { grid-template-columns: repeat(2, 1fr); }
+  /* Plan | Équipements (plus large : formulaires à deux colonnes) | Configuration générée ; ≈ 430 px pour Équipements à 1024 px. */
+  .workspace {
+    display: grid; grid-template-columns: minmax(200px, 0.8fr) minmax(340px, 1.5fr) minmax(260px, 1fr);
+    gap: 1rem; padding: 1rem; align-items: start;
+  }
+  .workspace.single { grid-template-columns: minmax(340px, 1.5fr) minmax(260px, 1fr); }
   section { background: var(--surface); border: 1px solid var(--border); border-radius: 8px; padding: 1rem; min-height: 12rem; min-width: 0; }
   h2 { font-size: 1rem; }
   .single-note { margin: 0.6rem 0; padding: 0.5rem 0.7rem; background: var(--warn-bg); border-radius: 6px; font-size: 0.9rem; }
