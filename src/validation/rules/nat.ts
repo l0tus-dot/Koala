@@ -88,7 +88,7 @@ function sources(p: Project): Alert[] {
 function aclNumber(p: Project): Alert[] {
   return natRouters(p).filter(({ nat }) => nat.pat && !natAclValid(nat.aclNumber))
     .map(({ r, nat }) => error('nat-acl-number',
-      `${label(r)} : le numéro d'ACL du NAT (${nat.aclNumber}) doit être un entier de 1 à 99 (ACL standard) ; l'ACL ne sera pas écrite.`, r.id, 'nat.aclNumber'));
+      `${label(r)} : le numéro d'ACL du NAT (${Number.isFinite(nat.aclNumber) ? nat.aclNumber : 'vide'}) doit être un entier de 1 à 99 (ACL standard) ; l'ACL ne sera pas écrite.`, r.id, 'nat.aclNumber'));
 }
 
 function staticPorts(p: Project): Alert[] {

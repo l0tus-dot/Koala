@@ -162,6 +162,13 @@ describe('contrôles NAT', () => {
     expect(codes(defect((r) => { r.nat!.aclNumber = 100; r.nat!.pat = false; }))).toEqual([]);
   });
 
+  it('nat-acl-number : champ vidé, message « vide »', () => {
+    const a = defect((r) => { r.nat!.aclNumber = null as never; });
+    expect(codes(a)).toEqual(['nat-acl-number']);
+    expect(a[0].message).toBe("R1 : le numéro d'ACL du NAT (vide) doit être un entier de 1 à 99 (ACL standard) ; l'ACL ne sera pas écrite.");
+    expect(defect((r) => { r.nat!.aclNumber = 100; })[0].message).toContain('(100)');
+  });
+
   it('nat-static-ports : un seul port, hors bornes, non entier', () => {
     const cases: Partial<NatStatic>[] = [
       { protocol: 'tcp', localPort: 80 },
