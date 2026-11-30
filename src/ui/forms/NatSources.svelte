@@ -13,6 +13,7 @@
   const desc = $derived(describedBy(list, `${uid}-src`));
   const extras = $derived(nat.sources.flatMap((s, i) => candidates.includes(s) ? [] : [{ s, i }]));
   let draft = $state('');
+  let duplicate = $state(false);
   let input = $state<HTMLInputElement>();
 
   function toggle(c: string, on: boolean) {
@@ -24,7 +25,11 @@
   function add() {
     const text = draft.trim();
     if (!text) return;
-    if (!nat.sources.includes(text)) nat.sources.push(text);
+    if (nat.sources.includes(text)) {
+      duplicate = true;
+      return;
+    }
+    nat.sources.push(text);
     draft = '';
     input?.focus();
   }
@@ -43,7 +48,7 @@
     {/each}
     {#if candidates.length === 0}<span class="hint">Aucun réseau connu : ajoute-le ci-dessous.</span>{/if}
   </div>
-  {#each extras as x (x.i)}
+  {#each extras as x (x.s)}
     <div class="extra">
       <span>{x.s}</span>
       <button type="button" onclick={() => remove(x.i)}>Retirer la source {x.i + 1}</button>
@@ -52,10 +57,12 @@
   <div class="actions">
     <Field label="Réseau à traduire">
       {#snippet children(id)}<input {id} type="text" bind:this={input} bind:value={draft} placeholder="192.168.50.0/24"
+        aria-describedby={duplicate ? `${uid}-dup` : undefined} oninput={() => (duplicate = false)}
         onkeydown={(e) => { if (e.key === 'Enter') { e.preventDefault(); add(); } }} />{/snippet}
     </Field>
     <button type="button" aria-label="Ajouter le réseau" onclick={add}>Ajouter</button>
   </div>
+  {#if duplicate}<p class="field-warn" id="{uid}-dup">Ce réseau est déjà dans la liste.</p>{/if}
   <FieldAlerts {list} id="{uid}-src" />
 </fieldset>
 

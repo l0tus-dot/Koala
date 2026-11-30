@@ -14,7 +14,7 @@ export type AlertCode =
   | 'nat-no-outside' | 'nat-many-outside' | 'nat-no-inside' | 'nat-outside-no-ip'
   | 'nat-no-sources' | 'nat-source-invalid' | 'nat-source-misaligned' | 'nat-source-public'
   | 'nat-acl-number' | 'nat-static-ports' | 'nat-static-ip' | 'nat-static-local-unknown'
-  | 'nat-static-steals-pat' | 'nat-no-default-route' | 'nat-static-duplicate'
+  | 'nat-static-steals-pat' | 'nat-no-default-route' | 'nat-static-duplicate' | 'nat-roles-without-nat'
   | 'validation-internal';
 
 export type Alert = {

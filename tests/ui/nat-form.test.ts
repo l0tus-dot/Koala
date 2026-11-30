@@ -118,6 +118,51 @@ describe('formulaire NAT / PAT', () => {
     expect(router().nat!.pat).toBe(false);
   });
 
+  it('PAT décoché : ACL et sources masquées, valeurs gardées', async () => {
+    lycee();
+    await enable();
+    await fireEvent.input(screen.getByLabelText("Numéro de l'ACL de NAT"), { target: { value: '7' } });
+    await fireEvent.click(screen.getByLabelText("PAT : partager l'adresse de l'interface outside"));
+    expect(screen.queryByLabelText("Numéro de l'ACL de NAT")).toBeNull();
+    expect(screen.queryByRole('group', { name: 'Réseaux à traduire' })).toBeNull();
+    expect(router().nat!.aclNumber).toBe(7);
+    expect(router().nat!.sources).toHaveLength(3);
+    await fireEvent.click(screen.getByLabelText("PAT : partager l'adresse de l'interface outside"));
+    expect((screen.getByLabelText("Numéro de l'ACL de NAT") as HTMLInputElement).value).toBe('7');
+  });
+
+  it('source en double : brouillon gardé et message', async () => {
+    lycee();
+    await enable();
+    const input = screen.getByLabelText('Réseau à traduire') as HTMLInputElement;
+    await fireEvent.input(input, { target: { value: '172.16.0.0/25' } });
+    await fireEvent.click(screen.getByRole('button', { name: 'Ajouter le réseau' }));
+    expect(router().nat!.sources).toHaveLength(3);
+    expect(input.value).toBe('172.16.0.0/25');
+    expect(screen.getByText('Ce réseau est déjà dans la liste.')).toBeTruthy();
+    await fireEvent.input(input, { target: { value: '10.9.0.0/16' } });
+    expect(screen.queryByText('Ce réseau est déjà dans la liste.')).toBeNull();
+  });
+
+  it('focus : nouvelle ligne de NAT statique, puis bouton d’ajout après le dernier retrait', async () => {
+    lycee();
+    await enable();
+    const addBtn = screen.getByRole('button', { name: '+ NAT statique' });
+    await fireEvent.click(addBtn);
+    await vi.waitFor(() => expect(document.activeElement).toBe(screen.getByLabelText('Protocole du NAT statique 1')));
+    await fireEvent.click(screen.getByRole('button', { name: 'Retirer le NAT statique 1' }));
+    await vi.waitFor(() => expect(document.activeElement).toBe(addBtn));
+  });
+
+  it('rôles NAT sans NAT : avertissement dans la section NAT', async () => {
+    lycee();
+    await fireEvent.change(screen.getByLabelText("Rôle NAT de l'interface 1"), { target: { value: 'outside' } });
+    expect(within(natSection()).getByText(/des interfaces ont un rôle NAT, mais le NAT n'est pas activé/)).toBeTruthy();
+    expect(within(natSection()).getByText('1 avertissement', { selector: 'summary .count' })).toBeTruthy();
+    await enable();
+    expect(within(natSection()).queryByText(/mais le NAT n'est pas activé/)).toBeNull();
+  });
+
   it('décocher « Activer le NAT » supprime nat du projet', async () => {
     lycee();
     await enable();

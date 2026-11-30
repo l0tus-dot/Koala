@@ -45,8 +45,16 @@ describe('contrôles NAT', () => {
   });
 
   it('un routeur sans nat ne déclenche aucune règle NAT', () => {
-    const a = defect((r) => { r.nat = undefined; r.interfaces[0].nat = undefined; });
+    const a = defect((r) => { r.nat = undefined; r.interfaces[0].nat = undefined; delete r.roas!.natInside; });
     expect(codes(a).filter((c) => c.startsWith('nat-'))).toEqual([]);
+  });
+
+  it('nat-roles-without-nat : rôles NAT posés, NAT désactivé', () => {
+    const a = defect((r) => { r.nat = undefined; });
+    expect(codes(a)).toEqual(['nat-roles-without-nat']);
+    expect(a[0]).toMatchObject({ level: 'warning', deviceId: 'r1', field: 'nat' });
+    expect(a[0].message).toBe("R1 : des interfaces ont un rôle NAT, mais le NAT n'est pas activé : les lignes « ip nat inside/outside » seront écrites sans traduction.");
+    expect(codes(defect((r) => { r.nat = undefined; r.interfaces[0].nat = undefined; }))).toEqual(['nat-roles-without-nat']);
   });
 
   it('nat-no-outside (interface outside retirée), sans validation-internal', () => {

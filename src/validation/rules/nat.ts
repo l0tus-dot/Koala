@@ -188,7 +188,16 @@ function staticDuplicate(p: Project): Alert[] {
   return out;
 }
 
+function rolesWithoutNat(p: Project): Alert[] {
+  return p.devices.flatMap((r) => r.kind === 'router' && !r.nat && (r.interfaces.some((i) => i.nat) || r.roas?.natInside === true)
+    ? [warning('nat-roles-without-nat',
+      `${label(r)} : des interfaces ont un rôle NAT, mais le NAT n'est pas activé : les lignes « ip nat inside/outside » seront écrites sans traduction.`,
+      r.id, 'nat')]
+    : []);
+}
+
 export const natRules: Rule[] = [
+  { name: 'nat-roles-without-nat', run: rolesWithoutNat },
   { name: 'nat-no-outside', run: noOutside },
   { name: 'nat-many-outside', run: manyOutside },
   { name: 'nat-no-inside', run: noInside },
