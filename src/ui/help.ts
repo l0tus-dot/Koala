@@ -1,5 +1,5 @@
 /**
- * Aides essentielles des infobulles (HelpTip) : 22 « ? » seulement, 2 phrases au plus chacune
+ * Aides essentielles des infobulles (HelpTip) : 25 « ? » seulement, 2 phrases au plus chacune
  * (ce que fait l'option + la commande IOS générée entre « … »). La liste exacte est figée par un test.
  */
 export const ESSENTIAL_HELP_KEYS = [
@@ -8,6 +8,7 @@ export const ESSENTIAL_HELP_KEYS = [
   'accessPortsSpec', 'trunkAllowed', 'trunkNative', 'link', 'parkEnable', 'mgmtGateway',
   'roasEnable', 'roasNative', 'roasHelper', 'dhcpExclusions',
   'routeNextHop', 'defaultRoute',
+  'natRole', 'natPat', 'natStatic',
   'vlsmHosts', 'vlsmGateway',
 ] as const;
 
@@ -54,6 +55,12 @@ export const HELP: Record<HelpKey, string> = {
     "Adresse du routeur voisin, en général directement connecté, à qui transmettre les paquets pour ce réseau. Commande : « ip route … 10.0.0.2 ».",
   defaultRoute:
     "Prochain saut pour toutes les destinations inconnues, souvent le routeur vers Internet. Commande : « ip route 0.0.0.0 0.0.0.0 10.0.0.2 ».",
+  natRole:
+    "Inside : côté LAN, dont les adresses privées sont traduites ; outside : côté FAI, vers Internet. Commandes : « ip nat inside » ou « ip nat outside » sur l'interface.",
+  natPat:
+    "Plusieurs postes partagent l'adresse IP de l'interface outside, distingués par leurs numéros de port. Commande : « ip nat inside source list 1 interface … overload ».",
+  natStatic:
+    "Associe en permanence une IP (et un port) privée à une IP (et un port) publique, pour publier un serveur sur Internet. Commande : « ip nat inside source static tcp 172.16.0.200 80 203.0.113.2 80 ».",
   vlsmHosts:
     "Nombre de machines à adresser, passerelle comprise ; l'assistant retient le plus petit masque qui suffit, adresses réseau et diffusion déduites. Exemple : un /26 offre 62 adresses utilisables.",
   vlsmGateway:

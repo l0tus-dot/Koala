@@ -1,5 +1,5 @@
 import { modelPorts } from '../../catalog/ports';
-import { formatIp, inNetwork, networkOf, parseCidr, parseIp } from '../../addressing/ip';
+import { formatIp, inNetwork, isPrivateIp, networkOf, parseCidr, parseIp } from '../../addressing/ip';
 import { natSourceCandidates } from '../../generators/cisco-ios/router';
 import type { NatConfig, Project, RouterDevice } from '../../model/types';
 import type { Alert } from '../types';
@@ -60,9 +60,6 @@ function noSources(p: Project): Alert[] {
     `${label(r)} : le PAT n'a aucun réseau source, donc aucune ACL ni ligne de NAT ne sera écrite. Ajoute au moins un réseau.`, r.id, 'nat.sources'));
 }
 
-const isPrivate = (ip: number): boolean =>
-  inNetwork(ip, 0x0a000000, 8) || inNetwork(ip, 0xac100000, 12) || inNetwork(ip, 0xc0a80000, 16);
-
 function sources(p: Project): Alert[] {
   const out: Alert[] = [];
   for (const { r, nat } of natRouters(p)) {
@@ -80,7 +77,7 @@ function sources(p: Project): Alert[] {
         out.push(warning('nat-source-misaligned',
           `${who} « ${src} » n'est pas une adresse réseau ; l'ACL utilisera ${formatIp(net)}/${c.prefix}.`, r.id, field));
       }
-      if (!isPrivate(net)) {
+      if (!isPrivateIp(net)) {
         out.push(warning('nat-source-public',
           `${who} (${formatIp(net)}/${c.prefix}) n'est pas une adresse privée (10.0.0.0/8, 172.16.0.0/12, 192.168.0.0/16) ; on ne traduit normalement que des réseaux privés.`, r.id, field));
       }

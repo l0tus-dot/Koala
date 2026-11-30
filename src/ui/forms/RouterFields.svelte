@@ -4,6 +4,7 @@
   import type { Alert } from '../../validation/types';
   import { showsPlanVlans } from '../devices';
   import DhcpPools from './DhcpPools.svelte';
+  import NatFields from './NatFields.svelte';
   import PlanVlanList from './PlanVlanList.svelte';
   import RoasFields from './RoasFields.svelte';
   import RouterIfaces from './RouterIfaces.svelte';
@@ -24,3 +25,4 @@
 {/if}
 <StaticRoutes {r} {all} />
 <DhcpPools {r} {project} {all} />
+<NatFields {r} {project} {all} />

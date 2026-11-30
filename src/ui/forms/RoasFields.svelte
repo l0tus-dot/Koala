@@ -34,6 +34,12 @@
     unchecked(id);
   }
 
+  function setNatInside(on: boolean) {
+    if (!r.roas) return;
+    if (on) r.roas.natInside = true;
+    else delete r.roas.natInside;
+  }
+
   function pickNative(value: string) {
     if (!r.roas) return;
     if (value) r.roas.nativeVlan = Number(value);
@@ -71,6 +77,10 @@
           bind:value={roas.helperAddress} placeholder="laisser vide si le routeur distribue" />{/snippet}
       </Field>
       <LinkPicker owner={roas} {project} selfId={r.id} what="au ROAS" />
+      <div class="checks">
+        <label><input type="checkbox" checked={roas.natInside === true} onchange={(e) => setNatInside(e.currentTarget.checked)} />
+          Sous-interfaces côté LAN (NAT inside)</label>
+      </div>
       <VlanChecks ids={roas.vlanIds} vlans={project.vlans} legend="VLANs du ROAS" onremove={unchecked} />
       <FieldAlerts {list} id="{uid}-roas" />
     </div>

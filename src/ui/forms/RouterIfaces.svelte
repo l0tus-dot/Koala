@@ -1,7 +1,7 @@
 <script lang="ts">
   import Field from './Field.svelte';
   import Section from './Section.svelte';
-  import type { Project, RouterDevice } from '../../model/types';
+  import type { Project, RouterDevice, RouterIface } from '../../model/types';
   import type { Alert } from '../../validation/types';
   import { fieldAlerts } from '../state.svelte';
   import FieldAlerts from './FieldAlerts.svelte';
@@ -18,6 +18,12 @@
     const iface = firstFreeIface(r.model, [...r.interfaces.map((x) => x.iface), r.roas?.iface]);
     r.interfaces.push({ iface, ip: '', description: '' });
     focusRow(rows, r.interfaces.length - 1);
+  }
+
+  /** « aucun » retire la clé nat de l'interface. */
+  function pickNat(x: RouterIface, value: string) {
+    if (value === 'inside' || value === 'outside') x.nat = value;
+    else delete x.nat;
   }
 
   function remove(i: number) {
@@ -42,6 +48,16 @@
         </Field>
         <Field label="Description">
           {#snippet children(id)}<input {id} type="text" aria-label="Description de l'interface {i + 1}" bind:value={x.description} />{/snippet}
+        </Field>
+        <Field label="NAT" help="natRole" helpLabel="NAT (interface {i + 1})">
+          {#snippet children(id)}
+          <select {id} aria-label="Rôle NAT de l'interface {i + 1}" aria-describedby={desc} value={x.nat ?? ''}
+            onchange={(e) => pickNat(x, e.currentTarget.value)}>
+            <option value="">aucun</option>
+            <option value="inside">inside (LAN)</option>
+            <option value="outside">outside (FAI)</option>
+          </select>
+          {/snippet}
         </Field>
         <LinkPicker owner={x} {project} selfId={r.id} what="à l'interface {i + 1}" />
         <button type="button" onclick={() => remove(i)}>Retirer l'interface {i + 1}</button>

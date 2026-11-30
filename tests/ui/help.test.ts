@@ -5,7 +5,7 @@ import { cleanup, fireEvent, render, screen } from '@testing-library/svelte';
 import App from '../../src/App.svelte';
 import { ESSENTIAL_HELP_KEYS, HELP } from '../../src/ui/help';
 import { closeProject, openProject } from '../../src/ui/state.svelte';
-import { newProject, newRouter, newSwitch } from '../../src/model/factories';
+import { newNatConfig, newProject, newRouter, newSwitch } from '../../src/model/factories';
 
 beforeEach(() => {
   closeProject();
@@ -46,7 +46,7 @@ describe('textes d’aide', () => {
 
   it('help.ts ne contient que les aides essentielles', () => {
     expect(Object.keys(HELP).sort()).toEqual([...ESSENTIAL_HELP_KEYS].sort());
-    expect(ESSENTIAL_HELP_KEYS.length).toBe(22);
+    expect(ESSENTIAL_HELP_KEYS.length).toBe(25);
   });
 
   it('chaque texte d’aide fait 2 phrases au plus, sans URL, avec la commande entre « »', () => {
@@ -65,9 +65,13 @@ describe('textes d’aide', () => {
     expect(HELP.dhcpExclusions).toContain('« ip dhcp excluded-address');
     expect(HELP.vtyPassword).toContain('« line vty 0 4 » (routeur) ou « line vty 0 15 » (2960)');
     expect(HELP.accessPortsSpec).toContain('« switchport access vlan 10 »');
+    expect(HELP.natRole).toContain('« ip nat inside »');
+    expect(HELP.natRole).toContain('« ip nat outside »');
+    expect(HELP.natPat).toContain('« ip nat inside source list 1 interface … overload »');
+    expect(HELP.natStatic).toContain('« ip nat inside source static tcp 172.16.0.200 80 203.0.113.2 80 »');
   });
 
-  it('les 22 aides essentielles sont rendues quelque part (switch, routeur complet, assistant VLSM)', async () => {
+  it('les 25 aides essentielles sont rendues quelque part (switch, routeur complet avec NAT, assistant VLSM)', async () => {
     const shown = new Set<string>();
     const collect = () => {
       for (const el of document.querySelectorAll('.bubble')) {
@@ -88,6 +92,8 @@ describe('textes d’aide', () => {
     r.staticRoutes.push({ network: '10.1.0.0/24', nextHop: '10.0.0.2' });
     r.defaultRoute = '10.0.0.2';
     r.dhcp.push({ vlanId: 10, dns: '', domainName: '', excluded: [{ from: '192.168.10.1', to: '192.168.10.10' }] });
+    r.interfaces.push({ iface: 'Gi0/1', ip: '203.0.113.2/30', description: '', nat: 'outside' });
+    r.nat = newNatConfig();
     for (const device of [sw, swTelnet, r]) {
       const p = newProject('TP', 'project');
       p.vlans.push(...vlans);
