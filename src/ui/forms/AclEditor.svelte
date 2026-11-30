@@ -7,11 +7,14 @@
   import { fieldAlerts } from '../state.svelte';
   import AclRuleRow from './AclRuleRow.svelte';
   import FieldAlerts from './FieldAlerts.svelte';
-  import { aclShortRef, describedBy, focusRow } from './helpers';
+  import { aclShortRef, changeAclType, describedBy, focusRow } from './helpers';
 
-  /** Une ACL : identification, type (routeur seulement), règles dans l'ordre de lecture. */
-  let { acl, i, deviceId, project, all, typed, onremove }: {
-    acl: Acl; i: number; deviceId: string; project: Project; all: Alert[]; typed: boolean; onremove: () => void;
+  /**
+   * Une ACL : en-tête « ACL N » avec ✕, identification et type (routeur seulement) sur une ligne,
+   * puis les règles dans l'ordre de lecture. siblings : toutes les ACL de l'équipement (renumérotation).
+   */
+  let { acl, i, deviceId, siblings, project, all, typed, onremove }: {
+    acl: Acl; i: number; deviceId: string; siblings: Acl[]; project: Project; all: Alert[]; typed: boolean; onremove: () => void;
   } = $props();
   const uid = $props.id();
   const ref = $derived(aclShortRef(acl));
@@ -22,15 +25,17 @@
     && acl.rules.some((r) => r.protocol !== 'ip' || r.dst.kind !== 'any' || (r.port !== null && r.port !== undefined)));
   let rows = $state<HTMLElement>();
   let addButton = $state<HTMLButtonElement>();
+  /** Focus d'une ligne de règle : son premier champ (pas les boutons ↑ ↓ ✕ de l'en-tête). */
+  const FIELDS = 'input, select';
 
   function addRule() {
     acl.rules.push(newAclRule());
-    focusRow(rows, acl.rules.length - 1);
+    focusRow(rows, acl.rules.length - 1, undefined, FIELDS);
   }
 
   function removeRule(k: number) {
     acl.rules.splice(k, 1);
-    focusRow(rows, k, addButton);
+    focusRow(rows, k, addButton, FIELDS);
   }
 
   /** Échange deux règles ; le focus reste sur le même bouton de la règle déplacée (ou l'autre s'il est désactivé). */
@@ -48,7 +53,7 @@
   }
 
   function pickType(value: string) {
-    if (value === 'standard' || value === 'extended') acl.type = value;
+    if (value === 'standard' || value === 'extended') changeAclType(acl, value, siblings);
   }
 
   function pickNaming(value: string) {
@@ -57,49 +62,58 @@
 </script>
 
 <div class="entry acl" role="group" aria-label="ACL {ref}">
-  <p class="acl-title">ACL {ref}</p>
-  <Field label="Identification">
-    {#snippet children(id)}
-    <select {id} aria-describedby={desc} value={acl.naming} onchange={(e) => pickNaming(e.currentTarget.value)}>
-      <option value="numbered">numérotée</option>
-      <option value="named">nommée</option>
-    </select>
-    {/snippet}
-  </Field>
-  {#if acl.naming === 'named'}
-    <Field label="Nom">
-      {#snippet children(id)}<input {id} type="text" aria-describedby={desc} bind:value={acl.name} placeholder="ADMIN" />{/snippet}
-    </Field>
-  {:else}
-    <Field label="Numéro">
-      {#snippet children(id)}<input {id} type="number" min={acl.type === 'extended' ? 100 : 1} max={acl.type === 'extended' ? 199 : 99}
-        aria-describedby={desc} bind:value={acl.number} />{/snippet}
-    </Field>
-  {/if}
-  {#if typed}
-    <Field label="Type" help="aclType" helpLabel="Type (ACL {ref})">
+  <div class="head">
+    <span class="title">ACL {ref}</span>
+    <button type="button" class="icon-btn" aria-label="Supprimer l'ACL {ref}" title="Supprimer l'ACL {ref}" onclick={onremove}>✕</button>
+  </div>
+  <div class="ident">
+    <Field label="Identification">
       {#snippet children(id)}
-      <select {id} aria-describedby={desc} value={acl.type} onchange={(e) => pickType(e.currentTarget.value)}>
-        <option value="standard">standard (source seule)</option>
-        <option value="extended">étendue</option>
+      <select {id} aria-describedby={desc} value={acl.naming} onchange={(e) => pickNaming(e.currentTarget.value)}>
+        <option value="numbered">numérotée</option>
+        <option value="named">nommée</option>
       </select>
       {/snippet}
     </Field>
-  {/if}
-  <button type="button" onclick={onremove}>Supprimer l'ACL {ref}</button>
+    {#if acl.naming === 'named'}
+      <Field label="Nom">
+        {#snippet children(id)}<input {id} type="text" aria-describedby={desc} bind:value={acl.name} placeholder="ADMIN" />{/snippet}
+      </Field>
+    {:else}
+      <Field label="Numéro">
+        {#snippet children(id)}<input {id} type="number" min={acl.type === 'extended' ? 100 : 1} max={acl.type === 'extended' ? 199 : 99}
+          aria-describedby={desc} bind:value={acl.number} />{/snippet}
+      </Field>
+    {/if}
+    {#if typed}
+      <Field label="Type" help="aclType" helpLabel="Type (ACL {ref})">
+        {#snippet children(id)}
+        <select {id} aria-describedby={desc} value={acl.type} onchange={(e) => pickType(e.currentTarget.value)}>
+          <option value="standard">standard (source seule)</option>
+          <option value="extended">étendue</option>
+        </select>
+        {/snippet}
+      </Field>
+    {/if}
+  </div>
   <FieldAlerts {list} id="{uid}-alerts" />
-  {#if ignored}<p class="hint wide">En standard, seule la source compte.</p>{/if}
+  {#if !typed && acl.type === 'extended'}
+    <div class="actions"><button type="button" onclick={() => pickType('standard')}>Convertir en ACL standard</button></div>
+  {/if}
+  {#if ignored}<p class="hint">En standard, seule la source compte.</p>{/if}
   <div class="rules" bind:this={rows}>
     {#each acl.rules as rule, k (rule)}
       <AclRuleRow {acl} {rule} {k} {project} list={fieldAlerts(all, deviceId, `acls[${i}].rules[${k}]`, true)}
         onmove={move} onremove={removeRule} />
     {/each}
   </div>
-  <div class="actions wide"><button type="button" bind:this={addButton} onclick={addRule}>+ Règle</button></div>
+  <div class="actions"><button type="button" bind:this={addButton} onclick={addRule}>+ Règle</button></div>
 </div>
 
 <style>
-  .acl { margin: 0.5rem 0; padding: 0.4rem 0.6rem; border: 1px solid var(--border); border-radius: 6px; }
-  .acl-title { grid-column: 1 / -1; margin: 0; font-weight: 600; font-size: 0.9rem; }
-  .rules, .wide { grid-column: 1 / -1; }
+  .acl { display: block; container: acl / inline-size; margin: 0.5rem 0; padding: 0.4rem 0.6rem; border: 1px solid var(--border); border-radius: 6px; }
+  .head { display: flex; align-items: center; justify-content: space-between; gap: 0.4rem; }
+  .title { font-weight: 600; font-size: 0.9rem; }
+  .ident { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0.4rem 0.6rem; align-items: end; margin: 0.3rem 0; }
+  @container acl (max-width: 360px) { .ident { grid-template-columns: 1fr; } }
 </style>

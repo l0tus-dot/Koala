@@ -13,8 +13,12 @@
   const addr = $derived(rule[key]);
   const nets = $derived(project.vlans.filter((v) => v.network.trim())
     .map((v) => ({ cidr: v.network.trim(), label: `${vlanLabel(v)} (${v.network.trim()})` })));
-  /** « Autre réseau… » choisi à la main : la saisie libre reste affichée même sur un réseau du plan. */
-  let other = $state(false);
+  /**
+   * Saisie libre (« Autre réseau… ») : d'emblée pour un réseau chargé hors du plan ; une fois choisie, elle reste
+   * affichée pendant la frappe, même si la valeur tape un réseau du plan.
+   */
+  const loadedOther = () => addr.kind === 'net' && !nets.some((x) => x.cidr === addr.cidr);
+  let other = $state(loadedOther());
   const choice = $derived(addr.kind === 'net' && !other && nets.some((x) => x.cidr === addr.cidr) ? addr.cidr : 'other');
 
   function pickKind(value: string) {
@@ -32,6 +36,7 @@
   }
 </script>
 
+<div class="stack">
 <Field label={key === 'src' ? 'Source' : 'Destination'}>
   {#snippet children(id)}
   <select {id} aria-label="{key === 'src' ? 'Source' : 'Destination'} de la règle {n}" aria-describedby={desc} value={addr.kind}
@@ -66,3 +71,4 @@
     </Field>
   {/if}
 {/if}
+</div>

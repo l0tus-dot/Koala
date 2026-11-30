@@ -7,7 +7,10 @@
   import FieldAlerts from './FieldAlerts.svelte';
   import { describedBy } from './helpers';
 
-  /** Une règle d'ACL ; protocole, destination et port seulement pour une ACL étendue. */
+  /**
+   * Une règle d'ACL, compacte : en-tête « Règle N » avec ↑ ↓ ✕, puis deux colonnes
+   * (Action | Protocole, Source | Destination, Port | Remarque) ; protocole, destination et port en étendue seulement.
+   */
   let { acl, rule, k, project, list, onmove, onremove }: {
     acl: Acl; rule: AclRule; k: number; project: Project; list: Alert[];
     onmove: (k: number, delta: -1 | 1) => void; onremove: (k: number) => void;
@@ -30,7 +33,16 @@
 </script>
 
 <div class="entry rule">
-  <p class="rule-title">Règle {n}</p>
+  <div class="head">
+    <span class="title">Règle {n}</span>
+    <span class="tools">
+      <button type="button" class="icon-btn" data-move="up" disabled={k === 0} aria-label="Monter la règle {n}"
+        title="Monter la règle {n}" onclick={() => onmove(k, -1)}>↑</button>
+      <button type="button" class="icon-btn" data-move="down" disabled={k === acl.rules.length - 1} aria-label="Descendre la règle {n}"
+        title="Descendre la règle {n}" onclick={() => onmove(k, 1)}>↓</button>
+      <button type="button" class="icon-btn" aria-label="Retirer la règle {n}" title="Retirer la règle {n}" onclick={() => onremove(k)}>✕</button>
+    </span>
+  </div>
   <Field label="Action">
     {#snippet children(id)}
     <select {id} aria-label="Action de la règle {n}" aria-describedby={desc} value={rule.action} onchange={(e) => pickAction(e.currentTarget.value)}>
@@ -61,16 +73,13 @@
     {#snippet children(id)}<input {id} type="text" aria-label="Remarque de la règle {n}" aria-describedby={desc}
       bind:value={rule.remark} placeholder="facultative" />{/snippet}
   </Field>
-  <div class="moves">
-    <button type="button" data-move="up" disabled={k === 0} onclick={() => onmove(k, -1)}>Monter la règle {n}</button>
-    <button type="button" data-move="down" disabled={k === acl.rules.length - 1} onclick={() => onmove(k, 1)}>Descendre la règle {n}</button>
-    <button type="button" onclick={() => onremove(k)}>Retirer la règle {n}</button>
-  </div>
   <FieldAlerts {list} id="{uid}-alerts" />
 </div>
 
 <style>
-  .rule { padding-top: 0.4rem; border-top: 1px dashed var(--border); }
-  .rule-title { grid-column: 1 / -1; margin: 0; font-weight: 600; font-size: 0.85rem; }
-  .moves { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: 0.4rem; }
+  .rule { grid-template-columns: 1fr 1fr; align-items: start; padding-top: 0.4rem; border-top: 1px dashed var(--border); }
+  .head { grid-column: 1 / -1; display: flex; align-items: center; justify-content: space-between; gap: 0.4rem; }
+  .title { font-weight: 600; font-size: 0.85rem; }
+  .tools { display: inline-flex; gap: 0.25rem; }
+  @container acl (max-width: 360px) { .rule { grid-template-columns: 1fr; } }
 </style>

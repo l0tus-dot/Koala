@@ -9,8 +9,9 @@
     { port: 23, label: 'Telnet (23)' }, { port: 53, label: 'DNS (53)' }, { port: 21, label: 'FTP (21)' },
     { port: 25, label: 'SMTP (25)' },
   ];
-  /** « Autre… » choisi à la main : le champ numéro reste affiché, même vide. */
-  let other = $state(false);
+  /** « Autre… » : d'emblée pour un port chargé hors de la liste ; une fois choisi, le champ numéro reste affiché, même vide ou sur 80. */
+  const loadedOther = () => rule.port !== null && rule.port !== undefined && !PORTS.some((p) => p.port === rule.port);
+  let other = $state(loadedOther());
   const choice = $derived(other ? 'other'
     : rule.port === null || rule.port === undefined ? ''
     : PORTS.some((p) => p.port === rule.port) ? String(rule.port) : 'other');
@@ -22,6 +23,7 @@
   }
 </script>
 
+<div class="stack">
 <Field label="Port">
   {#snippet children(id)}
   <select {id} aria-label="Port de la règle {n}" aria-describedby={desc} value={choice} onchange={(e) => pick(e.currentTarget.value)}>
@@ -37,3 +39,4 @@
       aria-describedby={desc} bind:value={rule.port} placeholder="8080" />{/snippet}
   </Field>
 {/if}
+</div>

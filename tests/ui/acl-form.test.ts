@@ -120,6 +120,72 @@ describe('formulaire ACL (routeur)', () => {
     expect(within(g).getByText('En standard, seule la source compte.')).toBeTruthy();
   });
 
+  it('changer de type renumérote une ACL hors plage, garde un numéro déjà dans la plage', async () => {
+    lycee((r) => {
+      const a = newAcl('standard', []);
+      const b = newAcl('extended', [a]);
+      const c = { ...newAcl('extended', [a, b]), naming: 'named' as const, name: 'WEB', number: 0 };
+      const d = { ...newAcl('standard', []), number: 150 };
+      r.acls = [a, b, c, d];
+    });
+    await pick('Type', 'standard', acl('100'));
+    expect(router().acls![1]).toMatchObject({ type: 'standard', number: 11 }); // 10 est pris
+    await pick('Type', 'extended', acl('10'));
+    expect(router().acls![0]).toMatchObject({ type: 'extended', number: 100 });
+    await pick('Type', 'standard', acl('WEB'));
+    expect(router().acls![2]).toMatchObject({ type: 'standard', naming: 'named', number: 0 });
+    await pick('Type', 'extended', acl('150'));
+    expect(router().acls![3]).toMatchObject({ type: 'extended', number: 150 });
+  });
+
+  it('une erreur de numéro est reliée au champ par aria-describedby', () => {
+    lycee((r) => {
+      const a = newAcl('standard', []);
+      a.number = 150;
+      r.acls = [a];
+      r.vtyAcl = a.id;
+    });
+    const input = within(acl('150')).getByLabelText('Numéro');
+    const id = input.getAttribute('aria-describedby')!;
+    expect(document.getElementById(id)!.textContent).toMatch(/doit être un entier de 1 à 99/);
+  });
+
+  it('focus : nouvelle règle sur son action ; après retrait, règle suivante puis « + Règle »', async () => {
+    lycee();
+    await click('+ ACL standard');
+    const g = acl('10');
+    await click('+ Règle', g);
+    await vi.waitFor(() => expect(document.activeElement).toBe(within(g).getByLabelText('Action de la règle 2')));
+    await click('Retirer la règle 1', g);
+    await vi.waitFor(() => expect(document.activeElement).toBe(within(g).getByLabelText('Action de la règle 1')));
+    await click('Retirer la règle 1', g);
+    await vi.waitFor(() => expect(document.activeElement).toBe(within(g).getByRole('button', { name: '+ Règle' })));
+  });
+
+  it('valeurs chargées hors listes : saisie libre affichée, et gardée pendant la frappe', async () => {
+    lycee((r) => {
+      const a = newAcl('extended', []);
+      a.rules[0] = { ...a.rules[0], protocol: 'tcp', src: { kind: 'net', cidr: '10.0.0.0/8' }, port: 8080 };
+      r.acls = [a];
+    });
+    const g = acl('100');
+    expect((within(g).getByLabelText('Réseau source de la règle 1') as HTMLSelectElement).value).toBe('other');
+    const cidr = within(g).getByLabelText('CIDR source de la règle 1');
+    await fireEvent.input(cidr, { target: { value: '192.168.10.0/24' } });
+    expect(within(g).getByLabelText('CIDR source de la règle 1')).toBe(cidr);
+    const port = within(g).getByLabelText('Numéro de port de la règle 1');
+    await fireEvent.input(port, { target: { value: '80' } });
+    expect(router().acls![0].rules[0].port).toBe(80);
+    expect(within(g).getByLabelText('Numéro de port de la règle 1')).toBe(port);
+  });
+
+  it('boutons icônes : nom accessible et title identiques', () => {
+    lycee((r) => { r.acls = [newAcl('extended', [])]; });
+    for (const name of ['Monter la règle 1', 'Descendre la règle 1', 'Retirer la règle 1', "Supprimer l'ACL 100"]) {
+      expect(screen.getByRole('button', { name }).getAttribute('title')).toBe(name);
+    }
+  });
+
   it('monter et descendre une règle change l’ordre ; le focus suit le bouton', async () => {
     lycee();
     await click('+ ACL standard');
@@ -228,5 +294,18 @@ describe('formulaire ACL (switch 2960)', () => {
     expect(screen.queryByRole('button', { name: '+ Appliquer une ACL' })).toBeNull();
     await fireEvent.change(screen.getByLabelText('ACL sur les lignes VTY'), { target: { value: sw().acls![0].id } });
     expect(sw().vtyAcl).toBe(sw().acls![0].id);
+  });
+
+  it('ACL étendue chargée : « Convertir en ACL standard » la renumérote', async () => {
+    const p = newProject('Lycée', 'project');
+    const s = newSwitch();
+    s.acls = [newAcl('extended', [])];
+    p.devices.push(s);
+    openProject(p);
+    render(App);
+    expect(within(acl('100')).getByText(/ne gère que les ACL standard/)).toBeTruthy();
+    await click('Convertir en ACL standard');
+    expect(sw().acls![0]).toMatchObject({ type: 'standard', number: 10 });
+    expect(screen.queryByRole('button', { name: 'Convertir en ACL standard' })).toBeNull();
   });
 });

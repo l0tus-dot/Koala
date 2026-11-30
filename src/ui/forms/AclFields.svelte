@@ -21,7 +21,7 @@
   function add(type: 'standard' | 'extended') {
     if (!d.acls) d.acls = [];
     d.acls.push(newAcl(type, d.acls));
-    focusRow(editors, d.acls.length - 1);
+    focusRow(editors, d.acls.length - 1, undefined, 'input, select');
   }
 
   /** Supprime l'ACL, ses applications et le vtyAcl qui la désigne. */
@@ -37,7 +37,7 @@
       if (router.aclBindings.length === 0) delete router.aclBindings;
     }
     if (d.vtyAcl === gone.id) delete d.vtyAcl;
-    focusRow(editors, i, firstAdd);
+    focusRow(editors, i, firstAdd, 'input, select');
   }
 
   function pickVty(id: string) {
@@ -52,7 +52,7 @@
   <p class="hint">Une ACL se lit de haut en bas ; tout ce qui n'est pas autorisé est refusé à la fin (deny implicite).</p>
   <div bind:this={editors}>
     {#each d.acls ?? [] as acl, i (acl)}
-      <AclEditor {acl} {i} deviceId={d.id} {project} {all} typed={!!router} onremove={() => remove(i)} />
+      <AclEditor {acl} {i} deviceId={d.id} siblings={d.acls ?? []} {project} {all} typed={!!router} onremove={() => remove(i)} />
     {/each}
   </div>
   <div class="actions">

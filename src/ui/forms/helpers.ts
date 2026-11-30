@@ -1,6 +1,8 @@
 import { tick } from 'svelte';
 import { getModel } from '../../catalog/models';
-import type { Vlan } from '../../model/types';
+import { inRange } from '../../generators/cisco-ios/acl';
+import { firstFreeAclNumber } from '../../model/factories';
+import type { Acl, Vlan } from '../../model/types';
 import type { Alert } from '../../validation/types';
 
 /** « 10 – Admin », ou « 10 » sans nom. */
@@ -31,11 +33,12 @@ export function describedBy(list: Alert[], id: string): string | undefined {
  * Après ajout ou retrait d'une ligne : focus sur le premier champ de la ligne index du conteneur,
  * ou sur fallback s'il n'y en a pas.
  */
-export async function focusRow(container: HTMLElement | undefined, index: number, fallback?: HTMLElement): Promise<void> {
+export async function focusRow(container: HTMLElement | undefined, index: number, fallback?: HTMLElement,
+  selector = 'input, select, button:not(.help-btn)'): Promise<void> {
   await tick();
   const rows = container ? container.querySelectorAll<HTMLElement>(':scope > .entry') : [];
   const row = rows[index];
-  const target = row?.querySelector<HTMLElement>('input, select, button:not(.help-btn)') ?? fallback;
+  const target = row?.querySelector<HTMLElement>(selector) ?? fallback;
   target?.focus();
 }
 
@@ -43,4 +46,12 @@ export async function focusRow(container: HTMLElement | undefined, index: number
 export function aclShortRef(acl: { naming: string; number: number; name: string }): string {
   if (acl.naming === 'named') return acl.name.trim() || 'sans nom';
   return Number.isFinite(acl.number) ? String(acl.number) : 'sans numéro';
+}
+
+/** Change le type d'une ACL ; numérotée hors de la nouvelle plage : premier numéro libre parmi les autres ACL de l'équipement. */
+export function changeAclType(acl: Acl, type: Acl['type'], siblings: Acl[]): void {
+  acl.type = type;
+  if (acl.naming === 'numbered' && !inRange(acl, acl.number)) {
+    acl.number = firstFreeAclNumber(type, siblings.filter((a) => a.id !== acl.id));
+  }
 }

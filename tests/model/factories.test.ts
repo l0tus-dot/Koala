@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { Acl } from '../../src/model/types';
-import { newAcl, newAclRule, newId, newProject, newRouter, newSwitch } from '../../src/model/factories';
+import { firstFreeAclNumber, newAcl, newAclRule, newId, newProject, newRouter, newSwitch } from '../../src/model/factories';
 
 describe('factories', () => {
   it('newProject', () => {
@@ -66,5 +66,15 @@ describe('newAcl', () => {
     expect(newAcl('standard', all(10, 99, 'standard')).number).toBe(1);
     expect(newAcl('standard', all(1, 99, 'standard')).number).toBe(10);
     expect(newAcl('extended', all(100, 199, 'extended')).number).toBe(100);
+  });
+});
+
+describe('firstFreeAclNumber', () => {
+  it('premier numéro libre de la plage, ACL nommées ignorées', () => {
+    const at = (n: number, naming: Acl['naming'] = 'numbered'): Acl => ({ ...newAcl('standard', []), number: n, naming });
+    expect(firstFreeAclNumber('standard', [])).toBe(10);
+    expect(firstFreeAclNumber('standard', [at(10), at(11)])).toBe(12);
+    expect(firstFreeAclNumber('extended', [at(100)])).toBe(101);
+    expect(firstFreeAclNumber('extended', [at(100, 'named')])).toBe(100);
   });
 });

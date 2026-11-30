@@ -46,12 +46,16 @@ export function newAclRule(): AclRule {
   return { action: 'permit', protocol: 'ip', src: { kind: 'any' }, dst: { kind: 'any' }, port: null, remark: '' };
 }
 
-/** ACL numérotée, au premier numéro libre de sa plage (standard 10 à 99 puis 1 à 9, étendue 100 à 199). Plage pleine : début de plage, que la validation signale en doublon. */
-export function newAcl(type: 'standard' | 'extended', existing: Acl[]): Acl {
-  const used = new Set(existing.filter((a) => a.naming === 'numbered').map((a) => a.number));
+/** Premier numéro libre de la plage du type (standard 10 à 99 puis 1 à 9, étendue 100 à 199) parmi les ACL numérotées others. Plage pleine : début de plage, que la validation signale en doublon. */
+export function firstFreeAclNumber(type: 'standard' | 'extended', others: Acl[]): number {
+  const used = new Set(others.filter((a) => a.naming === 'numbered').map((a) => a.number));
   const candidates = type === 'standard'
     ? [...Array.from({ length: 90 }, (_, i) => 10 + i), ...Array.from({ length: 9 }, (_, i) => 1 + i)]
     : Array.from({ length: 100 }, (_, i) => 100 + i);
-  const number = candidates.find((n) => !used.has(n)) ?? candidates[0];
-  return { id: newId(), type, naming: 'numbered', number, name: '', rules: [newAclRule()] };
+  return candidates.find((n) => !used.has(n)) ?? candidates[0];
+}
+
+/** ACL numérotée, au premier numéro libre de sa plage. */
+export function newAcl(type: 'standard' | 'extended', existing: Acl[]): Acl {
+  return { id: newId(), type, naming: 'numbered', number: firstFreeAclNumber(type, existing), name: '', rules: [newAclRule()] };
 }

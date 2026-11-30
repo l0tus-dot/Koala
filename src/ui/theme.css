@@ -25,6 +25,9 @@ button {
   background: var(--surface); cursor: pointer;
 }
 button:hover { border-color: var(--accent); }
+/* Bouton icône carré (« ↑ », « ✕ ») : nom accessible par aria-label, même texte en title. */
+button.icon-btn { width: 1.9rem; height: 1.9rem; padding: 0; display: inline-grid; place-items: center; line-height: 1; }
+button:disabled { opacity: 0.45; cursor: default; }
 button.primary { background: var(--accent); color: var(--accent-text); border-color: var(--accent); }
 input[type='text'] {
   padding: 0.4rem 0.6rem; border: 1px solid var(--border); border-radius: 6px; background: var(--surface);
