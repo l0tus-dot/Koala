@@ -1,4 +1,5 @@
 <script lang="ts">
+  import Field from './Field.svelte';
   import Section from './Section.svelte';
   import type { Project, SwitchDevice } from '../../model/types';
   import type { Alert } from '../../validation/types';
@@ -27,7 +28,7 @@
   }
 </script>
 
-<Section key="trunks" title="Trunks">
+<Section key="trunks" title="Trunks" help="trunks">
 <fieldset>
   <legend>Trunks</legend>
   <div bind:this={rows}>
@@ -35,11 +36,13 @@
       {@const list = fieldAlerts(all, sw.id, `trunks[${i}]`, true)}
       {@const desc = describedBy(list, `${uid}-${i}`)}
       <div class="entry">
-        <label>Interface <IfaceSelect bind:value={t.iface} model={sw.model} label="Interface du trunk {i + 1}" describedby={desc} /></label>
-        <VlanIdInput bind:value={t.nativeVlan} text="VLAN natif" label="VLAN natif du trunk {i + 1}" describedby={desc} />
+        <Field label="Interface" help="trunkIface">
+          {#snippet children(id)}<IfaceSelect {id} bind:value={t.iface} model={sw.model} label="Interface du trunk {i + 1}" describedby={desc} />{/snippet}
+        </Field>
+        <VlanIdInput bind:value={t.nativeVlan} text="VLAN natif" label="VLAN natif du trunk {i + 1}" help="trunkNative" describedby={desc} />
         <LinkPicker owner={t} {project} selfId={sw.id} what="au trunk {i + 1}" />
         <button type="button" onclick={() => remove(i)}>Retirer le trunk {i + 1}</button>
-        <VlanChecks ids={t.allowedVlans} vlans={project.vlans} legend="VLANs autorisés sur le trunk {i + 1}" />
+        <VlanChecks ids={t.allowedVlans} vlans={project.vlans} legend="VLANs autorisés sur le trunk {i + 1}" help="trunkAllowed" />
         <FieldAlerts {list} id="{uid}-{i}" />
       </div>
     {/each}

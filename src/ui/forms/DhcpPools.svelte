@@ -1,4 +1,6 @@
 <script lang="ts">
+  import HelpTip from '../HelpTip.svelte';
+  import Field from './Field.svelte';
   import Section from './Section.svelte';
   import { defaultExclusions } from '../../generators/cisco-ios/router';
   import type { DhcpPool, Project, RouterDevice } from '../../model/types';
@@ -50,7 +52,7 @@
   };
 </script>
 
-<Section key="dhcp" title="Pools DHCP">
+<Section key="dhcp" title="Pools DHCP" help="dhcp">
 <fieldset>
   <legend>Pools DHCP</legend>
   <div bind:this={pools}>
@@ -59,12 +61,16 @@
       {@const desc = describedBy(list, `${uid}-${i}`)}
       <div class="entry pool">
         <p class="pool-title">Pool {i + 1} : VLAN {poolVlan(pool.vlanId)}</p>
-        <label>DNS <input type="text" aria-label="DNS du pool {i + 1}" aria-describedby={desc} bind:value={pool.dns} placeholder="8.8.8.8" /></label>
-        <label>Domaine <input type="text" aria-label="Domaine du pool {i + 1}" bind:value={pool.domainName} placeholder="lab.local" /></label>
+        <Field label="DNS" help="dhcpDns">
+          {#snippet children(id)}<input {id} type="text" aria-label="DNS du pool {i + 1}" aria-describedby={desc} bind:value={pool.dns} placeholder="8.8.8.8" />{/snippet}
+        </Field>
+        <Field label="Domaine" help="dhcpDomain">
+          {#snippet children(id)}<input {id} type="text" aria-label="Domaine du pool {i + 1}" bind:value={pool.domainName} placeholder="lab.local" />{/snippet}
+        </Field>
         <button type="button" onclick={() => removePool(i)}>Retirer le pool {i + 1}</button>
         <FieldAlerts {list} id="{uid}-{i}" />
         <div class="excl">
-          <p class="hint">Adresses exclues de la distribution</p>
+          <p class="hint excl-title">Adresses exclues de la distribution <HelpTip help="dhcpExclusions" label="Adresses exclues de la distribution" /></p>
           <div bind:this={exclRows[i]}>
             {#each pool.excluded as e, j (e)}
               {@const elist = fieldAlerts(all, r.id, `dhcp[${i}].excluded[${j}]`, true)}
@@ -86,13 +92,15 @@
   </div>
   {#if free.length > 0}
     <div class="actions">
-      <label class="stack">VLAN du nouveau pool
-        <select value={choice} onchange={(e) => (picked = Number(e.currentTarget.value))}>
+      <Field label="VLAN du nouveau pool" help="dhcpVlan">
+        {#snippet children(id)}
+        <select {id} value={choice} onchange={(e) => (picked = Number(e.currentTarget.value))}>
           {#each free as v (v)}
             <option value={v.id}>{vlanLabel(v)}</option>
           {/each}
         </select>
-      </label>
+        {/snippet}
+      </Field>
       <button type="button" bind:this={addButton} onclick={add}>+ Pool DHCP</button>
     </div>
   {:else}
@@ -105,4 +113,5 @@
   .pool-title { grid-column: 1 / -1; margin: 0; font-weight: 600; font-size: 0.9rem; }
   .excl { grid-column: 1 / -1; padding-left: 1rem; border-left: 2px solid var(--border); }
   .excl .hint { margin: 0; }
+  .excl-title { display: flex; align-items: center; gap: 0.3rem; }
 </style>

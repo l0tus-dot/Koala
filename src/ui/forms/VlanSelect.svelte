@@ -3,11 +3,11 @@
   import { vlanLabel } from './helpers';
 
   /** Liste les VLANs du plan ; une valeur absente du plan reste affichée (la validation la signale). */
-  let { value = $bindable(), vlans, label, describedby }:
-    { value: number; vlans: Vlan[]; label?: string; describedby?: string } = $props();
+  let { value = $bindable(), vlans, label, describedby, id }:
+    { value: number; vlans: Vlan[]; label?: string; describedby?: string; id?: string } = $props();
 </script>
 
-<select aria-label={label} aria-describedby={describedby} bind:value>
+<select {id} aria-label={label} aria-describedby={describedby} bind:value>
   {#if !vlans.some((v) => v.id === value)}
     <option value={value}>{value ?? '?'} (absent du plan)</option>
   {/if}

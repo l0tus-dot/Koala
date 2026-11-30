@@ -14,7 +14,7 @@
 <RouterIfaces {r} {project} {all} />
 <RoasFields {r} {project} {all} />
 {#if project.mode === 'single' && !r.roas && project.vlans.length}
-  <Section key="vlans" title="VLANs du plan">
+  <Section key="vlans" title="VLANs du plan" help="planVlans">
     <fieldset>
       <legend>VLANs du plan</legend>
       <PlanVlanList {project} />

@@ -1,4 +1,5 @@
 <script lang="ts">
+  import Field from './Field.svelte';
   import Section from './Section.svelte';
   import type { Project, RouterDevice } from '../../model/types';
   import type { Alert } from '../../validation/types';
@@ -25,7 +26,7 @@
   }
 </script>
 
-<Section key="interfaces" title="Interfaces">
+<Section key="interfaces" title="Interfaces" help="routerIfaces">
 <fieldset>
   <legend>Interfaces</legend>
   <div bind:this={rows}>
@@ -33,9 +34,15 @@
       {@const list = fieldAlerts(all, r.id, `interfaces[${i}]`, true)}
       {@const desc = describedBy(list, `${uid}-${i}`)}
       <div class="entry">
-        <label>Interface <IfaceSelect bind:value={x.iface} model={r.model} label="Interface {i + 1}" describedby={desc} /></label>
-        <label>IP/CIDR <input type="text" aria-label="IP/CIDR de l'interface {i + 1}" aria-describedby={desc} bind:value={x.ip} placeholder="10.0.0.1/30" /></label>
-        <label>Description <input type="text" aria-label="Description de l'interface {i + 1}" bind:value={x.description} /></label>
+        <Field label="Interface" help="ifaceName">
+          {#snippet children(id)}<IfaceSelect {id} bind:value={x.iface} model={r.model} label="Interface {i + 1}" describedby={desc} />{/snippet}
+        </Field>
+        <Field label="IP/CIDR" help="ifaceIp">
+          {#snippet children(id)}<input {id} type="text" aria-label="IP/CIDR de l'interface {i + 1}" aria-describedby={desc} bind:value={x.ip} placeholder="10.0.0.1/30" />{/snippet}
+        </Field>
+        <Field label="Description" help="ifaceDescription">
+          {#snippet children(id)}<input {id} type="text" aria-label="Description de l'interface {i + 1}" bind:value={x.description} />{/snippet}
+        </Field>
         <LinkPicker owner={x} {project} selfId={r.id} what="à l'interface {i + 1}" />
         <button type="button" onclick={() => remove(i)}>Retirer l'interface {i + 1}</button>
         <FieldAlerts {list} id="{uid}-{i}" />

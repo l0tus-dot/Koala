@@ -1,4 +1,5 @@
 <script lang="ts">
+  import Field from './Field.svelte';
   import Section from './Section.svelte';
   import type { RouterDevice } from '../../model/types';
   import type { Alert } from '../../validation/types';
@@ -23,7 +24,7 @@
   }
 </script>
 
-<Section key="routes" title="Routage statique">
+<Section key="routes" title="Routage statique" help="staticRoutes">
 <fieldset>
   <legend>Routage statique</legend>
   <div bind:this={rows}>
@@ -31,8 +32,12 @@
       {@const list = fieldAlerts(all, r.id, `staticRoutes[${i}]`, true)}
       {@const desc = describedBy(list, `${uid}-${i}`)}
       <div class="entry">
-        <label>Réseau <input type="text" aria-label="Réseau de la route {i + 1}" aria-describedby={desc} bind:value={route.network} placeholder="192.168.30.0/24" /></label>
-        <label>Prochain saut <input type="text" aria-label="Prochain saut de la route {i + 1}" aria-describedby={desc} bind:value={route.nextHop} placeholder="10.0.0.2" /></label>
+        <Field label="Réseau" help="routeNetwork">
+          {#snippet children(id)}<input {id} type="text" aria-label="Réseau de la route {i + 1}" aria-describedby={desc} bind:value={route.network} placeholder="192.168.30.0/24" />{/snippet}
+        </Field>
+        <Field label="Prochain saut" help="routeNextHop">
+          {#snippet children(id)}<input {id} type="text" aria-label="Prochain saut de la route {i + 1}" aria-describedby={desc} bind:value={route.nextHop} placeholder="10.0.0.2" />{/snippet}
+        </Field>
         <button type="button" onclick={() => remove(i)}>Retirer la route {i + 1}</button>
         <FieldAlerts {list} id="{uid}-{i}" />
       </div>
@@ -40,8 +45,10 @@
   </div>
   <div class="actions"><button type="button" bind:this={addButton} onclick={add}>+ Route statique</button></div>
   <div class="entry">
-    <label>Route par défaut (prochain saut) <input type="text" aria-describedby={describedBy(defList, `${uid}-def`)}
-      bind:value={r.defaultRoute} placeholder="laisser vide si aucune" /></label>
+    <Field label="Route par défaut (prochain saut)" help="defaultRoute">
+      {#snippet children(id)}<input {id} type="text" aria-describedby={describedBy(defList, `${uid}-def`)}
+        bind:value={r.defaultRoute} placeholder="laisser vide si aucune" />{/snippet}
+    </Field>
     <FieldAlerts list={defList} id="{uid}-def" />
   </div>
 </fieldset>

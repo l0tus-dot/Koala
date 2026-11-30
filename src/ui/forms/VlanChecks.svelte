@@ -1,10 +1,12 @@
 <script lang="ts">
+  import type { HelpKey } from '../help';
+  import HelpTip from '../HelpTip.svelte';
   import type { Vlan } from '../../model/types';
   import { addSorted, vlanLabel } from './helpers';
 
   /** ids est modifié sur place (tableau réactif de l'équipement) ; onremove est appelé après un décochage. */
-  let { ids, vlans, legend, onremove, describedby }:
-    { ids: number[]; vlans: Vlan[]; legend: string; onremove?: (id: number) => void; describedby?: string } = $props();
+  let { ids, vlans, legend, onremove, describedby, help }:
+    { ids: number[]; vlans: Vlan[]; legend: string; onremove?: (id: number) => void; describedby?: string; help?: HelpKey } = $props();
 
   const orphans = $derived(ids.filter((id) => !vlans.some((v) => v.id === id)));
 
@@ -22,6 +24,7 @@
 <fieldset class="vlan-checks" aria-describedby={describedby}>
   <legend>{legend}</legend>
   <div class="checks">
+    {#if help}<HelpTip {help} label={legend} />{/if}
     {#each vlans as v (v)}
       <label><input type="checkbox" checked={ids.includes(v.id)} onchange={(e) => toggle(v.id, e.currentTarget.checked)} />
         {vlanLabel(v)}</label>

@@ -1,4 +1,6 @@
 <script lang="ts">
+  import type { HelpKey } from '../help';
+  import HelpTip from '../HelpTip.svelte';
   import { untrack } from 'svelte';
   import { isUsableVlanId } from '../../model/vlan';
 
@@ -6,8 +8,8 @@
    * Saisie d'un numéro de VLAN : n'écrit dans value qu'un entier de 1 à 4094 hors 1002 à 1005 (réservés),
    * sinon affiche une erreur en ligne et garde la dernière valeur correcte.
    */
-  let { value = $bindable(), text, label, describedby }:
-    { value: number; text: string; label?: string; describedby?: string } = $props();
+  let { value = $bindable(), text, label, describedby, help }:
+    { value: number; text: string; label?: string; describedby?: string; help?: HelpKey } = $props();
   let error = $state(false);
   let input = $state<HTMLInputElement>();
   const errId = $props.id();
@@ -31,8 +33,9 @@
   const ids = $derived([error ? errId : undefined, describedby].filter(Boolean).join(' ') || undefined);
 </script>
 
-<label>{text}
-  <input type="number" min="1" max="4094" aria-label={label} aria-invalid={error} aria-describedby={ids}
+<div class="field">
+  <span class="field-label"><label for="{errId}-input">{text}</label>{#if help}<HelpTip {help} label={text} />{/if}</span>
+  <input id="{errId}-input" type="number" min="1" max="4094" aria-label={label} aria-invalid={error} aria-describedby={ids}
     bind:this={input} value={value} oninput={onInput} />
-</label>
+</div>
 {#if error}<p class="field-err" id={errId}>Numéro de VLAN entre 1 et 4094, hors 1002 à 1005.</p>{/if}

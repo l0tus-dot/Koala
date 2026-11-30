@@ -1,4 +1,6 @@
 <script lang="ts">
+  import HelpTip from './HelpTip.svelte';
+  import Field from './forms/Field.svelte';
   import { computeVlsm, type VlsmError, type VlsmRow } from '../addressing/vlsm';
   import type { Project } from '../model/types';
   import { applyVlsm } from './state.svelte';
@@ -69,9 +71,12 @@
   onsubmit={(e) => { e.preventDefault(); compute(); }}
 >
   <h3>Assistant VLSM</h3>
-  <label>Réseau de départ <input type="text" bind:value={base} placeholder="192.168.1.0/24" /></label>
+  <Field label="Réseau de départ" help="vlsmBase">
+    {#snippet children(id)}<input {id} type="text" bind:value={base} placeholder="192.168.1.0/24" />{/snippet}
+  </Field>
   <fieldset>
     <legend>Passerelle</legend>
+    <HelpTip help="vlsmGateway" label="Passerelle" />
     <label><input type="radio" name="gw" value="first" bind:group={gateway} /> Première adresse utilisable</label>
     <label><input type="radio" name="gw" value="last" bind:group={gateway} /> Dernière adresse utilisable</label>
   </fieldset>
@@ -79,15 +84,21 @@
   {#each needs as n, i (i)}
     <div class="need">
       <label>Nom du besoin {i + 1} <input type="text" bind:value={n.label} /></label>
-      <label>Hôtes du besoin {i + 1} <input type="number" min="1" bind:value={n.hosts} /></label>
-      <label>Type du besoin {i + 1}
-        <select bind:value={n.kind}>
+      <Field label="Hôtes du besoin {i + 1}" help="vlsmHosts">
+        {#snippet children(id)}<input {id} type="number" min="1" bind:value={n.hosts} />{/snippet}
+      </Field>
+      <Field label="Type du besoin {i + 1}" help="vlsmKind">
+        {#snippet children(id)}
+        <select {id} bind:value={n.kind}>
           <option value="vlan">VLAN</option>
           <option value="link">Liaison</option>
         </select>
-      </label>
+        {/snippet}
+      </Field>
       {#if n.kind === 'vlan'}
-        <label>VLAN du besoin {i + 1} <input type="number" min="1" max="4094" bind:value={n.vlanId} /></label>
+        <Field label="VLAN du besoin {i + 1}" help="vlsmVlan">
+          {#snippet children(id)}<input {id} type="number" min="1" max="4094" bind:value={n.vlanId} />{/snippet}
+        </Field>
       {/if}
       <button type="button" onclick={() => { needs.splice(i, 1); result = null; }}>Retirer le besoin {i + 1}</button>
     </div>
@@ -132,9 +143,9 @@
 <style>
   .assistant { display: grid; gap: 0.7rem; }
   h3 { margin: 0; font-size: 0.95rem; }
-  fieldset { border: 1px solid var(--border); border-radius: 6px; display: flex; gap: 1rem; }
+  fieldset { border: 1px solid var(--border); border-radius: 6px; display: flex; flex-wrap: wrap; align-items: center; gap: 0.6rem 1rem; }
   .need { display: flex; flex-wrap: wrap; gap: 0.5rem; align-items: end; padding-bottom: 0.5rem; border-bottom: 1px solid var(--border); }
-  .need label { flex-direction: column; align-items: start; gap: 0.15rem; font-size: 0.85rem; }
+  .need > label { flex-direction: column; align-items: start; gap: 0.15rem; font-size: 0.85rem; }
   input[type='number'], select { padding: 0.4rem 0.6rem; border: 1px solid var(--border); border-radius: 6px; background: var(--surface); width: 7rem; }
   .row { display: flex; gap: 0.6rem; flex-wrap: wrap; }
   .warn { margin: 0; padding: 0.5rem 0.7rem; background: var(--warn-bg); border-radius: 6px; }

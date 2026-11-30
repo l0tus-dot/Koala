@@ -35,6 +35,6 @@ export async function focusRow(container: HTMLElement | undefined, index: number
   await tick();
   const rows = container ? container.querySelectorAll<HTMLElement>(':scope > .entry') : [];
   const row = rows[index];
-  const target = row?.querySelector<HTMLElement>('input, select, button') ?? fallback;
+  const target = row?.querySelector<HTMLElement>('input, select, button:not(.help-btn)') ?? fallback;
   target?.focus();
 }

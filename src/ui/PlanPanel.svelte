@@ -1,4 +1,5 @@
 <script lang="ts">
+  import Field from './forms/Field.svelte';
   import type { Project } from '../model/types';
   import { alerts } from './state.svelte';
   import FieldAlerts from './forms/FieldAlerts.svelte';
@@ -35,10 +36,16 @@
     {@const list = vlanAlerts(i)}
     {@const desc = describedBy(list, `${uid}-${i}`)}
     <div class="vlan">
-      <VlanIdInput bind:value={v.id} text="ID du VLAN {i + 1}" describedby={desc} />
-      <label>Nom du VLAN {i + 1} <input type="text" aria-describedby={desc} bind:value={v.name} /></label>
-      <label>Réseau du VLAN {i + 1} <input type="text" aria-describedby={desc} bind:value={v.network} placeholder="192.168.10.0/24" /></label>
-      <label>Passerelle du VLAN {i + 1} <input type="text" aria-describedby={desc} value={v.gateway ?? ''} oninput={(e) => (v.gateway = e.currentTarget.value || undefined)} placeholder="192.168.10.1" /></label>
+      <VlanIdInput bind:value={v.id} text="ID du VLAN {i + 1}" help="planId" describedby={desc} />
+      <Field label="Nom du VLAN {i + 1}" help="planName">
+        {#snippet children(id)}<input {id} type="text" aria-describedby={desc} bind:value={v.name} />{/snippet}
+      </Field>
+      <Field label="Réseau du VLAN {i + 1}" help="planNetwork">
+        {#snippet children(id)}<input {id} type="text" aria-describedby={desc} bind:value={v.network} placeholder="192.168.10.0/24" />{/snippet}
+      </Field>
+      <Field label="Passerelle du VLAN {i + 1}" help="planGateway">
+        {#snippet children(id)}<input {id} type="text" aria-describedby={desc} value={v.gateway ?? ''} oninput={(e) => (v.gateway = e.currentTarget.value || undefined)} placeholder="192.168.10.1" />{/snippet}
+      </Field>
       <button onclick={() => project.vlans.splice(i, 1)}>Supprimer le VLAN {i + 1}</button>
       <FieldAlerts {list} id="{uid}-{i}" />
     </div>
@@ -48,5 +55,5 @@
 <style>
   .row { display: flex; gap: 0.6rem; margin: 0.6rem 0; }
   .vlan { display: flex; flex-wrap: wrap; gap: 0.5rem; align-items: end; padding: 0.6rem 0; border-bottom: 1px solid var(--border); }
-  .vlan :global(label) { flex-direction: column; align-items: start; gap: 0.15rem; font-size: 0.85rem; }
+  .vlan :global(.field) { flex: 1 1 8rem; }
   .ok { margin: 0; padding: 0.4rem 0.6rem; background: var(--warn-bg); border-radius: 6px; font-size: 0.85rem; }</style>

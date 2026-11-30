@@ -1,4 +1,5 @@
 <script lang="ts">
+  import Field from './forms/Field.svelte';
   import { onMount, setContext, tick, untrack } from 'svelte';
   import { getModel, MODELS } from '../catalog/models';
   import type { Device, Project } from '../model/types';
@@ -61,8 +62,9 @@
     <button type="button" class="remove" onclick={remove}>Supprimer {nameOf(device)}</button>
   </header>
   <div class="actions">
-    <label class="stack">Modèle
-      <select bind:value={device.model}>
+    <Field label="Modèle" help="model">
+      {#snippet children(id)}
+      <select {id} bind:value={device.model}>
         {#if !models.some((m) => m.key === device.model)}
           <option value={device.model}>{device.model} (inconnu)</option>
         {/if}
@@ -70,7 +72,8 @@
           <option value={m.key}>{m.label}</option>
         {/each}
       </select>
-    </label>
+      {/snippet}
+    </Field>
   </div>
   <CommonFields {device} {all} />
   {#if device.kind === 'switch'}

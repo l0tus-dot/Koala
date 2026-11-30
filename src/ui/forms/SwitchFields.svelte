@@ -1,4 +1,5 @@
 <script lang="ts">
+  import Field from './Field.svelte';
   import Section from './Section.svelte';
   import type { Project, SwitchDevice } from '../../model/types';
   import type { Alert } from '../../validation/types';
@@ -35,7 +36,7 @@
   }
 </script>
 
-<Section key="vlans" title="VLANs">
+<Section key="vlans" title="VLANs" help="switchVlans">
   {#if project.mode === 'single'}
     <VlanQuickAdd {project} legend="VLANs" onadded={(id) => addSorted(sw.vlanIds, id)} onremoved={removeVlan} />
   {/if}
@@ -49,7 +50,7 @@
 <AccessPorts {sw} {project} {all} />
 <TrunkPorts {sw} {project} {all} />
 
-<Section key="mgmt" title="Administration à distance">
+<Section key="mgmt" title="Administration à distance" help="mgmt">
 <fieldset>
   <legend>Administration à distance</legend>
   <div class="checks">
@@ -58,17 +59,24 @@
   </div>
   {#if sw.mgmt}
     {@const desc = describedBy(mgmtList, `${uid}-mgmt`)}
+    {@const mgmt = sw.mgmt}
     <div class="entry">
-      <label>VLAN d'administration <VlanSelect bind:value={sw.mgmt.vlanId} vlans={project.vlans} describedby={desc} /></label>
-      <label>Adresse IP/CIDR <input type="text" aria-describedby={desc} bind:value={sw.mgmt.ip} placeholder="192.168.10.2/24" /></label>
-      <label>Passerelle par défaut <input type="text" aria-describedby={desc} bind:value={sw.mgmt.defaultGateway} placeholder="192.168.10.1" /></label>
+      <Field label="VLAN d'administration" help="mgmtVlan">
+        {#snippet children(id)}<VlanSelect {id} bind:value={mgmt.vlanId} vlans={project.vlans} describedby={desc} />{/snippet}
+      </Field>
+      <Field label="Adresse IP/CIDR" help="mgmtIp">
+        {#snippet children(id)}<input {id} type="text" aria-describedby={desc} bind:value={mgmt.ip} placeholder="192.168.10.2/24" />{/snippet}
+      </Field>
+      <Field label="Passerelle par défaut" help="mgmtGateway">
+        {#snippet children(id)}<input {id} type="text" aria-describedby={desc} bind:value={mgmt.defaultGateway} placeholder="192.168.10.1" />{/snippet}
+      </Field>
       <FieldAlerts list={mgmtList} id="{uid}-mgmt" />
     </div>
   {/if}
 </fieldset>
 </Section>
 
-<Section key="park" title="Ports inutilisés">
+<Section key="park" title="Ports inutilisés" help="park">
 <fieldset>
   <legend>Ports inutilisés</legend>
   <div class="checks">
@@ -77,9 +85,12 @@
   </div>
   {#if sw.parkUnused}
     {@const desc = describedBy(parkList, `${uid}-park`)}
+    {@const park = sw.parkUnused}
     <div class="entry">
-      <VlanIdInput bind:value={sw.parkUnused.vlanId} text="VLAN des ports inutilisés" describedby={desc} />
-      <label>Nom de ce VLAN <input type="text" aria-describedby={desc} bind:value={sw.parkUnused.name} /></label>
+      <VlanIdInput bind:value={park.vlanId} text="VLAN des ports inutilisés" help="parkVlan" describedby={desc} />
+      <Field label="Nom de ce VLAN" help="parkName">
+        {#snippet children(id)}<input {id} type="text" aria-describedby={desc} bind:value={park.name} />{/snippet}
+      </Field>
       <FieldAlerts list={parkList} id="{uid}-park" />
     </div>
   {/if}

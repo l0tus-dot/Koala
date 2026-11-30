@@ -1,0 +1,146 @@
+import { readdirSync, readFileSync, statSync } from 'node:fs';
+import { join } from 'node:path';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { cleanup, fireEvent, render, screen } from '@testing-library/svelte';
+import App from '../../src/App.svelte';
+import { HELP } from '../../src/ui/help';
+import { closeProject, openProject } from '../../src/ui/state.svelte';
+import { newProject, newRouter, newSwitch } from '../../src/model/factories';
+
+beforeEach(() => {
+  closeProject();
+  localStorage.clear();
+});
+afterEach(() => {
+  cleanup();
+  vi.restoreAllMocks();
+});
+
+function svelteFiles(dir: string): string[] {
+  return readdirSync(dir).flatMap((name) => {
+    const path = join(dir, name);
+    return statSync(path).isDirectory() ? svelteFiles(path) : path.endsWith('.svelte') ? [path] : [];
+  });
+}
+
+/** Clés écrites littéralement dans les composants : help="clé". */
+const usedKeys = (() => {
+  const keys = new Set<string>();
+  for (const f of svelteFiles(join(__dirname, '../../src'))) {
+    for (const m of readFileSync(f, 'utf8').matchAll(/\bhelp="([^"{}]+)"/g)) keys.add(m[1]);
+  }
+  return keys;
+})();
+
+describe('textes d’aide', () => {
+  it('chaque clé de help.ts est utilisée par un composant', () => {
+    const unused = Object.keys(HELP).filter((k) => !usedKeys.has(k));
+    expect(unused).toEqual([]);
+  });
+
+  it('chaque aide utilisée a un texte (pas de clé manquante)', () => {
+    const missing = [...usedKeys].filter((k) => !(k in HELP));
+    expect(missing).toEqual([]);
+    for (const k of usedKeys) expect((HELP as Record<string, string>)[k].trim().length).toBeGreaterThan(20);
+  });
+
+  it('textes courts, en français, avec la commande entre « »', () => {
+    for (const [k, text] of Object.entries(HELP)) {
+      const sentences = text.split(/[.!?](?:\s|$)/).filter((s) => s.trim()).length;
+      expect(sentences, k).toBeLessThanOrEqual(4);
+      expect(text, k).not.toMatch(/https?:/);
+    }
+    expect(HELP.noDomainLookup).toContain('« no ip domain-lookup »');
+    expect(HELP.loggingSync).toContain('« logging synchronous »');
+    expect(HELP.save).toContain('« write memory »');
+    expect(HELP.encryptPasswords).toContain('« service password-encryption »');
+    expect(HELP.enableSecret).toContain('« enable secret … »');
+    expect(HELP.trunkNative).toContain('« switchport trunk native vlan 99 »');
+    expect(HELP.roasHelper).toContain('« ip helper-address');
+    expect(HELP.defaultRoute).toContain('« ip route 0.0.0.0 0.0.0.0');
+    expect(HELP.dhcpExclusions).toContain('« ip dhcp excluded-address');
+  });
+
+  it('toutes les aides attendues par le formulaire sont rendues (switch et routeur)', () => {
+    const p = newProject('TP', 'project');
+    const sw = newSwitch();
+    sw.mgmt = { vlanId: 1, ip: '', defaultGateway: '' };
+    sw.parkUnused = { vlanId: 999, name: 'Inutilises' };
+    sw.access.push({ ports: 'Fa0/1-10', vlanId: 1 });
+    sw.trunks.push({ iface: 'Gi0/1', allowedVlans: [], nativeVlan: 1 });
+    sw.security.ssh.enabled = true;
+    p.devices.push(sw);
+    p.vlans.push({ id: 10, name: 'Admin', network: '192.168.10.0/24', gateway: '192.168.10.1' });
+    openProject(p);
+    render(App);
+    for (const name of ['Nom (hostname)', 'Désactiver la résolution DNS des commandes', 'Mot de passe enable',
+      'Taille de la clé RSA', 'Modèle', 'VLAN natif', 'Adresse IP/CIDR', 'Passerelle par défaut', 'VLAN des ports inutilisés',
+      'Réseau du VLAN 1']) {
+      expect(screen.getAllByRole('button', { name: `Aide : ${name}` }).length, name).toBeGreaterThan(0);
+    }
+  });
+});
+
+describe('infobulle HelpTip', () => {
+  function oneRouter() {
+    const p = newProject('TP', 'project');
+    p.devices.push(newRouter());
+    openProject(p);
+    render(App);
+  }
+
+  it('focus clavier : bulle visible, reliée par aria-describedby ; Échap la ferme', async () => {
+    oneRouter();
+    const button = screen.getByRole('button', { name: 'Aide : Désactiver la résolution DNS des commandes' });
+    const tipId = button.getAttribute('aria-describedby')!;
+    const tip = document.getElementById(tipId)!;
+    expect(tip.getAttribute('role')).toBe('tooltip');
+    expect(tip.textContent).toBe(HELP.noDomainLookup);
+    expect(tip.hidden).toBe(true);
+    await fireEvent.focus(button);
+    expect(tip.hidden).toBe(false);
+    expect(screen.getByRole('tooltip').textContent).toBe(HELP.noDomainLookup);
+    await fireEvent.keyDown(button, { key: 'Escape' });
+    expect(tip.hidden).toBe(true);
+    expect(screen.queryByRole('tooltip')).toBeNull();
+  });
+
+  it('survol ouvre, sortie ferme ; un clic épingle puis referme', async () => {
+    oneRouter();
+    const button = screen.getByRole('button', { name: 'Aide : Nom (hostname)' });
+    const tip = document.getElementById(button.getAttribute('aria-describedby')!)!;
+    await fireEvent.mouseEnter(button);
+    expect(tip.hidden).toBe(false);
+    await fireEvent.mouseLeave(button.parentElement!);
+    await vi.waitFor(() => expect(tip.hidden).toBe(true));
+    await fireEvent.click(button);
+    expect(tip.hidden).toBe(false);
+    await fireEvent.mouseLeave(button.parentElement!);
+    await new Promise((r) => setTimeout(r, 200));
+    expect(tip.hidden).toBe(false);
+    await fireEvent.click(button);
+    expect(tip.hidden).toBe(true);
+  });
+
+  it('le bouton d’aide ne change pas le nom accessible du champ', () => {
+    oneRouter();
+    expect(screen.getByLabelText('Nom (hostname)').tagName).toBe('INPUT');
+    expect(screen.getByRole('textbox', { name: 'Nom (hostname)' })).toBeTruthy();
+    expect(screen.getByRole('checkbox', { name: 'Désactiver la résolution DNS des commandes' })).toBeTruthy();
+  });
+
+  it('la bulle reste dans la fenêtre (repositionnée au-dessus / à gauche)', async () => {
+    oneRouter();
+    const button = screen.getByRole('button', { name: 'Aide : Nom (hostname)' });
+    const tip = document.getElementById(button.getAttribute('aria-describedby')!)!;
+    vi.spyOn(button, 'getBoundingClientRect').mockReturnValue(
+      { top: 740, bottom: 760, left: 1000, right: 1020, width: 20, height: 20, x: 1000, y: 740, toJSON: () => ({}) });
+    vi.spyOn(tip, 'getBoundingClientRect').mockReturnValue(
+      { top: 0, bottom: 100, left: 0, right: 300, width: 300, height: 100, x: 0, y: 0, toJSON: () => ({}) });
+    Object.defineProperty(window, 'innerWidth', { value: 1024, configurable: true });
+    Object.defineProperty(window, 'innerHeight', { value: 768, configurable: true });
+    await fireEvent.focus(button);
+    await vi.waitFor(() => expect(tip.style.top).toBe('634px'));
+    expect(parseFloat(tip.style.left) + 300).toBeLessThanOrEqual(1024 - 8);
+  });
+});

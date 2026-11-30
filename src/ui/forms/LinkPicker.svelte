@@ -1,4 +1,5 @@
 <script lang="ts">
+  import Field from './Field.svelte';
   import { getModel } from '../../catalog/models';
   import type { LinkRef, Project } from '../../model/types';
 
@@ -23,8 +24,9 @@
   }
 </script>
 
-<label>Équipement relié
-  <select aria-label="Équipement relié {what}" value={owner.link?.deviceId ?? ''} onchange={(e) => pickDevice(e.currentTarget.value)}>
+<Field label="Équipement relié" help="link">
+  {#snippet children(id)}
+  <select {id} aria-label="Équipement relié {what}" value={owner.link?.deviceId ?? ''} onchange={(e) => pickDevice(e.currentTarget.value)}>
     <option value="">aucun</option>
     {#if owner.link && !target}
       <option value={owner.link.deviceId}>(équipement supprimé)</option>
@@ -33,7 +35,8 @@
       <option value={d.id}>{d.hostname || '(sans nom)'}</option>
     {/each}
   </select>
-</label>
+  {/snippet}
+</Field>
 {#if owner.link}
   <label>Interface reliée
     <select aria-label="Interface reliée {what}" bind:value={owner.link.iface}>

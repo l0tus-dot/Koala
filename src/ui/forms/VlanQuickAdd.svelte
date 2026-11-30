@@ -1,4 +1,5 @@
 <script lang="ts">
+  import Field from './Field.svelte';
   import type { Project } from '../../model/types';
   import { isUsableVlanId } from '../../model/vlan';
   import { upsertVlan } from '../state.svelte';
@@ -46,11 +47,19 @@
   <PlanVlanList {project} onremove={onremoved} />
   <p class="hint">Un numéro déjà présent met à jour ce VLAN (seuls les champs remplis sont remplacés).</p>
   <div class="entry">
-    <label>ID du VLAN <input type="number" min="1" max="4094" bind:value={id}
-      aria-invalid={!!error} aria-describedby={error ? errId : undefined} /></label>
-    <label>Nom du VLAN <input type="text" bind:value={name} /></label>
-    <label>Réseau du VLAN <input type="text" bind:value={network} placeholder="192.168.10.0/24" /></label>
-    <label>Passerelle du VLAN <input type="text" bind:value={gateway} placeholder="192.168.10.1" /></label>
+    <Field label="ID du VLAN" help="planId">
+      {#snippet children(fid)}<input id={fid} type="number" min="1" max="4094" bind:value={id}
+        aria-invalid={!!error} aria-describedby={error ? errId : undefined} />{/snippet}
+    </Field>
+    <Field label="Nom du VLAN" help="planName">
+      {#snippet children(fid)}<input id={fid} type="text" bind:value={name} />{/snippet}
+    </Field>
+    <Field label="Réseau du VLAN" help="planNetwork">
+      {#snippet children(fid)}<input id={fid} type="text" bind:value={network} placeholder="192.168.10.0/24" />{/snippet}
+    </Field>
+    <Field label="Passerelle du VLAN" help="planGateway">
+      {#snippet children(fid)}<input id={fid} type="text" bind:value={gateway} placeholder="192.168.10.1" />{/snippet}
+    </Field>
     <button type="button" onclick={add}>Ajouter le VLAN</button>
     {#if error}<p class="field-err" id={errId}>{error}</p>{/if}
     {#if status}<p class="hint" role="status">{status}</p>{/if}

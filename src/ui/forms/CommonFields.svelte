@@ -1,11 +1,13 @@
 <script lang="ts">
-  import Section from './Section.svelte';
   import type { Device } from '../../model/types';
   import type { Alert } from '../../validation/types';
+  import HelpTip from '../HelpTip.svelte';
   import { fieldAlerts } from '../state.svelte';
+  import Field from './Field.svelte';
   import FieldAlerts from './FieldAlerts.svelte';
   import { describedBy } from './helpers';
   import PasswordField from './PasswordField.svelte';
+  import Section from './Section.svelte';
 
   let { device, all }: { device: Device; all: Alert[] } = $props();
   const at = (field: string) => fieldAlerts(all, device.id, field);
@@ -16,40 +18,52 @@
   const sshList = $derived(at('security.ssh'));
 </script>
 
-<Section key="general" title="Général">
+<Section key="general" title="Général" help="general">
 <fieldset>
   <legend>Général</legend>
   <div class="entry">
-    <label>Nom (hostname) <input type="text" aria-describedby={describedBy(hostList, `${uid}-host`)} bind:value={device.hostname} /></label>
-    <label>Bannière (MOTD) <input type="text" aria-describedby={describedBy(motdList, `${uid}-motd`)} bind:value={device.motd} placeholder="Acces reserve" /></label>
+    <Field label="Nom (hostname)" help="hostname">
+      {#snippet children(id)}
+        <input {id} type="text" aria-describedby={describedBy(hostList, `${uid}-host`)} bind:value={device.hostname} />
+      {/snippet}
+    </Field>
+    <Field label="Bannière (MOTD)" help="motd">
+      {#snippet children(id)}
+        <input {id} type="text" aria-describedby={describedBy(motdList, `${uid}-motd`)} bind:value={device.motd} placeholder="Acces reserve" />
+      {/snippet}
+    </Field>
     <FieldAlerts list={hostList} id="{uid}-host" />
     <FieldAlerts list={motdList} id="{uid}-motd" />
   </div>
   <div class="checks">
-    <label><input type="checkbox" bind:checked={device.noDomainLookup} /> Désactiver la résolution DNS des commandes</label>
-    <label><input type="checkbox" bind:checked={device.loggingSync} /> Messages de console synchronisés</label>
-    <label><input type="checkbox" bind:checked={device.save} /> Enregistrer la configuration (write memory)</label>
+    <span class="check"><label><input type="checkbox" bind:checked={device.noDomainLookup} /> Désactiver la résolution DNS des commandes</label>
+      <HelpTip help="noDomainLookup" label="Désactiver la résolution DNS des commandes" /></span>
+    <span class="check"><label><input type="checkbox" bind:checked={device.loggingSync} /> Messages de console synchronisés</label>
+      <HelpTip help="loggingSync" label="Messages de console synchronisés" /></span>
+    <span class="check"><label><input type="checkbox" bind:checked={device.save} /> Enregistrer la configuration (write memory)</label>
+      <HelpTip help="save" label="Enregistrer la configuration (write memory)" /></span>
   </div>
 </fieldset>
 </Section>
 
-<Section key="passwords" title="Mots de passe">
+<Section key="passwords" title="Mots de passe" help="passwords">
 <fieldset>
   <legend>Mots de passe</legend>
   <div class="entry">
-    <PasswordField bind:value={s.enableSecret} what="enable" alerts={at('security.enableSecret')} />
-    <PasswordField bind:value={s.consolePassword} what="console" alerts={at('security.consolePassword')} />
+    <PasswordField bind:value={s.enableSecret} what="enable" help="enableSecret" alerts={at('security.enableSecret')} />
+    <PasswordField bind:value={s.consolePassword} what="console" help="consolePassword" alerts={at('security.consolePassword')} />
     {#if !s.ssh.enabled}
-      <PasswordField bind:value={s.vtyPassword} what="VTY (accès à distance)" alerts={at('security.vtyPassword')} />
+      <PasswordField bind:value={s.vtyPassword} what="VTY (accès à distance)" help="vtyPassword" alerts={at('security.vtyPassword')} />
     {/if}
   </div>
   <div class="checks">
-    <label><input type="checkbox" bind:checked={s.encryptPasswords} /> Chiffrer les mots de passe (service password-encryption)</label>
+    <span class="check"><label><input type="checkbox" bind:checked={s.encryptPasswords} /> Chiffrer les mots de passe (service password-encryption)</label>
+      <HelpTip help="encryptPasswords" label="Chiffrer les mots de passe (service password-encryption)" /></span>
   </div>
 </fieldset>
 </Section>
 
-<Section key="ssh" title="SSH">
+<Section key="ssh" title="SSH" help="ssh">
 <fieldset>
   <legend>SSH</legend>
   <div class="checks">
@@ -57,15 +71,25 @@
   </div>
   {#if s.ssh.enabled}
     <div class="entry">
-      <label>Nom de domaine <input type="text" aria-describedby={describedBy(sshList, `${uid}-ssh`)} bind:value={s.ssh.domainName} /></label>
-      <label>Utilisateur SSH <input type="text" aria-describedby={describedBy(sshList, `${uid}-ssh`)} bind:value={s.ssh.username} /></label>
-      <PasswordField bind:value={s.ssh.userSecret} what="de l'utilisateur SSH" alerts={at('security.ssh.userSecret')} />
-      <label>Taille de la clé RSA
-        <select bind:value={s.ssh.modulus}>
-          <option value={1024}>1024 bits</option>
-          <option value={2048}>2048 bits</option>
-        </select>
-      </label>
+      <Field label="Nom de domaine" help="sshDomain">
+        {#snippet children(id)}
+          <input {id} type="text" aria-describedby={describedBy(sshList, `${uid}-ssh`)} bind:value={s.ssh.domainName} />
+        {/snippet}
+      </Field>
+      <Field label="Utilisateur SSH" help="sshUser">
+        {#snippet children(id)}
+          <input {id} type="text" aria-describedby={describedBy(sshList, `${uid}-ssh`)} bind:value={s.ssh.username} />
+        {/snippet}
+      </Field>
+      <PasswordField bind:value={s.ssh.userSecret} what="de l'utilisateur SSH" help="sshUserSecret" alerts={at('security.ssh.userSecret')} />
+      <Field label="Taille de la clé RSA" help="sshModulus">
+        {#snippet children(id)}
+          <select {id} bind:value={s.ssh.modulus}>
+            <option value={1024}>1024 bits</option>
+            <option value={2048}>2048 bits</option>
+          </select>
+        {/snippet}
+      </Field>
       <FieldAlerts list={sshList} id="{uid}-ssh" />
     </div>
   {/if}

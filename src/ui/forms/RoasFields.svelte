@@ -1,4 +1,5 @@
 <script lang="ts">
+  import Field from './Field.svelte';
   import Section from './Section.svelte';
   import type { Project, RouterDevice } from '../../model/types';
   import type { Alert } from '../../validation/types';
@@ -39,7 +40,7 @@
   }
 </script>
 
-<Section key="roas" title="Router-on-a-stick">
+<Section key="roas" title="Router-on-a-stick" help="roas">
 <fieldset>
   <legend>Router-on-a-stick (sous-interfaces par VLAN)</legend>
   <div class="checks">
@@ -49,20 +50,26 @@
     {@const roas = r.roas}
     {@const desc = describedBy(list, `${uid}-roas`)}
     <div class="entry">
-      <label>Interface <IfaceSelect bind:value={roas.iface} model={r.model} label="Interface ROAS" describedby={desc} /></label>
-      <label>VLAN natif
-        <select aria-label="VLAN natif du ROAS" aria-describedby={desc} value={roas.nativeVlan ?? ''}
+      <Field label="Interface" help="roasIface">
+        {#snippet children(id)}<IfaceSelect {id} bind:value={roas.iface} model={r.model} label="Interface ROAS" describedby={desc} />{/snippet}
+      </Field>
+      <Field label="VLAN natif" help="roasNative">
+        {#snippet children(id)}
+        <select {id} aria-label="VLAN natif du ROAS" aria-describedby={desc} value={roas.nativeVlan ?? ''}
           onchange={(e) => pickNative(e.currentTarget.value)}>
           <option value="">aucun</option>
-          {#each roas.vlanIds as id}
-            <option value={id}>{id}</option>
+          {#each roas.vlanIds as vid}
+            <option value={vid}>{vid}</option>
           {/each}
         </select>
-      </label>
-      <label>Serveur DHCP (helper) <input type="text" aria-label="Serveur DHCP (helper) du ROAS" aria-describedby={desc}
-        bind:value={roas.helperAddress} placeholder="laisser vide si le routeur distribue" /></label>
+        {/snippet}
+      </Field>
+      <Field label="Serveur DHCP (helper)" help="roasHelper">
+        {#snippet children(id)}<input {id} type="text" aria-label="Serveur DHCP (helper) du ROAS" aria-describedby={desc}
+          bind:value={roas.helperAddress} placeholder="laisser vide si le routeur distribue" />{/snippet}
+      </Field>
       <LinkPicker owner={roas} {project} selfId={r.id} what="au ROAS" />
-      <VlanChecks ids={roas.vlanIds} vlans={project.vlans} legend="VLANs du ROAS" onremove={unchecked} />
+      <VlanChecks ids={roas.vlanIds} vlans={project.vlans} legend="VLANs du ROAS" help="roasVlans" onremove={unchecked} />
       <FieldAlerts {list} id="{uid}-roas" />
     </div>
     {#if project.mode === 'single'}
