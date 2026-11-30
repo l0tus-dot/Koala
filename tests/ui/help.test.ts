@@ -83,6 +83,14 @@ describe('textes d’aide', () => {
 });
 
 describe('infobulle HelpTip', () => {
+  it('pastille discrète : taille relative au texte', () => {
+    const src = readFileSync(join(__dirname, '../../src/ui/HelpTip.svelte'), 'utf8');
+    expect(src).toMatch(/\.dot\s*\{[^}]*width:\s*0\.85em/);
+    expect(src).toMatch(/\.dot\s*\{[^}]*height:\s*0\.85em/);
+    expect(src).toMatch(/\.dot\s*\{[^}]*color:\s*var\(--muted\)/);
+  });
+
+
   it('les lignes répétées ont des boutons d’aide distincts', () => {
     const p = newProject('TP', 'project');
     const sw = newSwitch();

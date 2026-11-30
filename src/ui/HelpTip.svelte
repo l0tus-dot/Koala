@@ -101,16 +101,17 @@
 
 <style>
   .helptip { display: inline-flex; flex: none; vertical-align: middle; }
-  /* Zone cliquable de 24 × 24 px autour d'une pastille de 20 px. */
+  /* Zone cliquable de 24 × 24 px (WCAG 2.5.8) autour d'une pastille discrète d'environ 0,85 em. */
   .help-btn {
     width: 24px; height: 24px; padding: 0; border: none; border-radius: 50%; background: transparent;
-    display: inline-grid; place-items: center; margin: -2px;
+    display: inline-grid; place-items: center; margin: -4px 0 -4px 0.25em; vertical-align: middle;
   }
   .dot {
-    width: 20px; height: 20px; border-radius: 50%; border: 1px solid currentColor; background: var(--surface);
-    display: grid; place-items: center; color: var(--accent); font-size: 0.75rem; font-weight: 700; line-height: 1;
+    width: 0.85em; height: 0.85em; border-radius: 50%; border: 1px solid currentColor; background: transparent;
+    display: grid; place-items: center; color: var(--muted); font-size: 0.7em; font-weight: 700; line-height: 1;
+    box-sizing: content-box;
   }
-  .help-btn:hover .dot { background: color-mix(in srgb, var(--accent) 15%, var(--surface)); }
+  .help-btn:hover .dot, .help-btn:focus-visible .dot { color: var(--accent); }
   .help-btn[data-open='true'] .dot { background: var(--accent); color: var(--accent-text); border-color: var(--accent); }
   .bubble {
     position: fixed; z-index: 20; width: max-content; max-width: min(22rem, calc(100vw - 16px));
