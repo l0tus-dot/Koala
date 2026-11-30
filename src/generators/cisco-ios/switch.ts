@@ -5,6 +5,7 @@ import type { Project, SwitchDevice } from '../../model/types';
 import { isBuiltinVlan, isUsableVlanId, isVlanId } from '../../model/vlan';
 import { toIosWord } from '../sanitize';
 import type { Block } from '../types';
+import { deviceAclLines, vtyAclRef } from './acl';
 import { block, commonBlocks } from './common';
 import { EXTENDED_VLANS_TEXT } from './explanations';
 
@@ -117,7 +118,7 @@ function mgmtLines(sw: SwitchDevice): string[] {
 }
 
 export function generateSwitch(project: Project, sw: SwitchDevice): Block[] {
-  const { head, vty, save } = commonBlocks(sw);
+  const { head, vty, save } = commonBlocks(sw, vtyAclRef(sw));
   const vlans = vlansPlan(project, sw);
   const extended = createdVlans(project, sw).some(isExtendedVlan);
   const vlanBlock = extended
@@ -129,6 +130,7 @@ export function generateSwitch(project: Project, sw: SwitchDevice): Block[] {
     block('access', accessLines(project, sw)),
     block('trunks', trunkLines(sw)),
     block('unused', unusedLines(sw, vlans.created)),
+    block('acl', deviceAclLines(sw)),
     block('mgmt', mgmtLines(sw)),
     vty,
     ...(save ? [save] : []),

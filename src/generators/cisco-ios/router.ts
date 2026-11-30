@@ -4,11 +4,12 @@ import type { DhcpPool, NatStatic, Project, RouterDevice, RouterIface, Vlan } fr
 import { isVlanId } from '../../model/vlan';
 import { toDomainName, toIosText } from '../sanitize';
 import type { Block } from '../types';
+import { accessGroupWriter, deviceAclLines, vtyAclRef } from './acl';
 import { block, commonBlocks } from './common';
 
 
 /** Nom complet d'une interface valide (un seul port, présent dans le modèle connu) ; null sinon. */
-function validIface(r: RouterDevice, iface: string): string | null {
+export function validIface(r: RouterDevice, iface: string): string | null {
   const ports = modelPorts(r.model, iface);
   return ports?.length === 1 ? fullIfaceName(ports[0]) : null;
 }
@@ -81,7 +82,21 @@ export function writtenSubnets(project: Project, r: RouterDevice): Subnet[] {
 
 const ipLine = (s: Subnet): string => ` ip address ${formatIp(s.ip)} ${prefixToMask(s.prefix)}`;
 
-function interfaceLines(r: RouterDevice, written: Subnet[]): string[] {
+/** VLAN des sous-interfaces ROAS réellement générées (native toujours, les autres si leur adresse est écrite). */
+function generatedRoasIds(r: RouterDevice, written: Subnet[]): number[] {
+  if (!r.roas || !validIface(r, r.roas.iface)) return [];
+  const { ids, nativeVlan } = roasIds(r);
+  return ids.filter((id) => id === nativeVlan || written.some((x) => x.source.kind === 'roas' && x.source.vlanId === id));
+}
+
+/** VLAN des sous-interfaces ROAS générées, VLAN natif en dernier. */
+export function roasSubInterfaces(project: Project, r: RouterDevice): number[] {
+  return generatedRoasIds(r, writtenSubnets(project, r));
+}
+
+type AccessGroups = (iface: string) => string[];
+
+function interfaceLines(r: RouterDevice, written: Subnet[], groups: AccessGroups): string[] {
   const lines: string[] = [];
   r.interfaces.forEach((i, index) => {
     const name = validIface(r, i.iface);
@@ -92,24 +107,21 @@ function interfaceLines(r: RouterDevice, written: Subnet[]): string[] {
     const s = written.find((x) => x.source.kind === 'iface' && x.source.index === index);
     if (s) lines.push(ipLine(s));
     if (i.nat) lines.push(` ip nat ${i.nat}`);
-    lines.push(' no shutdown', ' exit');
+    lines.push(...groups(i.iface), ' no shutdown', ' exit');
   });
   return lines;
 }
 
-function roasLines(project: Project, r: RouterDevice, written: Subnet[]): string[] {
+function roasLines(r: RouterDevice, written: Subnet[], groups: AccessGroups): string[] {
   const roas = r.roas;
   const parent = roas && validIface(r, roas.iface);
   if (!roas || !parent) return [];
   const helper = parseIp(roas.helperAddress);
   const lines = [`interface ${parent}`, ' no shutdown', ' exit'];
-  const { ids, nativeVlan } = roasIds(r);
-  for (const id of ids) {
-    const vlan = project.vlans.find((v) => v.id === id);
+  const { nativeVlan } = roasIds(r);
+  for (const id of generatedRoasIds(r, written)) {
     const native = id === nativeVlan;
-    if (!vlan && !native) continue;
     const s = written.find((x) => x.source.kind === 'roas' && x.source.vlanId === id);
-    if (!native && !s) continue;
     lines.push(
       `interface ${parent}.${id}`,
       ` description VLAN ${id}${native ? ' natif' : ''}`,
@@ -118,7 +130,7 @@ function roasLines(project: Project, r: RouterDevice, written: Subnet[]): string
     if (s) lines.push(ipLine(s));
     if (s && helper !== null) lines.push(` ip helper-address ${formatIp(helper)}`);
     if (s && roas.natInside) lines.push(' ip nat inside');
-    lines.push(' exit');
+    lines.push(...groups(`${roas.iface}.${id}`), ' exit');
   }
   return lines;
 }
@@ -245,14 +257,16 @@ function natLines(r: RouterDevice): string[] {
 }
 
 export function generateRouter(project: Project, r: RouterDevice): Block[] {
-  const { head, vty, save } = commonBlocks(r);
+  const { head, vty, save } = commonBlocks(r, vtyAclRef(r));
   const written = writtenSubnets(project, r);
+  const groups = accessGroupWriter(project, r);
   return [
     ...head,
-    block('interfaces', interfaceLines(r, written)),
-    block('roas', roasLines(project, r, written)),
+    block('interfaces', interfaceLines(r, written, groups)),
+    block('roas', roasLines(r, written, groups)),
     block('dhcp', r.dhcp.flatMap((p) => poolLines(project, p))),
     block('routes', routeLines(r)),
+    block('acl', deviceAclLines(r)),
     block('nat', natLines(r)),
     vty,
     ...(save ? [save] : []),

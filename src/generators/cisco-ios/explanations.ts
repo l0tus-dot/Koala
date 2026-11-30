@@ -53,6 +53,10 @@ export const EXPLANATIONS: Record<BlockId, { title: string; text: string }> = {
     title: 'Serveur DHCP',
     text: "Le DHCP distribue automatiquement adresse, passerelle et DNS aux postes. Les adresses exclues sont réservées aux équipements fixes (passerelle, serveurs) pour éviter qu'elles soient attribuées par erreur.",
   },
+  acl: {
+    title: "Listes de contrôle d'accès (ACL)",
+    text: "Une ACL est lue de haut en bas : la première règle qui correspond au paquet s'applique et les suivantes sont ignorées. Toute ACL se termine par un refus implicite (deny implicite) : ce qui n'est autorisé par aucune règle est rejeté, d'où l'éventuel « permit ip any any » final. Une ACL standard (1 à 99) ne filtre que l'adresse source : on la place près de la destination, pour ne pas bloquer d'autres trafics. Une ACL étendue (100 à 199) filtre le protocole, la source, la destination et le port : on la place près de la source, pour arrêter le trafic au plus tôt. Le wildcard est l'inverse du masque (/24 donne 0.0.0.255) ; « host » désigne une seule adresse et « any » toutes. « no access-list » (ou « no ip access-list » pour une ACL nommée) repart d'une liste vide, et « remark » ajoute un commentaire. « ip access-group … in » filtre ce qui entre dans le routeur par l'interface, « out » ce qui en sort ; une ACL sortante sur l'interface outside du NAT voit les adresses déjà traduites. « access-class … in » sur les lignes VTY filtre qui peut ouvrir une session à distance.",
+  },
   nat: {
     title: "NAT et PAT (traduction d'adresses)",
     text: "Les adresses privées (RFC 1918 : 10.0.0.0/8, 172.16.0.0/12, 192.168.0.0/16) ne sont pas routées sur Internet : pour sortir, le routeur doit les traduire en adresse publique. « ip nat inside » marque l'interface côté réseau local (LAN) et « ip nat outside » celle côté fournisseur d'accès (FAI). Une liste d'accès standard désigne les réseaux autorisés à être traduits ; son wildcard est l'inverse du masque (/24 donne 0.0.0.255), et « no access-list » permet de repartir d'une liste vide pour ne pas empiler d'anciennes lignes. Avec « overload » (PAT), tous les postes partagent la seule adresse publique de l'interface outside, le routeur les distinguant par les numéros de port. Un NAT statique associe de façon fixe une adresse (et éventuellement un port) privée à une adresse publique : il sert à rendre un serveur joignable depuis l'extérieur.",
@@ -70,7 +74,11 @@ export const EXTENDED_VLANS_TEXT =
 const VTY_PASSWORD_TEXT =
   "Les lignes VTY reçoivent les connexions distantes. « login » impose le mot de passe défini sur les lignes VTY ; sans mot de passe, la connexion est refusée, et avec « no login » elle serait acceptée sans contrôle. Ici Telnet reste possible : active SSH pour chiffrer la session.";
 
-/** Explication du bloc VTY selon la variante générée (SSH ou mot de passe). */
-export function vtyExplanation(sshEnabled: boolean): string {
-  return sshEnabled ? EXPLANATIONS.vty.text : VTY_PASSWORD_TEXT;
+const VTY_ACL_TEXT =
+  "« access-class … in » n'accepte une session distante que si l'adresse de l'hôte qui se connecte est autorisée par l'ACL.";
+
+/** Explication du bloc VTY selon la variante générée (SSH ou mot de passe, avec ou sans access-class). */
+export function vtyExplanation(sshEnabled: boolean, withAcl = false): string {
+  const text = sshEnabled ? EXPLANATIONS.vty.text : VTY_PASSWORD_TEXT;
+  return withAcl ? `${text} ${VTY_ACL_TEXT}` : text;
 }

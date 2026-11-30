@@ -59,7 +59,7 @@ function sshLines(d: Device): string[] {
   return lines;
 }
 
-function vtyLines(d: Device): string[] {
+function vtyLines(d: Device, aclRef: string | null): string[] {
   const range = getModel(d.model)?.vtyRange ?? '0 4';
   const lines = [`line vty ${range}`];
   if (d.security.ssh.enabled) {
@@ -67,17 +67,19 @@ function vtyLines(d: Device): string[] {
   } else if (secretOf(d.security.vtyPassword)) {
     lines.push(` password ${secretOf(d.security.vtyPassword)}`, ' login');
   }
+  if (aclRef) lines.push(` access-class ${aclRef} in`);
   if (lines.length === 1) return [];
   lines.push(' exit');
   return lines;
 }
 
-export function commonBlocks(device: Device): { head: Block[]; vty: Block; save: Block | null } {
+/** Blocs communs ; `vtyAcl` : référence de l'ACL écrite à appliquer aux lignes VTY. */
+export function commonBlocks(device: Device, vtyAcl: string | null = null): { head: Block[]; vty: Block; save: Block | null } {
   const head = [block('base', baseLines(device)), block('security', securityLines(device))];
   if (device.security.ssh.enabled) head.push(block('ssh', sshLines(device)));
   return {
     head,
-    vty: { ...block('vty', vtyLines(device)), explanation: vtyExplanation(device.security.ssh.enabled) },
+    vty: { ...block('vty', vtyLines(device, vtyAcl)), explanation: vtyExplanation(device.security.ssh.enabled, vtyAcl !== null) },
     save: device.save ? block('save', ['write memory'], 'exec') : null,
   };
 }

@@ -37,7 +37,7 @@ describe('generateRouter', () => {
     expect(lines('dhcp')).toEqual([
       'ip dhcp excluded-address 192.168.10.1 192.168.10.10',
       'ip dhcp pool VLAN10', ' network 192.168.10.0 255.255.255.0', ' default-router 192.168.10.1', ' dns-server 8.8.8.8', ' domain-name lab.local', ' exit']);
-    expect(blocks.map((b) => b.id)).toEqual(['base', 'security', 'interfaces', 'roas', 'dhcp', 'routes', 'nat', 'vty', 'save']);
+    expect(blocks.map((b) => b.id)).toEqual(['base', 'security', 'interfaces', 'roas', 'dhcp', 'routes', 'acl', 'nat', 'vty', 'save']);
   });
 
   it('calcule les exclusions par défaut', () => {

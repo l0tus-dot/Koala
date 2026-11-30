@@ -36,7 +36,7 @@ describe('generateSwitch', () => {
       'interface range FastEthernet0/21 - 24', ' switchport mode access', ' switchport access vlan 999', ' shutdown', ' exit',
       'interface GigabitEthernet0/2', ' switchport mode access', ' switchport access vlan 999', ' shutdown', ' exit']);
     expect(lines('mgmt')).toEqual(['interface vlan 10', ' ip address 192.168.10.2 255.255.255.0', ' no shutdown', ' exit', 'ip default-gateway 192.168.10.1']);
-    expect(blocks.map((b) => b.id)).toEqual(['base', 'security', 'vlans', 'access', 'trunks', 'unused', 'mgmt', 'vty', 'save']);
+    expect(blocks.map((b) => b.id)).toEqual(['base', 'security', 'vlans', 'access', 'trunks', 'unused', 'acl', 'mgmt', 'vty', 'save']);
   });
 
   it('robustesse : IP de gestion invalide, VLAN absent du plan, ports invalides', () => {
@@ -75,7 +75,7 @@ describe('generateDevice', () => {
     expect(generateDevice(project, sw)).toEqual(generateSwitch(project, sw));
     const r = newRouter();
     r.security.vtyPassword = 'v';
-    expect(generateDevice(project, r).map((b) => b.id)).toEqual(['base', 'security', 'interfaces', 'roas', 'dhcp', 'routes', 'nat', 'vty', 'save']);
+    expect(generateDevice(project, r).map((b) => b.id)).toEqual(['base', 'security', 'interfaces', 'roas', 'dhcp', 'routes', 'acl', 'nat', 'vty', 'save']);
   });
 });
 

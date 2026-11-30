@@ -47,7 +47,7 @@ describe('génération NAT', () => {
     const nativeStart = roas.indexOf('interface GigabitEthernet0/0.99');
     expect(nativeStart).toBeGreaterThan(-1);
     expect(roas.slice(nativeStart)).not.toContain(' ip nat inside');
-    expect(blocks.map((b) => b.id).slice(-4)).toEqual(['routes', 'nat', 'vty', 'save']);
+    expect(blocks.map((b) => b.id).slice(-5)).toEqual(['routes', 'acl', 'nat', 'vty', 'save']);
   });
 
   it('static ip sans port', () => {
