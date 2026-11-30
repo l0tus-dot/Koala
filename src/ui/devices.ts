@@ -24,15 +24,15 @@ export function deviceStatus(list: Alert[], deviceId: string): DeviceStatus {
 
 export type SectionKey =
   | 'general' | 'passwords' | 'ssh' | 'vlans' | 'access' | 'trunks' | 'mgmt' | 'park'
-  | 'interfaces' | 'roas' | 'routes' | 'dhcp' | 'nat';
+  | 'interfaces' | 'roas' | 'routes' | 'dhcp' | 'acl' | 'nat';
 
 /** Contexte fourni par DeviceForm aux sections : équipement et projet affichés, sections ouvertes par défaut. */
 export type SectionContext = { device: () => Device; project: () => Project; defaults: Set<SectionKey> };
 
 /** Ordre d'affichage des sections du formulaire, par type d'équipement. */
 export const SECTION_ORDER: Record<Device['kind'], SectionKey[]> = {
-  switch: ['general', 'passwords', 'ssh', 'vlans', 'access', 'trunks', 'mgmt', 'park'],
-  router: ['general', 'passwords', 'ssh', 'interfaces', 'roas', 'vlans', 'routes', 'dhcp', 'nat'],
+  switch: ['general', 'passwords', 'ssh', 'vlans', 'access', 'trunks', 'mgmt', 'park', 'acl'],
+  router: ['general', 'passwords', 'ssh', 'interfaces', 'roas', 'vlans', 'routes', 'dhcp', 'acl', 'nat'],
 };
 
 const PREFIXES: [string, SectionKey][] = [
@@ -40,7 +40,7 @@ const PREFIXES: [string, SectionKey][] = [
   ['security.ssh', 'ssh'], ['security', 'passwords'],
   ['vlanIds', 'vlans'], ['access', 'access'], ['trunks', 'trunks'], ['mgmt', 'mgmt'], ['parkUnused', 'park'],
   ['interfaces', 'interfaces'], ['roas', 'roas'], ['staticRoutes', 'routes'], ['defaultRoute', 'routes'], ['dhcp', 'dhcp'],
-  ['nat', 'nat'],
+  ['nat', 'nat'], ['acls', 'acl'], ['aclBindings', 'acl'], ['vtyAcl', 'acl'],
 ];
 
 /** Section du formulaire qui affiche le champ d'une alerte (« trunks[0].iface » → trunks). */

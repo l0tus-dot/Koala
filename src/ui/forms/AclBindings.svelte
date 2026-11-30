@@ -1,0 +1,83 @@
+<script lang="ts">
+  import Field from './Field.svelte';
+  import { aclTargets } from '../../generators/cisco-ios/acl';
+  import type { AclBinding, Project, RouterDevice } from '../../model/types';
+  import type { Alert } from '../../validation/types';
+  import { fieldAlerts } from '../state.svelte';
+  import FieldAlerts from './FieldAlerts.svelte';
+  import { aclShortRef, describedBy, focusRow } from './helpers';
+
+  /** Applications des ACL du routeur : ACL, interface (physique ou sous-interface ROAS) et sens. */
+  let { r, project, all }: { r: RouterDevice; project: Project; all: Alert[] } = $props();
+  const uid = $props.id();
+  const acls = $derived(r.acls ?? []);
+  const targets = $derived(aclTargets(project, r));
+  let rows = $state<HTMLElement>();
+  let addButton = $state<HTMLButtonElement>();
+
+  function add() {
+    if (!acls.length) return;
+    if (!r.aclBindings) r.aclBindings = [];
+    r.aclBindings.push({ aclId: acls[0].id, iface: targets[0] ?? '', direction: 'in' });
+    focusRow(rows, r.aclBindings.length - 1);
+  }
+
+  function remove(j: number) {
+    r.aclBindings?.splice(j, 1);
+    if (r.aclBindings?.length === 0) delete r.aclBindings;
+    focusRow(rows, j, addButton);
+  }
+
+  function pickDirection(b: AclBinding, value: string) {
+    if (value === 'in' || value === 'out') b.direction = value;
+  }
+</script>
+
+<div class="bindings" role="group" aria-label="Application sur les interfaces">
+  <p class="sub-title">Application sur les interfaces</p>
+  <div bind:this={rows}>
+    {#each r.aclBindings ?? [] as b, j (b)}
+      {@const list = fieldAlerts(all, r.id, `aclBindings[${j}]`, true)}
+      {@const desc = describedBy(list, `${uid}-${j}`)}
+      {@const n = j + 1}
+      <div class="entry">
+        <Field label="ACL">
+          {#snippet children(id)}
+          <select {id} aria-label="ACL de l'application {n}" aria-describedby={desc} bind:value={b.aclId}>
+            {#if !acls.some((a) => a.id === b.aclId)}<option value={b.aclId}>(ACL supprimée)</option>{/if}
+            {#each acls as a (a.id)}<option value={a.id}>ACL {aclShortRef(a)}</option>{/each}
+          </select>
+          {/snippet}
+        </Field>
+        <Field label="Interface">
+          {#snippet children(id)}
+          <select {id} aria-label="Interface de l'application {n}" aria-describedby={desc} bind:value={b.iface}>
+            {#if !targets.includes(b.iface)}<option value={b.iface}>{b.iface || '(choisir)'}{b.iface ? ' (absente)' : ''}</option>{/if}
+            {#each targets as t (t)}<option value={t}>{t}</option>{/each}
+          </select>
+          {/snippet}
+        </Field>
+        <Field label="Sens" help="aclDirection" helpLabel="Sens (application {n})">
+          {#snippet children(id)}
+          <select {id} aria-label="Sens de l'application {n}" aria-describedby={desc} value={b.direction}
+            onchange={(e) => pickDirection(b, e.currentTarget.value)}>
+            <option value="in">in (entrée)</option>
+            <option value="out">out (sortie)</option>
+          </select>
+          {/snippet}
+        </Field>
+        <button type="button" onclick={() => remove(j)}>Retirer l'application {n}</button>
+        <FieldAlerts {list} id="{uid}-{j}" />
+      </div>
+    {/each}
+  </div>
+  {#if acls.length}
+    <div class="actions"><button type="button" bind:this={addButton} onclick={add}>+ Appliquer une ACL</button></div>
+  {:else}
+    <p class="hint">Crée d'abord une ACL pour l'appliquer sur une interface.</p>
+  {/if}
+</div>
+
+<style>
+  .sub-title { margin: 0.6rem 0 0.2rem; font-weight: 600; font-size: 0.9rem; }
+</style>

@@ -1,5 +1,6 @@
 <script lang="ts">
   import Section from './Section.svelte';
+  import AclFields from './AclFields.svelte';
   import type { Project, RouterDevice } from '../../model/types';
   import type { Alert } from '../../validation/types';
   import { showsPlanVlans } from '../devices';
@@ -25,4 +26,5 @@
 {/if}
 <StaticRoutes {r} {all} />
 <DhcpPools {r} {project} {all} />
+<AclFields d={r} {project} {all} />
 <NatFields {r} {project} {all} />

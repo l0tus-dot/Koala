@@ -6,6 +6,7 @@
   import type { Alert } from '../../validation/types';
   import { fieldAlerts } from '../state.svelte';
   import AccessPorts from './AccessPorts.svelte';
+  import AclFields from './AclFields.svelte';
   import FieldAlerts from './FieldAlerts.svelte';
   import { addSorted, describedBy } from './helpers';
   import TrunkPorts from './TrunkPorts.svelte';
@@ -98,6 +99,8 @@
   {/if}
 </fieldset>
 </Section>
+
+<AclFields d={sw} {project} {all} />
 
 <style>
   .spaced { padding: 0 0.7rem 0.6rem; }

@@ -1,5 +1,5 @@
 /**
- * Aides essentielles des infobulles (HelpTip) : 25 « ? » seulement, 2 phrases au plus chacune
+ * Aides essentielles des infobulles (HelpTip) : 28 « ? » seulement, 2 phrases au plus chacune
  * (ce que fait l'option + la commande IOS générée entre « … »). La liste exacte est figée par un test.
  */
 export const ESSENTIAL_HELP_KEYS = [
@@ -9,6 +9,7 @@ export const ESSENTIAL_HELP_KEYS = [
   'roasEnable', 'roasNative', 'roasHelper', 'dhcpExclusions',
   'routeNextHop', 'defaultRoute',
   'natRole', 'natPat', 'natStatic',
+  'aclType', 'aclDirection', 'aclVty',
   'vlsmHosts', 'vlsmGateway',
 ] as const;
 
@@ -61,6 +62,12 @@ export const HELP: Record<HelpKey, string> = {
     "Plusieurs postes partagent l'adresse IP de l'interface outside, distingués par leurs numéros de port. Commande : « ip nat inside source list 1 interface … overload ».",
   natStatic:
     "Associe en permanence une IP (et un port) privée à une IP (et un port) publique, pour publier un serveur sur Internet. Commande : « ip nat inside source static tcp 172.16.0.200 80 203.0.113.2 80 ».",
+  aclType:
+    "Une ACL standard filtre sur la seule adresse source (numéros 1 à 99) ; une étendue filtre sur le protocole, la source, la destination et le port (numéros 100 à 199). Exemple : « access-list 110 permit tcp any host 192.168.20.10 eq 443 ».",
+  aclDirection:
+    "In filtre le trafic qui entre dans le routeur par cette interface, out celui qui en sort. Commande : « ip access-group 110 in » sur l'interface.",
+  aclVty:
+    "Limite les adresses autorisées à ouvrir une session SSH ou Telnet sur l'équipement. Commande : « access-class 10 in » sous « line vty … ».",
   vlsmHosts:
     "Nombre de machines à adresser, passerelle comprise ; l'assistant retient le plus petit masque qui suffit, adresses réseau et diffusion déduites. Exemple : un /26 offre 62 adresses utilisables.",
   vlsmGateway:

@@ -38,3 +38,9 @@ export async function focusRow(container: HTMLElement | undefined, index: number
   const target = row?.querySelector<HTMLElement>('input, select, button:not(.help-btn)') ?? fallback;
   target?.focus();
 }
+
+/** Référence affichée d'une ACL, telle que saisie : « 10 », « FILTRE », « sans nom ». */
+export function aclShortRef(acl: { naming: string; number: number; name: string }): string {
+  if (acl.naming === 'named') return acl.name.trim() || 'sans nom';
+  return Number.isFinite(acl.number) ? String(acl.number) : 'sans numéro';
+}
