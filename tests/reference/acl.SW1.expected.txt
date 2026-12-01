@@ -87,6 +87,7 @@ interface GigabitEthernet0/1
 ! par la console : en SSH, une ACL qui se reconstruit ligne par ligne peut
 ! couper ta session.
 no access-list 10
+access-list 10 remark Administration depuis le VLAN Serveurs
 access-list 10 permit 192.168.10.0 0.0.0.255
 !
 ! === Administration du switch ===

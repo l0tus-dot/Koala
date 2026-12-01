@@ -295,10 +295,11 @@ ACL 110, en entrée sur `Gi0/0.20` (trafic venant des élèves) : HTTP (80) et H
 
 - [ ] `no ip access-list standard ADMIN` sur un routeur neuf (l'ACL n'existe pas encore) : acceptée sans message ? OK / KO
 - [ ] `no access-list 110` et `no access-list 10` sur un équipement neuf : acceptées sans message ? OK / KO
-- [ ] `access-list 110 remark …` puis ` remark …` dans `ip access-list standard ADMIN` : acceptés ? Les remarques apparaissent-elles dans `show running-config` ? OK / KO
+- [ ] `access-list 110 remark …` sur R1, `access-list 10 remark …` sur SW1 (2960), puis ` remark …` dans `ip access-list standard ADMIN` : acceptés ? Les remarques apparaissent-elles dans `show running-config` ? OK / KO
 - [ ] `ip access-group 110 in` sur `Gi0/0.20` collé **avant** la définition de l'ACL 110 (l'ordre de la config) : accepté sans message ? OK / KO
 - [ ] `access-class ADMIN in` (ACL nommée) sous `line vty 0 4` : accepté ? OK / KO
-- [ ] Facultatif (Koala ne le génère pas aujourd'hui, mais un élève peut nommer l'ACL d'un switch) : sur SW1, taper à la main `configure terminal`, `ip access-list standard TEST`, ` remark essai`, ` permit 192.168.10.0 0.0.0.255`, `exit`, `line vty 0 15`, ` access-class TEST in`, puis `end`. Chaque ligne est-elle acceptée par le 2960 ? Remettre ensuite `access-class 10 in` sur les VTY et supprimer `TEST` (`no ip access-list standard TEST`). OK / KO
+- [ ] ACL nommée sur le 2960 (Koala l'écrit quand l'élève choisit l'identification « nommée » sur un switch) : sur SW1, taper à la main `configure terminal`, `ip access-list standard TEST`, ` remark essai`, ` permit 192.168.10.0 0.0.0.255`, `exit`, `line vty 0 15`, ` access-class TEST in`, puis `end`. Chaque ligne est-elle acceptée par le 2960 ? Remettre ensuite `access-class 10 in` sur les VTY et supprimer `TEST` (`no ip access-list standard TEST`). OK / KO
+- [ ] Changement de type d'une ACL nommée puis nouveau collage (Koala écrit `no ip access-list extended X` avant de redéfinir X en étendue) : sur R1, taper `ip access-list standard TEST`, ` permit any`, `exit`, puis `no ip access-list extended TEST`. L'ACL standard `TEST` a-t-elle disparu de `show access-lists` ? Si elle est toujours là, `ip access-list extended TEST` est-il refusé ? Noter le comportement, puis `no ip access-list standard TEST`. OK / KO
 
 ### `acl.R1.expected.txt` (2911)
 
@@ -316,7 +317,7 @@ Lignes refusées :
 ### `acl.SW1.expected.txt` (2960)
 
 - [ ] Config collée sans erreur. OK / KO
-- [ ] `show running-config` : `access-list 10 permit 192.168.10.0 0.0.0.255` et `access-class 10 in` sous `line vty 0 15`. OK / KO
+- [ ] `show running-config` : `access-list 10 remark Administration depuis le VLAN Serveurs`, `access-list 10 permit 192.168.10.0 0.0.0.255` et `access-class 10 in` sous `line vty 0 15`. OK / KO
 - [ ] `show access-lists` : `Standard IP access list 10`, compteur qui augmente après le SSH depuis PC-ADMIN (Packet Tracer peut ne pas compter les correspondances d'`access-class` : noter ce qui s'affiche). OK / KO
 - [ ] `show vlan brief` : 10 Serveurs (Fa0/1-10), 20 Eleves (Fa0/11-20), 99 Natif. OK / KO
 

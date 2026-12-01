@@ -117,7 +117,7 @@
           "number": 10,
           "name": "",
           "rules": [
-            { "action": "permit", "protocol": "ip", "src": { "kind": "net", "cidr": "192.168.10.0/24" }, "dst": { "kind": "any" }, "port": null, "remark": "" }
+            { "action": "permit", "protocol": "ip", "src": { "kind": "net", "cidr": "192.168.10.0/24" }, "dst": { "kind": "any" }, "port": null, "remark": "Administration depuis le VLAN Serveurs" }
           ]
         }
       ],
