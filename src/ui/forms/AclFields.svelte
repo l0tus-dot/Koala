@@ -50,6 +50,12 @@
     focusRow(editors, i, firstAdd, 'input, select');
   }
 
+  /** 2960 : retire les applications ignorées ; le focus passe au bouton d'ajout (celui-ci disparaît). */
+  function removeBindings() {
+    delete d.aclBindings;
+    firstAdd?.focus();
+  }
+
   function pickVty(id: string) {
     if (id) d.vtyAcl = id;
     else delete d.vtyAcl;
@@ -77,7 +83,7 @@
   {:else if d.aclBindings}
     <div class="entry">
       <FieldAlerts list={ignoredList} />
-      <button type="button" onclick={() => delete d.aclBindings}>Retirer les applications d'ACL</button>
+      <button type="button" onclick={removeBindings}>Retirer les applications d'ACL</button>
     </div>
   {/if}
   <div class="entry">

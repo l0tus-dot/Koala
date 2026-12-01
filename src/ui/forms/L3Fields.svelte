@@ -34,7 +34,7 @@
     sw.l3.ipRouting = on;
   }
 
-  /** Coche : SVI insérée à sa place (ordre des VLANs) ; décoche : SVI retirée. */
+  /** Coche : SVI ajoutée puis SVI triées par VLAN ; décoche : SVI retirée. */
   function toggleSvi(l3: SwitchL3, id: number, on: boolean) {
     const i = l3.svis.findIndex((s) => s.vlanId === id);
     if (!on) {
@@ -42,8 +42,8 @@
       return;
     }
     if (i >= 0) return;
-    const at = l3.svis.findIndex((s) => s.vlanId > id);
-    l3.svis.splice(at < 0 ? l3.svis.length : at, 0, { vlanId: id, helperAddress: '' });
+    l3.svis.push({ vlanId: id, helperAddress: '' });
+    l3.svis.sort((a, b) => a.vlanId - b.vlanId);
   }
 </script>
 
@@ -58,8 +58,8 @@
   <FieldAlerts list={routingList} id="{uid}-routing" />
   {#if sw.l3}
     {@const l3 = sw.l3}
-    <div role="group" aria-label="SVI de routage">
-      <p class="sub-title">SVI de routage</p>
+    <div role="group" aria-labelledby="{uid}-svis">
+      <p class="sub-title" id="{uid}-svis">SVI de routage</p>
       {#each rows as row (row.id)}
         {@const i = l3.svis.findIndex((s) => s.vlanId === row.id)}
         {@const svi = l3.svis[i]}
@@ -86,7 +86,6 @@
 </Section>
 
 <style>
-  .sub-title { margin: 0.6rem 0 0.2rem; font-weight: 600; font-size: 0.9rem; }
   .svi { grid-template-columns: minmax(12rem, 1fr) minmax(10rem, 1fr); align-items: center; }
   @media (max-width: 520px) { .svi { grid-template-columns: 1fr; } }
 </style>

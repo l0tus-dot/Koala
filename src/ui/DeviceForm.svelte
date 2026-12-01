@@ -32,6 +32,7 @@
 
   let root = $state<HTMLElement>();
   let head = $state<HTMLElement>();
+  let modelSelect = $state<HTMLSelectElement>();
 
   onMount(() => {
     if (!formFocus.pending) return;
@@ -65,7 +66,7 @@
   <div class="actions">
     <Field label="Modèle">
       {#snippet children(id)}
-      <select {id} value={device.model} onchange={(e) => changeModel(device, e.currentTarget.value)}>
+      <select {id} bind:this={modelSelect} value={device.model} onchange={(e) => changeModel(device, e.currentTarget.value)}>
         {#if !models.some((m) => m.key === device.model)}
           <option value={device.model}>{device.model} (inconnu)</option>
         {/if}
@@ -77,7 +78,7 @@
     </Field>
   </div>
   <CommonFields {device} {all}>
-    {#if device.kind === 'switch'}<L3Ignored sw={device} {all} />{/if}
+    {#if device.kind === 'switch'}<L3Ignored sw={device} {all} onremoved={() => modelSelect?.focus()} />{/if}
   </CommonFields>
   {#if device.kind === 'switch'}
     <SwitchFields sw={device} {project} {all} />

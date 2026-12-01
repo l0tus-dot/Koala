@@ -33,8 +33,8 @@
   }
 </script>
 
-<div class="bindings" role="group" aria-label="Application sur les interfaces">
-  <p class="sub-title">Application sur les interfaces</p>
+<div class="bindings" role="group" aria-labelledby="{uid}-title">
+  <p class="sub-title" id="{uid}-title">Application sur les interfaces</p>
   <div bind:this={rows}>
     {#each r.aclBindings ?? [] as b, j (b)}
       {@const list = fieldAlerts(all, r.id, `aclBindings[${j}]`, true)}
@@ -77,7 +77,3 @@
     <p class="hint">Crée d'abord une ACL pour l'appliquer sur une interface.</p>
   {/if}
 </div>
-
-<style>
-  .sub-title { margin: 0.6rem 0 0.2rem; font-weight: 600; font-size: 0.9rem; }
-</style>

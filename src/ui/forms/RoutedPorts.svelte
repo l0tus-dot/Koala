@@ -3,6 +3,7 @@
   import Field from './Field.svelte';
   import type { Project, SwitchDevice, SwitchL3 } from '../../model/types';
   import type { Alert } from '../../validation/types';
+  import { expandPortSpec } from '../../catalog/ports';
   import { fieldAlerts } from '../state.svelte';
   import FieldAlerts from './FieldAlerts.svelte';
   import { describedBy, firstFreeIface, focusRow } from './helpers';
@@ -15,9 +16,11 @@
   let rows = $state<HTMLElement>();
   let addButton = $state<HTMLButtonElement>();
 
-  /** Nouveau port : premier port Gigabit libre (lien montant), en évitant les ports routés et les trunks. */
+  /** Nouveau port : premier port Gigabit libre (lien montant), sinon premier port libre, hors ports routés, trunks et ports d'accès. */
   function add() {
-    const iface = firstFreeIface(sw.model, [...l3.routedPorts.map((x) => x.iface), ...sw.trunks.map((t) => t.iface)], 'Gi');
+    const used = [...l3.routedPorts.map((x) => x.iface), ...sw.trunks.map((t) => t.iface),
+      ...sw.access.flatMap((a) => expandPortSpec(a.ports) ?? [])];
+    const iface = firstFreeIface(sw.model, used, 'Gi');
     l3.routedPorts.push({ iface, ip: '', description: '' });
     focusRow(rows, l3.routedPorts.length - 1);
   }
@@ -28,8 +31,8 @@
   }
 </script>
 
-<div role="group" aria-label="Ports routés">
-  <p class="sub-title">Ports routés <HelpTip help="routedPort" label="Ports routés" /></p>
+<div role="group" aria-labelledby="{uid}-title">
+  <p class="sub-title"><span id="{uid}-title">Ports routés</span> <HelpTip help="routedPort" label="Ports routés" /></p>
   <div bind:this={rows}>
     {#each l3.routedPorts as x, i (x)}
       {@const list = fieldAlerts(all, sw.id, `l3.routedPorts[${i}]`, true)}
@@ -55,7 +58,6 @@
 </div>
 
 <style>
-  .sub-title { display: flex; align-items: center; gap: 0.3rem; margin: 0.6rem 0 0.2rem; font-weight: 600; font-size: 0.9rem; }
   .port { grid-template-columns: repeat(3, minmax(0, 1fr)); padding-top: 0.4rem; border-top: 1px dashed var(--border); }
   @media (max-width: 520px) { .port { grid-template-columns: 1fr; } }
 </style>
