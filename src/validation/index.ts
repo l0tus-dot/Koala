@@ -4,6 +4,7 @@ import { addressRules } from './rules/addresses';
 import { dhcpRules } from './rules/dhcp';
 import { deviceRules } from './rules/devices';
 import { gatewayRules } from './rules/gateways';
+import { l3Rules } from './rules/l3';
 import { linkRules } from './rules/links';
 import { natRules } from './rules/nat';
 import { planRules } from './rules/plan';
@@ -15,7 +16,7 @@ import type { Rule } from './util';
 export type { Alert, AlertCode } from './types';
 
 const RULES: Rule[] = [
-  ...planRules, ...deviceRules, ...addressRules, ...gatewayRules, ...linkRules, ...dhcpRules, ...securityRules, ...natRules, ...aclRules,
+  ...planRules, ...deviceRules, ...l3Rules, ...addressRules, ...gatewayRules, ...linkRules, ...dhcpRules, ...securityRules, ...natRules, ...aclRules,
 ];
 
 /**

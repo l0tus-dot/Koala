@@ -1,5 +1,7 @@
 import { inNetwork, parseCidr, parseIp } from '../../addressing/ip';
 import { modelPorts } from '../../catalog/ports';
+import { l3Active, l3WrittenSubnets } from '../../generators/cisco-ios/l3';
+import { vlanGateway } from '../../generators/cisco-ios/router-ifaces';
 import type { Device, Project } from '../../model/types';
 import type { Alert } from '../types';
 import { error, label, warning } from '../util';
@@ -39,8 +41,23 @@ function servers(p: Project): Map<number, { id: string; name: string }[]> {
       }
     }
   }
+  // 3560 qui route : SVI de routage écrites, et ports routés écrits qui portent la passerelle d'un VLAN avec son préfixe.
+  for (const sw of p.devices) {
+    if (sw.kind !== 'switch' || !l3Active(sw)) continue;
+    for (const s of l3WrittenSubnets(p, sw)) {
+      if (s.source.kind === 'svi') serve(s.source.vlanId, sw);
+      if (s.source.kind !== 'routed') continue;
+      for (const v of p.vlans) {
+        const gw = vlanGateway(v);
+        if (gw && gw.ip === s.ip && gw.prefix === s.prefix) serve(v.id, sw);
+      }
+    }
+  }
   return map;
 }
+
+/** Équipements capables de porter une passerelle : routeurs et 3560 qui routent. */
+const routing = (d: Device): boolean => d.kind === 'router' || l3Active(d);
 
 function roasVlanNoGateway(p: Project): Alert[] {
   const out: Alert[] = [];
@@ -57,15 +74,17 @@ function roasVlanNoGateway(p: Project): Alert[] {
 }
 
 function gatewayUnserved(p: Project): Alert[] {
-  if (!p.devices.some((d) => d.kind === 'router')) return [];
+  if (!p.devices.some(routing)) return [];
   const served = servers(p);
+  const l3 = p.devices.some((d) => d.kind === 'switch' && l3Active(d));
   const seen = new Set<number>();
   return p.vlans.flatMap((v, i) => {
     if (!v.gateway?.trim() || seen.has(v.id)) return [];
     seen.add(v.id);
-    return served.has(v.id) ? [] : [warning('gateway-unserved',
-      `Le VLAN ${v.id} a une passerelle (${v.gateway}) mais aucun routeur ne la porte : coche ce VLAN sur le router-on-a-stick d'un routeur, ou donne cette adresse à une interface du routeur.`,
-      undefined, `vlans[${i}].gateway`)];
+    const text = l3
+      ? `Le VLAN ${v.id} a une passerelle (${v.gateway}) mais aucun routeur ni switch de niveau 3 ne la porte : coche ce VLAN en SVI de routage du switch de niveau 3 ou sur le router-on-a-stick d'un routeur, ou donne cette adresse à une interface.`
+      : `Le VLAN ${v.id} a une passerelle (${v.gateway}) mais aucun routeur ne la porte : coche ce VLAN sur le router-on-a-stick d'un routeur, ou donne cette adresse à une interface du routeur.`;
+    return served.has(v.id) ? [] : [warning('gateway-unserved', text, undefined, `vlans[${i}].gateway`)];
   });
 }
 
@@ -77,7 +96,7 @@ function gatewayServedTwice(p: Project): Alert[] {
     if (!v.gateway?.trim() || list.length < 2 || seen.has(v.id)) return [];
     seen.add(v.id);
     return [error('gateway-served-twice',
-      `Le VLAN ${v.id} est desservi par plusieurs routeurs (${list.map((x) => x.name).join(', ')}) : une seule passerelle par VLAN.`,
+      `Le VLAN ${v.id} est desservi par plusieurs équipements (${list.map((x) => x.name).join(', ')}) : une seule passerelle par VLAN.`,
       list[1].id, `vlans[${i}].gateway`)];
   });
 }

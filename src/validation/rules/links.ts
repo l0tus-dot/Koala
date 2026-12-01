@@ -1,4 +1,5 @@
 import { modelPorts } from '../../catalog/ports';
+import { switchL3 } from '../../generators/cisco-ios/l3';
 import type { Device, LinkRef, Project } from '../../model/types';
 import type { Alert } from '../types';
 import { error, label, warning } from '../util';
@@ -12,6 +13,7 @@ function linksOf(d: Device): Link[] {
   const out: Link[] = [];
   if (d.kind === 'switch') {
     d.trunks.forEach((t, i) => { if (t.link) out.push({ iface: t.iface, link: t.link, field: `trunks[${i}].link` }); });
+    switchL3(d)?.routedPorts.forEach((rp, i) => { if (rp.link) out.push({ iface: rp.iface, link: rp.link, field: `l3.routedPorts[${i}].link` }); });
   } else {
     d.interfaces.forEach((x, i) => { if (x.link) out.push({ iface: x.iface, link: x.link, field: `interfaces[${i}].link` }); });
     if (d.roas?.link) out.push({ iface: d.roas.iface, link: d.roas.link, field: 'roas.link' });

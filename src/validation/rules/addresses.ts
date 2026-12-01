@@ -1,7 +1,8 @@
 import { formatIp, inNetwork, isHostAddress, networkOf, parseCidr, parseIp } from '../../addressing/ip';
-import { routerSubnets, subnetConflicts } from '../../generators/cisco-ios/router';
-import type { Subnet } from '../../generators/cisco-ios/router';
-import type { Project } from '../../model/types';
+import { l3Subnets, routedPorts } from '../../generators/cisco-ios/l3';
+import { subnetConflicts } from '../../generators/cisco-ios/router-ifaces';
+import type { Subnet } from '../../generators/cisco-ios/router-ifaces';
+import type { Device, Project } from '../../model/types';
 import type { Alert } from '../types';
 import { error, label, mgmtCidr } from '../util';
 import type { Rule } from '../util';
@@ -34,6 +35,13 @@ function ipNotHost(p: Project): Alert[] {
       const c = mgmtCidr(d);
       const why = c && whyNotHost(c.ip, c.prefix);
       if (c && why) out.push(error('ip-not-host', refused(label(d), "l'adresse d'administration", c.ip, why), d.id, 'mgmt.ip'));
+      for (const { rp, index } of routedPorts(d)) {
+        const r = rp.ip.trim() ? parseCidr(rp.ip) : null;
+        const whyRp = r && whyNotHost(r.ip, r.prefix);
+        if (r && whyRp) {
+          out.push(error('ip-not-host', refused(label(d), `l'adresse du port routé ${rp.iface}`, r.ip, whyRp), d.id, `l3.routedPorts[${index}].ip`));
+        }
+      }
       continue;
     }
     d.interfaces.forEach((itf, i) => {
@@ -49,16 +57,33 @@ function ipNotHost(p: Project): Alert[] {
 
 const shown = (s: Subnet): string => `${formatIp(networkOf(s.ip, s.prefix))}/${s.prefix}`;
 
-/** Deux réseaux qui se chevauchent sur un même routeur (interfaces physiques et sous-interfaces ROAS). */
+/** Champ de la saisie d'où vient une adresse candidate. */
+function sourceField(d: Device, s: Subnet): string {
+  switch (s.source.kind) {
+    case 'iface': return `interfaces[${s.source.index}].ip`;
+    case 'roas': return 'roas.vlanIds';
+    case 'mgmt': return 'mgmt.ip';
+    case 'routed': return `l3.routedPorts[${s.source.index}].ip`;
+    case 'svi': {
+      const id = s.source.vlanId;
+      const i = d.kind === 'switch' ? d.l3?.svis.findIndex((x) => x.vlanId === id) ?? -1 : -1;
+      return `l3.svis[${Math.max(i, 0)}].vlanId`;
+    }
+  }
+}
+
+/**
+ * Deux réseaux qui se chevauchent sur un même équipement de niveau 3 : interfaces et sous-interfaces ROAS d'un routeur ;
+ * SVI d'administration, SVI de routage et ports routés d'un 3560.
+ */
 function ifaceOverlap(p: Project): Alert[] {
   const out: Alert[] = [];
   for (const d of p.devices) {
-    if (d.kind !== 'router') continue;
-    for (const [s, other] of subnetConflicts(routerSubnets(p, d))) {
-      const field = s.source.kind === 'iface' ? `interfaces[${s.source.index}].ip` : 'roas.vlanIds';
+    for (const [s, other] of subnetConflicts(l3Subnets(p, d))) {
+      const dropped = s.source.kind === 'svi' ? 'la SVI de routage ne sera pas écrite' : 'cette adresse ne sera pas écrite';
       out.push(error('iface-overlap',
-        `${label(d)} : le réseau de ${s.what} (${shown(s)}) chevauche celui de ${other.what} (${shown(other)}) : l'IOS refuse deux interfaces dans le même réseau, cette adresse ne sera pas écrite.`,
-        d.id, field));
+        `${label(d)} : le réseau de ${s.what} (${shown(s)}) chevauche celui de ${other.what} (${shown(other)}) : l'IOS refuse deux interfaces dans le même réseau, ${dropped}.`,
+        d.id, sourceField(d, s)));
     }
   }
   return out;

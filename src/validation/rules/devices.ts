@@ -1,12 +1,16 @@
 import { formatIp, inNetwork, parseCidr, parseIp } from '../../addressing/ip';
 import { modelPorts } from '../../catalog/ports';
+import { l3Active, switchL3 } from '../../generators/cisco-ios/l3';
 import { createdVlans, isExtendedVlan } from '../../generators/cisco-ios/switch';
 import { toHostname } from '../../generators/sanitize';
-import type { Device, Project } from '../../model/types';
+import type { Device, DhcpPool, Project } from '../../model/types';
 import { isUsableVlanId, isVlanId } from '../../model/vlan';
 import type { Alert } from '../types';
 import { checkIp, error, label, mgmtCidr, planIds, warning } from '../util';
 import type { Rule } from '../util';
+
+/** Porteur de routes et de pools DHCP : routeur ou partie L3 d'un 3560. */
+type L3Carrier = { staticRoutes: { network: string; nextHop: string }[]; defaultRoute: string; dhcp: DhcpPool[] };
 
 function ipInvalid(p: Project): Alert[] {
   const out: Alert[] = [];
@@ -19,24 +23,36 @@ function ipInvalid(p: Project): Alert[] {
         check(d.mgmt.ip, 'cidr', 'mgmt.ip', "l'adresse d'administration");
         check(d.mgmt.defaultGateway, 'ip', 'mgmt.defaultGateway', "la passerelle par défaut d'administration");
       }
+      const l3 = switchL3(d);
+      if (!l3) continue;
+      l3.svis.forEach((svi, i) => check(svi.helperAddress, 'ip', `l3.svis[${i}].helperAddress`, `l'adresse du serveur DHCP (helper) de la SVI du VLAN ${svi.vlanId}`));
+      l3.routedPorts.forEach((rp, i) => check(rp.ip, 'cidr', `l3.routedPorts[${i}].ip`, `l'adresse du port routé ${rp.iface}`));
+      checkRoutesAndPools(check, l3, 'l3.');
       continue;
     }
     d.interfaces.forEach((itf, i) => check(itf.ip, 'cidr', `interfaces[${i}].ip`, `l'adresse de l'interface ${itf.iface}`));
     if (d.roas) check(d.roas.helperAddress, 'ip', 'roas.helperAddress', "l'adresse du serveur DHCP (helper)");
-    d.staticRoutes.forEach((r, i) => {
-      check(r.network, 'cidr', `staticRoutes[${i}].network`, `le réseau de la route statique ${i + 1}`);
-      check(r.nextHop, 'ip', `staticRoutes[${i}].nextHop`, `le prochain saut de la route statique ${i + 1}`);
-    });
-    check(d.defaultRoute, 'ip', 'defaultRoute', 'la route par défaut');
-    d.dhcp.forEach((pool, i) => {
-      check(pool.dns, 'ip', `dhcp[${i}].dns`, `le serveur DNS du pool VLAN ${pool.vlanId}`);
-      pool.excluded.forEach((e, j) => {
-        check(e.from, 'ip', `dhcp[${i}].excluded[${j}].from`, `le début de l'exclusion ${j + 1} du pool VLAN ${pool.vlanId}`);
-        check(e.to, 'ip', `dhcp[${i}].excluded[${j}].to`, `la fin de l'exclusion ${j + 1} du pool VLAN ${pool.vlanId}`);
-      });
-    });
+    checkRoutesAndPools(check, d, '');
   }
   return out;
+}
+
+type Check = (v: string | undefined, kind: 'ip' | 'cidr', field: string, what: string) => void;
+
+/** Routes et pools DHCP d'un routeur ou d'un 3560 (champs préfixés par `base`). */
+function checkRoutesAndPools(check: Check, r: L3Carrier, base: string): void {
+  r.staticRoutes.forEach((route, i) => {
+    check(route.network, 'cidr', `${base}staticRoutes[${i}].network`, `le réseau de la route statique ${i + 1}`);
+    check(route.nextHop, 'ip', `${base}staticRoutes[${i}].nextHop`, `le prochain saut de la route statique ${i + 1}`);
+  });
+  check(r.defaultRoute, 'ip', `${base}defaultRoute`, 'la route par défaut');
+  r.dhcp.forEach((pool, i) => {
+    check(pool.dns, 'ip', `${base}dhcp[${i}].dns`, `le serveur DNS du pool VLAN ${pool.vlanId}`);
+    pool.excluded.forEach((e, j) => {
+      check(e.from, 'ip', `${base}dhcp[${i}].excluded[${j}].from`, `le début de l'exclusion ${j + 1} du pool VLAN ${pool.vlanId}`);
+      check(e.to, 'ip', `${base}dhcp[${i}].excluded[${j}].to`, `la fin de l'exclusion ${j + 1} du pool VLAN ${pool.vlanId}`);
+    });
+  });
 }
 
 /** « ? » retiré de la bannière ou d'une description : il déclencherait l'aide de l'IOS. */
@@ -45,7 +61,14 @@ function textQuestionMark(p: Project): Alert[] {
   const why = "le « ? » sera retiré : collé dans l'IOS, il afficherait l'aide au lieu du texte.";
   for (const d of p.devices) {
     if (d.motd.includes('?')) out.push(warning('text-question-mark', `${label(d)} : dans la bannière, ${why}`, d.id, 'motd'));
-    if (d.kind !== 'router') continue;
+    if (d.kind === 'switch') {
+      switchL3(d)?.routedPorts.forEach((rp, i) => {
+        if (rp.description.includes('?')) {
+          out.push(warning('text-question-mark', `${label(d)} : dans la description du port routé ${rp.iface}, ${why}`, d.id, `l3.routedPorts[${i}].description`));
+        }
+      });
+      continue;
+    }
     d.interfaces.forEach((itf, i) => {
       if (itf.description.includes('?')) {
         out.push(warning('text-question-mark', `${label(d)} : dans la description de ${itf.iface}, ${why}`, d.id, `interfaces[${i}].description`));
@@ -187,7 +210,8 @@ function vlanExtended(p: Project): Alert[] {
 function mgmtGatewayOutside(p: Project): Alert[] {
   return p.devices.flatMap((d) => {
     const ip = d.kind === 'switch' ? mgmtCidr(d) : null;
-    const gw = d.kind === 'switch' && d.mgmt?.defaultGateway.trim() ? parseIp(d.mgmt.defaultGateway) : null;
+    // Routage actif : la passerelle d'administration est ignorée (l3-mgmt-gateway-ignored).
+    const gw = d.kind === 'switch' && !l3Active(d) && d.mgmt?.defaultGateway.trim() ? parseIp(d.mgmt.defaultGateway) : null;
     return ip && gw !== null && !inNetwork(gw, ip.ip, ip.prefix)
       ? [error('mgmt-gateway-outside',
         `${label(d)} : la passerelle par défaut ${formatIp(gw)} n'est pas dans le réseau de l'adresse d'administration.`, d.id, 'mgmt.defaultGateway')]
@@ -221,6 +245,9 @@ function vlanIdInvalid(p: Project): Alert[] {
       });
       if (d.parkUnused) check([d.parkUnused.vlanId], 'parkUnused.vlanId', 'le VLAN des ports inutilisés', true);
       if (d.mgmt) check([d.mgmt.vlanId], 'mgmt.vlanId', "le VLAN d'administration", true);
+      const l3 = switchL3(d);
+      l3?.svis.forEach((svi, i) => check([svi.vlanId], `l3.svis[${i}].vlanId`, `la SVI de routage ${i + 1}`));
+      l3?.dhcp.forEach((pool, i) => check([pool.vlanId], `l3.dhcp[${i}].vlanId`, `le pool DHCP ${i + 1}`));
     } else {
       if (d.roas) {
         check(d.roas.vlanIds, 'roas.vlanIds', 'la liste des VLANs du ROAS');

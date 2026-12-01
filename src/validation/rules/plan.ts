@@ -1,4 +1,5 @@
 import { formatIp, inNetwork, networkOf, overlaps, parseCidr, parseIp } from '../../addressing/ip';
+import { routedPorts } from '../../generators/cisco-ios/l3';
 import type { Project } from '../../model/types';
 import type { Alert } from '../types';
 import { checkIp, error, label, mgmtCidr, warning } from '../util';
@@ -74,7 +75,7 @@ function gatewayOutsideNetwork(p: Project): Alert[] {
 
 /**
  * gatewayPrefix : passerelle d'un VLAN dans son réseau (préfixe du VLAN) ;
- * ifacePrefix : interface physique d'un routeur (son préfixe).
+ * ifacePrefix : interface physique d'un routeur ou port routé d'un 3560 (son préfixe).
  */
 type Use = { owner: string; deviceId?: string; field: string; gatewayPrefix?: number; ifacePrefix?: number };
 
@@ -92,6 +93,11 @@ function ipDuplicate(p: Project): Alert[] {
   for (const d of p.devices) {
     if (d.kind === 'switch') {
       add(mgmtCidr(d)?.ip ?? null, { owner: `l'administration de ${label(d)}`, deviceId: d.id, field: 'mgmt.ip' });
+      // Les SVI de routage portent la passerelle du VLAN : seules les adresses des ports routés s'ajoutent.
+      for (const { rp, index } of routedPorts(d)) {
+        const c = rp.ip.trim() ? parseCidr(rp.ip) : null;
+        add(c ? c.ip : null, { owner: `le port routé ${rp.iface} de ${label(d)}`, deviceId: d.id, field: `l3.routedPorts[${index}].ip`, ifacePrefix: c?.prefix });
+      }
     } else {
       d.interfaces.forEach((itf, i) => {
         const c = itf.ip.trim() ? parseCidr(itf.ip) : null;

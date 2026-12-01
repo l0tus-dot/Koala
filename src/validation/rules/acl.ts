@@ -1,13 +1,16 @@
 import { formatIp, networkOf, parseCidr } from '../../addressing/ip';
 import { aclRef, aclShortRef, aclTargets, addrText, deviceAcls, inRange, ruleText } from '../../generators/cisco-ios/acl';
 import { natAclWritten, validPort } from '../../generators/cisco-ios/router-ifaces';
-import type { Acl, AclAddr, Device, Project, RouterDevice } from '../../model/types';
+import { isLayer3 } from '../../catalog/models';
+import type { Acl, AclAddr, AclBinding, Device, Project, RouterDevice } from '../../model/types';
 import type { Alert } from '../types';
 import { error, label, warning } from '../util';
 import type { Rule } from '../util';
 
 const aclsOf = (d: Device): Acl[] => d.acls ?? [];
 const routerOf = (d: Device): RouterDevice | null => (d.kind === 'router' ? d : null);
+/** Applications sur interface que le générateur lit : celles d'un routeur ou d'un switch de niveau 3 (ignorées sur un 2960). */
+const bindingsOf = (d: Device): AclBinding[] => (d.kind === 'router' || isLayer3(d.model) ? d.aclBindings ?? [] : []);
 
 /** « l'ACL 10 », « l'ACL « ADMIN » », « l'ACL sans numéro » : l'ACL telle que l'élève l'a saisie (comme dans le formulaire). */
 function aclName(a: Acl): string {
@@ -82,20 +85,17 @@ function natConflict(p: Project): Alert[] {
 
 type Use = { acl: Acl; where: string; field: string };
 
-/** ACL écrites qui sont réellement appliquées : interfaces valides du routeur et lignes VTY. */
+/** ACL écrites qui sont réellement appliquées : interfaces valides (routeur, switch de niveau 3) et lignes VTY. */
 function appliedUses(p: Project, d: Device): Use[] {
   const writtenIds = new Set(deviceAcls(d).map(({ acl }) => acl.id));
   const uses: Use[] = [];
-  const r = routerOf(d);
-  if (r) {
-    const targets = new Set(aclTargets(p, r));
-    (r.aclBindings ?? []).forEach((b, j) => {
-      const acl = aclsOf(r).find((a) => a.id === b.aclId);
-      if (acl && writtenIds.has(acl.id) && targets.has(b.iface) && (b.direction === 'in' || b.direction === 'out')) {
-        uses.push({ acl, where: `l'interface ${bindingWhere(b.iface, b.direction)}`, field: `aclBindings[${j}]` });
-      }
-    });
-  }
+  const targets = new Set(aclTargets(p, d));
+  bindingsOf(d).forEach((b, j) => {
+    const acl = aclsOf(d).find((a) => a.id === b.aclId);
+    if (acl && writtenIds.has(acl.id) && targets.has(b.iface) && (b.direction === 'in' || b.direction === 'out')) {
+      uses.push({ acl, where: `l'interface ${bindingWhere(b.iface, b.direction)}`, field: `aclBindings[${j}]` });
+    }
+  });
   const vty = vtyAclOf(d);
   if (vty && writtenIds.has(vty.id)) uses.push({ acl: vty, where: 'les lignes VTY', field: 'vtyAcl' });
   return uses;
@@ -177,7 +177,7 @@ function bindingMissing(p: Project): Alert[] {
   return p.devices.flatMap((d) => {
     const exists = (id: string) => aclsOf(d).some((a) => a.id === id);
     const out: Alert[] = [];
-    (routerOf(d)?.aclBindings ?? []).forEach((b, j) => {
+    bindingsOf(d).forEach((b, j) => {
       if (exists(b.aclId)) return;
       out.push(error('acl-binding-missing',
         `${label(d)} : l'application sur ${bindingWhere(b.iface, b.direction)} désigne une ACL qui n'existe plus ; aucune ligne « ip access-group » ne sera écrite.`,
@@ -193,12 +193,11 @@ function bindingMissing(p: Project): Alert[] {
 
 function ifaceUnknown(p: Project): Alert[] {
   return p.devices.flatMap((d) => {
-    const r = routerOf(d);
-    if (!r) return [];
-    const targets = new Set(aclTargets(p, r));
-    return (r.aclBindings ?? []).flatMap((b, j) => targets.has(b.iface) ? [] : [error('acl-iface-unknown',
-      `${label(r)} : une ACL est appliquée sur « ${b.iface} », une interface qui n'existe pas ou n'est pas générée (sous-interface ROAS décochée ?) ; la ligne ne sera pas écrite.`,
-      r.id, `aclBindings[${j}].iface`)]);
+    const targets = new Set(aclTargets(p, d));
+    const hint = d.kind === 'router' ? 'sous-interface ROAS décochée ?' : 'SVI de routage ou port routé non écrit ?';
+    return bindingsOf(d).flatMap((b, j) => targets.has(b.iface) ? [] : [error('acl-iface-unknown',
+      `${label(d)} : une ACL est appliquée sur « ${b.iface} », une interface qui n'existe pas ou n'est pas générée (${hint}) ; la ligne ne sera pas écrite.`,
+      d.id, `aclBindings[${j}].iface`)]);
   });
 }
 
@@ -206,7 +205,7 @@ function bindingDuplicate(p: Project): Alert[] {
   return p.devices.flatMap((d) => {
     const seen = new Map<string, number>();
     const writtenIds = new Set(deviceAcls(d).map(({ acl }) => acl.id));
-    return (routerOf(d)?.aclBindings ?? []).flatMap((b, j) => {
+    return bindingsOf(d).flatMap((b, j) => {
       if ((b.direction !== 'in' && b.direction !== 'out') || !writtenIds.has(b.aclId)) return [];
       const key = `${b.iface}|${b.direction}`;
       const first = seen.get(key);
@@ -220,7 +219,8 @@ function bindingDuplicate(p: Project): Alert[] {
 
 function vtyExtended(p: Project): Alert[] {
   return p.devices.flatMap((d) => {
-    const a = routerOf(d) ? vtyAclOf(d) : undefined;
+    // Sur un 2960, l'ACL étendue n'est pas écrite (acl-switch-extended) : deviceAcls l'écarte.
+    const a = vtyAclOf(d);
     return a?.type === 'extended' && deviceAcls(d).some((w) => w.acl === a) ? [warning('acl-vty-extended',
       `${label(d)} : les lignes VTY utilisent ${aclName(a)}, une ACL étendue ; une ACL standard (source seulement) suffit et se lit mieux.`, d.id, 'vtyAcl')] : [];
   });
@@ -234,19 +234,29 @@ function vtyNoPermit(p: Project): Alert[] {
   });
 }
 
+/** ACL étendue sur un switch de niveau 2 (le 3560 les écrit). */
 function switchExtended(p: Project): Alert[] {
-  return p.devices.flatMap((d) => d.kind !== 'switch' ? [] : aclsOf(d).flatMap((a, i) => a.type === 'extended'
+  return p.devices.flatMap((d) => d.kind !== 'switch' || isLayer3(d.model) ? [] : aclsOf(d).flatMap((a, i) => a.type === 'extended'
     ? [error('acl-switch-extended',
       `${label(d)} : ${aclName(a)} est étendue ; le switch ne gère que les ACL standard pour les lignes VTY, elle ne sera pas écrite.`, d.id, `acls[${i}].type`)] : []));
 }
 
 function unused(p: Project): Alert[] {
   return p.devices.flatMap((d) => {
-    const used = new Set<string>(routerOf(d)?.aclBindings?.map((b) => b.aclId) ?? []);
+    const used = new Set<string>(bindingsOf(d).map((b) => b.aclId));
     if (d.vtyAcl) used.add(d.vtyAcl);
     return deviceAcls(d).filter(({ acl }) => !used.has(acl.id)).map(({ acl }) => warning('acl-unused',
       `${label(d)} : ${aclName(acl)} est définie mais appliquée nulle part ; elle n'a aucun effet.`, d.id, `acls[${indexOfAcl(d, acl)}]`));
   });
+}
+
+/** Applications sur interface d'un 2960 : le générateur les ignore (ni SVI de routage ni port routé). */
+function bindingsIgnored(p: Project): Alert[] {
+  return p.devices.flatMap((d) => d.kind === 'switch' && !isLayer3(d.model) && d.aclBindings?.length
+    ? [warning('acl-bindings-ignored',
+      `${label(d)} : les applications d'ACL sur interface sont ignorées : un switch de niveau 2 n'a ni SVI de routage ni port routé, seules les lignes VTY reçoivent une ACL.`,
+      d.id, 'aclBindings')]
+    : []);
 }
 
 export const aclRules: Rule[] = [
@@ -266,5 +276,6 @@ export const aclRules: Rule[] = [
   { name: 'acl-vty-extended', run: vtyExtended },
   { name: 'acl-vty-no-permit', run: vtyNoPermit },
   { name: 'acl-switch-extended', run: switchExtended },
+  { name: 'acl-bindings-ignored', run: bindingsIgnored },
   { name: 'acl-unused', run: unused },
 ];
