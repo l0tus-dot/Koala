@@ -71,7 +71,7 @@
   {/if}
   <Field label="Remarque">
     {#snippet children(id)}<input {id} type="text" aria-label="Remarque de la règle {n}" aria-describedby={desc}
-      bind:value={rule.remark} placeholder="facultative" />{/snippet}
+      bind:value={rule.remark} maxlength="100" placeholder="facultative" />{/snippet}
   </Field>
   <FieldAlerts {list} id="{uid}-alerts" />
 </div>

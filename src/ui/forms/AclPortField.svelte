@@ -24,9 +24,9 @@
 </script>
 
 <div class="stack">
-<Field label="Port">
+<Field label="Port de destination">
   {#snippet children(id)}
-  <select {id} aria-label="Port de la règle {n}" aria-describedby={desc} value={choice} onchange={(e) => pick(e.currentTarget.value)}>
+  <select {id} aria-label="Port de destination de la règle {n}" aria-describedby={desc} value={choice} onchange={(e) => pick(e.currentTarget.value)}>
     <option value="">tous</option>
     {#each PORTS as p (p.port)}<option value={String(p.port)}>{p.label}</option>{/each}
     <option value="other">Autre…</option>

@@ -91,18 +91,18 @@ describe('formulaire ACL (routeur)', () => {
     lycee();
     await click('+ ACL étendue');
     const g = acl('100');
-    expect(within(g).queryByLabelText('Port de la règle 1')).toBeNull();
+    expect(within(g).queryByLabelText('Port de destination de la règle 1')).toBeNull();
     await pick('Protocole de la règle 1', 'tcp', g);
-    const port = within(g).getByLabelText('Port de la règle 1') as HTMLSelectElement;
+    const port = within(g).getByLabelText('Port de destination de la règle 1') as HTMLSelectElement;
     expect([...port.options].map((o) => o.text)).toEqual(
       ['tous', 'HTTP (80)', 'HTTPS (443)', 'SSH (22)', 'Telnet (23)', 'DNS (53)', 'FTP (21)', 'SMTP (25)', 'Autre…']);
-    await pick('Port de la règle 1', '443', g);
+    await pick('Port de destination de la règle 1', '443', g);
     expect(router().acls![0].rules[0].port).toBe(443);
-    await pick('Port de la règle 1', 'other', g);
+    await pick('Port de destination de la règle 1', 'other', g);
     await fireEvent.input(within(g).getByLabelText('Numéro de port de la règle 1'), { target: { value: '8080' } });
     expect(router().acls![0].rules[0].port).toBe(8080);
     await pick('Protocole de la règle 1', 'icmp', g);
-    expect(within(g).queryByLabelText('Port de la règle 1')).toBeNull();
+    expect(within(g).queryByLabelText('Port de destination de la règle 1')).toBeNull();
     expect(within(g).queryByLabelText('Numéro de port de la règle 1')).toBeNull();
     expect(router().acls![0].rules[0]).toMatchObject({ protocol: 'icmp', port: null });
   });
@@ -205,6 +205,17 @@ describe('formulaire ACL (routeur)', () => {
     await fireEvent.input(port, { target: { value: '80' } });
     expect(router().acls![0].rules[0].port).toBe(80);
     expect(within(g).getByLabelText('Numéro de port de la règle 1')).toBe(port);
+  });
+
+  it('remarque limitée à 100 caractères ; port libellé « Port de destination »', () => {
+    lycee((r) => {
+      const a = newAcl('extended', []);
+      a.rules[0].protocol = 'tcp';
+      r.acls = [a];
+    });
+    const g = acl('100');
+    expect(within(g).getByLabelText('Remarque de la règle 1').getAttribute('maxlength')).toBe('100');
+    expect(within(g).getByText('Port de destination')).toBeTruthy();
   });
 
   it('boutons icônes : nom accessible et title identiques', () => {
