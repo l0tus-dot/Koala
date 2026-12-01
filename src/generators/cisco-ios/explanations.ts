@@ -45,6 +45,10 @@ export const EXPLANATIONS: Record<BlockId, { title: string; text: string }> = {
     title: 'Router on a stick (ROAS)',
     text: "Avec un seul câble vers le switch, le routeur crée une sous-interface par VLAN, chacune étiquetée en 802.1Q avec « encapsulation dot1Q ». Cela permet le routage entre VLAN avec une seule interface physique. Le VLAN natif se déclare avec le mot-clé « native ».",
   },
+  routing: {
+    title: 'Routage entre VLAN (switch de niveau 3)',
+    text: "« ip routing » transforme le switch en routeur entre ses VLANs. Chaque SVI de routage (« interface vlan N ») devient la passerelle de son VLAN : son adresse est celle que les postes du VLAN utilisent comme passerelle. Sur un 3560, la SVI d'un VLAN ne passe à l'état up que si ce VLAN existe sur le switch et qu'au moins un port actif (access ou trunk) le transporte. « no switchport » fait d'un port un port de routeur : il quitte les VLANs et reçoit directement une adresse IP. Avec le routage actif, « ip default-gateway » est ignoré et c'est la route par défaut (« ip route 0.0.0.0 0.0.0.0 … ») qui compte. Le 3560 ne fait pas de NAT : c'est le routeur de bordure qui s'en charge.",
+  },
   routes: {
     title: 'Routage statique',
     text: "Un routeur ne connaît que les réseaux directement connectés. Les routes statiques lui indiquent par quel voisin (prochain saut) joindre les autres réseaux, et la route par défaut sert pour toute destination inconnue.",
@@ -66,6 +70,10 @@ export const EXPLANATIONS: Record<BlockId, { title: string; text: string }> = {
     text: "La configuration en cours (running-config) est en mémoire vive et disparaît au redémarrage. « write memory » la copie dans la mémoire permanente (startup-config).",
   },
 };
+
+/** Complément de l'explication du bloc trunks sur un switch de niveau 3. */
+export const L3_TRUNK_TEXT =
+  "Un switch de niveau 3 connaît deux encapsulations (ISL et 802.1Q) : « switchport trunk encapsulation dot1q » choisit 802.1Q, sans quoi l'IOS refuse « switchport mode trunk ».";
 
 /** Complément de l'explication du bloc vlans quand un VLAN étendu est créé. */
 export const EXTENDED_VLANS_TEXT =

@@ -1,0 +1,164 @@
+import { isLayer3 } from '../../catalog/models';
+import { modelPorts } from '../../catalog/ports';
+import { formatIp, isHostAddress, networkOf, parseCidr, parseIp, prefixToMask } from '../../addressing/ip';
+import type { Device, DhcpPool, Project, RoutedPort, SwitchDevice, SwitchL3 } from '../../model/types';
+import { isVlanId } from '../../model/vlan';
+import { toDomainName, toIosText } from '../sanitize';
+import { routerSubnets, validIface, vlanGateway, withoutConflicts } from './router-ifaces';
+import type { Subnet } from './router-ifaces';
+
+/* Vue commune « équipement de niveau 3 » (routeur ou switch 3560) : adresses, SVI, ports routés, routes et pools DHCP. */
+
+export const ipLine = (s: Subnet): string => ` ip address ${formatIp(s.ip)} ${prefixToMask(s.prefix)}`;
+
+/** Partie L3 en vigueur : modèle de niveau 3 avec un `l3` ; null sinon (un 2960 avec un `l3` n'émet rien de L3). */
+export function switchL3(sw: SwitchDevice): SwitchL3 | null {
+  return isLayer3(sw.model) && sw.l3 ? sw.l3 : null;
+}
+
+/** Routage actif : modèle de niveau 3, `l3` présent et `ipRouting` vrai. */
+export function l3Active(sw: SwitchDevice): boolean {
+  return switchL3(sw)?.ipRouting === true;
+}
+
+type Svi = { vlanId: number; helperAddress: string; ip: number; prefix: number };
+
+/** SVI de routage candidates : VLAN créé sur le switch, passerelle lisible au plan ; un doublon de VLAN est ignoré (le premier l'emporte). */
+function sviCandidates(project: Project, sw: SwitchDevice): Svi[] {
+  const l3 = switchL3(sw);
+  if (!l3) return [];
+  const out: Svi[] = [];
+  for (const svi of l3.svis) {
+    const id = svi.vlanId;
+    if (!isVlanId(id) || !sw.vlanIds.includes(id) || out.some((s) => s.vlanId === id)) continue;
+    const gw = vlanGateway(project.vlans.find((v) => v.id === id));
+    if (gw) out.push({ vlanId: id, helperAddress: svi.helperAddress, ...gw });
+  }
+  return out;
+}
+
+/** Port routé écrit : interface d'un seul port du modèle, première occurrence ; `port` : nom court canonique (« Gi0/1 »). */
+export type WrittenRoutedPort = { rp: RoutedPort; index: number; port: string; name: string };
+
+/** Ports routés écrits, dans l'ordre de saisie ; un doublon d'interface est ignoré (le premier l'emporte). */
+export function routedPorts(sw: SwitchDevice): WrittenRoutedPort[] {
+  const l3 = switchL3(sw);
+  if (!l3) return [];
+  const out: WrittenRoutedPort[] = [];
+  l3.routedPorts.forEach((rp, index) => {
+    const ports = modelPorts(sw.model, rp.iface);
+    const name = validIface(sw, rp.iface);
+    if (!ports || !name || out.some((x) => x.port === ports[0])) return;
+    out.push({ rp, index, port: ports[0], name });
+  });
+  return out;
+}
+
+/** Ports (noms courts canoniques) pris par les ports routés : retirés des blocs access, trunks et unused. */
+export function routedPortSet(sw: SwitchDevice): Set<string> {
+  return new Set(routedPorts(sw).map((x) => x.port));
+}
+
+/**
+ * Adresses candidates d'un équipement de niveau 3, dans l'ordre d'écriture.
+ * Routeur : interfaces puis sous-interfaces ROAS ; 3560 : SVI de routage puis ports routés ; 2960 : aucune.
+ */
+export function l3Subnets(project: Project, d: Device): Subnet[] {
+  if (d.kind === 'router') return routerSubnets(project, d);
+  const out: Subnet[] = sviCandidates(project, d).map((s) => ({
+    ip: s.ip, prefix: s.prefix, what: `la SVI du VLAN ${s.vlanId}`, source: { kind: 'svi', vlanId: s.vlanId },
+  }));
+  for (const { rp, index } of routedPorts(d)) {
+    const cidr = parseCidr(rp.ip);
+    if (cidr && isHostAddress(cidr.ip, cidr.prefix)) {
+      out.push({ ...cidr, what: `le port routé ${rp.iface}`, source: { kind: 'routed', index } });
+    }
+  }
+  return out;
+}
+
+/** Adresses réellement écrites : candidates sans chevauchement avec une précédente. */
+export function l3WrittenSubnets(project: Project, d: Device): Subnet[] {
+  return withoutConflicts(l3Subnets(project, d));
+}
+
+/** VLAN des SVI de routage réellement écrites (adresse écrite). */
+export function writtenSvis(project: Project, sw: SwitchDevice): number[] {
+  return l3WrittenSubnets(project, sw).flatMap((s) => (s.source.kind === 'svi' ? [s.source.vlanId] : []));
+}
+
+/** Cibles d'ACL d'un switch : ports routés écrits (nom saisi) puis « VlanN » pour chaque SVI de routage écrite ; aucune sur un 2960. */
+export function switchAclTargets(project: Project, sw: SwitchDevice): string[] {
+  const out: string[] = [];
+  for (const { rp } of routedPorts(sw)) if (!out.includes(rp.iface)) out.push(rp.iface);
+  for (const id of writtenSvis(project, sw)) out.push(`Vlan${id}`);
+  return out;
+}
+
+/** Lignes du bloc routing : « ip routing » (routage actif), les SVI de routage, puis les ports routés. */
+export function routingLines(project: Project, sw: SwitchDevice, groups: (iface: string) => string[]): string[] {
+  const l3 = switchL3(sw);
+  if (!l3) return [];
+  const written = l3WrittenSubnets(project, sw);
+  const lines = l3.ipRouting ? ['ip routing'] : [];
+  const svis = sviCandidates(project, sw);
+  for (const s of written) {
+    if (s.source.kind !== 'svi') continue;
+    const id = s.source.vlanId;
+    const helper = parseIp(svis.find((x) => x.vlanId === id)?.helperAddress ?? '');
+    lines.push(`interface vlan ${id}`, ` description Passerelle VLAN ${id}`, ipLine(s));
+    if (helper !== null) lines.push(` ip helper-address ${formatIp(helper)}`);
+    lines.push(...groups(`Vlan${id}`), ' no shutdown', ' exit');
+  }
+  for (const { rp, index, name } of routedPorts(sw)) {
+    lines.push(`interface ${name}`);
+    const desc = toIosText(rp.description);
+    if (desc) lines.push(` description ${desc}`);
+    lines.push(' no switchport');
+    const s = written.find((x) => x.source.kind === 'routed' && x.source.index === index);
+    if (s) lines.push(ipLine(s));
+    lines.push(...groups(rp.iface), ' no shutdown', ' exit');
+  }
+  return lines;
+}
+
+/** Lignes « ip route » : routes statiques lisibles puis route par défaut. */
+export function routeLines(r: { staticRoutes: { network: string; nextHop: string }[]; defaultRoute: string }): string[] {
+  const lines: string[] = [];
+  for (const route of r.staticRoutes) {
+    const cidr = parseCidr(route.network);
+    const hop = parseIp(route.nextHop);
+    if (!cidr || hop === null) continue;
+    lines.push(`ip route ${formatIp(networkOf(cidr.ip, cidr.prefix))} ${prefixToMask(cidr.prefix)} ${formatIp(hop)}`);
+  }
+  const def = parseIp(r.defaultRoute);
+  if (def !== null) lines.push(`ip route 0.0.0.0 0.0.0.0 ${formatIp(def)}`);
+  return lines;
+}
+
+/** Lignes d'un pool DHCP (exclusions puis pool) ; aucune si le VLAN n'a pas de réseau et de passerelle lisibles au plan. */
+export function poolLines(project: Project, pool: DhcpPool): string[] {
+  if (!isVlanId(pool.vlanId)) return [];
+  const vlan = project.vlans.find((v) => v.id === pool.vlanId);
+  const cidr = vlan && parseCidr(vlan.network);
+  const gw = vlan?.gateway ? parseIp(vlan.gateway) : null;
+  if (!vlan || !cidr || gw === null) return [];
+  const lines: string[] = [];
+  for (const e of pool.excluded) {
+    const from = parseIp(e.from);
+    const to = parseIp(e.to);
+    if (from === null || to === null || from > to) continue;
+    lines.push(`ip dhcp excluded-address ${formatIp(from)}${from === to ? '' : ` ${formatIp(to)}`}`);
+  }
+  lines.push(
+    `ip dhcp pool VLAN${vlan.id}`,
+    ` network ${formatIp(networkOf(cidr.ip, cidr.prefix))} ${prefixToMask(cidr.prefix)}`,
+    ` default-router ${formatIp(gw)}`,
+  );
+  const dns = parseIp(pool.dns);
+  if (dns !== null) lines.push(` dns-server ${formatIp(dns)}`);
+  const domain = toDomainName(pool.domainName);
+  if (domain) lines.push(` domain-name ${domain}`);
+  lines.push(' exit');
+  return lines;
+}

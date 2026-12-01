@@ -1,13 +1,14 @@
-import { getModel } from '../../catalog/models';
+import { getModel, isLayer3 } from '../../catalog/models';
 import { expandPortSpec, groupContiguous, modelPorts, rangeCommand } from '../../catalog/ports';
 import { formatIp, isHostAddress, parseCidr, parseIp, prefixToMask } from '../../addressing/ip';
 import type { Project, SwitchDevice } from '../../model/types';
 import { isBuiltinVlan, isUsableVlanId, isVlanId } from '../../model/vlan';
 import { toIosWord } from '../sanitize';
 import type { Block } from '../types';
-import { deviceAclLines, vtyAclRef } from './acl';
+import { accessGroupWriter, deviceAclLines, vtyAclRef } from './acl';
 import { block, commonBlocks } from './common';
-import { EXTENDED_VLANS_TEXT, SWITCH_ACL_TEXT } from './explanations';
+import { EXTENDED_VLANS_TEXT, L3_TRUNK_TEXT, SWITCH_ACL_TEXT } from './explanations';
+import { l3Active, poolLines, routeLines, routedPortSet, routingLines, switchL3, writtenSvis } from './l3';
 
 /** Bloc « vlan N » ; aucun pour le VLAN 1 et les réservés 1002 à 1005, qui existent toujours. */
 function vlanLines(id: number, name: string): string[] {
@@ -16,11 +17,13 @@ function vlanLines(id: number, name: string): string[] {
   return [`vlan ${id}`, ...(word ? [` name ${word}`] : []), ' exit'];
 }
 
+/** Trunks écrits : un seul port du modèle, qui n'est pas un port routé (routé l'emporte). */
 function configuredTrunks(sw: SwitchDevice): { iface: string; trunk: SwitchDevice['trunks'][number] }[] {
   const out: { iface: string; trunk: SwitchDevice['trunks'][number] }[] = [];
+  const routed = routedPortSet(sw);
   for (const trunk of sw.trunks) {
     const ports = modelPorts(sw.model, trunk.iface);
-    if (ports?.length === 1) out.push({ iface: ports[0], trunk });
+    if (ports?.length === 1 && !routed.has(ports[0])) out.push({ iface: ports[0], trunk });
   }
   return out;
 }
@@ -54,20 +57,29 @@ function configuredAccess(project: Project, sw: SwitchDevice): SwitchDevice['acc
   });
 }
 
+/** Ports d'accès ; les ports routés sont retirés de leur plage, découpée autour d'eux (routé l'emporte). */
 function accessLines(project: Project, sw: SwitchDevice): string[] {
   const lines: string[] = [];
+  const routed = routedPortSet(sw);
   for (const a of configuredAccess(project, sw)) {
-    lines.push(rangeCommand(a.ports), ' switchport mode access', ` switchport access vlan ${a.vlanId}`, ' exit');
+    const ports = modelPorts(sw.model, a.ports) ?? [];
+    const kept = ports.filter((p) => !routed.has(p));
+    const specs = kept.length === ports.length ? [a.ports] : groupContiguous(kept);
+    for (const spec of specs) {
+      lines.push(rangeCommand(spec), ' switchport mode access', ` switchport access vlan ${a.vlanId}`, ' exit');
+    }
   }
   return lines;
 }
 
 function trunkLines(sw: SwitchDevice): string[] {
   const lines: string[] = [];
+  // Un switch de niveau 3 connaît aussi l'ISL : l'encapsulation se choisit avant le mode trunk.
+  const encapsulation = isLayer3(sw.model) ? [' switchport trunk encapsulation dot1q'] : [];
   for (const { iface, trunk: t } of configuredTrunks(sw)) {
     const native = isUsableVlanId(t.nativeVlan) ? t.nativeVlan : null;
     const allowed = [...new Set([...t.allowedVlans, ...(native === null ? [] : [native])])].filter(isVlanId).sort((a, b) => a - b);
-    lines.push(rangeCommand(iface), ' switchport mode trunk');
+    lines.push(rangeCommand(iface), ...encapsulation, ' switchport mode trunk');
     if (native !== null) lines.push(` switchport trunk native vlan ${native}`);
     if (allowed.length) lines.push(` switchport trunk allowed vlan ${allowed.join(',')}`);
     lines.push(' exit');
@@ -95,7 +107,7 @@ function unusedLines(sw: SwitchDevice, created: Set<number>): string[] {
   const model = getModel(sw.model);
   if (!sw.parkUnused || !model || parkVlan(sw) === null) return [];
   const { vlanId, name } = sw.parkUnused;
-  const used = new Set<string>();
+  const used = routedPortSet(sw);
   for (const a of sw.access) expandPortSpec(a.ports)?.forEach((p) => used.add(p));
   for (const t of sw.trunks) expandPortSpec(t.iface)?.forEach((p) => used.add(p));
   const free = model.interfaces.filter((i) => !used.has(i));
@@ -106,20 +118,39 @@ function unusedLines(sw: SwitchDevice, created: Set<number>): string[] {
   return lines;
 }
 
-function mgmtLines(sw: SwitchDevice): string[] {
+/**
+ * SVI d'administration, sauf si son VLAN est aussi une SVI de routage (écrite une seule fois, dans le bloc routing),
+ * puis passerelle par défaut, sauf si le routage est actif (elle serait ignorée).
+ */
+function mgmtLines(project: Project, sw: SwitchDevice): string[] {
   if (!sw.mgmt || !isUsableVlanId(sw.mgmt.vlanId)) return [];
-  const lines = [`interface vlan ${sw.mgmt.vlanId}`];
-  const cidr = parseCidr(sw.mgmt.ip);
-  if (cidr && isHostAddress(cidr.ip, cidr.prefix)) lines.push(` ip address ${formatIp(cidr.ip)} ${prefixToMask(cidr.prefix)}`);
-  lines.push(' no shutdown', ' exit');
+  const lines: string[] = [];
+  if (!writtenSvis(project, sw).includes(sw.mgmt.vlanId)) {
+    lines.push(`interface vlan ${sw.mgmt.vlanId}`);
+    const cidr = parseCidr(sw.mgmt.ip);
+    if (cidr && isHostAddress(cidr.ip, cidr.prefix)) lines.push(` ip address ${formatIp(cidr.ip)} ${prefixToMask(cidr.prefix)}`);
+    lines.push(' no shutdown', ' exit');
+  }
   const gw = parseIp(sw.mgmt.defaultGateway);
-  if (gw !== null) lines.push(`ip default-gateway ${formatIp(gw)}`);
+  if (gw !== null && !l3Active(sw)) lines.push(`ip default-gateway ${formatIp(gw)}`);
   return lines;
+}
+
+/** Blocs routing, dhcp et routes d'un switch de niveau 3 ; aucun sur un 2960. Les routes exigent le routage actif. */
+function l3Blocks(project: Project, sw: SwitchDevice): Block[] {
+  if (!isLayer3(sw.model)) return [];
+  const l3 = switchL3(sw);
+  return [
+    block('routing', routingLines(project, sw, accessGroupWriter(project, sw))),
+    block('dhcp', l3 ? l3.dhcp.flatMap((p) => poolLines(project, p)) : []),
+    block('routes', l3 && l3Active(sw) ? routeLines(l3) : []),
+  ];
 }
 
 export function generateSwitch(project: Project, sw: SwitchDevice): Block[] {
   const { head, vty, save } = commonBlocks(sw, vtyAclRef(sw));
   const vlans = vlansPlan(project, sw);
+  const layer3 = isLayer3(sw.model);
   const extended = createdVlans(project, sw).some(isExtendedVlan);
   const vlanBlock = extended
     ? { ...block('vlans', ['vtp mode transparent', ...vlans.lines]), explanation: `${block('vlans', []).explanation} ${EXTENDED_VLANS_TEXT}` }
@@ -128,10 +159,14 @@ export function generateSwitch(project: Project, sw: SwitchDevice): Block[] {
     ...head,
     vlanBlock,
     block('access', accessLines(project, sw)),
-    block('trunks', trunkLines(sw)),
+    layer3
+      ? { ...block('trunks', trunkLines(sw)), explanation: `${block('trunks', []).explanation} ${L3_TRUNK_TEXT}` }
+      : block('trunks', trunkLines(sw)),
     block('unused', unusedLines(sw, vlans.created)),
-    { ...block('acl', deviceAclLines(sw)), explanation: SWITCH_ACL_TEXT },
-    block('mgmt', mgmtLines(sw)),
+    // Sur un switch de niveau 3, les ACL filtrent aussi le trafic routé : explication générale des ACL.
+    layer3 ? block('acl', deviceAclLines(sw)) : { ...block('acl', deviceAclLines(sw)), explanation: SWITCH_ACL_TEXT },
+    block('mgmt', mgmtLines(project, sw)),
+    ...l3Blocks(project, sw),
     vty,
     ...(save ? [save] : []),
   ];

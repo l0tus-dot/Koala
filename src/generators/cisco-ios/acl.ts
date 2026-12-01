@@ -1,6 +1,8 @@
 import { formatIp, networkOf, parseCidr, parseIp, prefixToWildcard } from '../../addressing/ip';
-import type { Acl, AclAddr, AclRule, Device, Project, RouterDevice } from '../../model/types';
+import { isLayer3 } from '../../catalog/models';
+import type { Acl, AclAddr, AclRule, Device, Project } from '../../model/types';
 import { toIosText, toIosWord } from '../sanitize';
+import { switchAclTargets } from './l3';
 import { natAclValid, natAclWritten, roasSubInterfaces, validIface, validPort } from './router-ifaces';
 
 /** Plage des numéros d'ACL : standard 1 à 99, étendue 100 à 199. */
@@ -34,9 +36,11 @@ export function writtenAcls(acls: Acl[], natNumber?: number): { acl: Acl; ref: s
   return out;
 }
 
-/** ACL que l'équipement écrit : toutes sur un routeur, les standard seulement sur un switch. */
+/** ACL que l'équipement écrit : toutes sur un routeur ou un switch de niveau 3, les standard seulement sur un 2960. */
 export function deviceAcls(d: Device): { acl: Acl; ref: string }[] {
-  if (d.kind === 'switch') return writtenAcls((d.acls ?? []).filter((a) => a.type === 'standard'));
+  if (d.kind === 'switch') {
+    return writtenAcls(isLayer3(d.model) ? d.acls ?? [] : (d.acls ?? []).filter((a) => a.type === 'standard'));
+  }
   // L'ACL réellement écrite par le NAT l'emporte sur une ACL de même numéro.
   return writtenAcls(d.acls ?? [], natAclWritten(d) ?? undefined);
 }
@@ -97,29 +101,31 @@ export function deviceAclLines(d: Device): string[] {
 }
 
 /**
- * Noms courts des interfaces où une ACL peut être appliquée : interfaces physiques valides,
+ * Noms courts des interfaces où une ACL peut être appliquée. Routeur : interfaces physiques valides,
  * puis « Parent.VLAN » pour chaque sous-interface ROAS générée (native comprise).
+ * Switch de niveau 3 : ports routés écrits puis « VlanN » pour chaque SVI de routage écrite ; 2960 : aucune.
  */
-export function aclTargets(project: Project, r: RouterDevice): string[] {
+export function aclTargets(project: Project, d: Device): string[] {
+  if (d.kind === 'switch') return switchAclTargets(project, d);
   const out: string[] = [];
-  for (const i of r.interfaces) {
-    if (validIface(r, i.iface) && !out.includes(i.iface)) out.push(i.iface);
+  for (const i of d.interfaces) {
+    if (validIface(d, i.iface) && !out.includes(i.iface)) out.push(i.iface);
   }
-  for (const id of roasSubInterfaces(project, r)) {
-    const name = `${r.roas!.iface}.${id}`;
+  for (const id of roasSubInterfaces(project, d)) {
+    const name = `${d.roas!.iface}.${id}`;
     if (!out.includes(name)) out.push(name);
   }
   return out;
 }
 
 /** Fabrique des lignes « ip access-group » d'une interface (nom court), dans l'ordre des applications. */
-export function accessGroupWriter(project: Project, r: RouterDevice): (iface: string) => string[] {
-  const refs = new Map(deviceAcls(r).map(({ acl, ref }) => [acl.id, ref]));
-  const targets = new Set(aclTargets(project, r));
+export function accessGroupWriter(project: Project, d: Device): (iface: string) => string[] {
+  const refs = new Map(deviceAcls(d).map(({ acl, ref }) => [acl.id, ref]));
+  const targets = new Set(aclTargets(project, d));
   return (iface) => {
     if (!targets.has(iface)) return [];
     const lines: string[] = [];
-    for (const b of r.aclBindings ?? []) {
+    for (const b of d.aclBindings ?? []) {
       const ref = refs.get(b.aclId);
       if (b.iface !== iface || ref === undefined || (b.direction !== 'in' && b.direction !== 'out')) continue;
       lines.push(` ip access-group ${ref} ${b.direction}`);

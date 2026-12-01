@@ -1,17 +1,15 @@
-import { broadcastOf, formatIp, networkOf, parseCidr, parseIp, prefixToMask, prefixToWildcard } from '../../addressing/ip';
-import type { DhcpPool, NatStatic, Project, RouterDevice, RouterIface, Vlan } from '../../model/types';
-import { isVlanId } from '../../model/vlan';
-import { toDomainName, toIosText } from '../sanitize';
+import { broadcastOf, formatIp, networkOf, parseCidr, parseIp, prefixToWildcard } from '../../addressing/ip';
+import type { NatStatic, Project, RouterDevice, RouterIface, Vlan } from '../../model/types';
+import { toIosText } from '../sanitize';
 import type { Block } from '../types';
 import { accessGroupWriter, deviceAclLines, vtyAclRef } from './acl';
 import { block, commonBlocks } from './common';
+import { ipLine, poolLines, routeLines } from './l3';
 import { generatedRoasIds, natAclWritten, roasIds, routerSubnets, validIface, validPort, writtenSubnets } from './router-ifaces';
 import type { Subnet } from './router-ifaces';
 
 export { natAclValid, natAclWritten, roasSubInterfaces, routerSubnets, subnetConflicts, validIface, validPort, writtenSubnets } from './router-ifaces';
 export type { Subnet } from './router-ifaces';
-
-const ipLine = (s: Subnet): string => ` ip address ${formatIp(s.ip)} ${prefixToMask(s.prefix)}`;
 
 type AccessGroups = (iface: string) => string[];
 
@@ -66,45 +64,6 @@ export function defaultExclusions(vlan: Vlan): { from: string; to: string }[] {
   const gw = vlan.gateway ? parseIp(vlan.gateway) : null;
   if (gw !== null && gw > to && gw <= last) out.push({ from: formatIp(gw), to: formatIp(gw) });
   return out;
-}
-
-function poolLines(project: Project, pool: DhcpPool): string[] {
-  if (!isVlanId(pool.vlanId)) return [];
-  const vlan = project.vlans.find((v) => v.id === pool.vlanId);
-  const cidr = vlan && parseCidr(vlan.network);
-  const gw = vlan?.gateway ? parseIp(vlan.gateway) : null;
-  if (!vlan || !cidr || gw === null) return [];
-  const lines: string[] = [];
-  for (const e of pool.excluded) {
-    const from = parseIp(e.from);
-    const to = parseIp(e.to);
-    if (from === null || to === null || from > to) continue;
-    lines.push(`ip dhcp excluded-address ${formatIp(from)}${from === to ? '' : ` ${formatIp(to)}`}`);
-  }
-  lines.push(
-    `ip dhcp pool VLAN${vlan.id}`,
-    ` network ${formatIp(networkOf(cidr.ip, cidr.prefix))} ${prefixToMask(cidr.prefix)}`,
-    ` default-router ${formatIp(gw)}`,
-  );
-  const dns = parseIp(pool.dns);
-  if (dns !== null) lines.push(` dns-server ${formatIp(dns)}`);
-  const domain = toDomainName(pool.domainName);
-  if (domain) lines.push(` domain-name ${domain}`);
-  lines.push(' exit');
-  return lines;
-}
-
-function routeLines(r: RouterDevice): string[] {
-  const lines: string[] = [];
-  for (const route of r.staticRoutes) {
-    const cidr = parseCidr(route.network);
-    const hop = parseIp(route.nextHop);
-    if (!cidr || hop === null) continue;
-    lines.push(`ip route ${formatIp(networkOf(cidr.ip, cidr.prefix))} ${prefixToMask(cidr.prefix)} ${formatIp(hop)}`);
-  }
-  const def = parseIp(r.defaultRoute);
-  if (def !== null) lines.push(`ip route 0.0.0.0 0.0.0.0 ${formatIp(def)}`);
-  return lines;
 }
 
 const cidrText = (ip: number, prefix: number) => `${formatIp(networkOf(ip, prefix))}/${prefix}`;

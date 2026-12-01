@@ -3,19 +3,20 @@ import { isHostAddress, networkOf, overlaps, parseCidr, parseIp } from '../../ad
 import type { Project, RouterDevice, Vlan } from '../../model/types';
 import { isVlanId } from '../../model/vlan';
 
-/* Interfaces et adresses du routeur, partagées par router.ts et acl.ts sans import circulaire. */
+/* Interfaces et adresses du routeur, partagées par router.ts, l3.ts et acl.ts sans import circulaire. */
 
 /** Nom complet d'une interface valide (un seul port, présent dans le modèle connu) ; null sinon. */
-export function validIface(r: RouterDevice, iface: string): string | null {
-  const ports = modelPorts(r.model, iface);
+export function validIface(d: { model: string }, iface: string): string | null {
+  const ports = modelPorts(d.model, iface);
   return ports?.length === 1 ? fullIfaceName(ports[0]) : null;
 }
 
 /** Adresse IP d'une interface ou sous-interface, telle qu'elle serait écrite. */
 export type Subnet = {
   ip: number; prefix: number; what: string;
-  /** Interface physique : son index ; sous-interface ROAS : son VLAN. */
-  source: { kind: 'iface'; index: number } | { kind: 'roas'; vlanId: number };
+  /** Interface physique : son index ; sous-interface ROAS : son VLAN ; SVI de routage : son VLAN ; port routé : son index. */
+  source: { kind: 'iface'; index: number } | { kind: 'roas'; vlanId: number }
+    | { kind: 'svi'; vlanId: number } | { kind: 'routed'; index: number };
 };
 
 /** Identifiants des sous-interfaces ROAS, VLAN natif en dernier. */
@@ -27,8 +28,8 @@ export function roasIds(r: RouterDevice): { ids: number[]; nativeVlan: number | 
   return { ids: nativeVlan === undefined ? tagged : [...tagged, nativeVlan], nativeVlan };
 }
 
-/** Adresse de la sous-interface d'un VLAN : la passerelle du plan avec le préfixe du réseau, si c'est une adresse d'hôte. */
-function vlanGateway(vlan: Vlan | undefined): { ip: number; prefix: number } | null {
+/** Adresse de la sous-interface ou de la SVI d'un VLAN : la passerelle du plan avec le préfixe du réseau, si c'est une adresse d'hôte. */
+export function vlanGateway(vlan: Vlan | undefined): { ip: number; prefix: number } | null {
   const cidr = vlan ? parseCidr(vlan.network) : null;
   const gw = vlan?.gateway ? parseIp(vlan.gateway) : null;
   return cidr && gw !== null && isHostAddress(gw, cidr.prefix)
@@ -70,11 +71,15 @@ export function subnetConflicts(subnets: Subnet[]): Map<Subnet, Subnet> {
   return conflicts;
 }
 
+/** Candidates sans chevauchement avec une précédente. */
+export function withoutConflicts(subnets: Subnet[]): Subnet[] {
+  const conflicts = subnetConflicts(subnets);
+  return subnets.filter((s) => !conflicts.has(s));
+}
+
 /** Adresses réellement écrites : candidates sans chevauchement avec une précédente. */
 export function writtenSubnets(project: Project, r: RouterDevice): Subnet[] {
-  const all = routerSubnets(project, r);
-  const conflicts = subnetConflicts(all);
-  return all.filter((s) => !conflicts.has(s));
+  return withoutConflicts(routerSubnets(project, r));
 }
 
 /** VLAN des sous-interfaces ROAS réellement générées (native toujours, les autres si leur adresse est écrite). */
