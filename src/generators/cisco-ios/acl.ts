@@ -7,6 +7,12 @@ import { natAclWritten, roasSubInterfaces, validIface } from './router-ifaces';
 export const inRange = (acl: Acl, n: number): boolean =>
   Number.isInteger(n) && (acl.type === 'extended' ? n >= 100 && n <= 199 : n >= 1 && n <= 99);
 
+/** Référence affichée d'une ACL, telle que saisie : « 10 », « FILTRE », « sans nom », « sans numéro ». */
+export function aclShortRef(acl: Pick<Acl, 'naming' | 'number' | 'name'>): string {
+  if (acl.naming === 'named') return acl.name.trim() || 'sans nom';
+  return Number.isFinite(acl.number) ? String(acl.number) : 'sans numéro';
+}
+
 /** Référence IOS de l'ACL : son numéro (dans la plage de son type) ou son nom nettoyé, qui doit commencer par une lettre ; null si inutilisable. */
 export function aclRef(acl: Acl): string | null {
   if (acl.naming === 'named') {

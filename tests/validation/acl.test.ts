@@ -41,7 +41,7 @@ describe('contrôles des ACL', () => {
     expect(ext[0].message).toContain('100 à 199');
     const nan = withAcls((r) => { r.acls![0].number = NaN; });
     expect(codes(nan)).toEqual(['acl-number-range']);
-    expect(nan[0].message).toContain("l'ACL vide");
+    expect(nan[0].message).toContain("l'ACL sans numéro");
   });
 
   it('acl-name-invalid : nom vide ou ne commençant pas par une lettre après nettoyage', () => {
@@ -200,6 +200,15 @@ describe('contrôles des ACL', () => {
     });
     expect(codes(a)).toEqual(['acl-duplicate']);
     expect(a[0].message).toBe("R1 : l'ACL « ADMIN » porte la même référence (ADMIN) que l'ACL « ADMIN » ; la seconde écraserait la première.");
+  });
+
+  it('acl-duplicate : même nom, types différents : l IOS refusera la seconde', () => {
+    const a = withAcls((r) => {
+      r.acls!.push(acl({ id: 'c', type: 'extended', naming: 'named', name: 'ADMIN', rules: [rule()] }));
+      r.aclBindings!.push({ aclId: 'c', iface: 'Gi0/0.10', direction: 'in' });
+    });
+    expect(codes(a)).toEqual(['acl-duplicate']);
+    expect(a[0].message).toBe("R1 : l'ACL « ADMIN » porte la même référence (ADMIN) que l'ACL « ADMIN » ; l'IOS refusera la seconde (même nom, type différent).");
   });
 
   it('acl-binding-duplicate : ignoré si une des ACL n est pas écrite', () => {

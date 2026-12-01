@@ -42,11 +42,7 @@ export async function focusRow(container: HTMLElement | undefined, index: number
   target?.focus();
 }
 
-/** Référence affichée d'une ACL, telle que saisie : « 10 », « FILTRE », « sans nom ». */
-export function aclShortRef(acl: { naming: string; number: number; name: string }): string {
-  if (acl.naming === 'named') return acl.name.trim() || 'sans nom';
-  return Number.isFinite(acl.number) ? String(acl.number) : 'sans numéro';
-}
+export { aclShortRef } from '../../generators/cisco-ios/acl';
 
 /** Numérotée hors de la plage de son type : premier numéro libre parmi les autres ACL de l'équipement et les numéros réservés. */
 function renumberIfOutOfRange(acl: Acl, siblings: Acl[], reserved: number[]): void {

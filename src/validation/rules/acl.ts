@@ -1,5 +1,5 @@
 import { formatIp, networkOf, parseCidr } from '../../addressing/ip';
-import { aclRef, aclTargets, addrText, deviceAcls, inRange, ruleText, validPort } from '../../generators/cisco-ios/acl';
+import { aclRef, aclShortRef, aclTargets, addrText, deviceAcls, inRange, ruleText, validPort } from '../../generators/cisco-ios/acl';
 import { natAclWritten } from '../../generators/cisco-ios/router-ifaces';
 import type { Acl, AclAddr, Device, Project, RouterDevice } from '../../model/types';
 import type { Alert } from '../types';
@@ -9,10 +9,10 @@ import type { Rule } from '../util';
 const aclsOf = (d: Device): Acl[] => d.acls ?? [];
 const routerOf = (d: Device): RouterDevice | null => (d.kind === 'router' ? d : null);
 
-/** « l'ACL 10 » ou « l'ACL « ADMIN » » : l'ACL telle que l'élève l'a saisie. */
+/** « l'ACL 10 », « l'ACL « ADMIN » », « l'ACL sans numéro » : l'ACL telle que l'élève l'a saisie (comme dans le formulaire). */
 function aclName(a: Acl): string {
-  if (a.naming === 'named') return a.name.trim() ? `l'ACL « ${a.name.trim()} »` : "l'ACL nommée sans nom";
-  return `l'ACL ${Number.isFinite(a.number) ? a.number : 'vide'}`;
+  const ref = aclShortRef(a);
+  return a.naming === 'named' && a.name.trim() ? `l'ACL « ${ref} »` : `l'ACL ${ref}`;
 }
 
 /** Règles que le générateur écrit réellement. */
@@ -60,8 +60,9 @@ function duplicate(p: Project): Alert[] {
     return deviceAcls(d).flatMap(({ acl, ref }) => {
       const first = seen.get(ref);
       if (first === undefined) { seen.set(ref, acl); return []; }
+      const why = first.type === acl.type ? 'la seconde écraserait la première' : "l'IOS refusera la seconde (même nom, type différent)";
       return [error('acl-duplicate',
-        `${label(d)} : ${aclName(acl)} porte la même référence (${ref}) que ${aclName(first)} ; la seconde écraserait la première.`,
+        `${label(d)} : ${aclName(acl)} porte la même référence (${ref}) que ${aclName(first)} ; ${why}.`,
         d.id, `acls[${indexOfAcl(d, acl)}]`)];
     });
   });
