@@ -1,14 +1,14 @@
 <script lang="ts">
   import Field from './Field.svelte';
   import { aclTargets } from '../../generators/cisco-ios/acl';
-  import type { AclBinding, Project, RouterDevice } from '../../model/types';
+  import type { AclBinding, Device, Project } from '../../model/types';
   import type { Alert } from '../../validation/types';
   import { fieldAlerts } from '../state.svelte';
   import FieldAlerts from './FieldAlerts.svelte';
   import { aclShortRef, describedBy, focusRow } from './helpers';
 
-  /** Applications des ACL du routeur : ACL, interface (physique ou sous-interface ROAS) et sens. */
-  let { r, project, all }: { r: RouterDevice; project: Project; all: Alert[] } = $props();
+  /** Applications des ACL d'un routeur ou d'un 3560 : ACL, interface (physique, sous-interface ROAS, port routé ou « VlanN ») et sens. */
+  let { d: r, project, all }: { d: Device; project: Project; all: Alert[] } = $props();
   const uid = $props.id();
   const acls = $derived(r.acls ?? []);
   const targets = $derived(aclTargets(project, r));

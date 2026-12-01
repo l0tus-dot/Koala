@@ -1,5 +1,5 @@
 /**
- * Aides essentielles des infobulles (HelpTip) : 28 « ? » seulement, 2 phrases au plus chacune
+ * Aides essentielles des infobulles (HelpTip) : 30 « ? » seulement, 2 phrases au plus chacune
  * (ce que fait l'option + la commande IOS générée entre « … »). La liste exacte est figée par un test.
  */
 export const ESSENTIAL_HELP_KEYS = [
@@ -7,7 +7,7 @@ export const ESSENTIAL_HELP_KEYS = [
   'sshEnable', 'sshModulus', 'vtyPassword',
   'accessPortsSpec', 'trunkAllowed', 'trunkNative', 'link', 'parkEnable', 'mgmtGateway',
   'roasEnable', 'roasNative', 'roasHelper', 'dhcpExclusions',
-  'routeNextHop', 'defaultRoute',
+  'routeNextHop', 'defaultRoute', 'ipRouting', 'routedPort',
   'natRole', 'natPat', 'natStatic',
   'aclType', 'aclDirection', 'aclVty',
   'vlsmHosts', 'vlsmGateway',
@@ -56,6 +56,10 @@ export const HELP: Record<HelpKey, string> = {
     "Adresse du routeur voisin, en général directement connecté, à qui transmettre les paquets pour ce réseau. Commande : « ip route … 10.0.0.2 ».",
   defaultRoute:
     "Prochain saut pour toutes les destinations inconnues, souvent le routeur vers Internet. Commande : « ip route 0.0.0.0 0.0.0.0 10.0.0.2 ».",
+  ipRouting:
+    "« ip routing » active le routage entre les VLANs du switch ; chaque SVI de routage devient la passerelle de son VLAN.",
+  routedPort:
+    "« no switchport » transforme le port en interface de routeur qui reçoit une adresse IP, par exemple pour le lien vers le routeur de bordure.",
   natRole:
     "Inside : côté LAN, dont les adresses privées sont traduites ; outside : côté FAI, vers Internet. Commandes : « ip nat inside » ou « ip nat outside » sur l'interface.",
   natPat:

@@ -24,7 +24,7 @@
     </fieldset>
   </Section>
 {/if}
-<StaticRoutes {r} {all} />
-<DhcpPools {r} {project} {all} />
+<StaticRoutes holder={r} deviceId={r.id} {all} />
+<DhcpPools holder={r} deviceId={r.id} preferred={r.roas?.vlanIds} {project} {all} />
 <AclFields d={r} {project} {all} />
 <NatFields {r} {project} {all} />

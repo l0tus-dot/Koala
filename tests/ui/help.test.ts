@@ -5,7 +5,7 @@ import { cleanup, fireEvent, render, screen } from '@testing-library/svelte';
 import App from '../../src/App.svelte';
 import { ESSENTIAL_HELP_KEYS, HELP } from '../../src/ui/help';
 import { closeProject, openProject } from '../../src/ui/state.svelte';
-import { newAcl, newNatConfig, newProject, newRouter, newSwitch } from '../../src/model/factories';
+import { newAcl, newNatConfig, newProject, newRouter, newSwitch, newSwitchL3 } from '../../src/model/factories';
 
 beforeEach(() => {
   closeProject();
@@ -46,7 +46,7 @@ describe('textes d’aide', () => {
 
   it('help.ts ne contient que les aides essentielles', () => {
     expect(Object.keys(HELP).sort()).toEqual([...ESSENTIAL_HELP_KEYS].sort());
-    expect(ESSENTIAL_HELP_KEYS.length).toBe(28);
+    expect(ESSENTIAL_HELP_KEYS.length).toBe(30);
   });
 
   it('chaque texte d’aide fait 2 phrases au plus, sans URL, avec la commande entre « »', () => {
@@ -70,10 +70,12 @@ describe('textes d’aide', () => {
     expect(HELP.natPat).toContain('« ip nat inside source list 1 interface … overload »');
     expect(HELP.aclDirection).toContain('« ip access-group 110 in »');
     expect(HELP.aclVty).toContain('« access-class 10 in »');
+    expect(HELP.ipRouting).toContain('« ip routing »');
+    expect(HELP.routedPort).toContain('« no switchport »');
     expect(HELP.natStatic).toContain('« ip nat inside source static tcp 172.16.0.200 80 203.0.113.2 80 »');
   });
 
-  it('les 28 aides essentielles sont rendues quelque part (switch, routeur complet avec NAT et ACL, assistant VLSM)', async () => {
+  it('les 30 aides essentielles sont rendues quelque part (switch, 3560, routeur complet avec NAT et ACL, assistant VLSM)', async () => {
     const shown = new Set<string>();
     const collect = () => {
       for (const el of document.querySelectorAll('.bubble')) {
@@ -89,6 +91,8 @@ describe('textes d’aide', () => {
     sw.trunks.push({ iface: 'Gi0/1', allowedVlans: [10], nativeVlan: 1 });
     sw.security.ssh.enabled = true;
     const swTelnet = newSwitch();
+    const l3 = newSwitch('3560-24PS');
+    l3.l3 = newSwitchL3();
     const r = newRouter();
     r.roas = { iface: 'Gi0/0', vlanIds: [10], nativeVlan: 99, helperAddress: '', link: undefined };
     r.staticRoutes.push({ network: '10.1.0.0/24', nextHop: '10.0.0.2' });
@@ -98,7 +102,7 @@ describe('textes d’aide', () => {
     r.nat = newNatConfig();
     r.acls = [newAcl('extended', [])];
     r.aclBindings = [{ aclId: r.acls[0].id, iface: 'Gi0/1', direction: 'in' }];
-    for (const device of [sw, swTelnet, r]) {
+    for (const device of [sw, swTelnet, l3, r]) {
       const p = newProject('TP', 'project');
       p.vlans.push(...vlans);
       p.devices.push(device);

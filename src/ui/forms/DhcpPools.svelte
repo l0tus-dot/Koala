@@ -3,13 +3,20 @@
   import Field from './Field.svelte';
   import Section from './Section.svelte';
   import { defaultExclusions } from '../../generators/cisco-ios/router';
-  import type { DhcpPool, Project, RouterDevice } from '../../model/types';
+  import type { DhcpPool, Project } from '../../model/types';
   import type { Alert } from '../../validation/types';
   import { fieldAlerts } from '../state.svelte';
   import FieldAlerts from './FieldAlerts.svelte';
   import { describedBy, focusRow, vlanLabel } from './helpers';
 
-  let { r, project, all }: { r: RouterDevice; project: Project; all: Alert[] } = $props();
+  /**
+   * holder : routeur ou partie L3 d'un 3560 ; prefix : chemin des champs (« » ou « l3. ») ;
+   * preferred : VLANs proposés d'abord pour un nouveau pool (ROAS du routeur, SVI de routage du 3560).
+   */
+  let { holder: r, deviceId, prefix = '', preferred = [], project, all }: {
+    holder: { dhcp: DhcpPool[] }; deviceId: string; prefix?: string; preferred?: number[]; project: Project; all: Alert[];
+  } = $props();
+  const at = (field: string, row = false) => fieldAlerts(all, deviceId, `${prefix}${field}`, row);
   const uid = $props.id();
   let pools = $state<HTMLElement>();
   let addButton = $state<HTMLButtonElement>();
@@ -18,10 +25,10 @@
 
   const free = $derived(project.vlans.filter((v) => !r.dhcp.some((p) => p.vlanId === v.id)));
   let picked = $state<number | null>(null);
-  // Par défaut : premier VLAN du ROAS sans pool, sinon premier VLAN libre.
+  // Par défaut : premier VLAN préféré sans pool, sinon premier VLAN libre.
   const choice = $derived(picked !== null && free.some((v) => v.id === picked)
     ? picked
-    : (free.find((v) => r.roas?.vlanIds.includes(v.id)) ?? free[0])?.id ?? null);
+    : (free.find((v) => preferred.includes(v.id)) ?? free[0])?.id ?? null);
 
   function add() {
     const vlan = project.vlans.find((v) => v.id === choice);
@@ -57,7 +64,7 @@
   <legend class="visually-hidden">Pools DHCP</legend>
   <div bind:this={pools}>
     {#each r.dhcp as pool, i (pool)}
-      {@const list = [...fieldAlerts(all, r.id, `dhcp[${i}].vlanId`), ...fieldAlerts(all, r.id, `dhcp[${i}].dns`), ...fieldAlerts(all, r.id, `dhcp[${i}].excluded`)]}
+      {@const list = [...at(`dhcp[${i}].vlanId`), ...at(`dhcp[${i}].dns`), ...at(`dhcp[${i}].excluded`)]}
       {@const desc = describedBy(list, `${uid}-${i}`)}
       <div class="entry pool">
         <p class="pool-title">Pool {i + 1} : VLAN {poolVlan(pool.vlanId)}</p>
@@ -73,7 +80,7 @@
           <p class="hint excl-title">Adresses exclues de la distribution <HelpTip help="dhcpExclusions" label="Adresses exclues de la distribution" helpLabel="Adresses exclues (pool {i + 1})" /></p>
           <div bind:this={exclRows[i]}>
             {#each pool.excluded as e, j (e)}
-              {@const elist = fieldAlerts(all, r.id, `dhcp[${i}].excluded[${j}]`, true)}
+              {@const elist = at(`dhcp[${i}].excluded[${j}]`, true)}
               {@const edesc = describedBy(elist, `${uid}-${i}-${j}`)}
               <div class="entry">
                 <label>Début <input type="text" aria-label="Début de l'exclusion {j + 1} du pool {i + 1}" aria-describedby={edesc} bind:value={e.from} /></label>

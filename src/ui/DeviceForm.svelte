@@ -4,8 +4,9 @@
   import { getModel, MODELS } from '../catalog/models';
   import type { Device, Project } from '../model/types';
   import DeviceIcon from './DeviceIcon.svelte';
-  import { defaultOpenSections, deviceName as nameOf, type SectionContext } from './devices';
+  import { changeModel, defaultOpenSections, deviceName as nameOf, type SectionContext } from './devices';
   import CommonFields from './forms/CommonFields.svelte';
+  import L3Ignored from './forms/L3Ignored.svelte';
   import RouterFields from './forms/RouterFields.svelte';
   import SwitchFields from './forms/SwitchFields.svelte';
   import StatusBadge from './StatusBadge.svelte';
@@ -64,7 +65,7 @@
   <div class="actions">
     <Field label="Modèle">
       {#snippet children(id)}
-      <select {id} bind:value={device.model}>
+      <select {id} value={device.model} onchange={(e) => changeModel(device, e.currentTarget.value)}>
         {#if !models.some((m) => m.key === device.model)}
           <option value={device.model}>{device.model} (inconnu)</option>
         {/if}
@@ -75,7 +76,9 @@
       {/snippet}
     </Field>
   </div>
-  <CommonFields {device} {all} />
+  <CommonFields {device} {all}>
+    {#if device.kind === 'switch'}<L3Ignored sw={device} {all} />{/if}
+  </CommonFields>
   {#if device.kind === 'switch'}
     <SwitchFields sw={device} {project} {all} />
   {:else}

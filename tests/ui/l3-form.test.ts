@@ -1,0 +1,156 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { cleanup, fireEvent, render, screen, within } from '@testing-library/svelte';
+import App from '../../src/App.svelte';
+import { app, closeProject, openProject } from '../../src/ui/state.svelte';
+import { newAcl, newProject, newSwitch, newSwitchL3 } from '../../src/model/factories';
+import { HELP } from '../../src/ui/help';
+import { sectionOf } from '../../src/ui/devices';
+import type { SwitchDevice } from '../../src/model/types';
+
+beforeEach(() => {
+  closeProject();
+  localStorage.clear();
+});
+afterEach(() => {
+  cleanup();
+  vi.restoreAllMocks();
+});
+
+const VLANS = [
+  { id: 10, name: 'Admin', network: '192.168.10.0/24', gateway: '192.168.10.254' },
+  { id: 20, name: 'Profs', network: '192.168.20.0/24', gateway: '192.168.20.254' },
+];
+
+function open(setup?: (sw: SwitchDevice) => void) {
+  const p = newProject('Lycée', 'project');
+  p.vlans.push(...VLANS);
+  const sw = newSwitch();
+  sw.vlanIds = [10, 20];
+  setup?.(sw);
+  p.devices.push(sw);
+  openProject(p);
+  render(App);
+}
+
+const sw = () => app.project!.devices[0] as SwitchDevice;
+const titles = () => [...document.querySelectorAll('summary .title')].map((e) => e.textContent);
+const section = (title: string) => screen.getByText(title, { selector: 'summary .title' }).closest('details')!;
+const click = (name: string, root: HTMLElement = document.body) => fireEvent.click(within(root).getByRole('button', { name }));
+const pickModel = (key: string) => fireEvent.change(screen.getByLabelText('Modèle'), { target: { value: key } });
+const to3560 = (s: SwitchDevice) => {
+  s.model = '3560-24PS';
+  s.l3 = newSwitchL3();
+};
+
+describe('formulaire du 3560', () => {
+  it('passer en 3560 crée l3 (routage actif) et ajoute les sections Routage IP, Routage statique et Pools DHCP', async () => {
+    open();
+    await pickModel('3560-24PS');
+    expect(sw().model).toBe('3560-24PS');
+    expect(sw().l3).toEqual(newSwitchL3());
+    expect(titles()).toEqual(['Général', 'Mots de passe', 'SSH', 'VLANs', "Ports d'accès", 'Trunks',
+      'Administration à distance', 'Ports inutilisés', 'Routage IP', 'Routage statique', 'Pools DHCP', 'ACL']);
+    expect((screen.getByRole('checkbox', { name: 'Activer le routage IP (ip routing)' }) as HTMLInputElement).checked).toBe(true);
+  });
+
+  it('cocher la SVI 10 ajoute une SVI sans helper, puis le champ helper apparaît', async () => {
+    open(to3560);
+    await fireEvent.click(screen.getByRole('checkbox', { name: '10 – Admin (passerelle 192.168.10.254)' }));
+    expect(sw().l3!.svis).toEqual([{ vlanId: 10, helperAddress: '' }]);
+    await fireEvent.input(screen.getByLabelText('Serveur DHCP (helper) de la SVI du VLAN 10'), { target: { value: '192.168.99.10' } });
+    expect(sw().l3!.svis[0].helperAddress).toBe('192.168.99.10');
+    await fireEvent.click(screen.getByRole('checkbox', { name: '10 – Admin (passerelle 192.168.10.254)' }));
+    expect(sw().l3!.svis).toEqual([]);
+  });
+
+  it('ajouter un port routé donne une ligne et place le focus dessus', async () => {
+    open(to3560);
+    await click('+ Port routé');
+    expect(sw().l3!.routedPorts).toEqual([{ iface: 'Gi0/1', ip: '', description: '' }]);
+    await vi.waitFor(() => expect(document.activeElement).toBe(screen.getByLabelText('Interface du port routé 1')));
+    await fireEvent.input(screen.getByLabelText('IP/CIDR du port routé 1'), { target: { value: '10.0.0.2/30' } });
+    expect(sw().l3!.routedPorts[0].ip).toBe('10.0.0.2/30');
+    expect(screen.getByLabelText('Équipement relié au port routé 1')).toBeTruthy();
+    await click('Retirer le port routé 1');
+    expect(sw().l3!.routedPorts).toEqual([]);
+  });
+
+  it('la route par défaut saisie sur le 3560 va dans l3.defaultRoute', async () => {
+    open(to3560);
+    await fireEvent.input(within(section('Routage statique')).getByLabelText('Route par défaut (prochain saut)'), { target: { value: '10.0.0.1' } });
+    expect(sw().l3!.defaultRoute).toBe('10.0.0.1');
+    await click('+ Route statique');
+    expect(sw().l3!.staticRoutes).toEqual([{ network: '', nextHop: '' }]);
+  });
+
+  it('un pool DHCP créé avec les exclusions par défaut va dans l3.dhcp', async () => {
+    open(to3560);
+    await click('+ Pool DHCP');
+    expect(sw().l3!.dhcp).toEqual([{ vlanId: 10, dns: '', domainName: '',
+      excluded: [{ from: '192.168.10.1', to: '192.168.10.10' }, { from: '192.168.10.254', to: '192.168.10.254' }] }]);
+  });
+
+  it('une ACL étendue s’applique sur Vlan20', async () => {
+    open((s) => {
+      to3560(s);
+      s.l3!.svis = [{ vlanId: 20, helperAddress: '' }];
+    });
+    const acl = section('ACL');
+    expect(within(acl).getByRole('button', { name: '+ ACL standard' })).toBeTruthy();
+    await click('+ ACL étendue', acl);
+    await click('+ Appliquer une ACL', acl);
+    expect(sw().aclBindings).toEqual([{ aclId: sw().acls![0].id, iface: 'Vlan20', direction: 'in' }]);
+  });
+
+  it('repasser en 2960 masque les sections L3, avertit, et le bouton retire l3 et les applications', async () => {
+    open((s) => {
+      to3560(s);
+      s.acls = [newAcl('extended', [])];
+      s.aclBindings = [{ aclId: s.acls[0].id, iface: 'Vlan20', direction: 'in' }];
+    });
+    await pickModel('2960-24TT');
+    expect(sw().l3).toBeDefined();
+    expect(titles()).not.toContain('Routage IP');
+    expect(titles()).not.toContain('Routage statique');
+    expect(screen.getByText(/la configuration de niveau 3 .* est ignorée/)).toBeTruthy();
+    await click('Retirer la configuration de niveau 3');
+    expect(sw().l3).toBeUndefined();
+    expect(sw().aclBindings).toBeUndefined();
+    expect(screen.queryByText(/la configuration de niveau 3 .* est ignorée/)).toBeNull();
+  });
+
+  it('2960 avec des applications d’ACL : avertissement et bouton pour les retirer', async () => {
+    open((s) => {
+      s.acls = [newAcl('standard', [])];
+      s.aclBindings = [{ aclId: s.acls[0].id, iface: 'Vlan10', direction: 'in' }];
+    });
+    expect(screen.getByText(/les applications d'ACL sur interface sont ignorées/)).toBeTruthy();
+    await click("Retirer les applications d'ACL");
+    expect(sw().aclBindings).toBeUndefined();
+    expect(within(section('ACL')).queryByRole('button', { name: '+ ACL étendue' })).toBeNull();
+  });
+
+  it('le 2960 n’a aucune section L3', () => {
+    open();
+    expect(titles()).toEqual(['Général', 'Mots de passe', 'SSH', 'VLANs', "Ports d'accès", 'Trunks',
+      'Administration à distance', 'Ports inutilisés', 'ACL']);
+    expect(screen.queryByRole('button', { name: '+ Port routé' })).toBeNull();
+  });
+
+  it('les aides ipRouting et routedPort sont rendues', () => {
+    open(to3560);
+    const texts = [...document.querySelectorAll('.bubble')].map((e) => e.textContent);
+    expect(texts).toContain(HELP.ipRouting);
+    expect(texts).toContain(HELP.routedPort);
+  });
+
+  it('les champs L3 sont rangés dans les sections du 3560', () => {
+    expect(sectionOf('l3')).toBe('routing');
+    expect(sectionOf('l3.ipRouting')).toBe('routing');
+    expect(sectionOf('l3.svis[0].helperAddress')).toBe('routing');
+    expect(sectionOf('l3.routedPorts[1].ip')).toBe('routing');
+    expect(sectionOf('l3.staticRoutes[0].network')).toBe('routes');
+    expect(sectionOf('l3.defaultRoute')).toBe('routes');
+    expect(sectionOf('l3.dhcp[0].dns')).toBe('dhcp');
+  });
+});

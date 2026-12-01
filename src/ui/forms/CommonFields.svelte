@@ -1,4 +1,5 @@
 <script lang="ts">
+  import type { Snippet } from 'svelte';
   import type { Device } from '../../model/types';
   import type { Alert } from '../../validation/types';
   import HelpTip from '../HelpTip.svelte';
@@ -9,7 +10,8 @@
   import PasswordField from './PasswordField.svelte';
   import Section from './Section.svelte';
 
-  let { device, all }: { device: Device; all: Alert[] } = $props();
+  /** children : rendu en fin de section Général (avertissement d'une partie L3 ignorée). */
+  let { device, all, children }: { device: Device; all: Alert[]; children?: Snippet } = $props();
   const at = (field: string) => fieldAlerts(all, device.id, field);
   const s = $derived(device.security);
   const uid = $props.id();
@@ -43,6 +45,7 @@
     <span class="check"><label><input type="checkbox" bind:checked={device.save} /> Enregistrer la configuration (write memory)</label>
       <HelpTip help="save" label="Enregistrer la configuration (write memory)" /></span>
   </div>
+  {@render children?.()}
 </fieldset>
 </Section>
 

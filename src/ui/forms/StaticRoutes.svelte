@@ -1,17 +1,19 @@
 <script lang="ts">
   import Field from './Field.svelte';
   import Section from './Section.svelte';
-  import type { RouterDevice } from '../../model/types';
+  import type { SwitchL3 } from '../../model/types';
   import type { Alert } from '../../validation/types';
   import { fieldAlerts } from '../state.svelte';
   import FieldAlerts from './FieldAlerts.svelte';
   import { describedBy, focusRow } from './helpers';
 
-  let { r, all }: { r: RouterDevice; all: Alert[] } = $props();
+  /** holder : routeur ou partie L3 d'un 3560 ; prefix : chemin des champs (« » ou « l3. »). */
+  let { holder: r, deviceId, prefix = '', all }:
+    { holder: Pick<SwitchL3, 'staticRoutes' | 'defaultRoute'>; deviceId: string; prefix?: string; all: Alert[] } = $props();
   const uid = $props.id();
   let rows = $state<HTMLElement>();
   let addButton = $state<HTMLButtonElement>();
-  const defList = $derived(fieldAlerts(all, r.id, 'defaultRoute'));
+  const defList = $derived(fieldAlerts(all, deviceId, `${prefix}defaultRoute`));
 
   function add() {
     r.staticRoutes.push({ network: '', nextHop: '' });
@@ -29,7 +31,7 @@
   <legend class="visually-hidden">Routage statique</legend>
   <div bind:this={rows}>
     {#each r.staticRoutes as route, i (route)}
-      {@const list = fieldAlerts(all, r.id, `staticRoutes[${i}]`, true)}
+      {@const list = fieldAlerts(all, deviceId, `${prefix}staticRoutes[${i}]`, true)}
       {@const desc = describedBy(list, `${uid}-${i}`)}
       <div class="entry">
         <Field label="Réseau">

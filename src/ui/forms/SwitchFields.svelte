@@ -7,6 +7,10 @@
   import { fieldAlerts } from '../state.svelte';
   import AccessPorts from './AccessPorts.svelte';
   import AclFields from './AclFields.svelte';
+  import { isLayer3 } from '../../catalog/models';
+  import DhcpPools from './DhcpPools.svelte';
+  import L3Fields from './L3Fields.svelte';
+  import StaticRoutes from './StaticRoutes.svelte';
   import FieldAlerts from './FieldAlerts.svelte';
   import { addSorted, describedBy } from './helpers';
   import TrunkPorts from './TrunkPorts.svelte';
@@ -100,6 +104,13 @@
 </fieldset>
 </Section>
 
+{#if isLayer3(sw.model)}
+  <L3Fields {sw} {project} {all} />
+  {#if sw.l3}
+    <StaticRoutes holder={sw.l3} deviceId={sw.id} prefix="l3." {all} />
+    <DhcpPools holder={sw.l3} deviceId={sw.id} prefix="l3." preferred={sw.l3.svis.map((s) => s.vlanId)} {project} {all} />
+  {/if}
+{/if}
 <AclFields d={sw} {project} {all} />
 
 <style>

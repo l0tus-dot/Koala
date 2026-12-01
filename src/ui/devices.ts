@@ -1,3 +1,5 @@
+import { isLayer3 } from '../catalog/models';
+import { newSwitchL3 } from '../model/factories';
 import type { Device, Project, RouterDevice } from '../model/types';
 import type { Alert } from '../validation/types';
 
@@ -24,14 +26,14 @@ export function deviceStatus(list: Alert[], deviceId: string): DeviceStatus {
 
 export type SectionKey =
   | 'general' | 'passwords' | 'ssh' | 'vlans' | 'access' | 'trunks' | 'mgmt' | 'park'
-  | 'interfaces' | 'roas' | 'routes' | 'dhcp' | 'acl' | 'nat';
+  | 'interfaces' | 'roas' | 'routing' | 'routes' | 'dhcp' | 'acl' | 'nat';
 
 /** Contexte fourni par DeviceForm aux sections : équipement et projet affichés, sections ouvertes par défaut. */
 export type SectionContext = { device: () => Device; project: () => Project; defaults: Set<SectionKey> };
 
-/** Ordre d'affichage des sections du formulaire, par type d'équipement. */
+/** Ordre d'affichage des sections du formulaire, par type d'équipement (switch : routing, routes et dhcp sur un 3560 seulement). */
 export const SECTION_ORDER: Record<Device['kind'], SectionKey[]> = {
-  switch: ['general', 'passwords', 'ssh', 'vlans', 'access', 'trunks', 'mgmt', 'park', 'acl'],
+  switch: ['general', 'passwords', 'ssh', 'vlans', 'access', 'trunks', 'mgmt', 'park', 'routing', 'routes', 'dhcp', 'acl'],
   router: ['general', 'passwords', 'ssh', 'interfaces', 'roas', 'vlans', 'routes', 'dhcp', 'acl', 'nat'],
 };
 
@@ -41,6 +43,9 @@ const PREFIXES: [string, SectionKey][] = [
   ['vlanIds', 'vlans'], ['access', 'access'], ['trunks', 'trunks'], ['mgmt', 'mgmt'], ['parkUnused', 'park'],
   ['interfaces', 'interfaces'], ['roas', 'roas'], ['staticRoutes', 'routes'], ['defaultRoute', 'routes'], ['dhcp', 'dhcp'],
   ['nat', 'nat'], ['acls', 'acl'], ['aclBindings', 'acl'], ['vtyAcl', 'acl'],
+  // Champs du 3560 : les préfixes précis avant « l3 ».
+  ['l3.svis', 'routing'], ['l3.routedPorts', 'routing'], ['l3.ipRouting', 'routing'],
+  ['l3.staticRoutes', 'routes'], ['l3.defaultRoute', 'routes'], ['l3.dhcp', 'dhcp'], ['l3', 'routing'],
 ];
 
 /** Section du formulaire qui affiche le champ d'une alerte (« trunks[0].iface » → trunks). */
@@ -54,10 +59,34 @@ export function showsPlanVlans(r: RouterDevice, project: Project): boolean {
   return project.mode === 'single' && !r.roas && project.vlans.length > 0;
 }
 
+/** Switch : routing sur un 3560 ; routes et dhcp sur un 3560 qui a sa partie L3. */
+function switchHides(d: Device, k: SectionKey): boolean {
+  if (k === 'routing') return !isLayer3(d.model);
+  if (k === 'routes' || k === 'dhcp') return !(d.kind === 'switch' && isLayer3(d.model) && d.l3);
+  return false;
+}
+
 /** Sections réellement affichées par le formulaire de cet équipement, dans l'ordre. */
 export function renderedSections(device: Device, project: Project): SectionKey[] {
   const order = SECTION_ORDER[device.kind];
-  return device.kind === 'router' && !showsPlanVlans(device, project) ? order.filter((k) => k !== 'vlans') : order;
+  if (device.kind === 'switch') return order.filter((k) => !switchHides(device, k));
+  return showsPlanVlans(device, project) ? order : order.filter((k) => k !== 'vlans');
+}
+
+/**
+ * Changement de modèle. Switch passé en 3560 : sa partie L3 est créée si elle manque ;
+ * repassé en 2960, elle est gardée (ignorée, avec un avertissement).
+ */
+export function changeModel(d: Device, key: string): void {
+  d.model = key;
+  if (d.kind === 'switch' && isLayer3(key) && !d.l3) d.l3 = newSwitchL3();
+}
+
+/** Retire la partie L3 d'un switch et ses applications d'ACL sur interface. */
+export function removeL3(d: Device): void {
+  if (d.kind !== 'switch') return;
+  delete d.l3;
+  delete d.aclBindings;
 }
 
 /**
