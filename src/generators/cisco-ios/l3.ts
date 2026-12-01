@@ -2,7 +2,7 @@ import { isLayer3 } from '../../catalog/models';
 import { modelPorts } from '../../catalog/ports';
 import { formatIp, isHostAddress, networkOf, parseCidr, parseIp, prefixToMask } from '../../addressing/ip';
 import type { Device, DhcpPool, Project, RoutedPort, SwitchDevice, SwitchL3 } from '../../model/types';
-import { isVlanId } from '../../model/vlan';
+import { isUsableVlanId, isVlanId } from '../../model/vlan';
 import { toDomainName, toIosText } from '../sanitize';
 import { routerSubnets, validIface, vlanGateway, withoutConflicts } from './router-ifaces';
 import type { Subnet } from './router-ifaces';
@@ -37,6 +37,11 @@ function sviCandidates(project: Project, sw: SwitchDevice): Svi[] {
   return out;
 }
 
+/** VLAN des SVI de routage candidates : une SVI d'administration sur l'un d'eux n'est pas écrite (la SVI de routage la remplace). */
+export function routingSviVlans(project: Project, sw: SwitchDevice): number[] {
+  return sviCandidates(project, sw).map((s) => s.vlanId);
+}
+
 /** Port routé écrit : interface d'un seul port du modèle, première occurrence ; `port` : nom court canonique (« Gi0/1 »). */
 export type WrittenRoutedPort = { rp: RoutedPort; index: number; port: string; name: string };
 
@@ -60,14 +65,23 @@ export function routedPortSet(sw: SwitchDevice): Set<string> {
 }
 
 /**
- * Adresses candidates d'un équipement de niveau 3, dans l'ordre d'écriture.
- * Routeur : interfaces puis sous-interfaces ROAS ; 3560 : SVI de routage puis ports routés ; 2960 : aucune.
+ * Adresses candidates d'un équipement de niveau 3, dans l'ordre d'écriture. Routeur : interfaces puis sous-interfaces ROAS ;
+ * 3560 : SVI d'administration écrite (collée avant le bloc routing, l'IOS la garde), SVI de routage puis ports routés ; 2960 : aucune.
  */
 export function l3Subnets(project: Project, d: Device): Subnet[] {
   if (d.kind === 'router') return routerSubnets(project, d);
-  const out: Subnet[] = sviCandidates(project, d).map((s) => ({
-    ip: s.ip, prefix: s.prefix, what: `la SVI du VLAN ${s.vlanId}`, source: { kind: 'svi', vlanId: s.vlanId },
-  }));
+  if (!switchL3(d)) return [];
+  const out: Subnet[] = [];
+  const svis = sviCandidates(project, d);
+  const mgmt = d.mgmt;
+  const mgmtCidr = mgmt ? parseCidr(mgmt.ip) : null;
+  if (mgmt && mgmtCidr && isUsableVlanId(mgmt.vlanId) && isHostAddress(mgmtCidr.ip, mgmtCidr.prefix)
+    && !svis.some((s) => s.vlanId === mgmt.vlanId)) {
+    out.push({ ...mgmtCidr, what: `la SVI d'administration (VLAN ${mgmt.vlanId})`, source: { kind: 'mgmt', vlanId: mgmt.vlanId } });
+  }
+  for (const s of svis) {
+    out.push({ ip: s.ip, prefix: s.prefix, what: `la SVI du VLAN ${s.vlanId}`, source: { kind: 'svi', vlanId: s.vlanId } });
+  }
   for (const { rp, index } of routedPorts(d)) {
     const cidr = parseCidr(rp.ip);
     if (cidr && isHostAddress(cidr.ip, cidr.prefix)) {

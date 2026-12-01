@@ -7,8 +7,8 @@ import { toIosWord } from '../sanitize';
 import type { Block } from '../types';
 import { accessGroupWriter, deviceAclLines, vtyAclRef } from './acl';
 import { block, commonBlocks } from './common';
-import { EXTENDED_VLANS_TEXT, L3_SWITCH_ACL_TEXT, L3_TRUNK_TEXT, SWITCH_ACL_TEXT, l3MgmtExplanation } from './explanations';
-import { l3Active, poolLines, routeLines, routedPortSet, routingLines, switchL3, writtenSvis } from './l3';
+import { EXTENDED_VLANS_TEXT, L3_ROUTES_TEXT, L3_SWITCH_ACL_TEXT, L3_TRUNK_TEXT, SWITCH_ACL_TEXT, l3MgmtExplanation } from './explanations';
+import { l3Active, poolLines, routeLines, routedPortSet, routingLines, routingSviVlans, switchL3 } from './l3';
 
 /** Bloc « vlan N » ; aucun pour le VLAN 1 et les réservés 1002 à 1005, qui existent toujours. */
 function vlanLines(id: number, name: string): string[] {
@@ -119,13 +119,13 @@ function unusedLines(sw: SwitchDevice, created: Set<number>): string[] {
 }
 
 /**
- * SVI d'administration, sauf si son VLAN est aussi une SVI de routage (écrite une seule fois, dans le bloc routing),
+ * SVI d'administration, sauf si son VLAN porte aussi une SVI de routage (écrite une seule fois, dans le bloc routing),
  * puis passerelle par défaut, sauf si le routage est actif (elle serait ignorée).
  */
 function mgmtLines(project: Project, sw: SwitchDevice): string[] {
   if (!sw.mgmt || !isUsableVlanId(sw.mgmt.vlanId)) return [];
   const lines: string[] = [];
-  if (!writtenSvis(project, sw).includes(sw.mgmt.vlanId)) {
+  if (!routingSviVlans(project, sw).includes(sw.mgmt.vlanId)) {
     lines.push(`interface vlan ${sw.mgmt.vlanId}`);
     const cidr = parseCidr(sw.mgmt.ip);
     if (cidr && isHostAddress(cidr.ip, cidr.prefix)) lines.push(` ip address ${formatIp(cidr.ip)} ${prefixToMask(cidr.prefix)}`);
@@ -143,7 +143,7 @@ function l3Blocks(project: Project, sw: SwitchDevice): Block[] {
   return [
     block('routing', routingLines(project, sw, accessGroupWriter(project, sw))),
     block('dhcp', l3 ? l3.dhcp.flatMap((p) => poolLines(project, p)) : []),
-    block('routes', l3 && l3Active(sw) ? routeLines(l3) : []),
+    { ...block('routes', l3 && l3Active(sw) ? routeLines(l3) : []), explanation: L3_ROUTES_TEXT },
   ];
 }
 

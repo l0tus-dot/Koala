@@ -207,6 +207,47 @@ describe('génération du 3560', () => {
     expect(mgmt()).toBe(EXPLANATIONS.mgmt.text);
   });
 
+  it('SVI d\'administration en tête du contrôle de chevauchement : SVI de routage chevauchante non écrite', () => {
+    const { project, sw } = fixture();
+    sw.mgmt = { vlanId: 99, ip: '192.168.10.2/24', defaultGateway: '' };
+    expect(l3Subnets(project, sw).map((s) => s.source)).toEqual([
+      { kind: 'mgmt', vlanId: 99 }, { kind: 'svi', vlanId: 10 }, { kind: 'svi', vlanId: 20 }, { kind: 'routed', index: 0 }]);
+    const blocks = generateSwitch(project, sw);
+    expect(linesOf(blocks, 'mgmt')).toEqual(['interface vlan 99', ' ip address 192.168.10.2 255.255.255.0', ' no shutdown', ' exit']);
+    expect(linesOf(blocks, 'routing')).not.toContain('interface vlan 10');
+    expect(linesOf(blocks, 'routing')).toContain('interface vlan 20');
+    expect(aclTargets(project, sw)).toEqual(['Gi0/1', 'Vlan20']);
+  });
+
+  it('SVI d\'administration sans chevauchement : sortie inchangée', () => {
+    const { project, sw } = fixture();
+    const before = linesOf(generateSwitch(project, sw), 'routing');
+    sw.mgmt = { vlanId: 99, ip: '192.168.99.2/24', defaultGateway: '' };
+    expect(linesOf(generateSwitch(project, sw), 'routing')).toEqual(before);
+    sw.mgmt = { vlanId: 10, ip: '192.168.10.2/24', defaultGateway: '' };
+    expect(l3Subnets(project, sw).map((s) => s.source.kind)).toEqual(['svi', 'svi', 'routed']);
+    expect(linesOf(generateSwitch(project, sw), 'routing')).toEqual(before);
+  });
+
+  it('port routé seul (ni access ni trunk) : hors du bloc unused', () => {
+    const { project, sw } = fixture();
+    sw.parkUnused = { vlanId: 999, name: 'Poubelle' };
+    sw.l3!.routedPorts.push({ iface: 'Fa0/24', ip: '10.0.2.1/30', description: '' });
+    const unused = linesOf(generateSwitch(project, sw), 'unused').filter((l) => l.startsWith('interface'));
+    expect(unused).toEqual(['interface range FastEthernet0/11 - 23']);
+  });
+
+  it('explications : « out » sort du switch ; routes d\'un équipement de niveau 3', () => {
+    const { project, sw } = fixture();
+    const blocks = generateSwitch(project, sw);
+    expect(blocks.find((b) => b.id === 'acl')!.explanation).toContain('ce qui sort du switch par cette interface');
+    const routes = blocks.find((b) => b.id === 'routes')!.explanation;
+    expect(routes).toContain('Un équipement de niveau 3');
+    expect(routes).not.toContain('Un routeur');
+    expect(linesOf(generateRouter(project, newRouter()), 'routes')).toEqual([]);
+    expect(generateRouter(project, newRouter()).find((b) => b.id === 'routes')!.explanation).toBe(EXPLANATIONS.routes.text);
+  });
+
   it('3560 sans l3 : blocs L3 vides, trunk avec encapsulation', () => {
     const { project, sw } = fixture();
     delete sw.l3;

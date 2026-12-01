@@ -14,9 +14,12 @@ export function validIface(d: { model: string }, iface: string): string | null {
 /** Adresse IP d'une interface ou sous-interface, telle qu'elle serait écrite. */
 export type Subnet = {
   ip: number; prefix: number; what: string;
-  /** Interface physique : son index ; sous-interface ROAS : son VLAN ; SVI de routage : son VLAN ; port routé : son index. */
+  /**
+   * Interface physique : son index ; sous-interface ROAS : son VLAN ;
+   * SVI d'administration, SVI de routage : son VLAN ; port routé : son index.
+   */
   source: { kind: 'iface'; index: number } | { kind: 'roas'; vlanId: number }
-    | { kind: 'svi'; vlanId: number } | { kind: 'routed'; index: number };
+    | { kind: 'mgmt'; vlanId: number } | { kind: 'svi'; vlanId: number } | { kind: 'routed'; index: number };
 };
 
 /** Identifiants des sous-interfaces ROAS, VLAN natif en dernier. */
