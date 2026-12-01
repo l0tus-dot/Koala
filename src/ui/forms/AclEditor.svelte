@@ -7,14 +7,16 @@
   import { fieldAlerts } from '../state.svelte';
   import AclRuleRow from './AclRuleRow.svelte';
   import FieldAlerts from './FieldAlerts.svelte';
-  import { aclShortRef, changeAclType, describedBy, focusRow } from './helpers';
+  import { aclShortRef, changeAclNaming, changeAclType, describedBy, focusRow } from './helpers';
 
   /**
    * Une ACL : en-tête « ACL N » avec ✕, identification et type (routeur seulement) sur une ligne,
-   * puis les règles dans l'ordre de lecture. siblings : toutes les ACL de l'équipement (renumérotation).
+   * puis les règles dans l'ordre de lecture. siblings : toutes les ACL de l'équipement ; reserved : numéros pris
+   * ailleurs (ACL du NAT) ; tous deux servent à la renumérotation.
    */
-  let { acl, i, deviceId, siblings, project, all, typed, onremove }: {
-    acl: Acl; i: number; deviceId: string; siblings: Acl[]; project: Project; all: Alert[]; typed: boolean; onremove: () => void;
+  let { acl, i, deviceId, siblings, reserved, project, all, typed, onremove }: {
+    acl: Acl; i: number; deviceId: string; siblings: Acl[]; reserved: number[]; project: Project; all: Alert[]; typed: boolean;
+    onremove: () => void;
   } = $props();
   const uid = $props.id();
   const ref = $derived(aclShortRef(acl));
@@ -53,11 +55,11 @@
   }
 
   function pickType(value: string) {
-    if (value === 'standard' || value === 'extended') changeAclType(acl, value, siblings);
+    if (value === 'standard' || value === 'extended') changeAclType(acl, value, siblings, reserved);
   }
 
   function pickNaming(value: string) {
-    if (value === 'numbered' || value === 'named') acl.naming = value;
+    if (value === 'numbered' || value === 'named') changeAclNaming(acl, value, siblings, reserved);
   }
 </script>
 

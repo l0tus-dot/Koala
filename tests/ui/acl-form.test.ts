@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, fireEvent, render, screen, within } from '@testing-library/svelte';
 import App from '../../src/App.svelte';
 import { app, closeProject, openProject } from '../../src/ui/state.svelte';
-import { newAcl, newProject, newRouter, newSwitch } from '../../src/model/factories';
+import { newAcl, newNatConfig, newProject, newRouter, newSwitch } from '../../src/model/factories';
 import { HELP } from '../../src/ui/help';
 import { sectionOf } from '../../src/ui/devices';
 import type { RouterDevice, SwitchDevice } from '../../src/model/types';
@@ -136,6 +136,34 @@ describe('formulaire ACL (routeur)', () => {
     expect(router().acls![2]).toMatchObject({ type: 'standard', naming: 'named', number: 0 });
     await pick('Type', 'extended', acl('150'));
     expect(router().acls![3]).toMatchObject({ type: 'extended', number: 150 });
+  });
+
+  it('« + ACL standard » saute le numéro de l’ACL du NAT', async () => {
+    lycee((r) => { r.nat = { ...newNatConfig(), aclNumber: 10, sources: ['192.168.10.0/24'] }; });
+    await click('+ ACL standard');
+    expect(router().acls![0].number).toBe(11);
+  });
+
+  it('passer en numérotée renumérote un numéro hors plage, garde un numéro dans la plage', async () => {
+    lycee((r) => {
+      const a = newAcl('standard', []);
+      const b = { ...newAcl('extended', []), naming: 'named' as const, name: 'WEB', number: 0 };
+      const c = { ...newAcl('standard', []), naming: 'named' as const, name: 'ADM', number: 42 };
+      r.acls = [a, b, c];
+    });
+    await pick('Identification', 'numbered', acl('WEB'));
+    expect(router().acls![1]).toMatchObject({ naming: 'numbered', number: 100 });
+    await pick('Identification', 'numbered', acl('ADM'));
+    expect(router().acls![2]).toMatchObject({ naming: 'numbered', number: 42 });
+  });
+
+  it('passer en numérotée saute le numéro de l’ACL du NAT', async () => {
+    lycee((r) => {
+      r.nat = { ...newNatConfig(), aclNumber: 10, sources: ['192.168.10.0/24'] };
+      r.acls = [{ ...newAcl('standard', []), naming: 'named' as const, name: 'ADM', number: 0 }];
+    });
+    await pick('Identification', 'numbered', acl('ADM'));
+    expect(router().acls![0]).toMatchObject({ naming: 'numbered', number: 11 });
   });
 
   it('une erreur de numéro est reliée au champ par aria-describedby', () => {

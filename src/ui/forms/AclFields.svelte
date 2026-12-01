@@ -1,6 +1,7 @@
 <script lang="ts">
   import Field from './Field.svelte';
   import Section from './Section.svelte';
+  import { natAclWritten } from '../../generators/cisco-ios/router-ifaces';
   import { newAcl } from '../../model/factories';
   import type { Project, RouterDevice, SwitchDevice } from '../../model/types';
   import type { Alert } from '../../validation/types';
@@ -15,12 +16,17 @@
   const uid = $props.id();
   const router = $derived(d.kind === 'router' ? d : null);
   const vtyList = $derived(fieldAlerts(all, d.id, 'vtyAcl'));
+  /** Numéros déjà pris hors des ACL : celui de l'ACL écrite par le NAT. */
+  const reserved = $derived.by(() => {
+    const nat = router ? natAclWritten(router) : null;
+    return nat === null ? [] : [nat];
+  });
   let editors = $state<HTMLElement>();
   let firstAdd = $state<HTMLButtonElement>();
 
   function add(type: 'standard' | 'extended') {
     if (!d.acls) d.acls = [];
-    d.acls.push(newAcl(type, d.acls));
+    d.acls.push(newAcl(type, d.acls, reserved));
     focusRow(editors, d.acls.length - 1, undefined, 'input, select');
   }
 
@@ -52,7 +58,7 @@
   <p class="hint">Une ACL se lit de haut en bas ; tout ce qui n'est pas autorisé est refusé à la fin (deny implicite).</p>
   <div bind:this={editors}>
     {#each d.acls ?? [] as acl, i (acl)}
-      <AclEditor {acl} {i} deviceId={d.id} siblings={d.acls ?? []} {project} {all} typed={!!router} onremove={() => remove(i)} />
+      <AclEditor {acl} {i} deviceId={d.id} siblings={d.acls ?? []} {reserved} {project} {all} typed={!!router} onremove={() => remove(i)} />
     {/each}
   </div>
   <div class="actions">

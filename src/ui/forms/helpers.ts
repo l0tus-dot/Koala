@@ -48,10 +48,21 @@ export function aclShortRef(acl: { naming: string; number: number; name: string 
   return Number.isFinite(acl.number) ? String(acl.number) : 'sans numéro';
 }
 
-/** Change le type d'une ACL ; numérotée hors de la nouvelle plage : premier numéro libre parmi les autres ACL de l'équipement. */
-export function changeAclType(acl: Acl, type: Acl['type'], siblings: Acl[]): void {
-  acl.type = type;
+/** Numérotée hors de la plage de son type : premier numéro libre parmi les autres ACL de l'équipement et les numéros réservés. */
+function renumberIfOutOfRange(acl: Acl, siblings: Acl[], reserved: number[]): void {
   if (acl.naming === 'numbered' && !inRange(acl, acl.number)) {
-    acl.number = firstFreeAclNumber(type, siblings.filter((a) => a.id !== acl.id));
+    acl.number = firstFreeAclNumber(acl.type, siblings.filter((a) => a.id !== acl.id), reserved);
   }
+}
+
+/** Change le type d'une ACL, en la renumérotant si son numéro sort de la nouvelle plage. */
+export function changeAclType(acl: Acl, type: Acl['type'], siblings: Acl[], reserved: number[] = []): void {
+  acl.type = type;
+  renumberIfOutOfRange(acl, siblings, reserved);
+}
+
+/** Change l'identification d'une ACL ; passée en numérotée avec un numéro hors plage : renumérotée. */
+export function changeAclNaming(acl: Acl, naming: Acl['naming'], siblings: Acl[], reserved: number[] = []): void {
+  acl.naming = naming;
+  renumberIfOutOfRange(acl, siblings, reserved);
 }

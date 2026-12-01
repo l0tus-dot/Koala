@@ -77,4 +77,9 @@ describe('firstFreeAclNumber', () => {
     expect(firstFreeAclNumber('extended', [at(100)])).toBe(101);
     expect(firstFreeAclNumber('extended', [at(100, 'named')])).toBe(100);
   });
+  it('numéros réservés (ACL du NAT) exclus', () => {
+    expect(firstFreeAclNumber('standard', [], [10])).toBe(11);
+    expect(newAcl('standard', [], [10, 11]).number).toBe(12);
+    expect(newAcl('extended', [], [10]).number).toBe(100);
+  });
 });
