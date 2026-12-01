@@ -29,11 +29,21 @@ export type Acl = {
   rules: AclRule[];
 };
 export type AclBinding = { aclId: string; iface: string; direction: 'in' | 'out' }; // iface : « Gi0/1 » ou « Gi0/0.10 »
+export type RoutedPort = { iface: string; ip: string; description: string; link?: LinkRef };
+export type SwitchL3 = {
+  ipRouting: boolean;
+  svis: { vlanId: number; helperAddress: string }[];   // IP = passerelle du VLAN au plan
+  routedPorts: RoutedPort[];
+  staticRoutes: { network: string; nextHop: string }[];
+  defaultRoute: string;
+  dhcp: DhcpPool[];
+};
 export type SwitchDevice = DeviceBase & {
   kind: 'switch'; vlanIds: number[]; access: AccessPort[]; trunks: TrunkPort[];
   mgmt?: { vlanId: number; ip: string; defaultGateway: string };   // ip = "192.168.10.2/24"
   parkUnused?: { vlanId: number; name: string };
   acls?: Acl[]; vtyAcl?: string;             // standard seulement (la validation signale le reste)
+  l3?: SwitchL3; aclBindings?: AclBinding[]; // utilisés seulement si le modèle est de niveau 3
 };
 export type NatRole = 'inside' | 'outside';
 export type NatStatic = { protocol: 'ip' | 'tcp' | 'udp'; localIp: string; localPort: number | null; publicIp: string; publicPort: number | null };

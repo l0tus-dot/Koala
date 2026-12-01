@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { generateDevice } from '../../src/generators/cisco-ios';
 import type { RouterDevice, SwitchDevice } from '../../src/model/types';
 import { validateProject } from '../../src/validation';
-import { newAcl, newProject, newRouter, newSwitch } from '../../src/model/factories';
+import { newAcl, newProject, newRouter, newSwitch, newSwitchL3 } from '../../src/model/factories';
 import { parseProjectFile, projectFileName, serializeProject, stripPasswords } from '../../src/persistence/file';
 
 function sample() {
@@ -381,5 +381,75 @@ describe('fichier projet', () => {
       expect(serializeProject(p, { includePasswords: true })).toContain('"number": null');
       expect((load(p).devices[0] as RouterDevice).acls![0].number).toBeNaN();
     });
+  });
+});
+
+describe('fichier projet : switch de niveau 3', () => {
+  function l3Project() {
+    const p = newProject('L3', 'project');
+    const sw = newSwitch('3560-24PS');
+    const acl = newAcl('standard', []);
+    sw.acls = [acl];
+    sw.aclBindings = [{ aclId: acl.id, iface: 'Vlan10', direction: 'in' }];
+    sw.l3 = {
+      ipRouting: true,
+      svis: [{ vlanId: 10, helperAddress: '192.168.50.2' }],
+      routedPorts: [{ iface: 'Gi0/1', ip: '10.0.0.1/30', description: 'Vers R1', link: { deviceId: 'r1', iface: 'Gi0/0' } }],
+      staticRoutes: [{ network: '192.168.20.0/24', nextHop: '10.0.0.2' }],
+      defaultRoute: '10.0.0.2',
+      dhcp: [{ vlanId: 10, dns: '8.8.8.8', domainName: 'lab.local', excluded: [{ from: '192.168.10.1', to: '192.168.10.9' }] }],
+    };
+    p.devices.push(sw);
+    return p;
+  }
+  const roundTrip = (p: ReturnType<typeof l3Project>) => parseProjectFile(serializeProject(p, { includePasswords: true }));
+
+  it("aller-retour d'un 3560 complet", () => {
+    const p = l3Project();
+    expect(roundTrip(p)).toEqual({ ok: true, project: p });
+  });
+
+  function load(l3: unknown, extra: Record<string, unknown> = {}) {
+    const p = l3Project();
+    const raw = JSON.parse(serializeProject(p, { includePasswords: true }));
+    raw.devices[0].l3 = l3;
+    Object.assign(raw.devices[0], extra);
+    const r = parseProjectFile(JSON.stringify(raw));
+    if (!r.ok) throw new Error(r.error);
+    return r.project.devices[0] as SwitchDevice;
+  }
+
+  it('ipRouting non booléen : true', () => {
+    expect(load({ ipRouting: 'non' }).l3?.ipRouting).toBe(true);
+    expect(load({ ipRouting: false }).l3?.ipRouting).toBe(false);
+  });
+  it('SVI sans vlanId entier supprimée', () => {
+    const l3 = load({ svis: [{ vlanId: 10, helperAddress: '1.1.1.1' }, { vlanId: 'x' }, { vlanId: 1.5 }, 'n', { helperAddress: '' }] }).l3;
+    expect(l3?.svis).toEqual([{ vlanId: 10, helperAddress: '1.1.1.1' }]);
+  });
+  it('port routé non objet supprimé', () => {
+    const l3 = load({ routedPorts: [3, null, { iface: 'Gi0/2', ip: '1.1.1.1/30', description: 'x', link: { deviceId: 'a', iface: 'b' } }] }).l3;
+    expect(l3?.routedPorts).toEqual([{ iface: 'Gi0/2', ip: '1.1.1.1/30', description: 'x', link: { deviceId: 'a', iface: 'b' } }]);
+  });
+  it('pool, routes et route par défaut normalisés comme sur un routeur', () => {
+    const l3 = load({ dhcp: [{ vlanId: 20, dns: 5, excluded: [{ from: '1.1.1.1' }, 4] }, 7], staticRoutes: [{ network: 'n' }, 1], defaultRoute: 4 }).l3;
+    expect(l3?.dhcp).toEqual([{ vlanId: 20, dns: '', domainName: '', excluded: [{ from: '1.1.1.1', to: '' }] }]);
+    expect(l3?.staticRoutes).toEqual([{ network: 'n', nextHop: '' }]);
+    expect(l3?.defaultRoute).toBe('');
+  });
+  it('l3 non objet : ignoré', () => {
+    expect(load('x').l3).toBeUndefined();
+  });
+  it('aclBindings normalisés comme sur un routeur', () => {
+    const sw = load(undefined, { aclBindings: [{ aclId: 'a', iface: 'Vlan10', direction: 'out' }, { aclId: 'b', direction: 'x' }, { direction: 'in' }] });
+    expect(sw.aclBindings).toEqual([{ aclId: 'a', iface: 'Vlan10', direction: 'out' }, { aclId: '', iface: '', direction: 'in' }]);
+  });
+  it('fichier sans l3 : pas de clé l3', () => {
+    const p = newProject('x', 'project');
+    p.devices.push(newSwitch());
+    const r = roundTrip(p as never);
+    expect(r.ok && 'l3' in r.project.devices[0]).toBe(false);
+    expect(r.ok && 'aclBindings' in r.project.devices[0]).toBe(false);
+    expect(newSwitchL3().svis).toEqual([]);
   });
 });

@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { Acl } from '../../src/model/types';
-import { firstFreeAclNumber, newAcl, newAclRule, newId, newProject, newRouter, newSwitch } from '../../src/model/factories';
+import { firstFreeAclNumber, newAcl, newAclRule, newId, newProject, newRouter, newSwitch, newSwitchL3 } from '../../src/model/factories';
 
 describe('factories', () => {
   it('newProject', () => {
@@ -81,5 +81,11 @@ describe('firstFreeAclNumber', () => {
     expect(firstFreeAclNumber('standard', [], [10])).toBe(11);
     expect(newAcl('standard', [], [10, 11]).number).toBe(12);
     expect(newAcl('extended', [], [10]).number).toBe(100);
+  });
+});
+
+describe('newSwitchL3', () => {
+  it("routage actif, rien d'autre", () => {
+    expect(newSwitchL3()).toEqual({ ipRouting: true, svis: [], routedPorts: [], staticRoutes: [], defaultRoute: '', dhcp: [] });
   });
 });

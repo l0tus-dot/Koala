@@ -1,5 +1,5 @@
 import { newId, newRouter, newSwitch } from '../model/factories';
-import type { Acl, AclAddr, AclBinding, AclRule, Device, LinkRef, NatConfig, NatRole, NatStatic, Project, Vlan } from '../model/types';
+import type { Acl, AclAddr, AclBinding, AclRule, Device, LinkRef, NatConfig, NatRole, NatStatic, Project, SwitchL3, Vlan } from '../model/types';
 import { toIosWord } from '../generators/sanitize';
 
 const NOT_KOALA = "Ce fichier n'est pas un projet Koala.";
@@ -119,9 +119,9 @@ function normalizeAclBindings(raw: unknown): AclBinding[] {
 }
 
 /** Les champs ACL sont optionnels : absents du fichier, absents du projet. */
-function completeAcls(raw: Record<string, unknown>, device: Record<string, unknown>, withBindings: boolean): void {
+function completeAcls(raw: Record<string, unknown>, device: Record<string, unknown>): void {
   if (Array.isArray(raw.acls)) device.acls = normalizeAcls(raw.acls);
-  if (withBindings && Array.isArray(raw.aclBindings)) device.aclBindings = normalizeAclBindings(raw.aclBindings);
+  if (Array.isArray(raw.aclBindings)) device.aclBindings = normalizeAclBindings(raw.aclBindings);
   if (typeof raw.vtyAcl === 'string') device.vtyAcl = raw.vtyAcl;
 }
 
@@ -132,6 +132,7 @@ function completeSwitch(raw: Record<string, unknown>, device: Record<string, unk
     .map((t) => ({ ...t, allowedVlans: numbers(t.allowedVlans) }));
   if (isObject(raw.mgmt)) device.mgmt = normalize(raw.mgmt, { vlanId: NO_ID, ip: '', defaultGateway: '' });
   if (isObject(raw.parkUnused)) device.parkUnused = normalize(raw.parkUnused, { vlanId: NO_ID, name: '' });
+  if (isObject(raw.l3)) device.l3 = normalizeL3(raw.l3);
 }
 
 const natRole = (v: unknown): NatRole | undefined => (v === 'inside' || v === 'outside' ? v : undefined);
@@ -155,14 +156,30 @@ function normalizeNat(raw: Record<string, unknown>): NatConfig {
   };
 }
 
+/** Routes statiques, route par défaut et pools DHCP : communs au routeur et au switch de niveau 3. */
+function completeRouting(raw: Record<string, unknown>, out: Record<string, unknown>): void {
+  out.staticRoutes = objects(raw.staticRoutes, { network: '', nextHop: '' });
+  out.defaultRoute = typeof raw.defaultRoute === 'string' ? raw.defaultRoute : '';
+  out.dhcp = objects(raw.dhcp, { vlanId: NO_ID, dns: '', domainName: '', excluded: [] as unknown[] })
+    .map((pool) => ({ ...pool, excluded: objects(pool.excluded, { from: '', to: '' }) }));
+}
+
+function normalizeL3(raw: Record<string, unknown>): SwitchL3 {
+  const out: Record<string, unknown> = {
+    ipRouting: typeof raw.ipRouting === 'boolean' ? raw.ipRouting : true,
+    svis: objects(raw.svis, { vlanId: NO_ID, helperAddress: '' }).filter((s) => Number.isInteger(s.vlanId)),
+    routedPorts: linked(raw.routedPorts, { iface: '', ip: '', description: '' }),
+  };
+  completeRouting(raw, out);
+  return out as unknown as SwitchL3;
+}
+
 function completeRouter(raw: Record<string, unknown>, device: Record<string, unknown>): void {
   device.interfaces = linked(raw.interfaces, { iface: '', ip: '', description: '' }, (x, out) => {
     const nat = natRole(x.nat);
     if (nat) (out as { nat?: NatRole }).nat = nat;
   });
-  device.staticRoutes = objects(raw.staticRoutes, { network: '', nextHop: '' });
-  device.dhcp = objects(raw.dhcp, { vlanId: NO_ID, dns: '', domainName: '', excluded: [] as unknown[] })
-    .map((pool) => ({ ...pool, excluded: objects(pool.excluded, { from: '', to: '' }) }));
+  completeRouting(raw, device);
   if (isObject(raw.roas)) {
     const roas: Record<string, unknown> = normalize(raw.roas, { iface: '', vlanIds: [] as number[], helperAddress: '' });
     roas.vlanIds = numbers(roas.vlanIds);
@@ -186,7 +203,7 @@ function completeDevice(raw: unknown): Device | null {
   device.security = security;
   if (raw.kind === 'switch') completeSwitch(raw, device);
   else completeRouter(raw, device);
-  completeAcls(raw, device, raw.kind === 'router');
+  completeAcls(raw, device);
   return device as unknown as Device;
 }
 

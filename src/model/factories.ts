@@ -1,4 +1,4 @@
-import type { Acl, AclRule, NatConfig, Project, RouterDevice, Security, SwitchDevice } from './types';
+import type { Acl, AclRule, NatConfig, Project, RouterDevice, Security, SwitchDevice, SwitchL3 } from './types';
 
 export function newId(): string {
   // randomUUID n'existe qu'en contexte sécurisé (https, localhost) ; getRandomValues marche partout.
@@ -36,6 +36,10 @@ export function newRouter(model = '2911'): RouterDevice {
     ...baseDefaults, id: newId(), model, hostname: 'R1', security: newSecurity(),
     kind: 'router', interfaces: [], staticRoutes: [], defaultRoute: '', dhcp: [],
   };
+}
+
+export function newSwitchL3(): SwitchL3 {
+  return { ipRouting: true, svis: [], routedPorts: [], staticRoutes: [], defaultRoute: '', dhcp: [] };
 }
 
 export function newNatConfig(): NatConfig {

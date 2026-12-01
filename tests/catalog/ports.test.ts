@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { expandPortSpec, fullIfaceName, groupContiguous, modelPorts, rangeCommand } from '../../src/catalog/ports';
-import { MODELS, getModel } from '../../src/catalog/models';
+import { MODELS, getModel, isLayer3 } from '../../src/catalog/models';
 
 describe('expandPortSpec', () => {
   it('développe une plage', () => {
@@ -80,8 +80,8 @@ describe('catalogue', () => {
     expect(getModel('4321')).toMatchObject({ interfaces: ['Gi0/0/0', 'Gi0/0/1'], vtyRange: '0 4' });
     expect(getModel('2960-24TT')?.vtyRange).toBe('0 15');
   });
-  it('contient les 4 modèles', () => {
-    expect(MODELS.map((m) => m.key)).toEqual(['2960-24TT', '1941', '2911', '4321']);
+  it('contient les 5 modèles', () => {
+    expect(MODELS.map((m) => m.key)).toEqual(['2960-24TT', '3560-24PS', '1941', '2911', '4321']);
     expect(getModel('2960-24TT')?.interfaces).toHaveLength(26);
     expect(getModel('nope')).toBeUndefined();
   });
@@ -99,5 +99,24 @@ describe('modelPorts', () => {
   it('modèle inconnu : seule la syntaxe est vérifiée', () => {
     expect(modelPorts('inconnu', 'Gi9/9')).toEqual(['Gi9/9']);
     expect(modelPorts('inconnu', 'zz')).toBeNull();
+  });
+});
+
+describe('switch de niveau 3', () => {
+  it('le 3560 est au catalogue avec 26 interfaces', () => {
+    const m = getModel('3560-24PS');
+    expect(m).toMatchObject({ kind: 'switch', layer: 3, vtyRange: '0 15' });
+    expect(m?.interfaces).toHaveLength(26);
+    expect(m?.interfaces[0]).toBe('Fa0/1');
+    expect(m?.interfaces[25]).toBe('Gi0/2');
+  });
+  it('isLayer3', () => {
+    expect(isLayer3('3560-24PS')).toBe(true);
+    expect(isLayer3('2960-24TT')).toBe(false);
+    expect(isLayer3('2911')).toBe(false);
+    expect(isLayer3('inconnu')).toBe(false);
+  });
+  it('les autres modèles sont de niveau 2', () => {
+    for (const m of MODELS.filter((x) => x.key !== '3560-24PS')) expect(m.layer).toBe(2);
   });
 });
