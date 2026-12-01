@@ -26,7 +26,7 @@ Mots de passe des projets : enable `Classe2026`, console `Console2026`, VTY `Dis
 À surveiller en particulier :
 
 - [ ] `crypto key generate rsa general-keys modulus 2048` : une invite (confirmation ou taille de clé) apparaît-elle ? La clé est-elle générée (`show ip ssh` indique « SSH Enabled - version 2.0 ») ? OK / KO
-- [ ] `line vty 0 15` sur le 2960 et `line vty 0 4` sur les routeurs 1941 et 2911 : acceptés ? OK / KO
+- [ ] `line vty 0 15` sur le 2960 et le 3560, et `line vty 0 4` sur les routeurs 1941 et 2911 : acceptés ? OK / KO
 - [ ] `encapsulation dot1Q 99 native` sur la sous-interface `GigabitEthernet0/0.99` du 2911 : acceptée ? OK / KO
 - [ ] `domain-name lab.local` dans les pools DHCP du 2911 : accepté ? OK / KO
 - [ ] Trunk avec le VLAN natif par défaut (projet `switch-trunk-defaut`) : `switchport trunk native vlan 1` et `switchport trunk allowed vlan 1,10,20` acceptés, **aucun** bloc `vlan 1` dans la config, et pas de message « Default VLAN 1 may not have its name changed ». OK / KO
@@ -342,6 +342,84 @@ Lignes refusées :
 
 ---
 
+## 7. Switch de niveau 3 — `l3.R1.expected.txt`, `l3.DSW1.expected.txt` et `l3.SW1.expected.txt`
+
+But : vérifier un switch de niveau 3 (3560) qui route entre les VLANs 10 et 20 par ses SVI, sert le DHCP, et envoie le reste vers R1 par un port routé ; R1 ne fait plus que le NAT (PAT) vers l'ISP et renvoie les VLANs vers DSW1 par deux routes statiques.
+
+### Topologie
+
+- **R1** : routeur **2911**. **DSW1** : switch **3560-24PS** (dans la liste des switchs de Packet Tracer). **SW1** : switch **2960** (2960-24TT).
+- **ISP** : le même routeur **2911** que dans la section 5, configuré à la main avec **la même config** (`Gi0/0` en 203.0.113.1/30, `Loopback0` en 8.8.8.8/32). PC-EXT n'est pas nécessaire ici.
+- Câble droit : **R1 Gi0/0 ↔ DSW1 Gi0/1** (réseau 10.0.0.0/30 : R1 = 10.0.0.1, DSW1 = 10.0.0.2 ; port routé côté DSW1).
+- Câble croisé (ou automatique) : **R1 Gi0/1 ↔ ISP Gi0/0** (réseau 203.0.113.0/30 : R1 = 203.0.113.2, ISP = 203.0.113.1).
+- Câble croisé (ou automatique) : **DSW1 Gi0/2 ↔ SW1 Gi0/1** (trunk, VLAN natif 99, VLANs 10 et 20 autorisés).
+- **PC1** sur **SW1 Fa0/1** (VLAN 10, Admin) et **PC2** sur **SW1 Fa0/11** (VLAN 20, Eleves), en **DHCP**.
+- SW1 est administré en 192.168.10.2/24 (VLAN 10), passerelle 192.168.10.254 (la SVI 10 de DSW1).
+
+Les passerelles des VLANs sont les SVI de DSW1 (192.168.10.254 et 192.168.20.254), pas R1. L'ISP n'a toujours **aucune route** vers les réseaux privés : un ping vers 8.8.8.8 qui réussit prouve à la fois le routage DSW1 → R1 et le PAT de R1.
+
+### Points à surveiller
+
+- [ ] `switchport trunk encapsulation dot1q` sur `Gi0/2` du 3560, **avant** `switchport mode trunk` : acceptée ? Et `switchport mode trunk` est-il accepté ensuite (sans « Command rejected: An interface whose trunk encapsulation is "Auto" can not be configured to "trunk" mode ») ? OK / KO
+- [ ] `ip routing` sur le 3560 : accepté sans message ? OK / KO
+- [ ] `no switchport` sur `Gi0/1` du 3560, puis `ip address 10.0.0.2 255.255.255.252` : acceptés ? (Sans `no switchport`, `ip address` serait refusé.) OK / KO
+- [ ] `ip dhcp excluded-address` et `ip dhcp pool VLAN10` / `VLAN20` (avec `network`, `default-router`, `dns-server`, `domain-name`) sur le 3560 : acceptés ? Le 3560 de Packet Tracer sert-il vraiment le DHCP (voir les tests de bout en bout) ? OK / KO
+- [ ] `interface vlan 10` et `interface vlan 20` de DSW1 : une SVI ne passe à `up / up` que si son VLAN existe **et** qu'au moins un port actif le transporte. DSW1 n'a **aucun** port access : ses SVI montent grâce au trunk `Gi0/2` vers SW1. Avant de brancher SW1, `show ip interface brief` sur DSW1 doit montrer `Vlan10` et `Vlan20` en `down / down` (ou `up / down`) ; une fois le trunk établi (voyants verts, compter jusqu'à 30 s de spanning-tree), en `up / up`. OK / KO
+- [ ] Sur un vrai 3560-24PS (hors Packet Tracer), `Gi0/1` et `Gi0/2` sont des emplacements SFP : il faut un module SFP cuivre (ou fibre) pour les câbler. Dans Packet Tracer, noter le câble accepté par ces ports. OK / KO
+
+### `l3.R1.expected.txt` (2911)
+
+- [ ] Config collée sans erreur. OK / KO
+- [ ] `show ip interface brief` : `Gi0/0` (10.0.0.1) et `Gi0/1` (203.0.113.2) en `up / up`. OK / KO
+- [ ] `show ip route` : `C 10.0.0.0/30` sur `Gi0/0`, `C 203.0.113.0/30` sur `Gi0/1` (et les `L` des deux adresses), `S 192.168.10.0/24 [1/0] via 10.0.0.2`, `S 192.168.20.0/24 [1/0] via 10.0.0.2`, `S* 0.0.0.0/0 [1/0] via 203.0.113.1`. OK / KO
+- [ ] `show ip nat statistics` : `Outside interfaces: GigabitEthernet0/1`, `Inside interfaces: GigabitEthernet0/0` ; après les pings vers 8.8.8.8, `show ip nat translations` montre des entrées `icmp 203.0.113.2:<n> 192.168.<10 ou 20>.<x>:<n> 8.8.8.8:<n> 8.8.8.8:<n>`. OK / KO
+
+Lignes refusées :
+
+```
+(aucune / copier ici les lignes et le message exact)
+```
+
+### `l3.DSW1.expected.txt` (3560-24PS)
+
+- [ ] Config collée sans erreur. OK / KO
+- [ ] `show vlan brief` : 10 Admin, 20 Eleves, 99 Natif (aucun port access : `Gi0/2` est un trunk et `Gi0/1` un port routé, ils n'apparaissent pas). OK / KO
+- [ ] `show interfaces trunk` : `Gi0/2` en `trunking`, encapsulation `802.1q`, natif 99, VLANs autorisés 10,20,99. `Gi0/1` n'apparaît **pas**. OK / KO
+- [ ] `show ip interface brief` : `Vlan10` (192.168.10.254), `Vlan20` (192.168.20.254) et `GigabitEthernet0/1` (10.0.0.2) en `up / up`. OK / KO
+- [ ] `show ip route` : `Gateway of last resort is 10.0.0.1 to network 0.0.0.0` ; `C 10.0.0.0/30 is directly connected, GigabitEthernet0/1`, `C 192.168.10.0/24 is directly connected, Vlan10`, `C 192.168.20.0/24 is directly connected, Vlan20` ; `S* 0.0.0.0/0 [1/0] via 10.0.0.1`. Les lignes `L` (10.0.0.2/32, 192.168.10.254/32, 192.168.20.254/32) n'apparaissent qu'avec un IOS 15 : noter si elles sont présentes (l'IOS 12.2 du 3560 de Packet Tracer peut ne pas les afficher). OK / KO
+- [ ] `show ip dhcp binding` (après les tests de bout en bout) : une entrée pour PC1 (192.168.10.11) et une pour PC2 (192.168.20.11). OK / KO
+
+Lignes refusées :
+
+```
+(aucune / copier ici les lignes et le message exact)
+```
+
+### `l3.SW1.expected.txt` (2960)
+
+- [ ] Config collée sans erreur. OK / KO
+- [ ] `show vlan brief` : 10 Admin (Fa0/1-10), 20 Eleves (Fa0/11-20), 99 Natif. OK / KO
+- [ ] `show interfaces trunk` : `Gi0/1` en trunking, natif 99, VLANs 10,20,99. OK / KO
+- [ ] `ping 192.168.10.254` depuis SW1 (sa passerelle, la SVI 10 de DSW1) réussit. OK / KO
+
+Lignes refusées :
+
+```
+(aucune / copier ici les lignes et le message exact)
+```
+
+### Tests de bout en bout
+
+- [ ] PC2 (VLAN 20) obtient en DHCP une adresse 192.168.20.11 ou suivante, passerelle 192.168.20.254, DNS 8.8.8.8 (servis par DSW1, sans `ip helper-address` puisque le serveur est sur la SVI du VLAN). OK / KO
+- [ ] PC1 (VLAN 10) obtient de même 192.168.10.11 ou suivante, passerelle 192.168.10.254. OK / KO
+- [ ] Ping PC2 → PC1 réussit (le premier ping peut échouer à cause d'ARP). OK / KO
+- [ ] `tracert <adresse de PC1>` sur PC2 : un seul saut intermédiaire, **192.168.20.254** (DSW1), puis PC1. Le trafic entre VLANs ne monte pas jusqu'à R1. OK / KO
+- [ ] Ping PC1 → 8.8.8.8 et PC2 → 8.8.8.8 réussissent (routés par DSW1 vers R1, puis traduits par le PAT de R1). OK / KO
+- [ ] `tracert 8.8.8.8` sur PC2 : 192.168.20.254 (DSW1), puis 10.0.0.1 (R1), puis 8.8.8.8. OK / KO
+- [ ] SSH depuis PC1 : `ssh -l admin 192.168.10.254` (DSW1) puis `ssh -l admin 192.168.10.2` (SW1), mot de passe `Admin2026` : connexion ouverte. OK / KO
+
+---
+
 ## Bilan
 
 | Fichier | OK / KO | Lignes refusées |
@@ -356,3 +434,6 @@ Lignes refusées :
 | `nat.SW1.expected.txt` | | |
 | `acl.R1.expected.txt` | | |
 | `acl.SW1.expected.txt` | | |
+| `l3.R1.expected.txt` | | |
+| `l3.DSW1.expected.txt` | | |
+| `l3.SW1.expected.txt` | | |

@@ -1,0 +1,100 @@
+enable
+configure terminal
+! === Configuration de base ===
+! Le nom d'équipement (hostname) permet de reconnaître la machine dans
+! l'invite de commandes et dans les journaux. « no ip domain-lookup » évite
+! que l'IOS tente une résolution DNS (et reste bloqué un long moment) quand on
+! tape une commande avec une faute. La bannière s'affiche à la connexion et
+! sert d'avertissement légal.
+hostname R1
+no ip domain-lookup
+banner motd #Acces reserve aux personnes autorisees#
+!
+! === Sécurité des accès ===
+! « enable secret » protège le mode privilégié avec un vrai hachage,
+! contrairement à « enable password » qui est stocké en clair.
+! « service password-encryption » chiffre les autres mots de passe en type 7,
+! mais ce chiffrement est réversible : il ne protège que d'un regard
+! par-dessus l'épaule. Sur la console (line console 0), « password » et
+! « login » protègent l'accès physique. « logging synchronous » empêche les
+! messages du système de couper ce que vous êtes en train de taper.
+enable secret Classe2026
+service password-encryption
+line console 0
+ password Console2026
+ login
+ logging synchronous
+ exit
+!
+! === Accès distant SSH ===
+! Telnet fait circuler les mots de passe en clair sur le réseau ; SSH chiffre
+! toute la session. Il faut un nom de domaine, un utilisateur local et une clé
+! RSA d'au moins 768 bits pour pouvoir utiliser SSH version 2. La génération
+! de la clé exige aussi un nom d'équipement (hostname) autre que celui par
+! défaut.
+ip domain-name lab.local
+username admin secret Admin2026
+crypto key generate rsa general-keys modulus 2048
+ip ssh version 2
+!
+! === Interfaces du routeur ===
+! Chaque interface du routeur reçoit une adresse IP dans le réseau qu'elle
+! dessert, et devient la passerelle de ce réseau. Une interface est éteinte
+! par défaut : « no shutdown » est indispensable pour l'activer.
+interface GigabitEthernet0/0
+ description Vers DSW1
+ ip address 10.0.0.1 255.255.255.252
+ ip nat inside
+ no shutdown
+ exit
+interface GigabitEthernet0/1
+ description Vers FAI
+ ip address 203.0.113.2 255.255.255.252
+ ip nat outside
+ no shutdown
+ exit
+!
+! === Routage statique ===
+! Un routeur ne connaît que les réseaux directement connectés. Les routes
+! statiques lui indiquent par quel voisin (prochain saut) joindre les autres
+! réseaux, et la route par défaut sert pour toute destination inconnue.
+ip route 192.168.10.0 255.255.255.0 10.0.0.2
+ip route 192.168.20.0 255.255.255.0 10.0.0.2
+ip route 0.0.0.0 0.0.0.0 203.0.113.1
+!
+! === NAT et PAT (traduction d'adresses) ===
+! Les adresses privées (RFC 1918 : 10.0.0.0/8, 172.16.0.0/12, 192.168.0.0/16)
+! ne sont pas routées sur Internet : pour sortir, le routeur doit les traduire
+! en adresse publique. « ip nat inside » marque l'interface côté réseau local
+! (LAN) et « ip nat outside » celle côté fournisseur d'accès (FAI). Une liste
+! d'accès standard désigne les réseaux autorisés à être traduits ; son
+! wildcard est l'inverse du masque (/24 donne 0.0.0.255), et
+! « no access-list » permet de repartir d'une liste vide pour ne pas empiler
+! d'anciennes lignes. Avec « overload » (PAT), tous les postes partagent la
+! seule adresse publique de l'interface outside, le routeur les distinguant
+! par les numéros de port. Un NAT statique associe de façon fixe une adresse
+! (et éventuellement un port) privée à une adresse publique : il sert à rendre
+! un serveur joignable depuis l'extérieur.
+no access-list 1
+access-list 1 permit 192.168.10.0 0.0.0.255
+access-list 1 permit 192.168.20.0 0.0.0.255
+ip nat inside source list 1 interface GigabitEthernet0/1 overload
+!
+! === Lignes VTY (accès distant) ===
+! Les lignes VTY reçoivent les connexions distantes (Telnet ou SSH). « login »
+! impose une authentification : sans mot de passe défini, la connexion est
+! refusée ; avec « no login », elle serait acceptée sans aucun contrôle.
+! « login local » utilise les comptes créés par « username », et
+! « transport input ssh » interdit Telnet.
+line vty 0 4
+ login local
+ transport input ssh
+ exit
+!
+end
+! === Sauvegarde ===
+! La configuration en cours (running-config) est en mémoire vive et disparaît
+! au redémarrage. « write memory » la copie dans la mémoire permanente
+! (startup-config).
+write memory
+!
