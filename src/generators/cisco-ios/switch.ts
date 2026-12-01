@@ -7,7 +7,7 @@ import { toIosWord } from '../sanitize';
 import type { Block } from '../types';
 import { accessGroupWriter, deviceAclLines, vtyAclRef } from './acl';
 import { block, commonBlocks } from './common';
-import { EXTENDED_VLANS_TEXT, L3_TRUNK_TEXT, SWITCH_ACL_TEXT } from './explanations';
+import { EXTENDED_VLANS_TEXT, L3_SWITCH_ACL_TEXT, L3_TRUNK_TEXT, SWITCH_ACL_TEXT, l3MgmtExplanation } from './explanations';
 import { l3Active, poolLines, routeLines, routedPortSet, routingLines, switchL3, writtenSvis } from './l3';
 
 /** Bloc « vlan N » ; aucun pour le VLAN 1 et les réservés 1002 à 1005, qui existent toujours. */
@@ -163,9 +163,10 @@ export function generateSwitch(project: Project, sw: SwitchDevice): Block[] {
       ? { ...block('trunks', trunkLines(sw)), explanation: `${block('trunks', []).explanation} ${L3_TRUNK_TEXT}` }
       : block('trunks', trunkLines(sw)),
     block('unused', unusedLines(sw, vlans.created)),
-    // Sur un switch de niveau 3, les ACL filtrent aussi le trafic routé : explication générale des ACL.
-    layer3 ? block('acl', deviceAclLines(sw)) : { ...block('acl', deviceAclLines(sw)), explanation: SWITCH_ACL_TEXT },
-    block('mgmt', mgmtLines(project, sw)),
+    { ...block('acl', deviceAclLines(sw)), explanation: layer3 ? L3_SWITCH_ACL_TEXT : SWITCH_ACL_TEXT },
+    layer3
+      ? { ...block('mgmt', mgmtLines(project, sw)), explanation: l3MgmtExplanation(l3Active(sw)) }
+      : block('mgmt', mgmtLines(project, sw)),
     ...l3Blocks(project, sw),
     vty,
     ...(save ? [save] : []),

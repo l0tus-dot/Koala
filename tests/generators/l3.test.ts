@@ -180,6 +180,33 @@ describe('génération du 3560', () => {
     expect(l3Subnets(project, r).map((s) => s.source)).toEqual([{ kind: 'iface', index: 0 }]);
   });
 
+  it('explication du bloc acl d\'un 3560 : propre au switch L3, sans NAT', () => {
+    const { project, sw } = fixture();
+    const text = generateSwitch(project, sw).find((b) => b.id === 'acl')!.explanation;
+    for (const part of ['première règle', 'deny implicite', 'près de la destination', 'près de la source', 'wildcard',
+      'ip access-group', 'SVI', 'port routé', 'access-class', 'console']) {
+      expect(text).toContain(part);
+    }
+    expect(text).not.toContain('NAT');
+    expect(text).not.toContain('routeur');
+    sw.model = '2960-24TT';
+    expect(generateSwitch(project, sw).find((b) => b.id === 'acl')!.explanation).toContain('2960');
+  });
+
+  it('explication du bloc mgmt d\'un 3560 : ni « niveau 2 » ni passerelle si le routage est actif', () => {
+    const { project, sw } = fixture();
+    sw.mgmt = { vlanId: 99, ip: '192.168.99.2/24', defaultGateway: '192.168.99.1' };
+    const mgmt = () => generateSwitch(project, sw).find((b) => b.id === 'mgmt')!.explanation;
+    expect(mgmt()).not.toContain('niveau 2');
+    expect(mgmt()).toContain('ip default-gateway');
+    expect(mgmt()).toContain('routage');
+    sw.l3!.ipRouting = false;
+    expect(mgmt()).not.toContain('niveau 2');
+    expect(mgmt()).not.toContain('pas besoin');
+    sw.model = '2960-24TT';
+    expect(mgmt()).toBe(EXPLANATIONS.mgmt.text);
+  });
+
   it('3560 sans l3 : blocs L3 vides, trunk avec encapsulation', () => {
     const { project, sw } = fixture();
     delete sw.l3;
