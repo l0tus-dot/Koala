@@ -1,5 +1,5 @@
 import { formatIp, inNetwork, parseCidr, parseIp } from '../../addressing/ip';
-import { switchL3 } from '../../generators/cisco-ios/l3';
+import { routingSviVlans, switchL3 } from '../../generators/cisco-ios/l3';
 import type { Device, DhcpPool, Project, Vlan } from '../../model/types';
 import { isVlanId } from '../../model/vlan';
 import type { Alert } from '../types';
@@ -55,7 +55,8 @@ function exclusionOutside(p: Project): Alert[] {
 function fixedNotExcluded(p: Project): Alert[] {
   const out: Alert[] = [];
   const mgmts = p.devices.flatMap((d) => {
-    const c = d.kind === 'switch' ? mgmtCidr(d) : null;
+    // Adresse d'administration non écrite (son VLAN porte une SVI de routage, l3-svi-mgmt) : rien à exclure.
+    const c = d.kind === 'switch' && !(d.mgmt && routingSviVlans(p, d).includes(d.mgmt.vlanId)) ? mgmtCidr(d) : null;
     return c ? [{ name: label(d), ip: c.ip }] : [];
   });
   for (const { r, at, pool, vlan } of pools(p)) {

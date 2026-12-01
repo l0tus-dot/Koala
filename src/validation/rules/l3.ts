@@ -106,10 +106,18 @@ function routingOff(p: Project): Alert[] {
         `${label(sw)} : le routage IP (ip routing) est décoché alors que des routes sont saisies : l'IOS refuse ces routes sans routage IP ; elles ne seront pas écrites.`,
         sw.id, 'l3.ipRouting'));
     }
-    if (writtenSvis(p, sw).length) {
+    const written = writtenSvis(p, sw);
+    if (written.length || routedPorts(sw).length) {
       out.push(warning('l3-routing-off-svis',
-        `${label(sw)} : le routage IP (ip routing) est décoché : les SVI de routage sont écrites, mais les VLANs ne seront pas routés entre eux.`,
+        `${label(sw)} : le routage IP (ip routing) est décoché : les SVI de routage ou ports routés sont écrits, mais leurs réseaux (les VLANs compris) ne seront pas routés entre eux.`,
         sw.id, 'l3.ipRouting'));
+    }
+    for (const id of written) {
+      const i = l3.svis.findIndex((x) => x.vlanId === id);
+      if (parseIp(l3.svis[i].helperAddress) === null) continue;
+      out.push(warning('l3-helper-routing-off',
+        `${label(sw)} : la SVI du VLAN ${id} a une adresse de relais DHCP (ip helper-address), mais le routage IP est décoché : le relais DHCP demande le routage IP.`,
+        sw.id, `l3.svis[${i}].helperAddress`));
     }
   }
   return out;
@@ -119,7 +127,7 @@ function mgmtGatewayIgnored(p: Project): Alert[] {
   return l3Switches(p).flatMap(({ sw, l3 }) => {
     const gw = sw.mgmt ? parseIp(sw.mgmt.defaultGateway) : null;
     if (!l3Active(sw) || gw === null) return [];
-    const noRoute = parseIp(l3.defaultRoute) === null
+    const noRoute = !l3.defaultRoute.trim()
       ? " Or aucune route par défaut n'est saisie : le switch ne joindra pas les réseaux distants."
       : '';
     return [warning('l3-mgmt-gateway-ignored',

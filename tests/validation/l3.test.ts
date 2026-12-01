@@ -72,12 +72,14 @@ describe('contrôles du 3560', () => {
 
   it('l3-ignored : modèle changé en 2960 avec des SVI de routage (focus 1)', () => {
     const p = l3Project();
+    p.devices = [dsw(p)];
+    p.vlans = p.vlans.map((v) => ({ id: v.id, name: v.name, network: v.network }));
     dsw(p).model = '2960-24TT';
     dsw(p).acls = [];
     dsw(p).aclBindings = [];
     const a = validateProject(p);
-    expect(codes(a)).toEqual(['l3-ignored', 'gateway-unserved', 'gateway-unserved', 'link-not-reciprocal']);
-    expect(a[0]).toMatchObject({ level: 'warning', deviceId: 'dsw1', field: 'l3' });
+    expect(a).toMatchObject([{ level: 'warning', code: 'l3-ignored', deviceId: 'dsw1', field: 'l3' }]);
+    expect(a).toHaveLength(1);
   });
 
   it('l3-ignored : l\'ACL étendue et ses applications sont aussi signalées sur un 2960', () => {
@@ -102,6 +104,18 @@ describe('contrôles du 3560', () => {
     expect(a).toHaveLength(1);
   });
 
+  it('l3-svi-no-gateway : VLAN créé sur le switch mais absent du plan', () => {
+    const a = check((p) => { dsw(p).vlanIds.push(40); l3(p).svis.push({ vlanId: 40, helperAddress: '' }); });
+    expect(a).toMatchObject([{ level: 'error', code: 'l3-svi-no-gateway', field: 'l3.svis[2].vlanId' }]);
+    expect(a).toHaveLength(1);
+    expect(a[0].message).toContain("absent du plan d'adressage");
+  });
+
+  it('l3-svi-mgmt : l\'adresse d\'administration non écrite n\'a pas à être exclue du pool', () => {
+    const a = check((p) => { dsw(p).mgmt = { vlanId: 10, ip: '192.168.10.20/24', defaultGateway: '' }; });
+    expect(codes(a)).toEqual(['l3-svi-mgmt']);
+  });
+
   it('l3-svi-mgmt : VLAN d\'administration aussi SVI de routage', () => {
     const a = check((p) => { dsw(p).mgmt = { vlanId: 10, ip: '192.168.10.2/24', defaultGateway: '' }; });
     expect(a).toMatchObject([{ level: 'error', code: 'l3-svi-mgmt', deviceId: 'dsw1', field: 'mgmt.vlanId' }]);
@@ -117,7 +131,8 @@ describe('contrôles du 3560', () => {
       dsw(p).mgmt = { vlanId: 20, ip: '192.168.11.2/23', defaultGateway: '' };
       p.devices[1] = { ...(p.devices[1] as RouterDevice), staticRoutes: [] };
     });
-    expect(codes(a)).toEqual(['network-overlap', 'l3-svi-mgmt', 'iface-overlap', 'gateway-unserved', 'acl-iface-unknown']);
+    expect(codes(a)).toEqual(['network-overlap', 'l3-svi-mgmt', 'iface-overlap', 'acl-iface-unknown']);
+    expect(a[1].message).toContain("n'est pas écrite non plus");
     expect(a[2].field).toBe('l3.svis[1].vlanId');
     expect(a[2].message).toContain('la SVI de routage ne sera pas écrite');
   });
@@ -151,17 +166,17 @@ describe('contrôles du 3560', () => {
 
   it('l3-routing-off : ip routing décoché avec une route par défaut (focus 4)', () => {
     const a = check((p) => { l3(p).ipRouting = false; l3(p).svis = []; dsw(p).aclBindings = []; dsw(p).acls = []; });
-    expect(codes(a)).toEqual(['l3-routing-off', 'gateway-unserved', 'gateway-unserved']);
+    expect(codes(a)).toEqual(['l3-routing-off', 'l3-routing-off-svis', 'gateway-unserved', 'gateway-unserved']);
     expect(a[0]).toMatchObject({ level: 'error', field: 'l3.ipRouting' });
     expect(a[0].message).toContain("l'IOS refuse ces routes sans routage IP ; elles ne seront pas écrites");
   });
 
   it('l3-routing-off-svis : ip routing décoché avec des SVI de routage', () => {
     const a = check((p) => { l3(p).ipRouting = false; l3(p).defaultRoute = ''; });
-    // Sans routage, les SVI ne desservent pas leur VLAN : gateway-unserved le dit aussi.
-    expect(codes(a)).toEqual(['l3-routing-off-svis', 'gateway-unserved', 'gateway-unserved']);
-    expect(a[0]).toMatchObject({ level: 'warning', deviceId: 'dsw1', field: 'l3.ipRouting' });
-    expect(a[0].message).toContain('les VLANs ne seront pas routés entre eux');
+    expect(a).toMatchObject([{ level: 'warning', code: 'l3-routing-off-svis', deviceId: 'dsw1', field: 'l3.ipRouting' }]);
+    expect(a).toHaveLength(1);
+    expect(a[0].message).toContain('SVI de routage ou ports routés');
+    expect(a[0].message).toContain('ne seront pas routés entre eux');
   });
 
   it('ip routing décoché : la passerelle d\'administration redevient utile (pas de l3-mgmt-gateway-ignored)', () => {
@@ -170,7 +185,7 @@ describe('contrôles du 3560', () => {
       l3(p).defaultRoute = '';
       dsw(p).mgmt!.defaultGateway = '192.168.99.1';
     });
-    expect(codes(a)).toEqual(['l3-routing-off-svis', 'gateway-unserved', 'gateway-unserved']);
+    expect(codes(a)).toEqual(['l3-routing-off-svis']);
   });
 
   it('l3-mgmt-gateway-ignored : passerelle d\'administration avec le routage actif', () => {
@@ -182,6 +197,9 @@ describe('contrôles du 3560', () => {
     const none = check((p) => { dsw(p).mgmt!.defaultGateway = '10.9.9.9'; l3(p).defaultRoute = ''; });
     expect(codes(none)).toEqual(['l3-mgmt-gateway-ignored']);
     expect(none[0].message).toContain('aucune route par défaut');
+    const bad = check((p) => { dsw(p).mgmt!.defaultGateway = '192.168.99.1'; l3(p).defaultRoute = 'zz'; });
+    expect(codes(bad)).toEqual(['ip-invalid', 'l3-mgmt-gateway-ignored']);
+    expect(bad[1].message).not.toContain('aucune route par défaut');
   });
 
   it('gateway-served-twice : VLAN desservi par une SVI du 3560 et par un ROAS (focus 2)', () => {
@@ -191,10 +209,49 @@ describe('contrôles du 3560', () => {
     expect(a[0].message).toContain('R2, DSW1');
   });
 
-  it('gateway-served-twice : une SVI sans routage IP ne compte pas', () => {
+  it('gateway-served-twice : une SVI compte même sans routage IP', () => {
     const a = check((p) => { router2(p, [20]); l3(p).ipRouting = false; l3(p).defaultRoute = ''; });
-    expect(codes(a)).toEqual(['l3-routing-off-svis', 'gateway-unserved']);
-    expect(a[1].field).toBe('vlans[0].gateway');
+    expect(codes(a)).toEqual(['l3-routing-off-svis', 'gateway-served-twice']);
+    expect(a[1].field).toBe('vlans[1].gateway');
+  });
+
+  it('gateway-served-twice : un port routé qui porte la passerelle d\'un VLAN le dessert', () => {
+    const a = check((p) => {
+      p.vlans.push({ id: 30, name: 'Serveurs', network: '192.168.30.0/24', gateway: '192.168.30.254' });
+      l3(p).routedPorts.push({ iface: 'Gi0/2', ip: '192.168.30.254/24', description: '' });
+      router2(p, [30]);
+    });
+    expect(a).toMatchObject([{ code: 'gateway-served-twice', field: 'vlans[3].gateway' }]);
+    expect(a).toHaveLength(1);
+    expect(a[0].message).toContain('R2, DSW1');
+  });
+
+  it('gateway-unserved : un port routé qui porte la passerelle d\'un VLAN suffit', () => {
+    const a = check((p) => {
+      p.vlans.push({ id: 30, name: 'Serveurs', network: '192.168.30.0/24', gateway: '192.168.30.254' });
+      l3(p).routedPorts.push({ iface: 'Gi0/2', ip: '192.168.30.254/24', description: '' });
+    });
+    expect(a).toEqual([]);
+  });
+
+  it('l3-routing-off-svis : ports routés seuls, sans SVI', () => {
+    const a = check((p) => {
+      p.vlans = p.vlans.map((v) => ({ id: v.id, name: v.name, network: v.network }));
+      l3(p).svis = [];
+      l3(p).dhcp = [];
+      l3(p).ipRouting = false;
+      l3(p).defaultRoute = '';
+      dsw(p).acls = [];
+      dsw(p).aclBindings = [];
+    });
+    expect(codes(a)).toEqual(['l3-routing-off-svis']);
+  });
+
+  it('l3-helper-routing-off : relais DHCP sur une SVI sans routage IP', () => {
+    const a = check((p) => { l3(p).ipRouting = false; l3(p).defaultRoute = ''; l3(p).svis[1].helperAddress = '192.168.10.5'; });
+    expect(codes(a)).toEqual(['l3-routing-off-svis', 'l3-helper-routing-off']);
+    expect(a[1]).toMatchObject({ level: 'warning', deviceId: 'dsw1', field: 'l3.svis[1].helperAddress' });
+    expect(a[1].message).toContain('le relais DHCP demande le routage IP');
   });
 
   it('gateway-unserved : un 3560 routant sans routeur signale le VLAN non desservi', () => {
@@ -218,7 +275,7 @@ describe('contrôles du 3560', () => {
 
   it('iface-overlap : SVI de routage dans le réseau de la SVI d\'administration', () => {
     const a = check((p) => { dsw(p).mgmt!.ip = '192.168.20.5/24'; });
-    expect(codes(a)).toEqual(['mgmt-ip-outside-vlan', 'iface-overlap', 'gateway-unserved', 'acl-iface-unknown']);
+    expect(codes(a)).toEqual(['mgmt-ip-outside-vlan', 'iface-overlap', 'acl-iface-unknown']);
     expect(a[1].field).toBe('l3.svis[1].vlanId');
     expect(a[1].message).toContain("la SVI d'administration (VLAN 99)");
     expect(a[1].message).toContain('la SVI de routage ne sera pas écrite');

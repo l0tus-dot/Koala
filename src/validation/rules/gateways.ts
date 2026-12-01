@@ -1,7 +1,6 @@
 import { inNetwork, parseCidr, parseIp } from '../../addressing/ip';
 import { modelPorts } from '../../catalog/ports';
-import { l3Active, l3WrittenSubnets } from '../../generators/cisco-ios/l3';
-import { vlanGateway } from '../../generators/cisco-ios/router-ifaces';
+import { l3WrittenSubnets, routingSviVlans, switchL3 } from '../../generators/cisco-ios/l3';
 import type { Device, Project } from '../../model/types';
 import type { Alert } from '../types';
 import { error, label, warning } from '../util';
@@ -13,9 +12,19 @@ function roasRouters(p: Project) {
     d.kind === 'router' && d.roas && modelPorts(d.model, d.roas.iface)?.length === 1 ? [{ r: d, roas: d.roas }] : []);
 }
 
+/** VLAN dont l'adresse (interface physique d'un routeur, port routé d'un 3560) est la passerelle, avec le préfixe du VLAN. */
+function gatewayVlans(p: Project, c: { ip: number; prefix: number }): number[] {
+  return p.vlans.flatMap((v) => {
+    const net = v.network.trim() ? parseCidr(v.network) : null;
+    const gw = v.gateway?.trim() ? parseIp(v.gateway) : null;
+    return net && gw === c.ip && c.prefix === net.prefix && inNetwork(gw, net.ip, net.prefix) ? [v.id] : [];
+  });
+}
+
 /**
- * Routeurs qui desservent chaque VLAN : ceux du ROAS, natif compris, et ceux dont une interface physique
- * porte l'adresse de passerelle du VLAN avec le préfixe du VLAN.
+ * Équipements qui desservent chaque VLAN : routeurs du ROAS, natif compris ; switchs de niveau 3 par leurs SVI de routage écrites,
+ * même sans routage IP (l3-routing-off-svis explique le reste) ; interface physique d'un routeur ou port routé écrit d'un 3560
+ * qui porte l'adresse de passerelle du VLAN avec le préfixe du VLAN.
  */
 function servers(p: Project): Map<number, { id: string; name: string }[]> {
   const map = new Map<number, { id: string; name: string }[]>();
@@ -33,31 +42,26 @@ function servers(p: Project): Map<number, { id: string; name: string }[]> {
     if (r.kind !== 'router') continue;
     for (const itf of r.interfaces) {
       const c = modelPorts(r.model, itf.iface)?.length === 1 && itf.ip.trim() ? parseCidr(itf.ip) : null;
-      if (!c) continue;
-      for (const v of p.vlans) {
-        const net = v.network.trim() ? parseCidr(v.network) : null;
-        const gw = v.gateway?.trim() ? parseIp(v.gateway) : null;
-        if (net && gw === c.ip && c.prefix === net.prefix && inNetwork(gw, net.ip, net.prefix)) serve(v.id, r);
-      }
+      if (c) for (const id of gatewayVlans(p, c)) serve(id, r);
     }
   }
-  // 3560 qui route : SVI de routage écrites, et ports routés écrits qui portent la passerelle d'un VLAN avec son préfixe.
   for (const sw of p.devices) {
-    if (sw.kind !== 'switch' || !l3Active(sw)) continue;
+    if (sw.kind !== 'switch' || !switchL3(sw)) continue;
     for (const s of l3WrittenSubnets(p, sw)) {
       if (s.source.kind === 'svi') serve(s.source.vlanId, sw);
-      if (s.source.kind !== 'routed') continue;
-      for (const v of p.vlans) {
-        const gw = vlanGateway(v);
-        if (gw && gw.ip === s.ip && gw.prefix === s.prefix) serve(v.id, sw);
-      }
+      if (s.source.kind === 'routed') for (const id of gatewayVlans(p, s)) serve(id, sw);
     }
   }
   return map;
 }
 
-/** Équipements capables de porter une passerelle : routeurs et 3560 qui routent. */
-const routing = (d: Device): boolean => d.kind === 'router' || l3Active(d);
+/** Switch de niveau 3 dont la partie L3 est en vigueur. */
+const isL3Switch = (d: Device): boolean => d.kind === 'switch' && switchL3(d) !== null;
+
+/** VLAN qui ont une SVI de routage candidate : une SVI non écrite est déjà expliquée (iface-overlap, l3-svi-*). */
+function sviCandidateVlans(p: Project): Set<number> {
+  return new Set(p.devices.flatMap((d) => (d.kind === 'switch' ? routingSviVlans(p, d) : [])));
+}
 
 function roasVlanNoGateway(p: Project): Alert[] {
   const out: Alert[] = [];
@@ -74,12 +78,13 @@ function roasVlanNoGateway(p: Project): Alert[] {
 }
 
 function gatewayUnserved(p: Project): Alert[] {
-  if (!p.devices.some(routing)) return [];
+  const l3 = p.devices.some(isL3Switch);
+  if (!l3 && !p.devices.some((d) => d.kind === 'router')) return [];
   const served = servers(p);
-  const l3 = p.devices.some((d) => d.kind === 'switch' && l3Active(d));
+  const candidates = sviCandidateVlans(p);
   const seen = new Set<number>();
   return p.vlans.flatMap((v, i) => {
-    if (!v.gateway?.trim() || seen.has(v.id)) return [];
+    if (!v.gateway?.trim() || seen.has(v.id) || candidates.has(v.id)) return [];
     seen.add(v.id);
     const text = l3
       ? `Le VLAN ${v.id} a une passerelle (${v.gateway}) mais aucun routeur ni switch de niveau 3 ne la porte : coche ce VLAN en SVI de routage du switch de niveau 3 ou sur le router-on-a-stick d'un routeur, ou donne cette adresse à une interface.`

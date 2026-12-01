@@ -22,6 +22,7 @@ export type AlertCode =
   | 'acl-vty-no-permit' | 'acl-switch-extended' | 'acl-unused' | 'acl-bindings-ignored'
   | 'l3-ignored' | 'l3-svi-not-created' | 'l3-svi-no-gateway' | 'l3-svi-mgmt' | 'l3-svi-duplicate'
   | 'l3-port-conflict' | 'l3-port-unknown' | 'l3-routing-off' | 'l3-routing-off-svis' | 'l3-mgmt-gateway-ignored'
+  | 'l3-helper-routing-off'
   | 'validation-internal';
 
 export type Alert = {
