@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { generateDevice } from '../../src/generators/cisco-ios/index';
-import { natAclValid, natOutsideIface, natSourceCandidates, validNatPort } from '../../src/generators/cisco-ios/router';
+import { natAclValid, natOutsideIface, natSourceCandidates, validPort } from '../../src/generators/cisco-ios/router';
 import { newNatConfig, newProject, newRouter } from '../../src/model/factories';
 import type { Block } from '../../src/generators/types';
 import type { NatStatic } from '../../src/model/types';
@@ -121,9 +121,9 @@ describe('aides NAT partagées avec la validation', () => {
     expect([0, 100, 1.5, Number.NaN, null as never].map(natAclValid)).toEqual([false, false, false, false, false]);
   });
 
-  it('validNatPort : entier de 1 à 65535', () => {
-    expect([1, 80, 65535].map(validNatPort)).toEqual([true, true, true]);
-    expect([0, 65536, 80.5, null, '80', Number.NaN].map(validNatPort)).toEqual([false, false, false, false, false, false]);
+  it('validPort : entier de 1 à 65535', () => {
+    expect([1, 80, 65535].map(validPort)).toEqual([true, true, true]);
+    expect([0, 65536, 80.5, null, '80', Number.NaN].map(validPort)).toEqual([false, false, false, false, false, false]);
   });
 
   it('natOutsideIface : la première interface outside au nom valide', () => {

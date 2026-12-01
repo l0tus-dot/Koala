@@ -1,11 +1,11 @@
 import { formatIp, networkOf, parseCidr, parseIp, prefixToWildcard } from '../../addressing/ip';
 import type { Acl, AclAddr, AclRule, Device, Project, RouterDevice } from '../../model/types';
 import { toIosText, toIosWord } from '../sanitize';
-import { natAclWritten, roasSubInterfaces, validIface } from './router-ifaces';
+import { natAclValid, natAclWritten, roasSubInterfaces, validIface, validPort } from './router-ifaces';
 
 /** Plage des numéros d'ACL : standard 1 à 99, étendue 100 à 199. */
 export const inRange = (acl: Acl, n: number): boolean =>
-  Number.isInteger(n) && (acl.type === 'extended' ? n >= 100 && n <= 199 : n >= 1 && n <= 99);
+  acl.type === 'extended' ? Number.isInteger(n) && n >= 100 && n <= 199 : natAclValid(n);
 
 /** Référence affichée d'une ACL, telle que saisie : « 10 », « FILTRE », « sans nom », « sans numéro ». */
 export function aclShortRef(acl: Pick<Acl, 'naming' | 'number' | 'name'>): string {
@@ -56,8 +56,6 @@ export function addrText(a: AclAddr): string | null {
 /** Longueur maximale d'une remarque d'ACL sur l'IOS. */
 const REMARK_MAX = 100;
 
-export const validPort = (p: unknown): p is number => typeof p === 'number' && Number.isInteger(p) && p >= 1 && p <= 65535;
-
 /** Corps de la règle (« permit … ») ; null si elle ne peut pas être écrite. */
 export function ruleText(acl: Acl, rule: AclRule): string | null {
   if (rule.action !== 'permit' && rule.action !== 'deny') return null;
@@ -93,12 +91,7 @@ function definitionLines(acl: Acl, ref: string): string[] {
   return lines;
 }
 
-/** Définitions de toutes les ACL écrites, chacune remise à zéro avant d'être redéfinie. */
-export function aclLines(acls: Acl[], natNumber?: number): string[] {
-  return writtenAcls(acls, natNumber).flatMap(({ acl, ref }) => definitionLines(acl, ref));
-}
-
-/** Lignes du bloc acl de l'équipement. */
+/** Lignes du bloc acl de l'équipement : définitions des ACL écrites, chacune remise à zéro avant d'être redéfinie. */
 export function deviceAclLines(d: Device): string[] {
   return deviceAcls(d).flatMap(({ acl, ref }) => definitionLines(acl, ref));
 }

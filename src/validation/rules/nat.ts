@@ -1,5 +1,5 @@
 import { formatIp, inNetwork, isPrivateIp, networkOf, parseCidr, parseIp } from '../../addressing/ip';
-import { natAclValid, natOutsideIface, natSourceCandidates, validNatPort, writtenSubnets } from '../../generators/cisco-ios/router';
+import { natAclValid, natOutsideIface, natSourceCandidates, validPort, writtenSubnets } from '../../generators/cisco-ios/router';
 import type { NatConfig, Project, RouterDevice } from '../../model/types';
 import type { Alert } from '../types';
 import { error, label, warning } from '../util';
@@ -104,7 +104,7 @@ function staticPorts(p: Project): Alert[] {
       } else if (s.protocol === 'tcp' || s.protocol === 'udp') {
         if (s.localPort === null || s.publicPort === null) {
           why = `en ${s.protocol.toUpperCase()}, il faut le port local et le port public (un seul est renseigné)`;
-        } else if (!validNatPort(s.localPort) || !validNatPort(s.publicPort)) {
+        } else if (!validPort(s.localPort) || !validPort(s.publicPort)) {
           why = 'les ports doivent être des entiers de 1 à 65535';
         }
       }
@@ -194,7 +194,7 @@ function staticLocalDuplicate(p: Project): Alert[] {
       const ip = parseIp(s.localIp);
       if (ip === null) return null;
       if (s.protocol === 'ip') return { ip, protocol: s.protocol, port: null };
-      if ((s.protocol === 'tcp' || s.protocol === 'udp') && validNatPort(s.localPort) && validNatPort(s.publicPort)) {
+      if ((s.protocol === 'tcp' || s.protocol === 'udp') && validPort(s.localPort) && validPort(s.publicPort)) {
         return { ip, protocol: s.protocol, port: s.localPort };
       }
       return null;

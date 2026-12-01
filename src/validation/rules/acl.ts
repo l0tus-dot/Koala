@@ -1,6 +1,6 @@
 import { formatIp, networkOf, parseCidr } from '../../addressing/ip';
-import { aclRef, aclShortRef, aclTargets, addrText, deviceAcls, inRange, ruleText, validPort } from '../../generators/cisco-ios/acl';
-import { natAclWritten } from '../../generators/cisco-ios/router-ifaces';
+import { aclRef, aclShortRef, aclTargets, addrText, deviceAcls, inRange, ruleText } from '../../generators/cisco-ios/acl';
+import { natAclWritten, validPort } from '../../generators/cisco-ios/router-ifaces';
 import type { Acl, AclAddr, Device, Project, RouterDevice } from '../../model/types';
 import type { Alert } from '../types';
 import { error, label, warning } from '../util';

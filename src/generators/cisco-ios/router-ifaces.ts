@@ -89,8 +89,11 @@ export function roasSubInterfaces(project: Project, r: RouterDevice): number[] {
   return generatedRoasIds(r, writtenSubnets(project, r));
 }
 
-/** Numéro d'ACL standard utilisable pour le NAT : entier de 1 à 99. */
+/** Numéro d'ACL standard (celle du NAT comprise) : entier de 1 à 99. */
 export const natAclValid = (n: number): boolean => Number.isInteger(n) && n >= 1 && n <= 99;
+
+/** Port TCP/UDP utilisable (NAT statique, règle d'ACL) : entier de 1 à 65535. */
+export const validPort = (p: unknown): p is number => typeof p === 'number' && Number.isInteger(p) && p >= 1 && p <= 65535;
 
 /** Numéro de l'ACL que le NAT écrit réellement (PAT actif, numéro valide, au moins une source lisible) ; null sinon. */
 export function natAclWritten(r: RouterDevice): number | null {

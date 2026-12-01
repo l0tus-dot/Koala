@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { aclLines, aclRef, aclTargets } from '../../src/generators/cisco-ios/acl';
+import { aclRef, aclTargets, deviceAclLines } from '../../src/generators/cisco-ios/acl';
 import { generateDevice } from '../../src/generators/cisco-ios/index';
 import { EXPLANATIONS, SWITCH_ACL_TEXT, vtyExplanation } from '../../src/generators/cisco-ios/explanations';
 import { natAclWritten } from '../../src/generators/cisco-ios/router';
@@ -12,6 +12,8 @@ const rule = (o: Partial<AclRule>): AclRule => ({
   action: 'permit', protocol: 'ip', src: { kind: 'any' }, dst: { kind: 'any' }, port: null, remark: '', ...o,
 });
 const acl = (o: Partial<Acl>): Acl => ({ id: 'x', type: 'standard', naming: 'numbered', number: 10, name: '', rules: [], ...o });
+/** Lignes du bloc acl d'un routeur portant ces ACL. */
+const aclLines = (acls: Acl[]): string[] => deviceAclLines({ ...newRouter('2911'), acls });
 
 function lab() {
   const project = newProject('Lab', 'project');
