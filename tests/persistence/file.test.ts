@@ -363,6 +363,18 @@ describe('fichier projet', () => {
       expect(out.acls![0].rules[0].action).toBe('deny');
     });
 
+    it('protocole inconnu : ip et deny (échec fermé)', () => {
+      const p = routerWithAcls();
+      const out = load(p, (d) => {
+        const rules = (d.acls as Record<string, unknown>[])[1].rules as Record<string, unknown>[];
+        rules[0].protocol = 'gre';
+        rules[2].protocol = 'zzz';
+      }).devices[0] as RouterDevice;
+      expect(out.acls![1].rules[0]).toMatchObject({ protocol: 'ip', action: 'deny' });
+      expect(out.acls![1].rules[2]).toMatchObject({ protocol: 'ip', action: 'deny' });
+      expect(out.acls![1].rules[1]).toMatchObject({ protocol: 'ip', action: 'deny' });
+    });
+
     it('numéro NaN : null dans le JSON, NaN au chargement', () => {
       const p = routerWithAcls();
       (p.devices[0] as RouterDevice).acls![0].number = NaN;

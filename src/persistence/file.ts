@@ -79,9 +79,11 @@ function normalizeAddr(raw: unknown): AclAddr {
 }
 
 function normalizeAclRule(raw: Record<string, unknown>): AclRule {
-  const protocol = raw.protocol === 'tcp' || raw.protocol === 'udp' || raw.protocol === 'icmp' ? raw.protocol : 'ip';
+  const known = raw.protocol === 'ip' || raw.protocol === 'tcp' || raw.protocol === 'udp' || raw.protocol === 'icmp';
+  const protocol = known ? raw.protocol as AclRule['protocol'] : 'ip';
   return {
-    action: raw.action === 'permit' ? 'permit' : 'deny',  // inconnu : refus (échec fermé)
+    // Action ou protocole inconnu : refus (échec fermé), un « permit ip » ouvrirait plus que prévu.
+    action: known && raw.action === 'permit' ? 'permit' : 'deny',
     protocol,
     src: normalizeAddr(raw.src),
     dst: normalizeAddr(raw.dst),
