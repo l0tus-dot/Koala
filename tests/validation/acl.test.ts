@@ -243,3 +243,23 @@ describe('contrôles des ACL', () => {
     expect(codes(a)).toEqual(['acl-number-range']);
   });
 });
+
+describe('règle « deny » illisible retirée', () => {
+  const more = ' ; sans ce « deny », le filtrage devient plus permissif : ce qu\'il refusait peut passer.';
+
+  it('adresse illisible : le message le dit, pas pour un « permit »', () => {
+    const bad = { kind: 'net' as const, cidr: 'x' };
+    expect(withAcls((r) => { r.acls![0].rules.unshift(rule({ action: 'deny', src: bad })); })[0].message)
+      .toBe(`R1 : la règle 1 de l'ACL 10 a une source « x » illisible (attendu : 192.168.10.0/24) ; la règle ne sera pas écrite${more}`);
+    expect(withAcls((r) => { r.acls![0].rules.unshift(rule({ src: bad })); })[0].message).toMatch(/la règle ne sera pas écrite\.$/);
+  });
+
+  it('port illisible', () => {
+    const ext = (o: Partial<AclRule>) => withAcls((r) => {
+      Object.assign(r.acls![0], { type: 'extended', number: 110 });
+      r.acls![0].rules.unshift(rule({ protocol: 'tcp', port: 0, ...o }));
+    })[0].message;
+    expect(ext({ action: 'deny' }).endsWith(`la règle ne sera pas écrite${more}`)).toBe(true);
+    expect(ext({})).toMatch(/la règle ne sera pas écrite\.$/);
+  });
+});

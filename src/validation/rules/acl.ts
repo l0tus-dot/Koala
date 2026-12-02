@@ -135,6 +135,10 @@ function addrsOf(a: Acl, k: number): { key: 'src' | 'dst'; text: string; addr: A
   return out;
 }
 
+/** Fin du message d'une règle retirée. */
+const dropped = (action: string): string => `la règle ne sera pas écrite${action === 'deny'
+  ? " ; sans ce « deny », le filtrage devient plus permissif : ce qu'il refusait peut passer." : '.'}`;
+
 function addrInvalid(p: Project): Alert[] {
   return eachAcl(p, (d, a, i) => a.rules.flatMap((_, k) => addrsOf(a, k)
     .filter(({ addr }) => addrText(addr) === null)
@@ -142,7 +146,7 @@ function addrInvalid(p: Project): Alert[] {
       const value = addr.kind === 'host' ? addr.ip : addr.kind === 'net' ? addr.cidr : '';
       const hint = addr.kind === 'net' ? ' (attendu : 192.168.10.0/24)' : '';
       return error('acl-addr-invalid',
-        `${label(d)} : la règle ${k + 1} de ${aclName(a)} a une ${text} ${value.trim() ? `« ${value} » illisible` : 'vide ou illisible'}${hint} ; la règle ne sera pas écrite.`,
+        `${label(d)} : la règle ${k + 1} de ${aclName(a)} a une ${text} ${value.trim() ? `« ${value} » illisible` : 'vide ou illisible'}${hint} ; ${dropped(a.rules[k].action)}`,
         d.id, `acls[${i}].rules[${k}].${key}`);
     })));
 }
@@ -169,7 +173,7 @@ function portInvalid(p: Project): Alert[] {
       ? `le port ${r.port ? r.port : 'est vide ou illisible, il'} doit être un entier de 1 à 65535`
       : `un port n'existe qu'avec tcp ou udp, pas avec ${r.protocol}`;
     return [error('acl-port-invalid',
-      `${label(d)} : la règle ${k + 1} de ${aclName(a)} est incohérente : ${why} ; la règle ne sera pas écrite.`, d.id, `acls[${i}].rules[${k}].port`)];
+      `${label(d)} : la règle ${k + 1} de ${aclName(a)} est incohérente : ${why} ; ${dropped(r.action)}`, d.id, `acls[${i}].rules[${k}].port`)];
   }));
 }
 
