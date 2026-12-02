@@ -1,6 +1,6 @@
 <script lang="ts">
   import { countLevels, plural } from './devices';
-  import { alerts, selectDevice } from './state.svelte';
+  import { alerts, goToAlert } from './state.svelte';
 
   const list = $derived(alerts());
   const counts = $derived(countLevels(list));
@@ -29,9 +29,8 @@
       {#each list as a}
         {@const label = `${a.level === 'error' ? 'Erreur' : 'Attention'} : ${a.message}`}
         <li class={a.level === 'error' ? 'err' : 'warn'}>
-          {#if a.deviceId}
-            {@const id = a.deviceId}
-            <button type="button" class="link" onclick={() => selectDevice(id)}>{label}</button>
+          {#if a.deviceId || a.field?.startsWith('vlans[')}
+            <button type="button" class="link" onclick={() => goToAlert(a)}>{label}</button>
           {:else}
             <span>{label}</span>
           {/if}

@@ -36,7 +36,7 @@
 <main class="workspace" class:single>
   {#if app.project && !single}
     <section aria-labelledby="col-plan">
-      <h2 id="col-plan">Plan d'adressage</h2>
+      <h2 id="col-plan" tabindex="-1">Plan d'adressage</h2>
       <PlanPanel project={app.project} />
     </section>
   {/if}

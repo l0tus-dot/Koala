@@ -237,3 +237,52 @@ describe('sections repliables', () => {
     expect(draft).not.toMatch(/"(general|trunks)":(true|false)/);
   });
 });
+
+describe('alerte sur le plan : le clic y mène', () => {
+  const open = async (text: RegExp) => {
+    await fireEvent.click(screen.getByRole('button', { name: 'Afficher les alertes' }));
+    await fireEvent.click(screen.getByRole('button', { name: text }));
+    await tick();
+    await tick();
+  };
+  function plan(mode: 'project' | 'single', gateway = '10.0.0.1') {
+    const p = newProject('TP', mode);
+    p.vlans.push({ id: 10, name: 'A', network: '192.168.10.0/24' }, { id: 20, name: 'B', network: '192.168.20.0/24', gateway });
+    const sw = newSwitch();
+    secure(sw);
+    sw.vlanIds = [10, 20];
+    p.devices.push(sw);
+    openProject(p);
+    render(App);
+  }
+
+  it('projet : focus sur la ligne du VLAN', async () => {
+    plan('project');
+    await open(/la passerelle 10\.0\.0\.1 n'est pas dans le réseau/);
+    expect(document.activeElement).toBe(screen.getByLabelText('ID du VLAN 2'));
+  });
+
+  it('projet : un second clic y ramène', async () => {
+    plan('project');
+    await open(/la passerelle 10\.0\.0\.1/);
+    screen.getByLabelText('ID du VLAN 1').focus();
+    await fireEvent.click(screen.getByRole('button', { name: /la passerelle 10\.0\.0\.1/ }));
+    await tick();
+    expect(document.activeElement).toBe(screen.getByLabelText('ID du VLAN 2'));
+  });
+
+  it('équipement seul : section des VLANs ouverte, focus sur le VLAN', async () => {
+    plan('single');
+    await open(/la passerelle 10\.0\.0\.1/);
+    expect(section('VLANs').open).toBe(true);
+    expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Supprimer le VLAN 20' }));
+  });
+
+  it('assistant VLSM ouvert : il reste ouvert, focus sur le plan', async () => {
+    plan('project');
+    await fireEvent.click(screen.getByRole('button', { name: 'Assistant VLSM' }));
+    await open(/la passerelle 10\.0\.0\.1/);
+    expect(screen.queryByLabelText('ID du VLAN 2')).toBeNull();
+    expect(document.activeElement?.id).toBe('col-plan');
+  });
+});

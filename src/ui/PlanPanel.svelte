@@ -1,7 +1,8 @@
 <script lang="ts">
   import Field from './forms/Field.svelte';
   import type { Project } from '../model/types';
-  import { alerts } from './state.svelte';
+  import { tick } from 'svelte';
+  import { alerts, planFocus } from './state.svelte';
   import FieldAlerts from './forms/FieldAlerts.svelte';
   import { describedBy } from './forms/helpers';
   import VlanIdInput from './forms/VlanIdInput.svelte';
@@ -11,6 +12,17 @@
   const uid = $props.id();
   let assistant = $state(false);
   let status = $state('');
+  let rows = $state<HTMLElement>();
+
+  // Alerte du plan cliquée : focus sur la ligne du VLAN, ou sur le titre si l'assistant est ouvert (sa saisie reste).
+  $effect(() => {
+    const i = planFocus.index;
+    if (i === null) return;
+    planFocus.index = null;
+    tick().then(() => (assistant
+      ? document.getElementById('col-plan')
+      : rows?.querySelectorAll('.vlan')[i]?.querySelector('input'))?.focus());
+  });
 
   function addVlan() {
     const used = new Set(project.vlans.map((v) => v.id));
@@ -32,6 +44,7 @@
     <button onclick={() => { status = ''; assistant = true; }}>Assistant VLSM</button>
   </div>
   {#if status}<p class="ok" role="status">{status}</p>{/if}
+  <div bind:this={rows}>
   {#each project.vlans as v, i (v)}
     {@const list = vlanAlerts(i)}
     {@const desc = describedBy(list, `${uid}-${i}`)}
@@ -50,6 +63,7 @@
       <FieldAlerts {list} id="{uid}-{i}" />
     </div>
   {/each}
+  </div>
 {/if}
 
 <style>

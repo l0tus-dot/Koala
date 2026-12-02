@@ -30,7 +30,8 @@ export function validateProject(p: Project): Alert[] {
   const out: Alert[] = [];
   for (const rule of RULES) {
     try {
-      out.push(...rule.run(p));
+      // Pas de « push(...) » : au-delà de 100 000 alertes environ, la pile déborderait.
+      for (const alert of rule.run(p)) out.push(alert);
     } catch (e) {
       console.error(`Contrôle « ${rule.name} » en échec`, e);
       out.push(warning('validation-internal',

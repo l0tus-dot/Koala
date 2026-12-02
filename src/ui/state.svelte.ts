@@ -5,6 +5,7 @@ import { saveDraft } from '../persistence/draft';
 import { parseProjectFile } from '../persistence/file';
 import { validateProject } from '../validation';
 import type { Alert } from '../validation/types';
+import { renderedSections } from './devices';
 
 export const app: { project: Project | null; selectedDeviceId: string | null; comments: boolean } = $state({
   project: null,
@@ -40,6 +41,24 @@ export function closeProject(): void {
 
 export function selectDevice(id: string | null): void {
   app.selectedDeviceId = id;
+}
+
+/** Ligne du plan (index du VLAN) à montrer, consommée par le composant qui affiche le plan. */
+export const planFocus: { index: number | null } = $state({ index: null });
+
+/** Va à l'endroit d'une alerte : ligne du plan pour un champ « vlans[N] », sinon formulaire de l'équipement. */
+export function goToAlert(a: Alert): void {
+  const row = /^vlans\[(\d+)\]/.exec(a.field ?? '');
+  if (!row || app.project?.mode === 'single') selectDevice(a.deviceId ?? app.selectedDeviceId);
+  if (!row) return;
+  const device = selectedDevice();
+  if (app.project?.mode === 'single') {
+    if (!device) return;
+    // Équipement seul : le plan est dans le formulaire (ROAS ou VLANs).
+    const key = renderedSections(device, app.project).includes('vlans') ? 'vlans' : 'roas';
+    sectionMemory[device.id] = { ...sectionMemory[device.id], [key]: true };
+  }
+  planFocus.index = Number(row[1]);
 }
 
 /**

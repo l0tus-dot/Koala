@@ -47,4 +47,12 @@ describe('validateProject ne lève jamais', () => {
     expect(spy).toHaveBeenCalled();
     spy.mockRestore();
   });
+  it('très gros projet : pas de débordement de pile', () => {
+    const p = validProject();
+    p.devices = [];
+    p.vlans = Array.from({ length: 200_000 }, () => ({ id: 0, name: '', network: '' }));
+    const a = validateProject(p);
+    expect(a.filter((x) => x.code === 'vlan-id-invalid')).toHaveLength(200_000);
+    expect(a.map((x) => x.code)).not.toContain('validation-internal');
+  });
 });

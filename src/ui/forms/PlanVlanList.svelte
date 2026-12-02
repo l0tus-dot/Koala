@@ -1,6 +1,7 @@
 <script lang="ts">
   import type { Project } from '../../model/types';
-  import { alerts } from '../state.svelte';
+  import { tick } from 'svelte';
+  import { alerts, planFocus } from '../state.svelte';
   import FieldAlerts from './FieldAlerts.svelte';
   import { describedBy, vlanLabel } from './helpers';
 
@@ -10,6 +11,15 @@
    */
   let { project, onremove }: { project: Project; onremove?: (id: number) => void } = $props();
   const uid = $props.id();
+  let list = $state<HTMLElement>();
+
+  // Alerte du plan cliquée : focus sur le VLAN.
+  $effect(() => {
+    const i = planFocus.index;
+    if (i === null) return;
+    planFocus.index = null;
+    tick().then(() => list?.querySelectorAll('li')[i]?.querySelector('button')?.focus());
+  });
   const vlanAlerts = (i: number) => alerts().filter((a) => a.field?.startsWith(`vlans[${i}].`));
 
   function remove(i: number) {
@@ -19,14 +29,14 @@
 </script>
 
 {#if project.vlans.length}
-  <ul class="plan">
+  <ul class="plan" bind:this={list}>
     {#each project.vlans as v, i (v)}
-      {@const list = vlanAlerts(i)}
-      {@const desc = describedBy(list, `${uid}-v${i}`)}
+      {@const found = vlanAlerts(i)}
+      {@const desc = describedBy(found, `${uid}-v${i}`)}
       <li>
         <span>{vlanLabel(v)}{v.network ? ` (${v.network})` : ''}</span>
         <button type="button" aria-describedby={desc} onclick={() => remove(i)}>Supprimer le VLAN {Number.isNaN(v.id) ? 'sans numéro' : v.id}</button>
-        <FieldAlerts {list} id="{uid}-v{i}" />
+        <FieldAlerts list={found} id="{uid}-v{i}" />
       </li>
     {/each}
   </ul>
