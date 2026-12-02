@@ -44,18 +44,22 @@ vlan 99
 ! === Ports d'accès ===
 ! Un port en mode access appartient à un seul VLAN et sert à brancher un poste
 ! ou un serveur. Le switch ajoute ou retire l'étiquette VLAN lui-même, la
-! machine n'a rien à configurer.
+! machine n'a rien à configurer. « no shutdown » rallume un port qui aurait
+! été éteint (port inutilisé, puis réaffecté).
 interface range FastEthernet0/1 - 10
  switchport mode access
  switchport access vlan 10
+ no shutdown
  exit
 interface range FastEthernet0/11 - 20
  switchport mode access
  switchport access vlan 20
+ no shutdown
  exit
 interface FastEthernet0/24
  switchport mode access
  switchport access vlan 99
+ no shutdown
  exit
 !
 ! === Ports inutilisés ===

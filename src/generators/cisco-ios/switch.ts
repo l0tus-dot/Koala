@@ -72,7 +72,7 @@ function accessLines(project: Project, sw: SwitchDevice): string[] {
     const kept = ports.filter((p) => !routed.has(p));
     const specs = kept.length === ports.length ? [a.ports] : groupContiguous(kept);
     for (const spec of specs) {
-      lines.push(rangeCommand(spec), ' switchport mode access', ` switchport access vlan ${a.vlanId}`, ' exit');
+      lines.push(rangeCommand(spec), ' switchport mode access', ` switchport access vlan ${a.vlanId}`, ' no shutdown', ' exit');
     }
   }
   return lines;
@@ -88,7 +88,7 @@ function trunkLines(sw: SwitchDevice): string[] {
     lines.push(rangeCommand(iface), ...encapsulation, ' switchport mode trunk');
     if (native !== null) lines.push(` switchport trunk native vlan ${native}`);
     if (allowed.length) lines.push(` switchport trunk allowed vlan ${allowed.join(',')}`);
-    lines.push(' exit');
+    lines.push(' no shutdown', ' exit');
   }
   return lines;
 }

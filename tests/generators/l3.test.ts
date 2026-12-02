@@ -35,7 +35,7 @@ describe('génération du 3560', () => {
     const blocks = generateSwitch(project, sw);
     const lines = (id: string) => linesOf(blocks, id);
     expect(lines('trunks')).toEqual(['interface GigabitEthernet0/2', ' switchport trunk encapsulation dot1q', ' switchport mode trunk',
-      ' switchport trunk native vlan 1', ' switchport trunk allowed vlan 1,10,20', ' exit']);
+      ' switchport trunk native vlan 1', ' switchport trunk allowed vlan 1,10,20', ' no shutdown', ' exit']);
     expect(lines('routing')).toEqual([
       'ip routing',
       'interface vlan 10', ' description Passerelle VLAN 10', ' ip address 192.168.10.254 255.255.255.0', ' no shutdown', ' exit',
@@ -100,8 +100,8 @@ describe('génération du 3560', () => {
     sw.parkUnused = { vlanId: 999, name: 'Poubelle' };
     const blocks = generateSwitch(project, sw);
     expect(linesOf(blocks, 'access')).toEqual([
-      'interface range FastEthernet0/1 - 4', ' switchport mode access', ' switchport access vlan 10', ' exit',
-      'interface range FastEthernet0/6 - 10', ' switchport mode access', ' switchport access vlan 10', ' exit']);
+      'interface range FastEthernet0/1 - 4', ' switchport mode access', ' switchport access vlan 10', ' no shutdown', ' exit',
+      'interface range FastEthernet0/6 - 10', ' switchport mode access', ' switchport access vlan 10', ' no shutdown', ' exit']);
     expect(linesOf(blocks, 'trunks').filter((l) => l.startsWith('interface'))).toEqual(['interface GigabitEthernet0/2']);
     expect(linesOf(blocks, 'unused').filter((l) => l.startsWith('interface'))).toEqual(['interface range FastEthernet0/11 - 24']);
     const all = blocks.flatMap((b) => b.lines);

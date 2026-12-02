@@ -55,11 +55,11 @@ export const EXPLANATIONS: Record<BlockId, { title: string; text: string }> = {
   },
   access: {
     title: "Ports d'accès",
-    text: "Un port en mode access appartient à un seul VLAN et sert à brancher un poste ou un serveur. Le switch ajoute ou retire l'étiquette VLAN lui-même, la machine n'a rien à configurer.",
+    text: "Un port en mode access appartient à un seul VLAN et sert à brancher un poste ou un serveur. Le switch ajoute ou retire l'étiquette VLAN lui-même, la machine n'a rien à configurer. « no shutdown » rallume un port qui aurait été éteint (port inutilisé, puis réaffecté).",
   },
   trunks: {
     title: 'Liens trunk',
-    text: "Un trunk transporte plusieurs VLAN sur un seul câble entre deux équipements, grâce à l'étiquetage 802.1Q. On limite les VLAN autorisés au strict nécessaire, et le VLAN natif (non étiqueté) doit être identique des deux côtés.",
+    text: "Un trunk transporte plusieurs VLAN sur un seul câble entre deux équipements, grâce à l'étiquetage 802.1Q. On limite les VLAN autorisés au strict nécessaire, et le VLAN natif (non étiqueté) doit être identique des deux côtés. « no shutdown » rallume un port qui aurait été éteint.",
   },
   unused: {
     title: 'Ports inutilisés',

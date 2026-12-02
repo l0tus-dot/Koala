@@ -28,9 +28,9 @@ describe('generateSwitch', () => {
     const lines = (id: string) => linesOf(blocks, id);
     expect(lines('vlans')).toEqual(['vlan 10', ' name Eleves', ' exit', 'vlan 20', ' name Salle_profs', ' exit', 'vlan 99', ' name Natif', ' exit']);
     expect(lines('access')).toEqual([
-      'interface range FastEthernet0/1 - 10', ' switchport mode access', ' switchport access vlan 10', ' exit',
-      'interface range FastEthernet0/11 - 20', ' switchport mode access', ' switchport access vlan 20', ' exit']);
-    expect(lines('trunks')).toEqual(['interface GigabitEthernet0/1', ' switchport mode trunk', ' switchport trunk native vlan 99', ' switchport trunk allowed vlan 10,20,99', ' exit']);
+      'interface range FastEthernet0/1 - 10', ' switchport mode access', ' switchport access vlan 10', ' no shutdown', ' exit',
+      'interface range FastEthernet0/11 - 20', ' switchport mode access', ' switchport access vlan 20', ' no shutdown', ' exit']);
+    expect(lines('trunks')).toEqual(['interface GigabitEthernet0/1', ' switchport mode trunk', ' switchport trunk native vlan 99', ' switchport trunk allowed vlan 10,20,99', ' no shutdown', ' exit']);
     expect(lines('unused')).toEqual([
       'vlan 999', ' name Poubelle', ' exit',
       'interface range FastEthernet0/21 - 24', ' switchport mode access', ' switchport access vlan 999', ' shutdown', ' exit',

@@ -29,15 +29,18 @@ vlan 99
 interface range FastEthernet0/1 - 20
  switchport mode access
  switchport access vlan 30
+ no shutdown
  exit
 interface range FastEthernet0/21 - 22
  switchport mode access
  switchport access vlan 20
+ no shutdown
  exit
 interface GigabitEthernet0/1
  switchport mode trunk
  switchport trunk native vlan 99
  switchport trunk allowed vlan 10,20,30,99
+ no shutdown
  exit
 vlan 999
  name Parking
