@@ -383,7 +383,7 @@ Lignes refusées :
 ### `l3.DSW1.expected.txt` (3560-24PS)
 
 - [ ] Config collée sans erreur. OK / KO
-- [ ] `show vlan brief` : 10 Admin, 20 Eleves, 99 Natif (aucun port access : `Gi0/2` est un trunk et `Gi0/1` un port routé, ils n'apparaissent pas). OK / KO
+- [ ] `show vlan brief` : 10 Admin, 20 Eleves et 99 Natif existent **sans aucun port** ; `Fa0/1` à `Fa0/24`, non configurés, restent listés dans le VLAN 1. `Gi0/2` (trunk) et `Gi0/1` (port routé) n'apparaissent pas. OK / KO
 - [ ] `show interfaces trunk` : `Gi0/2` en `trunking`, encapsulation `802.1q`, natif 99, VLANs autorisés 10,20,99. `Gi0/1` n'apparaît **pas**. OK / KO
 - [ ] `show ip interface brief` : `Vlan10` (192.168.10.254), `Vlan20` (192.168.20.254) et `GigabitEthernet0/1` (10.0.0.2) en `up / up`. OK / KO
 - [ ] `show ip route` : `Gateway of last resort is 10.0.0.1 to network 0.0.0.0` ; `C 10.0.0.0/30 is directly connected, GigabitEthernet0/1`, `C 192.168.10.0/24 is directly connected, Vlan10`, `C 192.168.20.0/24 is directly connected, Vlan20` ; `S* 0.0.0.0/0 [1/0] via 10.0.0.1`. Les lignes `L` (10.0.0.2/32, 192.168.10.254/32, 192.168.20.254/32) n'apparaissent qu'avec un IOS 15 : noter si elles sont présentes (l'IOS 12.2 du 3560 de Packet Tracer peut ne pas les afficher). OK / KO
@@ -417,6 +417,51 @@ Lignes refusées :
 - [ ] Ping PC1 → 8.8.8.8 et PC2 → 8.8.8.8 réussissent (routés par DSW1 vers R1, puis traduits par le PAT de R1). OK / KO
 - [ ] `tracert 8.8.8.8` sur PC2 : 192.168.20.254 (DSW1), puis 10.0.0.1 (R1), puis 8.8.8.8. OK / KO
 - [ ] SSH depuis PC1 : `ssh -l admin 192.168.10.254` (DSW1) puis `ssh -l admin 192.168.10.2` (SW1), mot de passe `Admin2026` : connexion ouverte. OK / KO
+
+### Essais complémentaires sur DSW1 (hors config de référence)
+
+À faire en dernier, par la console, **sans sauvegarder** (`reload` sans `write memory` pour revenir à la référence).
+
+**ACL sur une SVI.** En mode `configure terminal` :
+
+```
+access-list 110 deny icmp 192.168.20.0 0.0.0.255 192.168.10.0 0.0.0.255
+access-list 110 permit ip any any
+interface vlan 20
+ ip access-group 110 in
+ exit
+```
+
+- [ ] `ip access-group 110 in` sur `interface vlan 20` : acceptée ? OK / KO
+- [ ] Effet en `in` : ping PC2 (VLAN 20) → PC1 (VLAN 10) **bloqué** ; ping PC2 → 8.8.8.8 réussit toujours. Le ping PC1 → PC2 échoue aussi (les réponses de PC2 sont refusées à l'entrée de la SVI 20). OK / KO
+- [ ] Remplacer par `no ip access-group 110 in` puis `ip access-group 110 out` sur `interface vlan 20` : acceptée ? OK / KO
+- [ ] Effet en `out` : ping PC2 → PC1 **réussit** (l'ACL ne voit plus que ce qui sort vers le VLAN 20, dont la source n'est pas 192.168.20.0/24). Puis prouver que `out` filtre : `access-list 111 deny icmp 192.168.10.0 0.0.0.255 192.168.20.0 0.0.0.255`, `access-list 111 permit ip any any`, et sur `interface vlan 20` `no ip access-group 110 out` puis `ip access-group 111 out` : ping PC1 → PC2 bloqué. OK / KO
+- [ ] Retirer l'ACL (`no ip access-group 111 out`) : les pings repassent. OK / KO
+
+**Relais DHCP sur une SVI.** Déplacer le pool du VLAN 20 sur R1 (qui a déjà une route vers 192.168.20.0/24) :
+
+```
+! sur DSW1
+no ip dhcp pool VLAN20
+interface vlan 20
+ ip helper-address 10.0.0.1
+ exit
+! sur R1
+ip dhcp excluded-address 192.168.20.1 192.168.20.10
+ip dhcp excluded-address 192.168.20.254
+ip dhcp pool VLAN20
+ network 192.168.20.0 255.255.255.0
+ default-router 192.168.20.254
+ dns-server 8.8.8.8
+ exit
+```
+
+- [ ] `ip helper-address` sur `interface vlan 20` : acceptée ? OK / KO
+- [ ] PC2 relance le DHCP (Static puis DHCP) et obtient 192.168.20.11 ou suivante, passerelle 192.168.20.254 ; `show ip dhcp binding` sur **R1** montre l'entrée. OK / KO
+
+**Route statique sans routage IP.** En dernier :
+
+- [ ] `no ip routing`, puis `ip route 192.168.77.0 255.255.255.0 10.0.0.1` sur DSW1 : la commande est-elle acceptée ? Noter le message exact, si elle apparaît dans `show running-config`, et ce que montre `show ip route`. (Koala n'écrit pas les routes quand « ip routing » est décoché.) ACCEPTÉE / REFUSÉE
 
 ---
 
