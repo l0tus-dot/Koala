@@ -2,6 +2,7 @@ import { formatIp, parseCidr, parseIp } from '../../addressing/ip';
 import { isLayer3 } from '../../catalog/models';
 import { modelPorts } from '../../catalog/ports';
 import { l3Active, routeLines, routedPorts, routingSviVlans, switchL3, writtenSvis } from '../../generators/cisco-ios/l3';
+import { hasDefaultRoute, ripActive } from '../../generators/cisco-ios/rip';
 import { validIface } from '../../generators/cisco-ios/router-ifaces';
 import type { Project, SwitchDevice, SwitchL3 } from '../../model/types';
 import { isVlanId } from '../../model/vlan';
@@ -20,7 +21,7 @@ function l3Switches(p: Project): { sw: SwitchDevice; l3: SwitchL3 }[] {
 function ignored(p: Project): Alert[] {
   return p.devices.flatMap((d) => d.kind === 'switch' && d.l3 && !isLayer3(d.model)
     ? [warning('l3-ignored',
-      `${label(d)} : ce modèle est un switch de niveau 2 ; la configuration de niveau 3 (routage IP, SVI de routage, ports routés, routes, DHCP) est ignorée. Choisis un 3560 ou retire-la.`,
+      `${label(d)} : ce modèle est un switch de niveau 2 ; la configuration de niveau 3 (routage IP, SVI de routage, ports routés, routes, RIP, DHCP) est ignorée. Choisis un 3560 ou retire-la.`,
       d.id, 'l3')]
     : []);
 }
@@ -129,10 +130,11 @@ function routingOff(p: Project): Alert[] {
 }
 
 function mgmtGatewayIgnored(p: Project): Alert[] {
-  return l3Switches(p).flatMap(({ sw, l3 }) => {
+  return l3Switches(p).flatMap(({ sw }) => {
     const gw = sw.mgmt ? parseIp(sw.mgmt.defaultGateway) : null;
     if (!l3Active(sw) || gw === null) return [];
-    const noRoute = parseIp(l3.defaultRoute) === null
+    // RIP actif : la route par défaut peut être apprise d'un voisin.
+    const noRoute = !hasDefaultRoute(sw) && !ripActive(sw)
       ? " Or aucune route par défaut valide n'est saisie : le switch ne joindra pas les réseaux distants."
       : '';
     return [warning('l3-mgmt-gateway-ignored',

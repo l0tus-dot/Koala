@@ -1,5 +1,6 @@
 import { formatIp, inNetwork, isPrivateIp, networkOf, parseCidr, parseIp } from '../../addressing/ip';
 import { natAclValid, natOutsideIface, natSourceCandidates, validPort, writtenSubnets } from '../../generators/cisco-ios/router';
+import { hasDefaultRoute } from '../../generators/cisco-ios/rip';
 import type { NatConfig, Project, RouterDevice } from '../../model/types';
 import type { Alert } from '../types';
 import { error, label, warning } from '../util';
@@ -162,7 +163,8 @@ function staticStealsPat(p: Project): Alert[] {
 }
 
 function noDefaultRoute(p: Project): Alert[] {
-  return natRouters(p).filter((n) => n.nat.pat && !n.r.defaultRoute.trim()).map(({ r }) => warning('nat-no-default-route',
+  // Une saisie non vide mais illisible est déjà signalée par ip-invalid.
+  return natRouters(p).filter(({ r, nat }) => nat.pat && !r.defaultRoute.trim() && !hasDefaultRoute(r)).map(({ r }) => warning('nat-no-default-route',
     `${label(r)} : le PAT n'a pas de route par défaut ; le trafic traduit ne saura pas sortir vers Internet.`, r.id, 'defaultRoute'));
 }
 

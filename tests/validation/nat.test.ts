@@ -218,6 +218,10 @@ describe('contrôles NAT', () => {
     expect(codes(a)).toEqual(['nat-no-default-route']);
     expect(a[0]).toMatchObject({ level: 'warning', field: 'defaultRoute' });
     expect(codes(defect((r) => { r.defaultRoute = ''; r.nat!.pat = false; }))).toEqual([]);
+    const route = (nextHop: string) => [{ network: '0.0.0.0/0', nextHop }];
+    expect(codes(defect((r) => { r.defaultRoute = ''; r.staticRoutes = route('203.0.113.1'); }))).toEqual([]);
+    // Saisie illisible : ip-invalid seulement.
+    expect(codes(defect((r) => { r.defaultRoute = 'zz'; }))).toEqual(['ip-invalid']);
   });
 
   it('nat-static-duplicate : même IP, port et protocole', () => {

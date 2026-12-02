@@ -80,6 +80,7 @@ describe('contrôles du 3560', () => {
     const a = validateProject(p);
     expect(a).toMatchObject([{ level: 'warning', code: 'l3-ignored', deviceId: 'dsw1', field: 'l3' }]);
     expect(a).toHaveLength(1);
+    expect(a[0].message).toContain('routes, RIP, DHCP');
   });
 
   it('l3-ignored : l\'ACL étendue et ses applications sont aussi signalées sur un 2960', () => {
@@ -235,6 +236,21 @@ describe('contrôles du 3560', () => {
     const bad = check((p) => { dsw(p).mgmt!.defaultGateway = '192.168.99.1'; l3(p).defaultRoute = 'zz'; });
     expect(codes(bad)).toEqual(['ip-invalid', 'l3-mgmt-gateway-ignored']);
     expect(bad[1].message).toContain('aucune route par défaut valide');
+    const written = check((p) => {
+      dsw(p).mgmt!.defaultGateway = '192.168.99.1';
+      l3(p).defaultRoute = '';
+      l3(p).staticRoutes = [{ network: '0.0.0.0/0', nextHop: '10.0.0.1' }];
+    });
+    expect(codes(written)).toEqual(['l3-mgmt-gateway-ignored']);
+    expect(written[0].message).not.toContain('aucune route par défaut');
+    // RIP actif : la route par défaut peut venir d'un voisin.
+    const rip = check((p) => {
+      dsw(p).mgmt!.defaultGateway = '192.168.99.1';
+      l3(p).defaultRoute = '';
+      l3(p).rip = { excluded: [], passive: [], defaultOriginate: false };
+    }).filter((a) => a.code === 'l3-mgmt-gateway-ignored');
+    expect(rip).toHaveLength(1);
+    expect(rip[0].message).not.toContain('aucune route par défaut');
   });
 
   it('gateway-served-twice : VLAN desservi par une SVI du 3560 et par un ROAS (focus 2)', () => {
