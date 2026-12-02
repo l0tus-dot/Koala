@@ -32,10 +32,16 @@ function eachAcl(p: Project, fn: (d: Device, a: Acl, i: number) => Alert[]): Ale
 function numberRange(p: Project): Alert[] {
   return eachAcl(p, (d, a, i) => {
     if (a.naming === 'named' || inRange(a, a.number)) return [];
-    const range = a.type === 'extended' ? '100 à 199 (ACL étendue)' : '1 à 99 (ACL standard)';
+    const range = a.type === 'extended' ? '100 à 199 (ACL étendue)' : a.type === 'standard' ? '1 à 99 (ACL standard)' : '1 à 199';
     return [error('acl-number-range',
       `${label(d)} : le numéro de ${aclName(a)} doit être un entier de ${range} ; l'ACL ne sera pas écrite.`, d.id, `acls[${i}].number`)];
   });
+}
+
+function typeInvalid(p: Project): Alert[] {
+  return eachAcl(p, (d, a, i) => a.type !== '' ? [] : [error('acl-type-invalid',
+    `${label(d)} : le type de ${aclName(a)} est illisible (ni standard ni étendue) ; par sécurité, Koala n'écrit aucune de ses règles${deviceAcls(d).some((w) => w.acl === a) ? ', seulement un refus de tout' : ''}. Choisis son type.`,
+    d.id, `acls[${i}].type`)]);
 }
 
 function nameInvalid(p: Project): Alert[] {
@@ -63,7 +69,8 @@ function duplicate(p: Project): Alert[] {
     return deviceAcls(d).flatMap(({ acl, ref }) => {
       const first = seen.get(ref);
       if (first === undefined) { seen.set(ref, acl); return []; }
-      const why = first.type === acl.type ? 'la seconde écraserait la première' : "l'IOS refusera la seconde (même nom, type différent)";
+      // Un numéro se redéfinit ; un nom au type illisible s'écrit en standard.
+      const why = acl.naming !== 'named' || (first.type || 'standard') === (acl.type || 'standard') ? 'la seconde écraserait la première' : "l'IOS refusera la seconde (même nom, type différent)";
       return [error('acl-duplicate',
         `${label(d)} : ${aclName(acl)} porte la même référence (${ref}) que ${aclName(first)} ; ${why}.`,
         d.id, `acls[${indexOfAcl(d, acl)}]`)];
@@ -107,7 +114,7 @@ function vtyAclOf(d: Device): Acl | undefined {
 }
 
 function empty(p: Project): Alert[] {
-  return p.devices.flatMap((d) => appliedUses(p, d).filter((u) => written(u.acl).length === 0).map((u) => error('acl-empty',
+  return p.devices.flatMap((d) => appliedUses(p, d).filter((u) => u.acl.type !== '' && written(u.acl).length === 0).map((u) => error('acl-empty',
     `${label(d)} : ${aclName(u.acl)} est appliquée sur ${u.where} mais n'a aucune règle écrite : aucun effet, tout passe.`, d.id, u.field)));
 }
 
@@ -127,8 +134,9 @@ function noPermit(p: Project): Alert[] {
       `${label(d)} : ${aclName(u.acl)} n'a aucune règle « permit » : tout sera bloqué (deny implicite).`, d.id, `acls[${indexOfAcl(d, u.acl)}]`)));
 }
 
-/** Adresses d'une règle que le générateur lit : la destination seulement pour une ACL étendue. */
+/** Adresses d'une règle que le générateur lit : la destination seulement pour une ACL étendue, aucune si le type est illisible. */
 function addrsOf(a: Acl, k: number): { key: 'src' | 'dst'; text: string; addr: AclAddr }[] {
+  if (a.type === '') return [];
   const rule = a.rules[k];
   const out: { key: 'src' | 'dst'; text: string; addr: AclAddr }[] = [{ key: 'src', text: 'source', addr: rule.src }];
   if (a.type === 'extended') out.push({ key: 'dst', text: 'destination', addr: rule.dst });
@@ -287,6 +295,7 @@ function bindingsIgnored(p: Project): Alert[] {
 
 export const aclRules: Rule[] = [
   { name: 'acl-number-range', run: numberRange },
+  { name: 'acl-type-invalid', run: typeInvalid },
   { name: 'acl-name-invalid', run: nameInvalid },
   { name: 'acl-name-changed', run: nameChanged },
   { name: 'acl-duplicate', run: duplicate },

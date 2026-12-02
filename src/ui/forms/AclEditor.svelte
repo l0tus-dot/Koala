@@ -83,7 +83,7 @@
       </Field>
     {:else}
       <Field label="Numéro">
-        {#snippet children(id)}<input {id} type="number" min={acl.type === 'extended' ? 100 : 1} max={acl.type === 'extended' ? 199 : 99}
+        {#snippet children(id)}<input {id} type="number" min={acl.type === 'extended' ? 100 : 1} max={acl.type === 'standard' ? 99 : 199}
           aria-describedby={desc} bind:value={acl.number} />{/snippet}
       </Field>
     {/if}
@@ -91,6 +91,7 @@
       <Field label="Type" help="aclType" helpLabel="Type (ACL {ref})">
         {#snippet children(id)}
         <select {id} aria-describedby={desc} value={acl.type} onchange={(e) => pickType(e.currentTarget.value)}>
+          {#if acl.type === ''}<option value="" disabled>illisible : choisis</option>{/if}
           <option value="standard">standard (source seule)</option>
           <option value="extended">étendue</option>
         </select>
@@ -99,7 +100,7 @@
     {/if}
   </div>
   <FieldAlerts {list} id="{uid}-alerts" />
-  {#if !typed && acl.type === 'extended'}
+  {#if !typed && acl.type !== 'standard'}
     <div class="actions"><button type="button" onclick={() => pickType('standard')}>Convertir en ACL standard</button></div>
   {/if}
   {#if ignored}<p class="hint">En standard, seule la source compte.</p>{/if}

@@ -365,3 +365,29 @@ describe('formulaire ACL (switch 2960)', () => {
     expect(screen.queryByRole('button', { name: 'Convertir en ACL standard' })).toBeNull();
   });
 });
+
+it('type illisible : le formulaire fait choisir le type', async () => {
+  const p = newProject('Lycée', 'project');
+  const r = newRouter();
+  r.acls = [{ ...newAcl('standard', []), type: '', number: 110 }];
+  p.devices.push(r);
+  openProject(p);
+  render(App);
+  const select = within(acl('110')).getByLabelText('Type') as HTMLSelectElement;
+  expect(select.value).toBe('');
+  expect(within(acl('110')).getByText(/le type de l'ACL 110 est illisible/)).toBeTruthy();
+  await fireEvent.change(select, { target: { value: 'extended' } });
+  expect((app.project!.devices[0] as RouterDevice).acls![0]).toMatchObject({ type: 'extended', number: 110 });
+  expect([...select.options].map((o) => o.value)).toEqual(['standard', 'extended']);
+});
+
+it('type illisible sur un 2960 : « Convertir en ACL standard »', async () => {
+  const p = newProject('Lycée', 'project');
+  const s = newSwitch();
+  s.acls = [{ ...newAcl('standard', []), type: '', number: 110 }];
+  p.devices.push(s);
+  openProject(p);
+  render(App);
+  await click('Convertir en ACL standard');
+  expect((app.project!.devices[0] as SwitchDevice).acls![0]).toMatchObject({ type: 'standard', number: 10 });
+});

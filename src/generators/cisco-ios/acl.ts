@@ -5,9 +5,9 @@ import { toIosText, toIosWord } from '../sanitize';
 import { switchAclTargets } from './l3';
 import { natAclValid, natAclWritten, roasSubInterfaces, validIface, validPort } from './router-ifaces';
 
-/** Plage des numéros d'ACL : standard 1 à 99, étendue 100 à 199. */
+/** Plage des numéros d'ACL : standard 1 à 99, étendue 100 à 199 ; type illisible : l'une ou l'autre. */
 export const inRange = (acl: Acl, n: number): boolean =>
-  acl.type === 'extended' ? Number.isInteger(n) && n >= 100 && n <= 199 : natAclValid(n);
+  (acl.type !== 'standard' && Number.isInteger(n) && n >= 100 && n <= 199) || (acl.type !== 'extended' && natAclValid(n));
 
 /** Référence affichée d'une ACL, telle que saisie : « 10 », « FILTRE », « sans nom », « sans numéro ». */
 export function aclShortRef(acl: Pick<Acl, 'naming' | 'number' | 'name'>): string {
@@ -36,10 +36,10 @@ export function writtenAcls(acls: Acl[], natNumber?: number): { acl: Acl; ref: s
   return out;
 }
 
-/** ACL que l'équipement écrit : toutes sur un routeur ou un switch de niveau 3, les standard seulement sur un 2960. */
+/** ACL que l'équipement écrit : toutes sur un routeur ou un switch de niveau 3, pas les étendues sur un 2960. */
 export function deviceAcls(d: Device): { acl: Acl; ref: string }[] {
   if (d.kind === 'switch') {
-    return writtenAcls(isLayer3(d.model) ? d.acls ?? [] : (d.acls ?? []).filter((a) => a.type === 'standard'));
+    return writtenAcls(isLayer3(d.model) ? d.acls ?? [] : (d.acls ?? []).filter((a) => a.type !== 'extended'));
   }
   // L'ACL réellement écrite par le NAT l'emporte sur une ACL de même numéro.
   return writtenAcls(d.acls ?? [], natAclWritten(d) ?? undefined);
@@ -62,7 +62,8 @@ export const REMARK_MAX = 100;
 
 /** Corps de la règle (« permit … ») ; null si elle ne peut pas être écrite. */
 export function ruleText(acl: Acl, rule: AclRule): string | null {
-  if (rule.action !== 'permit' && rule.action !== 'deny') return null;
+  // Type illisible : aucune règle écrite, seulement un refus de tout (definitionLines).
+  if (acl.type === '' || (rule.action !== 'permit' && rule.action !== 'deny')) return null;
   const src = addrText(rule.src);
   if (src === null) return null;
   if (acl.type !== 'extended') return `${rule.action} ${src}`;
@@ -84,6 +85,7 @@ function definitionLines(acl: Acl, ref: string): string[] {
   const lines = named
     ? [`no ip access-list ${kind} ${ref}`, `ip access-list ${kind} ${ref}`]
     : [`no access-list ${ref}`];
+  if (acl.type === '') lines.push(`${prefix}deny ${!named && acl.number >= 100 ? 'ip any any' : 'any'}`);
   for (const rule of acl.rules) {
     const text = ruleText(acl, rule);
     if (text === null) continue;

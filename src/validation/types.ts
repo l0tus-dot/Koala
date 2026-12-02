@@ -17,7 +17,7 @@ export type AlertCode =
   | 'nat-acl-number' | 'nat-static-ports' | 'nat-static-ip' | 'nat-static-local-unknown'
   | 'nat-static-steals-pat' | 'nat-no-default-route' | 'nat-static-duplicate' | 'nat-roles-without-nat'
   | 'nat-empty' | 'nat-static-local-duplicate' | 'nat-source-unknown' | 'nat-inside-not-translated'
-  | 'acl-number-range' | 'acl-name-invalid' | 'acl-name-changed' | 'acl-duplicate' | 'acl-nat-conflict'
+  | 'acl-type-invalid' | 'acl-number-range' | 'acl-name-invalid' | 'acl-name-changed' | 'acl-duplicate' | 'acl-nat-conflict'
   | 'acl-empty' | 'acl-no-permit' | 'acl-addr-invalid' | 'acl-addr-misaligned' | 'acl-net-unknown' | 'acl-port-invalid'
   | 'acl-binding-missing' | 'acl-binding-direction' | 'acl-iface-unknown' | 'acl-binding-duplicate' | 'acl-vty-extended'
   | 'acl-blocks-dhcp' | 'acl-blocks-rip' | 'acl-vty-no-permit' | 'acl-switch-extended' | 'acl-unused' | 'acl-bindings-ignored'

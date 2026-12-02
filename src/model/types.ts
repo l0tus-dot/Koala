@@ -22,7 +22,7 @@ export type AclRule = {
 };
 export type Acl = {
   id: string;                                 // newId(), référencé par les applications
-  type: 'standard' | 'extended';
+  type: 'standard' | 'extended' | '';         // '' : illisible (signalé), écrite comme un refus de tout
   naming: 'numbered' | 'named';
   number: number;                             // utilisé si numbered
   name: string;                               // utilisé si named

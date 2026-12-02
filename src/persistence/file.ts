@@ -117,7 +117,8 @@ function normalizeAcls(raw: unknown): Acl[] {
   const seen = new Set<string>();
   return (Array.isArray(raw) ? raw.filter(isObject) : []).map((a): Acl => ({
     id: uniqueId(a.id, seen),
-    type: a.type === 'extended' ? 'extended' : 'standard',
+    // Type illisible ou absent : '' ; lue comme standard, une ACL étendue laisserait passer plus que prévu.
+    type: a.type === 'extended' || a.type === 'standard' ? a.type : '',
     naming: a.naming === 'named' ? 'named' : 'numbered',
     number: numberOrNoId(a.number),
     name: typeof a.name === 'string' ? a.name : '',

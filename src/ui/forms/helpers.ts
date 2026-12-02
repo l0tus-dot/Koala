@@ -49,7 +49,7 @@ export { aclShortRef } from '../../generators/cisco-ios/acl';
 /** Numérotée hors de la plage de son type : premier numéro libre parmi les autres ACL de l'équipement et les numéros réservés. */
 function renumberIfOutOfRange(acl: Acl, siblings: Acl[], reserved: number[]): void {
   if (acl.naming === 'numbered' && !inRange(acl, acl.number)) {
-    acl.number = firstFreeAclNumber(acl.type, siblings.filter((a) => a.id !== acl.id), reserved);
+    acl.number = firstFreeAclNumber(acl.type || 'standard', siblings.filter((a) => a.id !== acl.id), reserved);
   }
 }
 

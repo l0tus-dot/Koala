@@ -307,7 +307,7 @@ describe('fichier projet', () => {
         rules[0].port = 'http';
         (d.aclBindings as Record<string, unknown>[])[1].direction = 'sideways';
       }).devices[0] as RouterDevice;
-      expect(out.acls![0]).toMatchObject({ type: 'standard', naming: 'numbered' });
+      expect(out.acls![0]).toMatchObject({ type: '', naming: 'numbered' });
       expect(out.acls![1].rules[0].src).toEqual({ kind: 'net', cidr: '' });
       expect(out.acls![1].rules[1].src).toEqual({ kind: 'net', cidr: '' });
       expect(out.acls![1].rules[2].protocol).toBe('ip');
@@ -637,6 +637,57 @@ describe('doublons et valeurs illisibles', () => {
     for (const none of [undefined, null]) {
       const [s, r] = load(none, 1).devices as [SwitchDevice, RouterDevice];
       expect([s.vlanIds, s.trunks[0].allowedVlans, r.roas!.vlanIds]).toEqual([[], [], []]);
+    }
+  });
+});
+
+describe("type d'ACL illisible : signalé, jamais élargi", () => {
+  const base = { id: 'a', naming: 'numbered', number: 110, name: 'FILTRE', rules: [
+    { action: 'permit', protocol: 'tcp', src: { kind: 'any' }, dst: { kind: 'host', ip: '10.0.0.5' }, port: 80, remark: 'web' },
+  ] };
+  const load = (acl: object, kind: 'router' | 'switch' = 'router') => {
+    const r = parseProjectFile(JSON.stringify({
+      app: 'koala', schemaVersion: 1, name: 'x', mode: 'project', vlans: [],
+      devices: [{ kind, id: 'd', acls: [{ ...base, ...acl }], vtyAcl: 'a',
+        ...(kind === 'router' ? { interfaces: [{ iface: 'Gi0/0', ip: '10.0.0.1/24' }], aclBindings: [{ aclId: 'a', iface: 'Gi0/0', direction: 'in' }] } : {}) }],
+    }));
+    if (!r.ok) throw new Error(r.error);
+    return r.project;
+  };
+  const acls = (p: ReturnType<typeof load>) => generateDevice(p, p.devices[0]).flatMap((b) => b.lines)
+    .filter((l) => /access-list|^ (permit|deny|remark)|access-group|access-class/.test(l));
+  const alerts = (p: ReturnType<typeof load>) => validateProject(p).filter((a) => a.code.startsWith('acl-'));
+
+  it('un seul refus est écrit, et l’ACL reste appliquée', () => {
+    for (const type of ['zzz', undefined, null, 3, 'Extended']) {
+      const p = load({ type });
+      expect(acls(p)).toEqual([' ip access-group 110 in', 'no access-list 110', 'access-list 110 deny ip any any', ' access-class 110 in']);
+      expect(alerts(p)).toEqual([expect.objectContaining({ code: 'acl-type-invalid', level: 'error', field: 'acls[0].type' })]);
+      expect(alerts(p)[0].message).toContain('seulement un refus de tout');
+      const again = parseProjectFile(serializeProject(p, { includePasswords: true }));
+      expect(again.ok && again.project).toEqual(p);
+    }
+    expect(acls(load({ type: 'zzz', number: 10 }))).toEqual(
+      [' ip access-group 10 in', 'no access-list 10', 'access-list 10 deny any', ' access-class 10 in']);
+    expect(acls(load({ type: 'zzz', naming: 'named' }))).toEqual(
+      [' ip access-group FILTRE in', 'no ip access-list standard FILTRE', 'ip access-list standard FILTRE', ' deny any', ' access-class FILTRE in']);
+    const sw = load({ type: 'zzz' }, 'switch');
+    expect(acls(sw)).toEqual(['no access-list 110', 'access-list 110 deny ip any any', ' access-class 110 in']);
+    expect(alerts(sw).map((a) => a.code)).toEqual(['acl-type-invalid']);
+  });
+
+  it('numéro hors de toute plage : pas écrite, sans promettre un refus', () => {
+    const p = load({ type: 'zzz', number: 300 });
+    expect(acls(p)).toEqual([]);
+    const a = alerts(p);
+    expect(a.map((x) => x.code)).toEqual(['acl-number-range', 'acl-type-invalid']);
+    expect(a[0].message).toContain('1 à 199');
+    expect(a[1].message).not.toContain('refus de tout');
+  });
+
+  it('règle illisible ou sans règle : seul le type est signalé', () => {
+    for (const rules of [[], [{ action: 'deny', src: 5 }], [{ action: 'permit', src: { kind: 'net', cidr: '10.9.9.1/24' } }]]) {
+      expect(alerts(load({ type: 'zzz', rules })).map((a) => a.code)).toEqual(['acl-type-invalid']);
     }
   });
 });
