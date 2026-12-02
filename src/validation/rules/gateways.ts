@@ -1,10 +1,12 @@
 import { inNetwork, parseCidr, parseIp } from '../../addressing/ip';
 import { modelPorts } from '../../catalog/ports';
+import { roasIds } from '../../generators/cisco-ios/router-ifaces';
 import { l3WrittenSubnets, routingSviVlans, switchL3 } from '../../generators/cisco-ios/l3';
 import type { Device, Project } from '../../model/types';
 import type { Alert } from '../types';
 import { error, label, warning } from '../util';
 import type { Rule } from '../util';
+import { pools } from './dhcp';
 
 /** Routeurs dont le ROAS est utilisable (le générateur ignore un ROAS sur une interface inconnue). */
 function roasRouters(p: Project) {
@@ -77,6 +79,27 @@ function roasVlanNoGateway(p: Project): Alert[] {
   return out;
 }
 
+/** VLAN avec passerelle mais sans réseau, donc sans masque : sous-interface ROAS sans adresse et pool DHCP non écrit. Une alerte par VLAN. */
+function vlanNoNetwork(p: Project): Alert[] {
+  const uses = new Map<number, Map<Device, string[]>>();
+  const add = (id: number, d: Device, what: string): void => {
+    const byDevice = uses.get(id) ?? new Map<Device, string[]>();
+    byDevice.set(d, [...new Set([...(byDevice.get(d) ?? []), what])]);
+    uses.set(id, byDevice);
+  };
+  for (const { r } of roasRouters(p)) for (const id of roasIds(r).ids) add(id, r, 'router-on-a-stick');
+  for (const { r, pool } of pools(p)) add(pool.vlanId, r, 'pool DHCP');
+  return p.vlans.flatMap((v, i) => {
+    const users = uses.get(v.id);
+    // Réseau illisible : ip-invalid ; deuxième saisie du VLAN : vlan-duplicate.
+    if (!users || !v.gateway?.trim() || v.network.trim() || p.vlans.findIndex((x) => x.id === v.id) !== i) return [];
+    const who = [...users].map(([d, what]) => `${label(d)} (${what.join(', ')})`).join(', ');
+    return [error('vlan-no-network',
+      `Le VLAN ${v.id} a une passerelle (${v.gateway.trim()}) mais pas de réseau : sans masque, ${who} n'écrira ni adresse ni pool DHCP pour ce VLAN. Saisis le réseau, par exemple 192.168.10.0/24.`,
+      undefined, `vlans[${i}].network`)];
+  });
+}
+
 function gatewayUnserved(p: Project): Alert[] {
   const l3 = p.devices.some(isL3Switch);
   if (!l3 && !p.devices.some((d) => d.kind === 'router')) return [];
@@ -109,6 +132,7 @@ function gatewayServedTwice(p: Project): Alert[] {
 
 export const gatewayRules: Rule[] = [
   { name: 'roas-vlan-no-gateway', run: roasVlanNoGateway },
+  { name: 'vlan-no-network', run: vlanNoNetwork },
   { name: 'gateway-unserved', run: gatewayUnserved },
   { name: 'gateway-served-twice', run: gatewayServedTwice },
 ];

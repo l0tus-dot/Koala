@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { newRouter, newSwitch } from '../../src/model/factories';
+import type { Project } from '../../src/model/types';
 import { validateProject } from '../../src/validation';
 import { codes, r1, sw1, validProject, withDefect } from './helpers';
 
@@ -49,5 +50,40 @@ describe('règles des passerelles', () => {
     });
     expect(codes(a)).toEqual(['gateway-served-twice']);
     expect(a[0].deviceId).toBe('r2');
+  });
+});
+
+describe('vlan-no-network : passerelle sans réseau', () => {
+  const list = (mutate: (p: Project) => void) => withDefect(mutate).map((a) => [a.level, a.code, a.field]);
+
+  it('utilisé par le ROAS, par un pool DHCP, ou les deux : une seule alerte, sur le plan', () => {
+    const both = withDefect((p) => { p.vlans[0].network = ' '; });
+    expect(both.map((a) => [a.level, a.code, a.field])).toEqual([['error', 'vlan-no-network', 'vlans[0].network']]);
+    expect(both[0].message).toContain('R1 (router-on-a-stick, pool DHCP)');
+    const roas = withDefect((p) => { p.vlans[1].network = ''; });
+    expect(roas.map((a) => [a.code, a.field])).toEqual([['vlan-no-network', 'vlans[1].network']]);
+    expect(roas[0].message).toContain('R1 (router-on-a-stick)');
+    const pool = withDefect((p) => {
+      p.vlans.push({ id: 30, name: 'X', network: '', gateway: '10.0.0.1' });
+      r1(p).dhcp.push({ vlanId: 30, dns: '', domainName: '', excluded: [] });
+    });
+    expect(pool.map((a) => a.code)).toContain('vlan-no-network');
+  });
+
+  it('VLAN natif du ROAS', () => {
+    expect(list((p) => {
+      p.vlans.push({ id: 99, name: 'N', network: '', gateway: '192.168.99.1' });
+      r1(p).roas!.nativeVlan = 99;
+      sw1(p).trunks[0].nativeVlan = 99;
+      sw1(p).vlanIds.push(99);
+    })).toEqual([['error', 'vlan-no-network', 'vlans[2].network']]);
+  });
+
+  it('rien si le réseau est illisible (ip-invalid), refusé (ip-not-host), sans passerelle ou inutilisé', () => {
+    const none = (mutate: (p: Project) => void) => expect(list(mutate).map(([, c]) => c)).not.toContain('vlan-no-network');
+    none((p) => { p.vlans[0].network = 'x'; });
+    none((p) => { p.vlans[0].gateway = '192.168.10.0'; });
+    none((p) => { p.vlans[0].network = ''; p.vlans[0].gateway = ''; });
+    none((p) => { p.vlans.push({ id: 30, name: 'X', network: '', gateway: '192.168.30.1' }); });
   });
 });

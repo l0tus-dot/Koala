@@ -10,7 +10,7 @@ import type { Rule } from '../util';
 type Entry = { r: Device; at: string; pool: DhcpPool; vlan: Vlan | undefined };
 
 /** Pools écrits par un routeur ou par la partie L3 en vigueur d'un switch (aucun sur un 2960). */
-function pools(p: Project): Entry[] {
+export function pools(p: Project): Entry[] {
   return p.devices.flatMap((r) => {
     const list = r.kind === 'router' ? r.dhcp : switchL3(r)?.dhcp ?? [];
     const base = r.kind === 'router' ? 'dhcp' : 'l3.dhcp';

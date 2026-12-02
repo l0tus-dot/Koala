@@ -2,7 +2,7 @@ export type AlertCode =
   | 'ip-invalid' | 'vlan-id-invalid' | 'vlan-duplicate' | 'network-overlap'
   | 'gateway-outside-network' | 'ip-duplicate' | 'hostname-invalid'
   | 'iface-unknown' | 'iface-used-twice' | 'vlan-not-in-plan' | 'vlan-not-on-switch'
-  | 'roas-vlan-no-gateway' | 'gateway-unserved' | 'gateway-served-twice'
+  | 'roas-vlan-no-gateway' | 'vlan-no-network' | 'gateway-unserved' | 'gateway-served-twice'
   | 'mgmt-gateway-outside' | 'link-target-missing' | 'link-not-reciprocal' | 'link-mask-mismatch'
   | 'link-native-mismatch' | 'link-allowed-mismatch'
   | 'password-empty' | 'password-space' | 'password-type-prefix'
