@@ -203,7 +203,12 @@ describe('contrôles RIP', () => {
     // Port routé.
     expect(check((l) => { linkSwitch(l); l.r1.interfaces[2].ip = '172.16.0.2/29'; })).toEqual([oneSided]);
     expect(check((l) => { linkSwitch(l); l.r1.interfaces[2].ip = '172.16.9.2/30'; }))
-      .toEqual([oneSided, warn('rip-no-exchange', 'dsw1', 'l3.routedPorts[0].ip')]);
+      .toEqual([oneSided, warn('rip-no-exchange', 'r1', 'interfaces[2].ip')]);
+    // Même équipement signalé, quel que soit le côté qui décrit le lien.
+    const described = (by: 'r1' | 'r2') => check((l) => { apart(l); delete l[by === 'r1' ? 'r2' : 'r1'].interfaces[0].link; })
+      .filter(([code]) => code === 'rip-no-exchange');
+    expect(described('r1')).toEqual([warn('rip-no-exchange', 'r1', 'interfaces[0].ip')]);
+    expect(described('r2')).toEqual(described('r1'));
     // Un autre lien échange, ou une seule moitié passe ailleurs.
     expect(check((l) => { secondLink(l); apart(l); })).toEqual([]);
     expect(check((l) => { secondLink(l); apart(l); l.r2.rip!.passive = mute('Gi0/2'); })).toEqual([warn('rip-no-exchange', 'r2', 'rip.passive')]);
@@ -218,7 +223,7 @@ describe('contrôles RIP', () => {
     const ignored = [warn('rip-no-exchange', 'r1', 'interfaces[0].ip')];
     const ips = (a: string, b: string) => ({ r1, r2 }: Lab) => { r1.interfaces[0].ip = a; r2.interfaces[0].ip = b; };
     const far = ips('10.0.0.1/30', '10.0.0.6/29');
-    expect(text(far)).toBe("R1 : 10.0.0.6/29 (Gi0/0 de R2) n'est pas une adresse utilisable dans le réseau 10.0.0.0/30 de Gi0/0 ; R1 n'utilisera pas les routes envoyées par R2 en RIP.");
+    expect(text(far)).toBe("R1 : 10.0.0.6/29 (Gi0/0 de R2) n'est pas une adresse utilisable dans le réseau 10.0.0.0/30 de Gi0/0 ; R1 n'utilisera pas les routes envoyées par R2 en RIP. Vérifie l'adresse et le masque des deux côtés.");
     // Sens inverse : l'alerte reste sur le réseau le plus petit.
     expect(check(ips('10.0.0.6/29', '10.0.0.1/30'))).toEqual([warn('rip-no-exchange', 'r2', 'interfaces[0].ip')]);
     // Adresse de diffusion ou de réseau de l'autre bout.
@@ -233,6 +238,12 @@ describe('contrôles RIP', () => {
     // Masques différents qui passent, une passive : un seul sens manque.
     expect(check((l) => { ips('10.0.0.1/30', '10.0.0.2/29')(l); l.r2.rip!.passive = mute('Gi0/0'); }))
       .toEqual([warn('rip-no-exchange', 'r2', 'rip.passive')]);
+    // Réseau non annoncé, ou deux bouts passifs : rien ne passe, chaque cause est dite.
+    expect(check((l) => { far(l); l.r2.rip!.excluded = ['10.0.0.0']; })).toEqual([...ignored, warn('rip-no-exchange', 'r2', 'rip.excluded')]);
+    expect(check((l) => { far(l); l.r1.rip!.passive = mute('Gi0/0'); l.r2.rip!.passive = mute('Gi0/0'); }))
+      .toEqual([...ignored, warn('rip-no-exchange', 'r1', 'rip.passive'), warn('rip-no-exchange', 'r2', 'rip.passive')]);
+    // Deux liens à sens unique opposés : chaque sens passe.
+    expect(check((l) => { far(l); secondLink(l); l.r1.interfaces[2].ip = '10.0.1.6/29'; l.r2.interfaces[2].ip = '10.0.1.1/30'; })).toEqual([]);
     // L'autre sens passe par un second lien.
     expect(check((l) => { far(l); secondLink(l); l.r1.rip!.passive = mute('Gi0/2'); })).toEqual([]);
   });

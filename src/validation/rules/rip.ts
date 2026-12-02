@@ -150,7 +150,10 @@ function silent(p: Project, x: Device, links: Link[], advise: boolean): Pick<Cau
 /** Liens dont un bout au moins n'accepte pas l'adresse de l'autre, une cause par lien. */
 function apart(p: Project, links: Link[]): Cause[] {
   const done = new Set<string>();
-  return links.flatMap(([e, f]): Cause[] => {
+  const rank = ({ d }: End) => p.devices.indexOf(d);
+  return links.flatMap((l): Cause[] => {
+    // Même équipement signalé, quel que soit le côté qui décrit le lien.
+    const [e, f] = rank(l[0]) < rank(l[1]) ? l : [l[1], l[0]];
     const key = [e, f].map(({ d, i }) => `${d.id} ${i.name}`).sort().join('|');
     if (done.has(key) || reach(e.i.subnet, f.i.subnet) || !announces(p, e.d) || !announces(p, f.d)) return [];
     done.add(key);
@@ -160,7 +163,7 @@ function apart(p: Project, links: Link[]): Cause[] {
     if (accepts(ye.i.subnet, xe.i.subnet)) {
       const { ip, prefix } = xe.i.subnet;
       return [{
-        ...cause, effect: 'ignore',
+        ...cause, effect: 'ignore', advice: " Vérifie l'adresse et le masque des deux côtés.",
         why: `${cidr(ye)} (${ye.i.iface} de ${label(ye.d)}) n'est pas une adresse utilisable dans le réseau ${formatIp(networkOf(ip, prefix))}/${prefix} de ${xe.i.iface}`,
       }];
     }
