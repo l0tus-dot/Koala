@@ -78,6 +78,28 @@ function accessLines(project: Project, sw: SwitchDevice): string[] {
   return lines;
 }
 
+/** Longueur maximale d'une ligne de VLAN autorisés : au-delà, la suite passe en « allowed vlan add ». */
+const ALLOWED_MAX = 120;
+
+/** Lignes des VLAN autorisés (triés), en plages à partir de trois numéros qui se suivent. */
+function allowedLines(ids: number[]): string[] {
+  const parts: string[] = [];
+  for (let i = 0; i < ids.length;) {
+    let j = i;
+    while (ids[j + 1] === ids[j] + 1) j++;
+    if (j - i < 2) j = i;
+    parts.push(j > i ? `${ids[i]}-${ids[j]}` : `${ids[i]}`);
+    i = j + 1;
+  }
+  const lines: string[] = [];
+  for (const part of parts) {
+    const last = lines.length - 1;
+    if (last >= 0 && lines[last].length + 1 + part.length <= ALLOWED_MAX) lines[last] += `,${part}`;
+    else lines.push(` switchport trunk allowed vlan ${last < 0 ? '' : 'add '}${part}`);
+  }
+  return lines;
+}
+
 function trunkLines(sw: SwitchDevice): string[] {
   const lines: string[] = [];
   // Un switch de niveau 3 connaît aussi l'ISL : l'encapsulation se choisit avant le mode trunk.
@@ -87,14 +109,14 @@ function trunkLines(sw: SwitchDevice): string[] {
     const allowed = [...new Set([...t.allowedVlans, ...(native === null ? [] : [native])])].filter(isVlanId).sort((a, b) => a - b);
     lines.push(rangeCommand(iface), ...encapsulation, ' switchport mode trunk');
     if (native !== null) lines.push(` switchport trunk native vlan ${native}`);
-    if (allowed.length) lines.push(` switchport trunk allowed vlan ${allowed.join(',')}`);
+    lines.push(...allowedLines(allowed));
     lines.push(' no shutdown', ' exit');
   }
   return lines;
 }
 
 /** VLAN des ports inutilisés, s'il est utilisable et que le modèle est connu. */
-function parkVlan(sw: SwitchDevice): number | null {
+export function parkVlan(sw: SwitchDevice): number | null {
   return sw.parkUnused && getModel(sw.model) && isUsableVlanId(sw.parkUnused.vlanId) ? sw.parkUnused.vlanId : null;
 }
 

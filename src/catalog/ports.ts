@@ -23,8 +23,8 @@ export function rangeCommand(spec: string): string {
   const m = PORT_RE.exec(spec);
   if (!m || !expandPortSpec(spec)) return `interface ${spec}`;
   const [, type, path, first, last] = m;
-  const name = `${FULL[type]}${path}${first}`;
-  return last === undefined ? `interface ${name}` : `interface range ${name} - ${last}`;
+  const name = `${FULL[type]}${path}${Number(first)}`;
+  return last === undefined || Number(last) === Number(first) ? `interface ${name}` : `interface range ${name} - ${Number(last)}`;
 }
 
 export function groupContiguous(ifaces: string[]): string[] {

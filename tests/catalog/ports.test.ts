@@ -120,3 +120,9 @@ describe('switch de niveau 3', () => {
     for (const m of MODELS.filter((x) => x.key !== '3560-24PS')) expect(m.layer).toBe(2);
   });
 });
+
+it('rangeCommand : plage normalisée (zéros en tête, plage d’un seul port)', () => {
+  expect(rangeCommand('Fa0/01-1')).toBe('interface FastEthernet0/1');
+  expect(rangeCommand('Fa0/01')).toBe('interface FastEthernet0/1');
+  expect(rangeCommand('Fa0/01-010')).toBe('interface range FastEthernet0/1 - 10');
+});

@@ -186,3 +186,25 @@ describe('VLAN 1 et VLAN d’administration (derniers ajustements)', () => {
     expect(linesOf(generateSwitch(project, sw), 'mgmt')).toEqual([]);
   });
 });
+
+describe('VLAN autorisés écrits en plages', () => {
+  const trunk = (allowedVlans: number[], nativeVlan = 1) => {
+    const { project, sw } = fixture();
+    sw.trunks = [{ iface: 'Gi0/1', allowedVlans, nativeVlan }];
+    return linesOf(generateSwitch(project, sw), 'trunks').filter((l) => l.includes('allowed'));
+  };
+
+  it('plages à partir de trois numéros qui se suivent', () => {
+    expect(trunk([10, 11, 12, 20, 30, 31])).toEqual([' switchport trunk allowed vlan 1,10-12,20,30,31']);
+  });
+
+  it('liste longue coupée en « allowed vlan add », sans perdre de VLAN', () => {
+    const ids = Array.from({ length: 60 }, (_, i) => 1100 + 2 * i);
+    const lines = trunk(ids);
+    expect(lines.length).toBeGreaterThan(1);
+    expect(lines[0]).toMatch(/^ switchport trunk allowed vlan 1,1100,/);
+    for (const l of lines.slice(1)) expect(l).toMatch(/^ switchport trunk allowed vlan add \d/);
+    for (const l of lines) expect(l.length).toBeLessThanOrEqual(120);
+    expect(lines.flatMap((l) => l.replace(/^.* /, '').split(',').map(Number))).toEqual([1, ...ids]);
+  });
+});

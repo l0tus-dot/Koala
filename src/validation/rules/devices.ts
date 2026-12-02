@@ -2,7 +2,7 @@ import { formatIp, inNetwork, parseCidr, parseIp } from '../../addressing/ip';
 import { getModel } from '../../catalog/models';
 import { modelPorts } from '../../catalog/ports';
 import { l3Active, switchL3 } from '../../generators/cisco-ios/l3';
-import { createdVlans, isExtendedVlan, namedVlans } from '../../generators/cisco-ios/switch';
+import { createdVlans, isExtendedVlan, namedVlans, parkVlan } from '../../generators/cisco-ios/switch';
 import { TEXT_MAX, toHostname, toIosText } from '../../generators/sanitize';
 import type { Device, DhcpPool, Project } from '../../model/types';
 import { isUsableVlanId, isVlanId } from '../../model/vlan';
@@ -202,6 +202,22 @@ function mgmtIpOutsideVlan(p: Project): Alert[] {
   });
 }
 
+/** VLAN des ports inutilisés qui sert aussi à autre chose ; natif d'un trunk, il ne porte pas de poste : admis. */
+function parkVlanUsed(p: Project): Alert[] {
+  return p.devices.flatMap((d) => {
+    const id = d.kind === 'switch' ? parkVlan(d) : null;
+    if (d.kind !== 'switch' || id === null) return [];
+    const uses = [
+      ...(d.access.some((a) => a.vlanId === id) ? ["ports d'accès"] : []),
+      ...(d.mgmt?.vlanId === id ? ['administration'] : []),
+      ...(p.vlans.some((v) => v.id === id && v.network.trim()) ? ['réseau au plan'] : []),
+    ];
+    return uses.length ? [warning('park-vlan-used',
+      `${label(d)} : le VLAN ${id} des ports inutilisés sert aussi (${uses.join(', ')}) : choisis un VLAN réservé aux ports inutilisés, par exemple 999.`,
+      d.id, 'parkUnused.vlanId')] : [];
+  });
+}
+
 /** Noms de VLAN écrits identiques sur un même switch ; entre VLAN du plan, une seule alerte pour tout le projet. */
 function vlanNameDuplicate(p: Project): Alert[] {
   const out = new Map<string, Alert>();
@@ -302,6 +318,7 @@ export const deviceRules: Rule[] = [
   { name: 'vlan-not-on-switch', run: vlanNotOnSwitch },
   { name: 'mgmt-gateway-outside', run: mgmtGatewayOutside },
   { name: 'mgmt-ip-outside-vlan', run: mgmtIpOutsideVlan },
+  { name: 'park-vlan-used', run: parkVlanUsed },
   { name: 'vlan-name-duplicate', run: vlanNameDuplicate },
   { name: 'vlan-extended', run: vlanExtended },
 ];

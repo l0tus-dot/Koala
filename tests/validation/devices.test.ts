@@ -196,3 +196,26 @@ describe('vlan-name-duplicate', () => {
     expect(codes(withDefect((p) => { p.vlans[0].name = 'x'; p.vlans.push({ id: 1, name: 'x', network: '' }); sw1(p).vlanIds.push(1); }))).toEqual(['vlan1-rename']);
   });
 });
+
+describe('park-vlan-used', () => {
+  const park = (mutate: (p: ReturnType<typeof validProject>) => void, vlanId = 999) => withDefect((p) => {
+    sw1(p).parkUnused = { vlanId, name: 'Parking' };
+    mutate(p);
+  });
+
+  it('VLAN des ports inutilisés déjà utilisé (accès, administration, réseau du plan) : une alerte', () => {
+    const a = park(() => {}, 10);
+    expect(codes(a)).toEqual(['park-vlan-used']);
+    expect(a[0]).toMatchObject({ level: 'warning', deviceId: 'sw1', field: 'parkUnused.vlanId' });
+    expect(a[0].message).toBe('SW1 : le VLAN 10 des ports inutilisés sert aussi (ports d\'accès, administration, réseau au plan) : choisis un VLAN réservé aux ports inutilisés, par exemple 999.');
+    expect(codes(park((p) => { p.vlans.push({ id: 30, name: 'P', network: '192.168.30.0/24' }); }, 30))).toEqual(['park-vlan-used']);
+    expect(park((p) => { sw1(p).mgmt!.vlanId = 1; sw1(p).mgmt!.ip = '192.168.99.2/24'; sw1(p).mgmt!.defaultGateway = ''; }, 1).map((x) => x.message))
+      .toEqual(['SW1 : le VLAN 1 des ports inutilisés sert aussi (administration) : choisis un VLAN réservé aux ports inutilisés, par exemple 999.']);
+  });
+
+  it('VLAN dédié, aussi au plan sans réseau ou natif d’un trunk : rien', () => {
+    expect(park(() => {})).toEqual([]);
+    expect(park((p) => { p.vlans.push({ id: 999, name: 'Parking', network: '' }); sw1(p).vlanIds.push(999); })).toEqual([]);
+    expect(park((p) => { sw1(p).trunks[0].nativeVlan = 999; r1(p).roas!.nativeVlan = 999; })).toEqual([]);
+  });
+});
