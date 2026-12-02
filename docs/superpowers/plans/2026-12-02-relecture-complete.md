@@ -49,3 +49,12 @@ Contraintes : configs acceptées par Packet Tracer 8.6 à 8.9 et par un IOS rée
 - `audit fix --force` : rétrograderait vite-plugin-pwa ; vulnérabilités modérées limitées aux outils de construction.
 - `rip.ts` prend la première adresse d'une interface saisie deux fois : `iface-used-twice` (erreur) le signale déjà.
 - VLAN natif différent trunk/ROAS en erreur : conservé.
+
+## État au 2026-12-03 : en pause
+
+Projet en pause après le lot B, à la demande de l'utilisateur. Branche `fix/relecture-complete`, non relue, non fusionnée ; `main` = 13e9fe5.
+- Lot A fait (752 tests), lot B fait (B1 à B13, plus B14 listes de VLAN illisibles et B15 ACL au type illisible ; 820 tests).
+- Constat faux : mutation `staticWins` /0, équivalente.
+- Reste, dans l'ordre : lot C, relecture indépendante de toute la branche, fusion, puis Packet Tracer.
+- À regarder en relecture : `allowed vlan none` / `allowed vlan add` dans Packet Tracer ; ACL au type illisible sur les VTY (refus de tout) ; fichier écrit à la main sans `type` d'ACL désormais illisible ; `dhcp-fixed-not-excluded` sur un pool non écrit ; anciens fichiers où un port d'ACL vide vaut « tous les ports » (indistinguable).
+- Le commit 5eef676 contient un test rouge, corrigé par e578b9c.
