@@ -42,75 +42,156 @@ function addressClass(p: Project): Alert[] {
 }
 
 type End = { d: Device; i: RipIface };
-type Neighbors = { a: Device; b: Device; links: [End, End][] };
+type Link = [End, End];
+/** `direct` : liens décrits ; `shared` : réseaux communs sans lien décrit (équipements reliés par un switch). */
+type Neighbors = { a: Device; b: Device; direct: Link[]; shared: Link[] };
 
-/** Paires d'équipements reliés par au moins un lien dont les deux bouts ont une adresse écrite ; liens outside exclus. */
-function neighbors(p: Project): Neighbors[] {
+const sameNet = (a: { ip: number; prefix: number }, b: { ip: number; prefix: number }): boolean =>
+  a.prefix === b.prefix && networkOf(a.ip, a.prefix) === networkOf(b.ip, b.prefix);
+
+/** Liens décrits dont les deux bouts ont une adresse écrite ; liens outside exclus. */
+function directLinks(p: Project): Link[] {
   const end = (d: Device, iface: string): End | null => {
     const name = validIface(d, iface);
     const i = ripIfaces(p, d).find((x) => x.name === name);
     return i && !i.outside ? { d, i } : null;
   };
-  const out = new Map<string, Neighbors>();
-  for (const { a, b, l } of resolved(p)) {
+  return resolved(p).flatMap(({ a, b, l }): Link[] => {
     const ea = end(a, l.iface);
     const eb = end(b, l.link.iface);
-    if (a.id === b.id || !ea || !eb) continue;
-    const key = [a.id, b.id].sort().join('|');
-    const pair: Neighbors = out.get(key) ?? { a, b, links: [] };
-    pair.links.push([ea, eb]);
-    out.set(key, pair);
-  }
-  return [...out.values()];
-}
-
-function neighborOff(p: Project): Alert[] {
-  return neighbors(p).flatMap(({ a, b }) => {
-    if (ripActive(a) === ripActive(b)) return [];
-    const [on, off] = ripActive(a) ? [a, b] : [b, a];
-    // Sans routage IP, un switch ne peut pas utiliser RIP (rip-routing-off si RIP y est configuré).
-    if (off.kind === 'switch' && !l3Active(off)) return [];
-    return [warning('rip-neighbor-off',
-      `${label(off)} est relié à ${label(on)}, qui utilise RIP, mais RIP n'est pas en service sur ${label(off)} : ils n'échangeront aucune route en RIP.`,
-      off.id, at(off, 'rip'))];
+    return a.id !== b.id && ea && eb ? [[ea, eb]] : [];
   });
 }
 
-/** RIP passe de x vers y : une interface passive n'émet plus mais reçoit encore ; les deux réseaux doivent être annoncés. */
-const sends = ([x, y]: [End, End]): boolean => x.i.announced && !x.i.passive && y.i.announced;
+/** Bouts d'équipements différents dans le même réseau ; un bout déjà relié par un lien décrit n'est pas sur un réseau partagé. */
+function sharedNets(p: Project, direct: Link[]): Link[] {
+  const linked = (d: Device, i: RipIface) => direct.some((l) => l.some((e) => e.d === d && e.i.name === i.name));
+  const ends = p.devices.flatMap((d) => ripIfaces(p, d).filter((i) => !i.outside && !linked(d, i)).map((i): End => ({ d, i })));
+  return ends.flatMap((x, k) => ends.slice(k + 1)
+    // Même adresse des deux côtés : doublon, signalé ailleurs.
+    .filter((y) => y.d !== x.d && sameNet(x.i.subnet, y.i.subnet) && x.i.subnet.ip !== y.i.subnet.ip)
+    .map((y): Link => [x, y]));
+}
 
-/** Alerte sur les bouts muets de x dans ces liens ; aucune si x n'en a pas ou n'annonce aucun réseau (rip-no-network). */
-function silentAlert(p: Project, x: Device, links: [End, End][], effect: string): Alert[] {
-  const silent = links.flat().filter((e) => e.d === x && (e.i.passive || !e.i.announced));
-  if (silent.length === 0 || !ripIfaces(p, x).some((i) => i.announced)) return [];
-  const why = [...new Set(silent.map(({ i }) => {
+/** Une SVI d'administration ne suffit pas à faire d'un 3560 un voisin : il peut n'être là qu'un switch d'accès. */
+const viaMgmt = (l: Link): boolean => l.some((e) => e.i.subnet.source.kind === 'mgmt');
+
+/** Paires d'équipements reliés par un lien décrit, ou à défaut par un réseau commun. */
+function neighbors(p: Project): Neighbors[] {
+  const out = new Map<string, Neighbors>();
+  const add = (kind: 'direct' | 'shared', link: Link): void => {
+    const [a, b] = link.map((e) => e.d);
+    const key = [a.id, b.id].sort().join('|');
+    const pair: Neighbors = out.get(key) ?? { a, b, direct: [], shared: [] };
+    pair[kind].push(link);
+    out.set(key, pair);
+  };
+  const direct = directLinks(p);
+  direct.forEach((l) => add('direct', l));
+  sharedNets(p, direct).forEach((l) => add('shared', l));
+  return [...out.values()].filter((n) => n.direct.length > 0 || n.shared.some((l) => !viaMgmt(l)));
+}
+
+/** « R1 », « R1 et R2 », « R1, R2 et R3 ». */
+const listed = (devices: Device[]): string => {
+  const names = devices.map(label);
+  return names.length < 2 ? names.join('') : `${names.slice(0, -1).join(', ')} et ${names[names.length - 1]}`;
+};
+
+function neighborOff(p: Project): Alert[] {
+  const peers = new Map<Device, Device[]>();
+  for (const { a, b } of neighbors(p)) {
+    if (ripActive(a) === ripActive(b)) continue;
+    const [on, off] = ripActive(a) ? [a, b] : [b, a];
+    // Sans routage IP, un switch ne peut pas utiliser RIP (rip-routing-off si RIP y est configuré).
+    if (off.kind === 'switch' && !l3Active(off)) continue;
+    peers.set(off, [...(peers.get(off) ?? []), on]);
+  }
+  return [...peers].map(([off, on]) => warning('rip-neighbor-off',
+    `${label(off)} est relié à ${listed(on)}, qui ${on.length > 1 ? 'utilisent' : 'utilise'} RIP, mais RIP n'est pas en service sur ${label(off)} : ils n'échangeront aucune route en RIP.`,
+    off.id, at(off, 'rip')));
+}
+
+/**
+ * RIP passe de x vers y : une interface passive n'émet plus mais reçoit encore ; les deux réseaux doivent être annoncés
+ * et les deux adresses dans le même réseau (l'IOS ignore les mises à jour venues d'un autre).
+ */
+const sends = ([x, y]: Link): boolean =>
+  x.i.announced && !x.i.passive && y.i.announced && sameNet(x.i.subnet, y.i.subnet);
+
+/** Cause d'un échange manquant ; `none` : aucune route dans les deux sens, sinon seul l'envoi par x manque. */
+type Cause = { x: Device; y: Device; field: string; why: string; advice: string; none: boolean };
+
+const announces = (p: Project, d: Device): boolean => ripIfaces(p, d).some((i) => i.announced);
+
+/** Bouts muets de x dans ces liens ; aucune cause si x n'en a pas ou n'annonce aucun réseau (rip-no-network). */
+function silent(p: Project, x: Device, links: Link[], advise: boolean): Pick<Cause, 'x' | 'field' | 'why' | 'advice'>[] {
+  const ends = links.flat().filter((e) => e.d === x && (e.i.passive || !e.i.announced));
+  if (ends.length === 0 || !announces(p, x)) return [];
+  const why = [...new Set(ends.map(({ i }) => {
     const reasons = [...(i.announced ? [] : [`a un réseau non annoncé (${i.network})`]), ...(i.passive ? ['est passive'] : [])];
     return `${i.iface} ${reasons.join(' et ')}`;
   }))].join(', ');
-  const field = silent.some((e) => !e.i.announced) ? 'rip.excluded' : 'rip.passive';
-  return [warning('rip-no-exchange', `${label(x)} : ${why} ; ${effect}`, x.id, at(x, field))];
+  const field = ends.some((e) => !e.i.announced) ? 'rip.excluded' : 'rip.passive';
+  // Une interface non annoncée n'a pas de case « passive ».
+  const passive = [...new Set(ends.filter((e) => e.i.announced).map((e) => e.i.iface))];
+  const advice = advise && passive.length ? ` Décoche « passive » sur ${passive.join(' ou ')}.` : '';
+  return [{ x, field: at(x, field), why, advice }];
 }
 
-function noExchange(p: Project): Alert[] {
-  return neighbors(p).flatMap(({ a, b, links }) => {
-    if (!ripActive(a) || !ripActive(b)) return [];
-    /** Liens, vus de x vers l'autre bout, où x envoie ses routes. */
-    const sent = (x: Device) => links.map(([e, f]): [End, End] => (e.d === x ? [e, f] : [f, e])).filter(sends);
-    const ab = sent(a);
-    const ba = sent(b);
-    if (ab.length && ba.length) return [];
-    if (!ab.length && !ba.length) {
-      const none = (x: Device, y: Device) => silentAlert(p, x, links, `aucune route ne sera échangée en RIP avec ${label(y)}.`);
-      return [...none(a, b), ...none(b, a)];
-    }
-    // Un seul sens passe : sur ses liens, les deux réseaux sont annoncés ; le bout qui n'envoie rien y est donc passif.
-    const [x, y, received] = ab.length ? [b, a, ab] : [a, b, ba];
-    return silentAlert(p, x, received, `${label(x)} n'enverra pas ses routes à ${label(y)} en RIP (il reçoit encore les siennes).`);
+/** Liens dont les deux bouts ne sont pas dans le même réseau, une cause par lien. */
+function apart(p: Project, links: Link[]): Cause[] {
+  const done = new Set<string>();
+  return links.flatMap(([e, f]): Cause[] => {
+    const key = [e, f].map(({ d, i }) => `${d.id} ${i.name}`).sort().join('|');
+    if (done.has(key) || sameNet(e.i.subnet, f.i.subnet) || !announces(p, e.d) || !announces(p, f.d)) return [];
+    done.add(key);
+    const cidr = ({ i }: End) => `${formatIp(i.subnet.ip)}/${i.subnet.prefix}`;
+    return [{
+      x: e.d, y: f.d, field: subnetField(p, e.i.subnet), advice: '', none: true,
+      why: `${e.i.iface} (${cidr(e)}) et ${f.i.iface} de ${label(f.d)} (${cidr(f)}) ne sont pas dans le même réseau`,
+    }];
   });
 }
 
-const sameNet = (a: { ip: number; prefix: number }, b: { ip: number; prefix: number }): boolean =>
-  a.prefix === b.prefix && networkOf(a.ip, a.prefix) === networkOf(b.ip, b.prefix);
+function exchangeCauses(p: Project, { a, b, direct, shared }: Neighbors): Cause[] {
+  if (!ripActive(a) || !ripActive(b)) return [];
+  const flip = ([e, f]: Link): Link => [f, e];
+  const noLink = direct.length === 0;
+  // Réseau commun en plus d'un lien décrit, ou d'administration : il ne compte que s'il sert déjà à l'échange.
+  const links = [...direct, ...shared.filter((l) => (noLink && !viaMgmt(l)) || sends(l) || sends(flip(l)))];
+  /** Liens, vus de x vers l'autre bout, où x envoie ses routes. */
+  const sent = (x: Device) => links.map((l) => (l[0].d === x ? l : flip(l))).filter(sends);
+  const ab = sent(a);
+  const ba = sent(b);
+  if (ab.length && ba.length) return [];
+  if (!ab.length && !ba.length) {
+    const none = (x: Device, y: Device) => silent(p, x, links, noLink).map((c): Cause => ({ ...c, y, none: true }));
+    return [...apart(p, links), ...none(a, b), ...none(b, a)];
+  }
+  // Un seul sens passe : sur ses liens, les deux réseaux sont annoncés ; le bout qui n'envoie rien y est donc passif.
+  const [x, y, received] = ab.length ? [b, a, ab] : [a, b, ba];
+  return silent(p, x, received, noLink).map((c): Cause => ({ ...c, y, none: false }));
+}
+
+/** Une alerte par équipement et par cause, quel que soit le nombre de voisins touchés. */
+function noExchange(p: Project): Alert[] {
+  const groups = new Map<string, Cause[]>();
+  for (const c of neighbors(p).flatMap((n) => exchangeCauses(p, n))) {
+    const key = [c.x.id, c.field, c.why, c.advice].join('|');
+    groups.set(key, [...(groups.get(key) ?? []), c]);
+  }
+  return [...groups.values()].map((causes) => {
+    const { x, field, why, advice } = causes[0];
+    const none = causes.filter((c) => c.none).map((c) => c.y);
+    const mute = causes.filter((c) => !c.none).map((c) => c.y);
+    const effects = [
+      ...(none.length ? [`aucune route ne sera échangée en RIP avec ${listed(none)}`] : []),
+      ...(mute.length ? [`${label(x)} n'enverra pas ses routes à ${listed(mute)} en RIP (il reçoit encore les ${mute.length > 1 ? 'leurs' : 'siennes'})`] : []),
+    ];
+    return warning('rip-no-exchange', `${label(x)} : ${why} ; ${effects.join(', et ')}.${advice}`, x.id, field);
+  });
+}
 
 function staticWins(p: Project): Alert[] {
   const out: Alert[] = [];

@@ -133,7 +133,8 @@ describe('contrôles RIP', () => {
     const long = (l: Lab) => { l.r1.interfaces[0].link!.iface = 'GigabitEthernet0/0'; delete l.r2.rip; };
     const missing = fail('link-target-missing', 'r1', 'interfaces[0].link');
     expect(check(long)).toEqual([missing, warn('link-not-reciprocal', 'r2', 'interfaces[0].link'), warn('rip-neighbor-off', 'r2', 'rip')]);
-    expect(check((l) => { long(l); delete l.r2.interfaces[0].link; })).toEqual([missing]);
+    // Aucun lien lisible : le même réseau suffit à les rendre voisins.
+    expect(check((l) => { long(l); delete l.r2.interfaces[0].link; })).toEqual([missing, warn('rip-neighbor-off', 'r2', 'rip')]);
     expect(check((l) => {
       delete l.r1.interfaces[0].link;
       delete l.r2.interfaces[0].link;
@@ -190,6 +191,135 @@ describe('contrôles RIP', () => {
     };
     expect(check(mixed)).toEqual([warn('rip-no-exchange', 'r2', 'rip.passive')]);
     expect(text(mixed)).toContain('R2 : Gi0/0 est passive ;');
+  });
+
+  it('rip-no-exchange : bouts reliés dans deux réseaux différents', () => {
+    const apart = ({ r2 }: Lab) => { r2.interfaces[0].ip = '10.0.2.2/30'; };
+    expect(check(apart)).toEqual([warn('rip-no-exchange', 'r1', 'interfaces[0].ip')]);
+    expect(text(apart)).toBe('R1 : Gi0/0 (10.0.0.1/30) et Gi0/0 de R2 (10.0.2.2/30) ne sont pas dans le même réseau ; aucune route ne sera échangée en RIP avec R2.');
+    // Préfixes différents : pas le même réseau non plus.
+    expect(check(({ r2 }) => { r2.interfaces[0].ip = '10.0.0.2/29'; })).toEqual([warn('rip-no-exchange', 'r1', 'interfaces[0].ip')]);
+    // Port routé.
+    expect(check((l) => { linkSwitch(l); l.r1.interfaces[2].ip = '172.16.9.2/30'; }))
+      .toEqual([oneSided, warn('rip-no-exchange', 'dsw1', 'l3.routedPorts[0].ip')]);
+    // Un autre lien échange, ou une seule moitié passe ailleurs.
+    expect(check((l) => { secondLink(l); apart(l); })).toEqual([]);
+    expect(check((l) => { secondLink(l); apart(l); l.r2.rip!.passive = mute('Gi0/2'); })).toEqual([warn('rip-no-exchange', 'r2', 'rip.passive')]);
+    // Autre lien en bon état mais muet : une alerte par cause, chacune sur son champ.
+    expect(check((l) => { secondLink(l); apart(l); l.r1.rip!.passive = mute('Gi0/2'); l.r2.rip!.passive = mute('Gi0/2'); })).toEqual([
+      warn('rip-no-exchange', 'r1', 'interfaces[0].ip'), warn('rip-no-exchange', 'r1', 'rip.passive'), warn('rip-no-exchange', 'r2', 'rip.passive')]);
+    // Aucun réseau annoncé : rip-no-network suffit.
+    expect(check((l) => { apart(l); l.r2.rip!.excluded = ['10.0.0.0', '192.168.2.0']; })).toEqual([fail('rip-no-network', 'r2', 'rip.excluded')]);
+  });
+
+  describe('voisins par un switch (même réseau, aucun lien direct)', () => {
+    /** R1 et R2 reliés à SW2 (2960) ; SVI d'administration de SW2 dans le même réseau. */
+    function viaSwitch({ p, r1, r2 }: Lab): void {
+      const sw2 = newSwitch('2960-24TT');
+      sw2.id = 'sw2';
+      sw2.hostname = 'SW2';
+      p.vlans = [{ id: 50, name: 'Transit', network: '10.0.0.0/29' }];
+      sw2.vlanIds = [50];
+      sw2.access = [{ ports: 'Fa0/1-2', vlanId: 50 }];
+      sw2.mgmt = { vlanId: 50, ip: '10.0.0.5/29', defaultGateway: '' };
+      Object.assign(sw2.security, { enableSecret: 'a1', consolePassword: 'b1', vtyPassword: 'c1' });
+      p.devices.push(sw2);
+      [r1, r2].forEach((r, k) => {
+        r.interfaces[0].ip = `10.0.0.${k + 1}/29`;
+        r.interfaces[0].link = { deviceId: 'sw2', iface: `Fa0/${k + 1}` };
+      });
+    }
+    const rip = (mutate: (l: Lab) => void) => check((l) => { viaSwitch(l); mutate(l); }).filter(([code]) => String(code).startsWith('rip-'));
+    const messages = (mutate: (l: Lab) => void) => {
+      const lab = ripProject();
+      viaSwitch(lab);
+      mutate(lab);
+      return validateProject(lab.p).filter((a) => a.code.startsWith('rip-')).map((a) => a.message);
+    };
+    const open = (...ifaces: string[]) => ifaces.map((iface) => ({ iface, passive: false }));
+    const noEx = (id: string) => warn('rip-no-exchange', id, 'rip.passive');
+    const bothOpen = ({ r1, r2 }: Lab) => { r1.rip!.passive = open('Gi0/0'); r2.rip!.passive = open('Gi0/0'); };
+
+    it('passives par défaut : une alerte par routeur, avec le conseil ; actives : rien', () => {
+      expect(rip(() => {})).toEqual([noEx('r1'), noEx('r2')]);
+      expect(messages(() => {})[0]).toBe('R1 : Gi0/0 est passive ; aucune route ne sera échangée en RIP avec R2. Décoche « passive » sur Gi0/0.');
+      expect(rip(bothOpen)).toEqual([]);
+      expect(rip(({ r1 }) => { r1.rip!.passive = open('Gi0/0'); })).toEqual([noEx('r2')]);
+    });
+
+    it('réseau décoché : pas de conseil « passive » seul, champ rip.excluded', () => {
+      const unticked = (l: Lab) => { bothOpen(l); l.r2.rip!.excluded = ['10.0.0.0']; };
+      expect(rip(unticked)).toEqual([warn('rip-no-exchange', 'r2', 'rip.excluded')]);
+      expect(messages(unticked)[0]).not.toContain('Décoche');
+    });
+
+    it('rip-neighbor-off', () => {
+      expect(rip(({ r2 }) => { delete r2.rip; })).toEqual([warn('rip-neighbor-off', 'r2', 'rip')]);
+    });
+
+    it('la paire échange par un autre lien, ou hors du même réseau : rien', () => {
+      expect(rip(secondLink)).toEqual([]);
+      expect(rip(({ r2 }) => { r2.interfaces[0].ip = '10.0.0.2/30'; })).toEqual([]);
+      expect(rip(({ r2 }) => { r2.interfaces[0].nat = 'outside'; })).toEqual([warn('rip-outside', 'r2', 'rip.excluded')]);
+      expect(rip(({ r2 }) => { r2.interfaces[0].ip = '10.0.0.1/29'; })).toEqual([]);
+      // Deux réseaux partagés : l'un des deux suffit.
+      expect(rip(({ r1, r2 }) => {
+        r1.interfaces.push({ iface: 'Gi0/2', ip: '10.0.9.1/30', description: '' });
+        r2.interfaces.push({ iface: 'Gi0/2', ip: '10.0.9.2/30', description: '' });
+      })).toEqual([]);
+    });
+
+    it('lien direct en défaut, échange par le switch : rien', () => {
+      expect(rip((l) => { bothOpen(l); secondLink(l); l.r2.rip!.passive.push(...mute('Gi0/2')); l.r1.rip!.passive.push(...mute('Gi0/2')); })).toEqual([]);
+    });
+
+    it('un bout déjà relié directement à un autre équipement n’est pas sur ce réseau partagé', () => {
+      expect(rip((l) => {
+        bothOpen(l);
+        linkSwitch(l);
+        l.r2.interfaces.push({ iface: 'Gi0/2', ip: '172.16.0.2/30', description: '' });
+        delete l.r2.rip;
+        l.r1.interfaces[0].ip = '10.0.5.1/30';
+      })).toEqual([]);
+    });
+
+    it('trois routeurs : une alerte par équipement et par cause', () => {
+      const third = (l: Lab) => {
+        const r3 = router(l.p, 'r3', '192.168.3.1/24', '10.0.0.3/29');
+        r3.interfaces[0].link = { deviceId: 'sw2', iface: 'Fa0/3' };
+        r3.rip = newRipConfig(l.p, r3);
+        return r3;
+      };
+      expect(rip(third)).toEqual([noEx('r1'), noEx('r2'), noEx('r3')]);
+      expect(messages(third)[0]).toContain('avec R2 et R3.');
+      expect(rip((l) => { third(l); l.r2.rip!.passive = open('Gi0/0'); })).toEqual([noEx('r1'), noEx('r3')]);
+      expect(rip((l) => { delete third(l).rip; bothOpen(l); })).toEqual([warn('rip-neighbor-off', 'r3', 'rip')]);
+      expect(messages((l) => { delete third(l).rip; bothOpen(l); })[0]).toContain('relié à R1 et R2, qui utilisent RIP');
+    });
+
+    it('SVI et ROAS d’un VLAN de transit ; SVI d’administration d’un 3560 : pas un voisin', () => {
+      const transit = (l: Lab) => {
+        l.p.vlans = [{ id: 60, name: 'T', network: '10.0.6.0/29', gateway: '10.0.6.1' }];
+        l.sw.vlanIds = [60];
+        l.sw.l3!.svis = [{ vlanId: 60, helperAddress: '' }];
+        l.r1.interfaces[0] = { iface: 'Gi0/0', ip: '10.0.6.2/29', description: '' };
+        l.r2.interfaces[0].ip = '10.0.7.2/29';
+      };
+      expect(rip(transit)).toEqual([warn('rip-no-exchange', 'dsw1', 'l3.rip.passive')]);
+      expect(rip((l) => { transit(l); l.sw.l3!.rip!.passive = open('Vlan60'); })).toEqual([]);
+      expect(rip((l) => {
+        transit(l);
+        l.sw.l3!.svis = [];
+        l.r2.roas = { iface: 'Gi0/2', vlanIds: [60], helperAddress: '' };
+      })).toEqual([noEx('r2')]);
+      const mgmt = (l: Lab) => {
+        transit(l);
+        l.sw.l3!.svis = [];
+        l.sw.mgmt = { vlanId: 60, ip: '10.0.6.3/29', defaultGateway: '' };
+      };
+      expect(rip(mgmt)).toEqual([]);
+      expect(rip((l) => { mgmt(l); delete l.sw.l3!.rip; })).toEqual([]);
+    });
   });
 
   it('rip-static-wins : même réseau et même préfixe seulement', () => {
