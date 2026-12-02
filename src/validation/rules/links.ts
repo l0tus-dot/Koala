@@ -36,7 +36,7 @@ function endpoint(d: Device, iface: string): Endpoint | null {
 const portUsable = (d: Device, iface: string): boolean => modelPorts(d.model, iface)?.length === 1;
 
 /** Liens dont la cible existe et dont l'interface est utilisable. */
-function resolved(p: Project): { a: Device; b: Device; l: Link }[] {
+export function resolved(p: Project): { a: Device; b: Device; l: Link }[] {
   return p.devices.flatMap((a) => linksOf(a).flatMap((l) => {
     const b = p.devices.find((d) => d.id === l.link.deviceId);
     return b && portUsable(b, l.link.iface) ? [{ a, b, l }] : [];
