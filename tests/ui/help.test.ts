@@ -46,7 +46,7 @@ describe('textes d’aide', () => {
 
   it('help.ts ne contient que les aides essentielles', () => {
     expect(Object.keys(HELP).sort()).toEqual([...ESSENTIAL_HELP_KEYS].sort());
-    expect(ESSENTIAL_HELP_KEYS.length).toBe(30);
+    expect(ESSENTIAL_HELP_KEYS.length).toBe(32);
   });
 
   it('chaque texte d’aide fait 2 phrases au plus, sans URL, avec la commande entre « »', () => {
@@ -71,11 +71,13 @@ describe('textes d’aide', () => {
     expect(HELP.aclDirection).toContain('« ip access-group 110 in »');
     expect(HELP.aclVty).toContain('« access-class 10 in »');
     expect(HELP.ipRouting).toContain('« ip routing »');
+    expect(HELP.ripNetworks).toContain('« network 172.16.0.0 »');
+    expect(HELP.ripPassive).toContain('« passive-interface GigabitEthernet0/0.10 »');
     expect(HELP.routedPort).toContain('« no switchport »');
     expect(HELP.natStatic).toContain('« ip nat inside source static tcp 172.16.0.200 80 203.0.113.2 80 »');
   });
 
-  it('les 30 aides essentielles sont rendues quelque part (switch, 3560, routeur complet avec NAT et ACL, assistant VLSM)', async () => {
+  it('les 32 aides essentielles sont rendues quelque part (switch, 3560, routeur complet avec NAT, RIP et ACL, assistant VLSM)', async () => {
     const shown = new Set<string>();
     const collect = () => {
       for (const el of document.querySelectorAll('.bubble')) {
@@ -100,6 +102,7 @@ describe('textes d’aide', () => {
     r.dhcp.push({ vlanId: 10, dns: '', domainName: '', excluded: [{ from: '192.168.10.1', to: '192.168.10.10' }] });
     r.interfaces.push({ iface: 'Gi0/1', ip: '203.0.113.2/30', description: '', nat: 'outside' });
     r.nat = newNatConfig();
+    r.rip = { excluded: [], passive: [], defaultOriginate: false };
     r.acls = [newAcl('extended', [])];
     r.aclBindings = [{ aclId: r.acls[0].id, iface: 'Gi0/1', direction: 'in' }];
     for (const device of [sw, swTelnet, l3, r]) {

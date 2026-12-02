@@ -43,13 +43,13 @@ const to3560 = (s: SwitchDevice) => {
 };
 
 describe('formulaire du 3560', () => {
-  it('passer en 3560 crée l3 (routage actif) et ajoute les sections Routage IP, Routage statique et Pools DHCP', async () => {
+  it('passer en 3560 crée l3 (routage actif) et ajoute les sections Routage IP, Routage statique, RIPv2 et Pools DHCP', async () => {
     open();
     await pickModel('3560-24PS');
     expect(sw().model).toBe('3560-24PS');
     expect(sw().l3).toEqual(newSwitchL3());
     expect(titles()).toEqual(['Général', 'Mots de passe', 'SSH', 'VLANs', "Ports d'accès", 'Trunks',
-      'Administration à distance', 'Ports inutilisés', 'Routage IP', 'Routage statique', 'Pools DHCP', 'ACL']);
+      'Administration à distance', 'Ports inutilisés', 'Routage IP', 'Routage statique', 'RIPv2', 'Pools DHCP', 'ACL']);
     expect((screen.getByRole('checkbox', { name: 'Activer le routage IP (ip routing)' }) as HTMLInputElement).checked).toBe(true);
   });
 

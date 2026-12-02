@@ -10,6 +10,7 @@
   import { isLayer3 } from '../../catalog/models';
   import DhcpPools from './DhcpPools.svelte';
   import L3Fields from './L3Fields.svelte';
+  import RipFields from './RipFields.svelte';
   import StaticRoutes from './StaticRoutes.svelte';
   import FieldAlerts from './FieldAlerts.svelte';
   import { addSorted, describedBy } from './helpers';
@@ -108,6 +109,7 @@
   <L3Fields {sw} {project} {all} />
   {#if sw.l3}
     <StaticRoutes holder={sw.l3} deviceId={sw.id} prefix="l3." {all} />
+    <RipFields holder={sw.l3} d={sw} prefix="l3." {project} {all} />
     <DhcpPools holder={sw.l3} deviceId={sw.id} prefix="l3." preferred={sw.l3.svis.map((s) => s.vlanId)} {project} {all} />
   {/if}
 {/if}

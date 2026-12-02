@@ -1,5 +1,5 @@
 /**
- * Aides essentielles des infobulles (HelpTip) : 30 « ? » seulement, 2 phrases au plus chacune
+ * Aides essentielles des infobulles (HelpTip) : 32 « ? » seulement, 2 phrases au plus chacune
  * (ce que fait l'option + la commande IOS générée entre « … »). La liste exacte est figée par un test.
  */
 export const ESSENTIAL_HELP_KEYS = [
@@ -7,7 +7,7 @@ export const ESSENTIAL_HELP_KEYS = [
   'sshEnable', 'sshModulus', 'vtyPassword',
   'accessPortsSpec', 'trunkAllowed', 'trunkNative', 'link', 'parkEnable', 'mgmtGateway',
   'roasEnable', 'roasNative', 'roasHelper', 'dhcpExclusions',
-  'routeNextHop', 'defaultRoute', 'ipRouting', 'routedPort',
+  'routeNextHop', 'defaultRoute', 'ipRouting', 'routedPort', 'ripNetworks', 'ripPassive',
   'natRole', 'natPat', 'natStatic',
   'aclType', 'aclDirection', 'aclVty',
   'vlsmHosts', 'vlsmGateway',
@@ -60,6 +60,10 @@ export const HELP: Record<HelpKey, string> = {
     "« ip routing » active le routage entre les VLANs du switch ; chaque SVI de routage devient la passerelle de son VLAN.",
   routedPort:
     "« no switchport » transforme le port en interface de routeur qui reçoit une adresse IP, par exemple pour le lien vers le routeur de bordure.",
+  ripNetworks:
+    "« network » est classful : il active RIP sur toutes les interfaces du réseau de classe A, B ou C. Commande : « network 172.16.0.0 ».",
+  ripPassive:
+    "L'interface n'envoie plus de mises à jour RIP mais en reçoit encore, et son réseau reste annoncé. Commande : « passive-interface GigabitEthernet0/0.10 ».",
   natRole:
     "Inside : côté LAN, dont les adresses privées sont traduites ; outside : côté FAI, vers Internet. Commandes : « ip nat inside » ou « ip nat outside » sur l'interface.",
   natPat:

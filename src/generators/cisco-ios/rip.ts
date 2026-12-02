@@ -17,9 +17,13 @@ export function ripActive(d: Device): boolean {
   return ripConfig(d) !== null && (d.kind === 'router' || l3Active(d));
 }
 
-/** `iface` : nom court (« Gi0/1 », « Gi0/0.10 », « Vlan10 ») ; `name` : nom écrit ; `network` : réseau de classe. */
+/**
+ * `iface` : nom court (« Gi0/1 », « Gi0/0.10 », « Vlan10 ») ; `name` : nom écrit ; `network` : réseau de classe ;
+ * `defaultPassive` : valeur calculée, avant le choix explicite.
+ */
 export type RipIface = {
-  iface: string; name: string; network: string; subnet: Subnet; outside: boolean; link?: LinkRef; passive: boolean; announced: boolean;
+  iface: string; name: string; network: string; subnet: Subnet; outside: boolean; link?: LinkRef;
+  defaultPassive: boolean; passive: boolean; announced: boolean;
 };
 
 type Base = { iface: string; name: string; outside: boolean; link?: LinkRef; defaultPassive: boolean };
@@ -73,12 +77,12 @@ export function ripIfaces(project: Project, d: Device): RipIface[] {
     const net = classfulNetwork(subnet.ip);
     const base = d.kind === 'router' ? routerIface(project, d, subnet) : switchIface(project, d, subnet);
     if (net === null || !base) continue;
-    const { defaultPassive, link, ...rest } = base;
+    const { link, ...rest } = base;
     const network = formatIp(net);
     out.push({
       ...rest, network, subnet,
       ...(link ? { link } : {}),
-      passive: rip?.passive.find((x) => x.iface === base.iface)?.passive ?? defaultPassive,
+      passive: rip?.passive.find((x) => x.iface === base.iface)?.passive ?? base.defaultPassive,
       announced: rip !== null && !rip.excluded.includes(network),
     });
   }

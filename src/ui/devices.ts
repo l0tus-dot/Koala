@@ -26,26 +26,26 @@ export function deviceStatus(list: Alert[], deviceId: string): DeviceStatus {
 
 export type SectionKey =
   | 'general' | 'passwords' | 'ssh' | 'vlans' | 'access' | 'trunks' | 'mgmt' | 'park'
-  | 'interfaces' | 'roas' | 'routing' | 'routes' | 'dhcp' | 'acl' | 'nat';
+  | 'interfaces' | 'roas' | 'routing' | 'routes' | 'rip' | 'dhcp' | 'acl' | 'nat';
 
 /** Contexte fourni par DeviceForm aux sections : équipement et projet affichés, sections ouvertes par défaut. */
 export type SectionContext = { device: () => Device; project: () => Project; defaults: Set<SectionKey> };
 
-/** Ordre d'affichage des sections du formulaire, par type d'équipement (switch : routing, routes et dhcp sur un 3560 seulement). */
+/** Ordre d'affichage des sections du formulaire, par type d'équipement (switch : routing, routes, rip et dhcp sur un 3560 seulement). */
 export const SECTION_ORDER: Record<Device['kind'], SectionKey[]> = {
-  switch: ['general', 'passwords', 'ssh', 'vlans', 'access', 'trunks', 'mgmt', 'park', 'routing', 'routes', 'dhcp', 'acl'],
-  router: ['general', 'passwords', 'ssh', 'interfaces', 'roas', 'vlans', 'routes', 'dhcp', 'acl', 'nat'],
+  switch: ['general', 'passwords', 'ssh', 'vlans', 'access', 'trunks', 'mgmt', 'park', 'routing', 'routes', 'rip', 'dhcp', 'acl'],
+  router: ['general', 'passwords', 'ssh', 'interfaces', 'roas', 'vlans', 'routes', 'rip', 'dhcp', 'acl', 'nat'],
 };
 
 const PREFIXES: [string, SectionKey][] = [
   ['hostname', 'general'], ['motd', 'general'],
   ['security.ssh', 'ssh'], ['security', 'passwords'],
   ['vlanIds', 'vlans'], ['access', 'access'], ['trunks', 'trunks'], ['mgmt', 'mgmt'], ['parkUnused', 'park'],
-  ['interfaces', 'interfaces'], ['roas', 'roas'], ['staticRoutes', 'routes'], ['defaultRoute', 'routes'], ['dhcp', 'dhcp'],
+  ['interfaces', 'interfaces'], ['roas', 'roas'], ['staticRoutes', 'routes'], ['defaultRoute', 'routes'], ['rip', 'rip'], ['dhcp', 'dhcp'],
   ['nat', 'nat'], ['acls', 'acl'], ['aclBindings', 'acl'], ['vtyAcl', 'acl'],
   // Champs du 3560 : les préfixes précis avant « l3 ».
   ['l3.svis', 'routing'], ['l3.routedPorts', 'routing'], ['l3.ipRouting', 'routing'],
-  ['l3.staticRoutes', 'routes'], ['l3.defaultRoute', 'routes'], ['l3.dhcp', 'dhcp'], ['l3', 'routing'],
+  ['l3.staticRoutes', 'routes'], ['l3.defaultRoute', 'routes'], ['l3.rip', 'rip'], ['l3.dhcp', 'dhcp'], ['l3', 'routing'],
 ];
 
 /** Section du formulaire qui affiche le champ d'une alerte (« trunks[0].iface » → trunks). */
@@ -59,10 +59,10 @@ export function showsPlanVlans(r: RouterDevice, project: Project): boolean {
   return project.mode === 'single' && !r.roas && project.vlans.length > 0;
 }
 
-/** Switch : routing sur un 3560 ; routes et dhcp sur un 3560 qui a sa partie L3. */
+/** Switch : routing sur un 3560 ; routes, rip et dhcp sur un 3560 qui a sa partie L3. */
 function switchHides(d: Device, k: SectionKey): boolean {
   if (k === 'routing') return !isLayer3(d.model);
-  if (k === 'routes' || k === 'dhcp') return !(d.kind === 'switch' && isLayer3(d.model) && d.l3);
+  if (k === 'routes' || k === 'rip' || k === 'dhcp') return !(d.kind === 'switch' && isLayer3(d.model) && d.l3);
   return false;
 }
 

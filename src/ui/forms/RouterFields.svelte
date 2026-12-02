@@ -7,6 +7,7 @@
   import DhcpPools from './DhcpPools.svelte';
   import NatFields from './NatFields.svelte';
   import PlanVlanList from './PlanVlanList.svelte';
+  import RipFields from './RipFields.svelte';
   import RoasFields from './RoasFields.svelte';
   import RouterIfaces from './RouterIfaces.svelte';
   import StaticRoutes from './StaticRoutes.svelte';
@@ -25,6 +26,7 @@
   </Section>
 {/if}
 <StaticRoutes holder={r} deviceId={r.id} {all} />
+<RipFields holder={r} d={r} {project} {all} />
 <DhcpPools holder={r} deviceId={r.id} preferred={r.roas?.vlanIds} {project} {all} />
 <AclFields d={r} {project} {all} />
 <NatFields {r} {project} {all} />
