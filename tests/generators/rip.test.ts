@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { EXPLANATIONS } from '../../src/generators/cisco-ios/explanations';
 import { generateDevice } from '../../src/generators/cisco-ios/index';
 import { newRipConfig, ripActive, ripConfig, ripIfaces, ripLines, ripNetworks, ripPassives } from '../../src/generators/cisco-ios/rip';
 import { newProject, newRouter, newSwitch, newSwitchL3 } from '../../src/model/factories';
@@ -183,7 +184,8 @@ describe('RIPv2 sur un routeur', () => {
   it('explication', () => {
     const { p, r1 } = lab();
     const text = generateDevice(p, r1).find((b) => b.id === 'rip')!.explanation;
-    for (const s of ['30 s', 'classful', 'version 2', 'no auto-summary', 'discontigus', '15 sauts', 'passive', 'default-information originate', '« no network … »']) {
+    for (const s of ['30 s', 'classful', 'version 2', 'no auto-summary', 'discontigus', '15 sauts', 'passive', 'default-information originate', '« no network … »',
+      '« no passive-interface … »', '« no default-information originate »', 'mais en reçoit encore']) {
       expect(text).toContain(s);
     }
   });
@@ -210,6 +212,18 @@ describe('RIPv2 sur un 3560', () => {
     expect(passives(ripLines(p, sw))).toContain(' passive-interface GigabitEthernet0/1');
     sw.l3!.routedPorts[0].link = { deviceId: other.id, iface: 'Gi0/1' };
     expect(passives(ripLines(p, sw))).not.toContain(' passive-interface GigabitEthernet0/1');
+  });
+
+  it('explication routing : route par défaut statique ou apprise par RIP si RIP est actif', () => {
+    const { p, sw } = labL3();
+    const text = () => generateDevice(p, sw).find((b) => b.id === 'routing')!.explanation;
+    expect(text()).toContain("c'est la route par défaut (« ip route 0.0.0.0 0.0.0.0 … » en statique, ou apprise par RIP) qui compte");
+    delete sw.l3!.rip;
+    expect(text()).toBe(EXPLANATIONS.routing.text);
+    expect(text()).not.toContain('RIP');
+    sw.l3!.rip = newRipConfig(p, sw);
+    sw.l3!.ipRouting = false;
+    expect(text()).not.toContain('RIP');
   });
 
   it('routage inactif, 2960 ou rip absent : aucune ligne', () => {

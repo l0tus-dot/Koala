@@ -9,7 +9,7 @@ import { accessGroupWriter, deviceAclLines, vtyAclRef } from './acl';
 import { block, commonBlocks } from './common';
 import { EXTENDED_VLANS_TEXT, L3_ROUTES_TEXT, L3_SWITCH_ACL_TEXT, L3_TRUNK_TEXT, SWITCH_ACL_TEXT, l3MgmtExplanation, routingExplanation } from './explanations';
 import { l3Active, poolLines, routeLines, routedPortSet, routingLines, routingSviVlans, switchL3 } from './l3';
-import { ripConfig, ripLines } from './rip';
+import { ripActive, ripConfig, ripLines } from './rip';
 
 /** Bloc « vlan N » ; aucun pour le VLAN 1 et les réservés 1002 à 1005, qui existent toujours. */
 function vlanLines(id: number, name: string): string[] {
@@ -142,7 +142,7 @@ function l3Blocks(project: Project, sw: SwitchDevice): Block[] {
   if (!isLayer3(sw.model)) return [];
   const l3 = switchL3(sw);
   return [
-    { ...block('routing', routingLines(project, sw, accessGroupWriter(project, sw))), explanation: routingExplanation(l3Active(sw)) },
+    { ...block('routing', routingLines(project, sw, accessGroupWriter(project, sw))), explanation: routingExplanation(l3Active(sw), ripActive(sw)) },
     block('dhcp', l3 ? l3.dhcp.flatMap((p) => poolLines(project, p)) : []),
     { ...block('routes', l3 && l3Active(sw) ? routeLines(l3) : []), explanation: L3_ROUTES_TEXT },
     ...(ripConfig(sw) ? [block('rip', ripLines(project, sw))] : []),

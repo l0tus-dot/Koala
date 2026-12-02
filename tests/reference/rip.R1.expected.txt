@@ -74,12 +74,14 @@ ip route 0.0.0.0 0.0.0.0 203.0.113.1
 ! sous-réseaux au lieu de les résumer à leur classe, ce qui est utile quand
 ! ils sont discontigus. RIP compte les routeurs traversés : 15 sauts au plus,
 ! au-delà le réseau est considéré comme injoignable. Le réseau d'une interface
-! passive (« passive-interface ») est annoncé, mais cette interface n'émet pas
-! de mises à jour : c'est le choix normal côté postes.
+! passive (« passive-interface ») est annoncé ; cette interface n'émet pas de
+! mises à jour, mais en reçoit encore : c'est le choix normal côté postes.
 ! « default-information originate » diffuse la route par défaut aux voisins.
-! Ce bloc ne fait qu'ajouter des lignes : un réseau décoché après un premier
-! collage doit être retiré à la main sur l'équipement (« no network … » sous
-! « router rip »).
+! Ce bloc ne fait qu'ajouter des lignes : ce que tu enlèves après un premier
+! collage (réseau décoché, interface redevenue active, route par défaut qui
+! n'est plus annoncée) doit être retiré à la main sur l'équipement, sous
+! « router rip » (« no network … », « no passive-interface … »,
+! « no default-information originate »).
 router rip
  version 2
  no auto-summary

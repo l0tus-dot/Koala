@@ -17,8 +17,11 @@ const ROUTING_ON_TEXT =
 const ROUTING_OFF_TEXT =
   "« ip routing » n'est pas activé : sans ip routing, les SVI ont une adresse mais les VLANs ne sont pas routés entre eux.";
 
-const ROUTING_COMMON_TEXT =
-  "Sur un 3560, la SVI d'un VLAN ne passe à l'état up que si ce VLAN existe sur le switch et qu'au moins un port actif (access ou trunk) le transporte. « no switchport » fait d'un port un port de routeur : il quitte les VLANs et reçoit directement une adresse IP. Avec le routage actif, « ip default-gateway » est ignoré et c'est la route par défaut (« ip route 0.0.0.0 0.0.0.0 … ») qui compte. Le 3560 ne fait pas de NAT : c'est le routeur de bordure qui s'en charge.";
+const STATIC_DEFAULT_TEXT = "c'est la route par défaut (« ip route 0.0.0.0 0.0.0.0 … ») qui compte";
+const RIP_DEFAULT_TEXT = "c'est la route par défaut (« ip route 0.0.0.0 0.0.0.0 … » en statique, ou apprise par RIP) qui compte";
+
+const routingCommonText = (defaultRoute: string): string =>
+  `Sur un 3560, la SVI d'un VLAN ne passe à l'état up que si ce VLAN existe sur le switch et qu'au moins un port actif (access ou trunk) le transporte. « no switchport » fait d'un port un port de routeur : il quitte les VLANs et reçoit directement une adresse IP. Avec le routage actif, « ip default-gateway » est ignoré et ${defaultRoute}. Le 3560 ne fait pas de NAT : c'est le routeur de bordure qui s'en charge.`;
 
 const NAT_TEXT =
   "Les adresses privées (RFC 1918 : 10.0.0.0/8, 172.16.0.0/12, 192.168.0.0/16) ne sont pas routées sur Internet : pour sortir, le routeur doit les traduire en adresse publique. « ip nat inside » marque l'interface côté réseau local (LAN) et « ip nat outside » celle côté fournisseur d'accès (FAI). Une liste d'accès standard désigne les réseaux autorisés à être traduits ; son wildcard est l'inverse du masque (/24 donne 0.0.0.255), et « no access-list » permet de repartir d'une liste vide pour ne pas empiler d'anciennes lignes. Avec « overload » (PAT), tous les postes partagent la seule adresse publique de l'interface outside, le routeur les distinguant par les numéros de port.";
@@ -73,7 +76,7 @@ export const EXPLANATIONS: Record<BlockId, { title: string; text: string }> = {
   },
   routing: {
     title: 'Routage entre VLAN (switch de niveau 3)',
-    text: `${ROUTING_ON_TEXT} ${ROUTING_COMMON_TEXT}`,
+    text: `${ROUTING_ON_TEXT} ${routingCommonText(STATIC_DEFAULT_TEXT)}`,
   },
   routes: {
     title: 'Routage statique',
@@ -81,7 +84,7 @@ export const EXPLANATIONS: Record<BlockId, { title: string; text: string }> = {
   },
   rip: {
     title: 'Routage dynamique RIPv2',
-    text: "Avec RIP, les équipements voisins s'échangent toutes les 30 s les réseaux qu'ils connaissent. « network » est classful : il active RIP sur toutes les interfaces qui appartiennent à ce réseau de classe A, B ou C. « version 2 » transmet les masques avec les réseaux, et « no auto-summary » garde les sous-réseaux au lieu de les résumer à leur classe, ce qui est utile quand ils sont discontigus. RIP compte les routeurs traversés : 15 sauts au plus, au-delà le réseau est considéré comme injoignable. Le réseau d'une interface passive (« passive-interface ») est annoncé, mais cette interface n'émet pas de mises à jour : c'est le choix normal côté postes. « default-information originate » diffuse la route par défaut aux voisins. Ce bloc ne fait qu'ajouter des lignes : un réseau décoché après un premier collage doit être retiré à la main sur l'équipement (« no network … » sous « router rip »).",
+    text: "Avec RIP, les équipements voisins s'échangent toutes les 30 s les réseaux qu'ils connaissent. « network » est classful : il active RIP sur toutes les interfaces qui appartiennent à ce réseau de classe A, B ou C. « version 2 » transmet les masques avec les réseaux, et « no auto-summary » garde les sous-réseaux au lieu de les résumer à leur classe, ce qui est utile quand ils sont discontigus. RIP compte les routeurs traversés : 15 sauts au plus, au-delà le réseau est considéré comme injoignable. Le réseau d'une interface passive (« passive-interface ») est annoncé ; cette interface n'émet pas de mises à jour, mais en reçoit encore : c'est le choix normal côté postes. « default-information originate » diffuse la route par défaut aux voisins. Ce bloc ne fait qu'ajouter des lignes : ce que tu enlèves après un premier collage (réseau décoché, interface redevenue active, route par défaut qui n'est plus annoncée) doit être retiré à la main sur l'équipement, sous « router rip » (« no network … », « no passive-interface … », « no default-information originate »).",
   },
   dhcp: {
     title: 'Serveur DHCP',
@@ -112,9 +115,10 @@ export const L3_SWITCH_ACL_TEXT =
 /** Explication du bloc routes d'un switch de niveau 3. */
 export const L3_ROUTES_TEXT = `Un équipement de niveau 3 ${ROUTES_TEXT}`;
 
-/** Explication du bloc routing, selon que le routage est actif ou non. */
-export function routingExplanation(active: boolean): string {
-  return active ? EXPLANATIONS.routing.text : `${ROUTING_OFF_TEXT} ${ROUTING_COMMON_TEXT}`;
+/** Explication du bloc routing, selon que le routage et RIP sont actifs ou non. */
+export function routingExplanation(active: boolean, rip: boolean): string {
+  if (!active) return `${ROUTING_OFF_TEXT} ${routingCommonText(STATIC_DEFAULT_TEXT)}`;
+  return rip ? `${ROUTING_ON_TEXT} ${routingCommonText(RIP_DEFAULT_TEXT)}` : EXPLANATIONS.routing.text;
 }
 
 /** Explication du bloc nat ; le NAT statique n'est cité que si une ligne statique est écrite. */
