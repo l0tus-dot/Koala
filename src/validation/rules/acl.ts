@@ -4,7 +4,7 @@ import { natAclWritten, validPort } from '../../generators/cisco-ios/router-ifac
 import { isLayer3 } from '../../catalog/models';
 import type { Acl, AclAddr, AclBinding, Device, Project, RouterDevice } from '../../model/types';
 import type { Alert } from '../types';
-import { error, label, warning } from '../util';
+import { error, label, unknownPrivateNet, warning } from '../util';
 import type { Rule } from '../util';
 
 const aclsOf = (d: Device): Acl[] => d.acls ?? [];
@@ -164,6 +164,22 @@ function addrMisaligned(p: Project): Alert[] {
   })));
 }
 
+/** Blocs privés entiers (RFC 1918) : filtrage général, pas un réseau du projet. */
+const PRIVATE_BLOCKS = ['10.0.0.0/8', '172.16.0.0/12', '192.168.0.0/16'];
+
+/** Réseau privé d'une règle écrite qui ne correspond plus à aucun réseau ; en équipement seul, les autres réseaux sont inconnus. */
+function netUnknown(p: Project): Alert[] {
+  if (p.mode === 'single') return [];
+  const unknown = unknownPrivateNet(p);
+  return eachAcl(p, (d, a, i) => (deviceAcls(d).some((w) => w.acl === a) ? a.rules : []).flatMap((rule, k) => addrsOf(a, k).flatMap(({ key, text, addr }) => {
+    const c = addr.kind === 'net' && ruleText(a, rule) !== null ? parseCidr(addr.cidr) : null;
+    const shown = c && `${formatIp(networkOf(c.ip, c.prefix))}/${c.prefix}`;
+    return c && shown && !PRIVATE_BLOCKS.includes(shown) && unknown(c.ip, c.prefix) ? [warning('acl-net-unknown',
+      `${label(d)} : la ${text} ${shown} de la règle ${k + 1} de ${aclName(a)} ne correspond à aucun réseau connu du projet (plan, interfaces, routes statiques) ; vérifie qu'elle est encore juste.`,
+      d.id, `acls[${i}].rules[${k}].${key}`)] : [];
+  })));
+}
+
 function portInvalid(p: Project): Alert[] {
   return eachAcl(p, (d, a, i) => a.type !== 'extended' ? [] : a.rules.flatMap((r, k) => {
     if (r.port === null || r.port === undefined) return [];
@@ -279,6 +295,7 @@ export const aclRules: Rule[] = [
   { name: 'acl-no-permit', run: noPermit },
   { name: 'acl-addr-invalid', run: addrInvalid },
   { name: 'acl-addr-misaligned', run: addrMisaligned },
+  { name: 'acl-net-unknown', run: netUnknown },
   { name: 'acl-port-invalid', run: portInvalid },
   { name: 'acl-binding-missing', run: bindingMissing },
   { name: 'acl-iface-unknown', run: ifaceUnknown },

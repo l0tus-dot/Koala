@@ -72,7 +72,7 @@ describe('contrôles des ACL', () => {
 
   it('acl-nat-conflict : numéro égal à l\'ACL de NAT écrite (focus 5)', () => {
     const a = withAcls((r) => {
-      r.nat = { pat: true, aclNumber: 10, sources: ['192.168.10.0/24'], statics: [] };
+      r.nat = { pat: true, aclNumber: 10, sources: ['192.168.10.0/24', '192.168.20.0/24'], statics: [] };
       r.interfaces[0].nat = 'outside';
       r.roas!.natInside = true;
       r.defaultRoute = '10.0.0.2';
@@ -261,5 +261,28 @@ describe('règle « deny » illisible retirée', () => {
     })[0].message;
     expect(ext({ action: 'deny' }).endsWith(`la règle ne sera pas écrite${more}`)).toBe(true);
     expect(ext({})).toMatch(/la règle ne sera pas écrite\.$/);
+  });
+});
+
+describe('acl-net-unknown', () => {
+  const net = (cidr: string) => ({ kind: 'net' as const, cidr });
+
+  it('réseau privé qui ne correspond plus à aucun réseau connu', () => {
+    const a = withAcls((r) => { r.acls![0].rules[0].src = net('192.168.77.0/24'); });
+    expect(codes(a)).toEqual(['acl-net-unknown']);
+    expect(a[0]).toMatchObject({ level: 'warning', deviceId: 'r1', field: 'acls[0].rules[0].src' });
+    expect(a[0].message).toBe('R1 : la source 192.168.77.0/24 de la règle 1 de l\'ACL 10 ne correspond à aucun réseau connu du projet (plan, interfaces, routes statiques) ; vérifie qu\'elle est encore juste.');
+  });
+
+  it('réseau public, bloc privé entier, résumé, règle non écrite, équipement seul : rien', () => {
+    for (const cidr of ['8.8.8.0/24', '10.0.0.0/8', '172.16.0.0/12', '192.168.0.0/16', '192.168.0.0/19']) {
+      expect(codes(withAcls((r) => { r.acls![0].rules[0].src = net(cidr); }))).toEqual([]);
+    }
+    expect(codes(withAcls((r) => { r.acls![0].rules[0].dst = net('192.168.77.0/24'); }))).toEqual([]);
+    expect(codes(withDefect((p) => {
+      p.mode = 'single';
+      r1(p).acls = [acl({ rules: [rule({ src: net('192.168.77.0/24') })] })];
+      r1(p).vtyAcl = 'a';
+    }))).toEqual([]);
   });
 });

@@ -1,9 +1,10 @@
-import { broadcastOf, formatIp, inNetwork, isPrivateIp, networkOf, parseCidr, parseIp } from '../../addressing/ip';
-import { natAclValid, natOutsideIface, natSourceCandidates, staticLine, validPort, writtenSubnets } from '../../generators/cisco-ios/router';
-import { hasDefaultRoute } from '../../generators/cisco-ios/rip';
+import { formatIp, inNetwork, isPrivateIp, networkOf, overlaps, parseCidr, parseIp } from '../../addressing/ip';
+import { l3WrittenSubnets } from '../../generators/cisco-ios/l3';
+import { natAclValid, natAclWritten, natOutsideIface, natSourceCandidates, staticLine, validPort, writtenSubnets } from '../../generators/cisco-ios/router';
+import { hasDefaultRoute, ripActive } from '../../generators/cisco-ios/rip';
 import type { NatConfig, Project, RouterDevice } from '../../model/types';
 import type { Alert } from '../types';
-import { error, label, warning } from '../util';
+import { enumerate, error, isPrivateNet, label, unknownPrivateNet, warning } from '../util';
 import type { Rule } from '../util';
 
 type Nat = { r: RouterDevice; nat: NatConfig };
@@ -79,13 +80,44 @@ function sources(p: Project): Alert[] {
         out.push(warning('nat-source-misaligned',
           `${who} « ${src} » n'est pas une adresse réseau ; l'ACL utilisera ${formatIp(net)}/${c.prefix}.`, r.id, field));
       }
-      if (!isPrivateIp(net) || !isPrivateIp(broadcastOf(net, c.prefix))) {
+      if (!isPrivateNet(c.ip, c.prefix)) {
         out.push(warning('nat-source-public',
           `${who} (${formatIp(net)}/${c.prefix}) ${isPrivateIp(net) ? 'déborde des adresses privées' : "n'est pas une adresse privée"} (10.0.0.0/8, 172.16.0.0/12, 192.168.0.0/16) ; on ne traduit normalement que des réseaux privés.`, r.id, field));
       }
     });
   }
   return out;
+}
+
+/** Source privée qui ne correspond plus à aucun réseau (plan renuméroté…) ; équipement seul en RIP : les réseaux appris sont inconnus. */
+function sourceUnknown(p: Project): Alert[] {
+  const unknown = unknownPrivateNet(p);
+  return natRouters(p).filter(({ r, nat }) => nat.pat && !(p.mode === 'single' && ripActive(r))).flatMap(({ r, nat }) => nat.sources.flatMap((src, i) => {
+    const c = parseCidr(src);
+    return c && unknown(c.ip, c.prefix) ? [warning('nat-source-unknown',
+      `${label(r)} : la source NAT ${i + 1} (${formatIp(networkOf(c.ip, c.prefix))}/${c.prefix}) ne correspond à aucun réseau connu du projet (plan, interfaces, routes statiques) ; vérifie qu'elle est encore juste.`,
+      r.id, `nat.sources[${i}]`)] : [];
+  }));
+}
+
+/** Réseaux inside privés de postes hors des sources du PAT ; un lien entre équipements (/30, réseau partagé avec un autre) n'est pas un réseau de postes. */
+function insideNotTranslated(p: Project): Alert[] {
+  return natRouters(p).flatMap(({ r, nat }) => {
+    const srcs = nat.sources.map(parseCidr);
+    // Source illisible, ACL non écrite, pas d'outside : déjà signalés.
+    if (natAclWritten(r) === null || srcs.includes(null) || !natOutsideIface(r)) return [];
+    const others = p.devices.filter((d) => d !== r).flatMap((d) => l3WrittenSubnets(p, d)).filter((s) => s.source.kind !== 'mgmt');
+    const nets = writtenSubnets(p, r).filter((s) => {
+      const inside = s.source.kind === 'iface' ? r.interfaces[s.source.index].nat === 'inside' : r.roas?.natInside === true;
+      return inside && s.prefix < 30 && isPrivateNet(s.ip, s.prefix) && !others.some((o) => inNetwork(o.ip, s.ip, s.prefix))
+        && !srcs.some((c) => c && overlaps({ network: c.ip, prefix: c.prefix }, { network: s.ip, prefix: s.prefix }));
+    });
+    if (nets.length === 0) return [];
+    const many = nets.length > 1;
+    return [warning('nat-inside-not-translated',
+      `${label(r)} : ${enumerate(nets.map((s) => `${formatIp(networkOf(s.ip, s.prefix))}/${s.prefix} (${s.what})`))} ${many ? 'sont côté inside mais absents' : 'est côté inside mais absent'} des sources du PAT : ${many ? 'leurs' : 'ses'} postes ne sortiront pas vers Internet. Coche-${many ? 'les' : 'le'} dans les réseaux à traduire.`,
+      r.id, 'nat.sources')];
+  });
 }
 
 function aclNumber(p: Project): Alert[] {
@@ -237,6 +269,8 @@ export const natRules: Rule[] = [
   { name: 'nat-outside-no-ip', run: outsideNoIp },
   { name: 'nat-no-sources', run: noSources },
   { name: 'nat-sources', run: sources },
+  { name: 'nat-source-unknown', run: sourceUnknown },
+  { name: 'nat-inside-not-translated', run: insideNotTranslated },
   { name: 'nat-acl-number', run: aclNumber },
   { name: 'nat-static-ports', run: staticPorts },
   { name: 'nat-static-ip', run: staticIps },

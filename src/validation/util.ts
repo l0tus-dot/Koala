@@ -1,5 +1,5 @@
-import { classfulNetwork, parseCidr, parseIp } from '../addressing/ip';
-import { routingSviVlans } from '../generators/cisco-ios/l3';
+import { broadcastOf, classfulNetwork, isPrivateIp, networkOf, overlaps, parseCidr, parseIp } from '../addressing/ip';
+import { l3Subnets, routingSviVlans, switchL3, writtenRoute } from '../generators/cisco-ios/l3';
 import type { Device, Project, SwitchDevice } from '../model/types';
 import type { Alert, AlertCode } from './types';
 
@@ -56,3 +56,32 @@ export function checkIp(
   const hint = kind === 'cidr' ? ' (attendu : 192.168.10.2/24)' : '';
   out.push(error('ip-invalid', `${subject} : ${what} « ${value} » est illisible${hint}.`, deviceId, field));
 }
+
+/**
+ * Réseaux connus du projet : plan, adresses des équipements et routes statiques (route par défaut exclue).
+ * null si l'un d'eux est illisible (ip-invalid) : on ne peut rien en conclure.
+ */
+function knownNets(p: Project): { network: number; prefix: number }[] | null {
+  const texts = [...p.vlans.map((v) => v.network), ...p.devices.flatMap((d) => (d.kind === 'switch'
+    ? [d.mgmt?.ip ?? '', ...(switchL3(d)?.routedPorts ?? []).map((x) => x.ip)]
+    : d.interfaces.map((x) => x.ip)))].filter((t) => t.trim());
+  const entered = texts.map(parseCidr);
+  if (entered.includes(null)) return null;
+  const routes = p.devices.flatMap((d) => (d.kind === 'switch' ? switchL3(d) : d)?.staticRoutes ?? []).flatMap((r) => writtenRoute(r) ?? []);
+  return [...entered.flatMap((c) => c ?? []), ...p.devices.flatMap((d) => l3Subnets(p, d)), ...routes.filter((r) => r.prefix > 0)]
+    .map((c) => ({ network: networkOf(c.ip, c.prefix), prefix: c.prefix }));
+}
+
+/** Les adresses du réseau sont toutes privées. */
+export const isPrivateNet = (ip: number, prefix: number): boolean =>
+  isPrivateIp(networkOf(ip, prefix)) && isPrivateIp(broadcastOf(networkOf(ip, prefix), prefix));
+
+/** Test « réseau privé qui ne touche aucun réseau connu du projet » ; toujours faux si les réseaux du projet sont illisibles ou absents. */
+export function unknownPrivateNet(p: Project): (ip: number, prefix: number) => boolean {
+  const known = knownNets(p) ?? [];
+  return (ip, prefix) => known.length > 0 && isPrivateNet(ip, prefix) && !known.some((k) => overlaps(k, { network: ip, prefix }));
+}
+
+/** « A », « A et B », « A, B et C ». */
+export const enumerate = (names: string[]): string =>
+  (names.length < 2 ? names.join('') : `${names.slice(0, -1).join(', ')} et ${names[names.length - 1]}`);

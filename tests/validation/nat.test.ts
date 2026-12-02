@@ -108,6 +108,7 @@ describe('contrôles NAT', () => {
     const a = defect((r) => {
       r.roas!.natInside = false;
       r.interfaces.push({ iface: 'Gi0/2', ip: '172.16.5.1/24', description: '', nat: 'inside' });
+      r.nat!.sources.push('172.16.5.0/24');
     });
     expect(codes(a)).toEqual([]);
   });
@@ -153,13 +154,13 @@ describe('contrôles NAT', () => {
   });
 
   it('nat-source-public, et bornes de la RFC 1918', () => {
-    const a = defect((r) => { r.nat!.sources[2] = '172.32.0.0/16'; });
+    const a = defect((r) => { r.nat!.sources.push('172.32.0.0/16'); });
     expect(codes(a)).toEqual(['nat-source-public']);
-    expect(a[0]).toMatchObject({ level: 'warning', field: 'nat.sources[2]' });
+    expect(a[0]).toMatchObject({ level: 'warning', field: 'nat.sources[3]' });
     for (const ok of ['10.1.0.0/16', '172.31.0.0/16', '192.168.1.0/24']) {
-      expect(codes(defect((r) => { r.nat!.sources[2] = ok; }))).toEqual([]);
+      expect(codes(defect((r) => { r.nat!.sources.push(ok); }))).toEqual(['nat-source-unknown']);
     }
-    expect(codes(defect((r) => { r.nat!.sources[2] = '172.15.0.0/16'; }))).toEqual(['nat-source-public']);
+    expect(codes(defect((r) => { r.nat!.sources.push('172.15.0.0/16'); }))).toEqual(['nat-source-public']);
   });
 
   it('nat-acl-number (PAT seulement)', () => {
@@ -273,5 +274,62 @@ describe('NAT : textes et doublons des statiques, source qui déborde (lot B)', 
     expect(b.find((x) => x.code === 'nat-source-public')!.message)
       .toBe('R1 : la source NAT 3 (192.168.0.0/15) déborde des adresses privées (10.0.0.0/8, 172.16.0.0/12, 192.168.0.0/16) ; on ne traduit normalement que des réseaux privés.');
     expect(codes(a)).toContain('nat-source-public');
+  });
+});
+
+describe('réseaux inconnus ou non traduits (lot B)', () => {
+  it('nat-source-unknown : source privée qui ne correspond plus à aucun réseau', () => {
+    const a = defect((r) => { r.nat!.sources.push('192.168.77.0/24'); });
+    expect(codes(a)).toEqual(['nat-source-unknown']);
+    expect(a[0]).toMatchObject({ level: 'warning', deviceId: 'r1', field: 'nat.sources[3]' });
+    expect(a[0].message).toBe('R1 : la source NAT 4 (192.168.77.0/24) ne correspond à aucun réseau connu du projet (plan, interfaces, routes statiques) ; vérifie qu\'elle est encore juste.');
+  });
+
+  it('nat-source-unknown : route statique, réseau d’un autre équipement, résumé, hôte, sans PAT : rien', () => {
+    expect(codes(defect((r) => {
+      r.nat!.sources.push('192.168.77.0/24');
+      r.staticRoutes = [{ network: '192.168.76.0/22', nextHop: '203.0.113.1' }];
+    }))).toEqual([]);
+    expect(codes(defect((r) => { r.nat!.sources = ['172.16.0.0/16']; }))).toEqual([]);
+    expect(codes(defect((r, p) => {
+      r.nat!.sources.push('192.168.77.0/24');
+      const r2 = newRouter('2911');
+      Object.assign(r2, { id: 'r2', hostname: 'R2', security: structuredClone(r.security) });
+      r2.interfaces = [{ iface: 'Gi0/0', ip: '192.168.77.1/24', description: '' }];
+      p.devices.push(r2);
+    }))).toEqual([]);
+    expect(codes(defect((r) => { r.nat!.pat = false; r.nat!.sources = ['192.168.77.0/24']; }))).toEqual([]);
+  });
+
+  it('équipement seul en RIP : les réseaux appris sont inconnus, rien', () => {
+    expect(codes(defect((r, p) => {
+      p.mode = 'single';
+      r.nat!.sources.push('192.168.77.0/24');
+      r.rip = { excluded: ['203.0.113.0'], passive: [], defaultOriginate: false };
+    }))).not.toContain('nat-source-unknown');
+  });
+
+  it('nat-inside-not-translated : réseaux inside privés absents des sources, une alerte', () => {
+    const a = defect((r) => { r.nat!.sources = ['172.16.0.0/25']; });
+    expect(codes(a)).toEqual(['nat-inside-not-translated']);
+    expect(a[0]).toMatchObject({ level: 'warning', deviceId: 'r1', field: 'nat.sources' });
+    expect(a[0].message).toBe('R1 : 172.16.0.192/27 (la sous-interface du VLAN 10) et 172.16.0.128/26 (la sous-interface du VLAN 20) sont côté inside mais absents des sources du PAT : leurs postes ne sortiront pas vers Internet. Coche-les dans les réseaux à traduire.');
+    expect(defect((r) => { r.nat!.sources.shift(); })[0].message)
+      .toBe('R1 : 172.16.0.0/25 (la sous-interface du VLAN 30) est côté inside mais absent des sources du PAT : ses postes ne sortiront pas vers Internet. Coche-le dans les réseaux à traduire.');
+  });
+
+  it('lien entre routeurs (/30 ou réseau partagé), réseau public, autre défaut du PAT : rien', () => {
+    const lan = (ip: string) => defect((r) => { r.interfaces.push({ iface: 'Gi0/2', ip, description: '', nat: 'inside' }); });
+    expect(codes(lan('10.0.0.1/30'))).toEqual([]);
+    expect(codes(lan('198.51.100.1/24'))).toEqual([]);
+    expect(codes(lan('10.0.0.1/24'))).toEqual(['nat-inside-not-translated']);
+    expect(codes(defect((r, p) => {
+      r.interfaces.push({ iface: 'Gi0/2', ip: '10.0.0.1/24', description: '', nat: 'inside' });
+      const r2 = newRouter('2911');
+      Object.assign(r2, { id: 'r2', hostname: 'R2', security: structuredClone(r.security) });
+      r2.interfaces = [{ iface: 'Gi0/0', ip: '10.0.0.2/24', description: '' }];
+      p.devices.push(r2);
+    }))).toEqual([]);
+    expect(codes(defect((r) => { r.nat!.sources[0] = 'abc'; }))).toEqual(['nat-source-invalid']);
   });
 });

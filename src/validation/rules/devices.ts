@@ -7,7 +7,7 @@ import { TEXT_MAX, toHostname, toIosText } from '../../generators/sanitize';
 import type { Device, DhcpPool, Project } from '../../model/types';
 import { isUsableVlanId, isVlanId } from '../../model/vlan';
 import type { Alert } from '../types';
-import { checkIp, error, label, mgmtCidr, planIds, warning, writtenMgmtCidr } from '../util';
+import { checkIp, enumerate, error, label, mgmtCidr, planIds, warning, writtenMgmtCidr } from '../util';
 import type { Rule } from '../util';
 
 /** Porteur de routes et de pools DHCP : routeur ou partie L3 d'un 3560. */
@@ -212,7 +212,7 @@ function vlanNameDuplicate(p: Project): Alert[] {
     for (const [name, list] of groups) {
       if (list.length < 2) continue;
       const ids = list.map((v) => v.id);
-      const text = `les VLAN ${ids.slice(0, -1).join(', ')} et ${ids[ids.length - 1]} seront écrits avec le même nom (« ${name} ») : l'IOS refuse deux VLAN du même nom sur un switch. Donne un nom différent à chacun.`;
+      const text = `les VLAN ${enumerate(ids.map(String))} seront écrits avec le même nom (« ${name} ») : l'IOS refuse deux VLAN du même nom sur un switch. Donne un nom différent à chacun.`;
       const last = list[list.length - 1];
       const key = ids.join(',');
       if (last.source === 'plan') {

@@ -6,7 +6,7 @@ import { validIface } from '../../generators/cisco-ios/router-ifaces';
 import type { Subnet } from '../../generators/cisco-ios/router-ifaces';
 import type { Device, Project } from '../../model/types';
 import type { Alert } from '../types';
-import { error, label, warning } from '../util';
+import { enumerate, error, label, warning } from '../util';
 import type { Rule } from '../util';
 import { resolved } from './links';
 
@@ -95,10 +95,7 @@ function neighbors(p: Project): Neighbors[] {
 }
 
 /** « R1 », « R1 et R2 », « R1, R2 et R3 ». */
-const listed = (devices: Device[]): string => {
-  const names = devices.map(label);
-  return names.length < 2 ? names.join('') : `${names.slice(0, -1).join(', ')} et ${names[names.length - 1]}`;
-};
+const listed = (devices: Device[]): string => enumerate(devices.map(label));
 
 function neighborOff(p: Project): Alert[] {
   const peers = new Map<Device, Device[]>();
