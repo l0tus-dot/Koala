@@ -25,6 +25,7 @@ export type AlertCode =
   | 'l3-helper-routing-off'
   | 'rip-no-network' | 'rip-routing-off' | 'rip-neighbor-off' | 'rip-no-exchange'
   | 'rip-static-wins' | 'rip-default-missing' | 'rip-outside'
+  | 'next-hop-self' | 'next-hop-invalid' | 'next-hop-unreachable' | 'route-multicast'
   | 'model-unknown'
   | 'validation-internal';
 

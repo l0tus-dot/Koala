@@ -9,6 +9,7 @@ import { linkRules } from './rules/links';
 import { natRules } from './rules/nat';
 import { planRules } from './rules/plan';
 import { ripRules } from './rules/rip';
+import { routeRules } from './rules/routes';
 import { securityRules } from './rules/security';
 import type { Alert } from './types';
 import { warning } from './util';
@@ -17,7 +18,7 @@ import type { Rule } from './util';
 export type { Alert, AlertCode } from './types';
 
 const RULES: Rule[] = [
-  ...planRules, ...deviceRules, ...l3Rules, ...addressRules, ...gatewayRules, ...linkRules, ...dhcpRules, ...securityRules, ...natRules, ...aclRules, ...ripRules,
+  ...planRules, ...deviceRules, ...l3Rules, ...addressRules, ...gatewayRules, ...linkRules, ...dhcpRules, ...securityRules, ...natRules, ...aclRules, ...ripRules, ...routeRules,
 ];
 
 /**

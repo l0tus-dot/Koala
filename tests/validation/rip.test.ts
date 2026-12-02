@@ -375,7 +375,8 @@ describe('contrôles RIP', () => {
     expect(check(({ r1 }) => { r1.staticRoutes = [{ network: '192.168.2.0/24', nextHop: '' }]; })
       .filter(([code]) => code === 'rip-static-wins')).toEqual([]);
     expect(check(({ r1 }) => { r1.staticRoutes = [route('10.0.0.0/30')]; })).toEqual([]);
-    expect(check(({ sw }) => { sw.l3!.staticRoutes = [route('192.168.1.0/24')]; delete sw.l3!.rip; })).toEqual([]);
+    expect(check(({ sw }) => { sw.l3!.staticRoutes = [route('192.168.1.0/24')]; delete sw.l3!.rip; })
+      .filter(([code]) => code === 'rip-static-wins')).toEqual([]);
   });
 
   it('rip-default-missing : une statique 0.0.0.0/0 compte', () => {

@@ -8,7 +8,7 @@ import { error, label, vlanNo, whyNotUnicast, writtenMgmtCidr } from '../util';
 import type { Rule } from '../util';
 
 /** Pourquoi l'IOS refuse cette adresse sur une interface ; null si elle est acceptée. */
-function whyNotHost(ip: number, prefix: number): string | null {
+export function whyNotHost(ip: number, prefix: number): string | null {
   if (isHostAddress(ip, prefix)) return null;
   if (prefix < 1 || prefix > 30) return `le préfixe /${prefix} ne laisse aucune adresse d'hôte sur une interface Ethernet`;
   const why = whyNotUnicast(ip);

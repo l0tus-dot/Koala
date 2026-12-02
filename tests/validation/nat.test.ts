@@ -75,7 +75,8 @@ describe('contrôles NAT', () => {
   });
 
   it('nat-no-outside (interface supprimée)', () => {
-    expect(codes(defect((r) => { r.interfaces = []; }))).toEqual(['nat-no-outside']);
+    // La route par défaut passait par cette interface : elle est signalée aussi.
+    expect(codes(defect((r) => { r.interfaces = []; }))).toEqual(['nat-no-outside', 'next-hop-unreachable']);
   });
 
   it('nat-no-outside aussi avec des statiques seules', () => {
