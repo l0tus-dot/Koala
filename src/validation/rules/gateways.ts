@@ -84,7 +84,8 @@ function gatewayUnserved(p: Project): Alert[] {
   const candidates = sviCandidateVlans(p);
   const seen = new Set<number>();
   return p.vlans.flatMap((v, i) => {
-    if (!v.gateway?.trim() || seen.has(v.id) || candidates.has(v.id)) return [];
+    // Un numéro illisible est déjà signalé (vlan-id-invalid).
+    if (Number.isNaN(v.id) || !v.gateway?.trim() || seen.has(v.id) || candidates.has(v.id)) return [];
     seen.add(v.id);
     const text = l3
       ? `Le VLAN ${v.id} a une passerelle (${v.gateway}) mais aucun routeur ni switch de niveau 3 ne la porte : coche ce VLAN en SVI de routage du switch de niveau 3 ou sur le router-on-a-stick d'un routeur, ou donne cette adresse à une interface.`

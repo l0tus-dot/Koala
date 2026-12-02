@@ -6,11 +6,13 @@
   import DeviceIcon from './DeviceIcon.svelte';
   import { changeModel, defaultOpenSections, deviceName as nameOf, type SectionContext } from './devices';
   import CommonFields from './forms/CommonFields.svelte';
+  import FieldAlerts from './forms/FieldAlerts.svelte';
+  import { describedBy } from './forms/helpers';
   import L3Ignored from './forms/L3Ignored.svelte';
   import RouterFields from './forms/RouterFields.svelte';
   import SwitchFields from './forms/SwitchFields.svelte';
   import StatusBadge from './StatusBadge.svelte';
-  import { alerts, app, formFocus, neighbourDevice, removeDevice, selectDevice } from './state.svelte';
+  import { alerts, app, fieldAlerts, formFocus, neighbourDevice, removeDevice, selectDevice } from './state.svelte';
 
   /** Formulaire d'un équipement ; recréé à chaque changement d'équipement (bloc {#key} de Workspace). */
   let { device, project }: { device: Device; project: Project } = $props();
@@ -19,6 +21,7 @@
   const models = $derived(MODELS.filter((m) => m.kind === device.kind));
   const title = $derived(`${nameOf(device)} — ${getModel(device.model)?.label ?? device.model}`);
   const uid = $props.id();
+  const modelList = $derived(fieldAlerts(all, device.id, 'model'));
 
   // Sections ouvertes par défaut, décidées à l'affichage : elles ne se referment pas pendant la saisie.
   setContext<SectionContext>('device-sections', {
@@ -66,7 +69,7 @@
   <div class="actions">
     <Field label="Modèle">
       {#snippet children(id)}
-      <select {id} bind:this={modelSelect} value={device.model} onchange={(e) => changeModel(device, e.currentTarget.value)}>
+      <select {id} aria-describedby={describedBy(modelList, `${uid}-model`)} bind:this={modelSelect} value={device.model} onchange={(e) => changeModel(device, e.currentTarget.value)}>
         {#if !models.some((m) => m.key === device.model)}
           <option value={device.model}>{device.model} (inconnu)</option>
         {/if}
@@ -76,6 +79,7 @@
       </select>
       {/snippet}
     </Field>
+    <FieldAlerts list={modelList} id="{uid}-model" />
   </div>
   <CommonFields {device} {all}>
     {#if device.kind === 'switch'}<L3Ignored sw={device} {all} onremoved={() => modelSelect?.focus()} />{/if}

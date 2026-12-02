@@ -23,6 +23,7 @@
   });
 
   function sviText(id: number): string {
+    if (Number.isNaN(id)) return 'SVI au numéro illisible (décoche-la)';
     const v = project.vlans.find((x) => x.id === id);
     const where = sw.vlanIds.includes(id) ? '' : ', absent du switch';
     if (!v) return `${id} (absent du plan${where})`;
@@ -36,7 +37,7 @@
 
   /** Coche : SVI ajoutée puis SVI triées par VLAN ; décoche : SVI retirée. */
   function toggleSvi(l3: SwitchL3, id: number, on: boolean) {
-    const i = l3.svis.findIndex((s) => s.vlanId === id);
+    const i = l3.svis.findIndex((s) => Object.is(s.vlanId, id));
     if (!on) {
       if (i >= 0) l3.svis.splice(i, 1);
       return;
@@ -61,7 +62,7 @@
     <div role="group" aria-labelledby="{uid}-svis">
       <p class="sub-title" id="{uid}-svis">SVI de routage</p>
       {#each rows as row (row.id)}
-        {@const i = l3.svis.findIndex((s) => s.vlanId === row.id)}
+        {@const i = l3.svis.findIndex((s) => Object.is(s.vlanId, row.id))}
         {@const svi = l3.svis[i]}
         {@const list = svi ? fieldAlerts(all, sw.id, `l3.svis[${i}]`, true) : []}
         {@const desc = describedBy(list, `${uid}-svi-${row.id}`)}

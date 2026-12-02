@@ -14,7 +14,7 @@
   let gateway = $state<'first' | 'last'>('last');
   // svelte-ignore state_referenced_locally
   let needs = $state<Need[]>(
-    project.vlans.map((v) => ({ label: v.name, hosts: v.hostsWanted ?? null, kind: 'vlan', vlanId: v.id })),
+    project.vlans.filter((v) => !Number.isNaN(v.id)).map((v) => ({ label: v.name, hosts: v.hostsWanted ?? null, kind: 'vlan', vlanId: v.id })),
   );
   let result = $state<{ rows: VlsmRow[]; errors: VlsmError[]; needErrors: string[]; unlinked: number } | null>(null);
 

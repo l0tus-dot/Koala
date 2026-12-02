@@ -100,7 +100,7 @@ describe('fichier projet', () => {
     expect(r.ok).toBe(true);
     if (!r.ok) return;
     expect(r.project.name).toBe('');
-    expect(r.project.vlans).toEqual([{ id: 10, name: '', network: '', hostsWanted: 20 }]);
+    expect(r.project.vlans).toEqual([{ id: NaN, name: '', network: '' }, { id: 10, name: '', network: '', hostsWanted: 20 }]);
     const [rt, sw] = r.project.devices;
     expect(rt).toMatchObject({ interfaces: [], hostname: 'R1' });
     expect(rt).not.toHaveProperty('roas');
@@ -169,7 +169,7 @@ describe('fichier projet', () => {
     expect(rt.dhcp[0]).toEqual({ vlanId: 10, dns: '', domainName: '', excluded: [] });
     expect(rt.dhcp[1].excluded).toEqual([{ from: '192.168.10.1', to: '' }]);
     expect(rt.dhcp).toHaveLength(2);
-    expect(rt.roas).toEqual({ iface: '', vlanIds: [10], helperAddress: '', link: { deviceId: '', iface: 'Gi0/1' } });
+    expect(rt.roas).toEqual({ iface: '', vlanIds: [10], nativeVlan: NaN, helperAddress: '', link: { deviceId: '', iface: 'Gi0/1' } });
     expect(sw.vlanIds).toEqual([10]);
     expect(sw.access).toHaveLength(2);
     expect(sw.access[0]).toMatchObject({ ports: 'Fa0/1' });
@@ -217,7 +217,8 @@ describe('fichier projet', () => {
       expect(r.nat!.statics[0].localIp).toBe('');
       expect(r.nat!.statics[0].localPort).toBeNull();
       expect(r.interfaces[0].nat).toBeUndefined();
-      expect(route({ nat: { aclNumber: 2.5 } }).nat!.aclNumber).toBe(1);
+      expect(route({ nat: { aclNumber: 2.5 } }).nat!.aclNumber).toBe(2.5);
+      for (const n of ['5', null, {}]) expect(route({ nat: { aclNumber: n } }).nat!.aclNumber).toBeNaN();
     });
 
     it('fichier v1 sans nat', () => {
@@ -311,7 +312,7 @@ describe('fichier projet', () => {
       expect(out.acls![1].rules[1].src).toEqual({ kind: 'net', cidr: '' });
       expect(out.acls![1].rules[2].protocol).toBe('ip');
       expect(out.acls![1].rules[0].port).toBe(0);
-      expect(out.aclBindings).toHaveLength(1);
+      expect(out.aclBindings![1]).toMatchObject({ iface: 'Gi0/0.10', direction: '' });
     });
 
     it("port d'ACL : illisible gardé invalide (0), absent ou null = tous les ports", () => {
@@ -454,9 +455,10 @@ describe('fichier projet : switch de niveau 3', () => {
     expect(load({ ipRouting: 'non' }).l3?.ipRouting).toBe(true);
     expect(load({ ipRouting: false }).l3?.ipRouting).toBe(false);
   });
-  it('SVI sans vlanId entier supprimée', () => {
+  it('SVI sans vlanId entier gardée invalide', () => {
     const l3 = load({ svis: [{ vlanId: 10, helperAddress: '1.1.1.1' }, { vlanId: 'x' }, { vlanId: 1.5 }, 'n', { helperAddress: '' }] }).l3;
-    expect(l3?.svis).toEqual([{ vlanId: 10, helperAddress: '1.1.1.1' }]);
+    expect(l3?.svis).toEqual([
+      { vlanId: 10, helperAddress: '1.1.1.1' }, { vlanId: NaN, helperAddress: '' }, { vlanId: 1.5, helperAddress: '' }, { vlanId: NaN, helperAddress: '' }]);
   });
   it('port routé non objet supprimé', () => {
     const l3 = load({ routedPorts: [3, null, { iface: 'Gi0/2', ip: '1.1.1.1/30', description: 'x', link: { deviceId: 'a', iface: 'b' } }] }).l3;
@@ -473,7 +475,7 @@ describe('fichier projet : switch de niveau 3', () => {
   });
   it('aclBindings normalisés comme sur un routeur', () => {
     const sw = load(undefined, { aclBindings: [{ aclId: 'a', iface: 'Vlan10', direction: 'out' }, { aclId: 'b', direction: 'x' }, { direction: 'in' }] });
-    expect(sw.aclBindings).toEqual([{ aclId: 'a', iface: 'Vlan10', direction: 'out' }, { aclId: '', iface: '', direction: 'in' }]);
+    expect(sw.aclBindings).toEqual([{ aclId: 'a', iface: 'Vlan10', direction: 'out' }, { aclId: 'b', iface: '', direction: '' }, { aclId: '', iface: '', direction: 'in' }]);
   });
   it('fichier sans l3 : pas de clé l3', () => {
     const p = newProject('x', 'project');
@@ -515,5 +517,89 @@ describe('rip', () => {
   });
   it('absent ou non objet : pas de clé', () => {
     for (const v of [undefined, 'x', null, []]) for (const x of load(v)) expect('rip' in x).toBe(false);
+  });
+});
+
+describe('doublons et valeurs illisibles', () => {
+  const raw = (devices: unknown[], vlans: unknown[] = []) => JSON.stringify({ app: 'koala', schemaVersion: 1, vlans, devices });
+  const parse = (devices: unknown[], vlans: unknown[] = []) => {
+    const r = parseProjectFile(raw(devices, vlans));
+    if (!r.ok) throw new Error(r.error);
+    expect(parseProjectFile(serializeProject(r.project, { includePasswords: true }))).toEqual(r);
+    return r.project;
+  };
+  const found = (p: ReturnType<typeof newProject>, code: string) => validateProject(p).filter((a) => a.code === code).map((a) => a.field);
+
+  it("identifiant d'équipement vide ou en double : neuf", () => {
+    const ids = parse([{ kind: 'router', id: 'a' }, { kind: 'switch', id: 'a' }, { kind: 'switch', id: '' }, { kind: 'router' }]).devices.map((d) => d.id);
+    expect(ids[0]).toBe('a');
+    expect(new Set(ids).size).toBe(4);
+    expect(ids).not.toContain('');
+  });
+
+  it('listes de VLAN et sources NAT dédoublonnées', () => {
+    const p = parse([
+      { kind: 'switch', id: 's', vlanIds: [10, 10, 20], trunks: [{ iface: 'Gi0/1', allowedVlans: [10, 20, 10] }] },
+      { kind: 'router', id: 'r', roas: { iface: 'Gi0/0', vlanIds: [20, 20] }, nat: { sources: ['10.0.0.0/8', '10.0.0.0/8'] } },
+    ]);
+    const [s, r] = p.devices as [SwitchDevice, RouterDevice];
+    expect([s.vlanIds, s.trunks[0].allowedVlans, r.roas!.vlanIds, r.nat!.sources]).toEqual([[10, 20], [10, 20], [20], ['10.0.0.0/8']]);
+  });
+
+  it('VLAN du plan au numéro illisible : gardés, une alerte chacun', () => {
+    const p = parse([{ kind: 'router', id: 'r' }], [
+      { id: 'x', name: 'A', network: '192.168.1.0/24', gateway: '192.168.1.1' }, { id: null, network: '192.168.2.0/24' }, { network: 'zz' }]);
+    expect(p.vlans.map((v) => [v.id, v.network])).toEqual([[NaN, '192.168.1.0/24'], [NaN, '192.168.2.0/24'], [NaN, 'zz']]);
+    expect(validateProject(p).filter((a) => !a.deviceId).map((a) => [a.code, a.field])).toEqual([
+      ['ip-invalid', 'vlans[2].network'],
+      ['vlan-id-invalid', 'vlans[0].id'], ['vlan-id-invalid', 'vlans[1].id'], ['vlan-id-invalid', 'vlans[2].id'],
+    ]);
+    for (const a of validateProject(p)) expect(a.message).not.toContain('NaN');
+  });
+
+  it('VLAN natif illisible (trunk, ROAS) : gardé et signalé, sans alerte de lien en plus ; absent : défaut', () => {
+    const p = parse([
+      { kind: 'switch', id: 's', trunks: [{ iface: 'Gi0/1', nativeVlan: '99', link: { deviceId: 'r', iface: 'Gi0/0' } }, { iface: 'Gi0/2' }] },
+      { kind: 'router', id: 'r', roas: { iface: 'Gi0/0', vlanIds: [], nativeVlan: null, link: { deviceId: 's', iface: 'Gi0/1' } } },
+      { kind: 'router', id: 'r2', roas: { iface: 'Gi0/0', vlanIds: [] } },
+    ]);
+    const [s, r, r2] = p.devices as [SwitchDevice, RouterDevice, RouterDevice];
+    expect(s.trunks.map((t) => t.nativeVlan)).toEqual([NaN, 1]);
+    expect(r.roas!.nativeVlan).toBeNaN();
+    expect('nativeVlan' in r2.roas!).toBe(false);
+    expect(found(p, 'vlan-id-invalid')).toEqual(['trunks[0].nativeVlan', 'roas.nativeVlan']);
+    expect(found(p, 'link-native-mismatch')).toEqual([]);
+  });
+
+  it("numéro d'ACL du NAT et SVI illisibles : signalés", () => {
+    const p = parse([
+      { kind: 'router', id: 'r', nat: { aclNumber: 'x' } },
+      { kind: 'switch', id: 's', model: '3560-24PS', l3: { svis: [{ vlanId: 'x' }, { vlanId: 2.5 }] } },
+    ]);
+    expect(found(p, 'nat-acl-number')).toEqual(['nat.aclNumber']);
+    expect(found(p, 'vlan-id-invalid')).toEqual(['l3.svis[0].vlanId', 'l3.svis[1].vlanId']);
+  });
+
+  it("application d'ACL au sens inconnu : gardée, signalée, non écrite", () => {
+    const acl = { id: 'a', type: 'standard', naming: 'numbered', number: 10, rules: [{ action: 'permit', src: { kind: 'any' } }] };
+    const p = parse([{ kind: 'router', id: 'r', interfaces: [{ iface: 'Gi0/0', ip: '10.0.0.1/24' }], acls: [acl], aclBindings: [{ aclId: 'a', iface: 'Gi0/0', direction: 'sideways' }] }]);
+    expect(validateProject(p).filter((a) => a.code.startsWith('acl-')).map((a) => [a.level, a.code, a.field]))
+      .toEqual([['error', 'acl-binding-direction', 'aclBindings[0].direction']]);
+    expect(generateDevice(p, p.devices[0]).flatMap((b) => b.lines).join()).not.toContain('access-group');
+  });
+
+  it('modulus RSA : 1024 ou 2048, sinon 2048', () => {
+    for (const [m, out] of [[1024, 1024], [2048, 2048], [512, 2048], [4096, 2048], [1.5, 2048], ['1024', 2048]]) {
+      expect(parse([{ kind: 'router', id: 'r', security: { ssh: { modulus: m } } }]).devices[0].security.ssh.modulus).toBe(out);
+    }
+  });
+
+  it('modèle inconnu, de mauvais type ou du mauvais genre : model-unknown, seule alerte', () => {
+    for (const model of ['9999', 5, null, '', '2960-24TT']) {
+      const p = parse([{ kind: 'router', id: 'r', model, interfaces: [{ iface: 'Gi0/0', ip: '10.0.0.1/24' }] }]);
+      expect(validateProject(p).filter((a) => !a.code.startsWith('password')).map((a) => [a.level, a.code, a.field]))
+        .toEqual([['error', 'model-unknown', 'model']]);
+    }
+    expect(found(parse([{ kind: 'router', id: 'r' }]), 'model-unknown')).toEqual([]);
   });
 });

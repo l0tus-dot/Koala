@@ -38,7 +38,7 @@ export const SECTION_ORDER: Record<Device['kind'], SectionKey[]> = {
 };
 
 const PREFIXES: [string, SectionKey][] = [
-  ['hostname', 'general'], ['motd', 'general'],
+  ['model', 'general'], ['hostname', 'general'], ['motd', 'general'],
   ['security.ssh', 'ssh'], ['security', 'passwords'],
   ['vlanIds', 'vlans'], ['access', 'access'], ['trunks', 'trunks'], ['mgmt', 'mgmt'], ['parkUnused', 'park'],
   ['interfaces', 'interfaces'], ['roas', 'roas'], ['staticRoutes', 'routes'], ['defaultRoute', 'routes'], ['rip', 'rip'], ['dhcp', 'dhcp'],

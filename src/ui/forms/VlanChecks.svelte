@@ -25,7 +25,7 @@
   <legend>{legend}</legend>
   <div class="checks">
     {#if help}<HelpTip {help} label={legend} />{/if}
-    {#each vlans as v (v)}
+    {#each vlans.filter((x) => !Number.isNaN(x.id)) as v (v)}
       <label><input type="checkbox" checked={ids.includes(v.id)} onchange={(e) => toggle(v.id, e.currentTarget.checked)} />
         {vlanLabel(v)}</label>
     {/each}

@@ -9,9 +9,9 @@
 
 <select {id} aria-label={label} aria-describedby={describedby} bind:value>
   {#if !vlans.some((v) => v.id === value)}
-    <option value={value}>{value ?? '?'} (absent du plan)</option>
+    <option value={value}>{Number.isNaN(value) ? '?' : value ?? '?'} (absent du plan)</option>
   {/if}
-  {#each vlans as v (v)}
+  {#each vlans.filter((x) => !Number.isNaN(x.id)) as v (v)}
     <option value={v.id}>{vlanLabel(v)}</option>
   {/each}
 </select>

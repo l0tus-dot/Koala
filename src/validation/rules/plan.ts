@@ -2,13 +2,13 @@ import { formatIp, inNetwork, networkOf, overlaps, parseCidr, parseIp } from '..
 import { routedPorts } from '../../generators/cisco-ios/l3';
 import type { Project } from '../../model/types';
 import type { Alert } from '../types';
-import { checkIp, error, label, warning, writtenMgmtCidr } from '../util';
+import { checkIp, error, label, vlanNo, warning, writtenMgmtCidr } from '../util';
 import type { Rule } from '../util';
 
 function ipInvalid(p: Project): Alert[] {
   const out: Alert[] = [];
   p.vlans.forEach((v, i) => {
-    const subject = `VLAN ${v.id}`;
+    const subject = `VLAN ${vlanNo(v.id)}`;
     checkIp(out, subject, undefined, v.network, 'cidr', `vlans[${i}].network`, 'le réseau');
     checkIp(out, subject, undefined, v.gateway, 'ip', `vlans[${i}].gateway`, 'la passerelle');
   });
@@ -20,7 +20,7 @@ function vlanIdInvalid(p: Project): Alert[] {
     const bad = !Number.isInteger(v.id) || v.id < 1 || v.id > 4094 || (v.id >= 1002 && v.id <= 1005);
     return bad
       ? [error('vlan-id-invalid',
-        `Le numéro de VLAN « ${v.id} » n'est pas utilisable : il doit être compris entre 1 et 4094, hors 1002 à 1005 (réservés).`,
+        `Le numéro de VLAN ${Number.isNaN(v.id) ? 'illisible' : `« ${v.id} »`} n'est pas utilisable : il doit être compris entre 1 et 4094, hors 1002 à 1005 (réservés).`,
         undefined, `vlans[${i}].id`)]
       : [];
   });
@@ -37,6 +37,7 @@ function vlanDuplicate(p: Project): Alert[] {
   const reported = new Set<number>();
   const out: Alert[] = [];
   p.vlans.forEach((v, i) => {
+    if (Number.isNaN(v.id)) return; // vlan-id-invalid
     if (seen.has(v.id) && !reported.has(v.id)) {
       reported.add(v.id);
       out.push(error('vlan-duplicate', `Le VLAN ${v.id} apparaît deux fois dans le plan d'adressage.`, undefined, `vlans[${i}].id`));
@@ -56,7 +57,7 @@ function networkOverlap(p: Project): Alert[] {
     for (let b = a + 1; b < nets.length; b++) {
       if (!overlaps(nets[a], nets[b])) continue;
       out.push(error('network-overlap',
-        `Les réseaux des VLAN ${nets[a].id} et ${nets[b].id} se chevauchent (${formatIp(nets[a].network)}/${nets[a].prefix} et ${formatIp(nets[b].network)}/${nets[b].prefix}).`,
+        `Les réseaux des VLAN ${vlanNo(nets[a].id)} et ${vlanNo(nets[b].id)} se chevauchent (${formatIp(nets[a].network)}/${nets[a].prefix} et ${formatIp(nets[b].network)}/${nets[b].prefix}).`,
         undefined, `vlans[${nets[b].i}].network`));
     }
   }
@@ -68,7 +69,7 @@ function gatewayOutsideNetwork(p: Project): Alert[] {
     const c = v.network.trim() ? parseCidr(v.network) : null;
     const gw = v.gateway?.trim() ? parseIp(v.gateway) : null;
     return c && gw !== null && !inNetwork(gw, c.ip, c.prefix)
-      ? [error('gateway-outside-network', `VLAN ${v.id} : la passerelle ${formatIp(gw)} n'est pas dans le réseau ${v.network}.`, undefined, `vlans[${i}].gateway`)]
+      ? [error('gateway-outside-network', `VLAN ${vlanNo(v.id)} : la passerelle ${formatIp(gw)} n'est pas dans le réseau ${v.network}.`, undefined, `vlans[${i}].gateway`)]
       : [];
   });
 }
@@ -88,7 +89,7 @@ function ipDuplicate(p: Project): Alert[] {
     const gw = v.gateway?.trim() ? parseIp(v.gateway) : null;
     const net = v.network.trim() ? parseCidr(v.network) : null;
     const gatewayPrefix = gw !== null && net !== null && inNetwork(gw, net.ip, net.prefix) ? net.prefix : undefined;
-    add(gw, { owner: `la passerelle du VLAN ${v.id}`, field: `vlans[${i}].gateway`, gatewayPrefix });
+    add(gw, { owner: `la passerelle du VLAN ${vlanNo(v.id)}`, field: `vlans[${i}].gateway`, gatewayPrefix });
   });
   for (const d of p.devices) {
     if (d.kind === 'switch') {

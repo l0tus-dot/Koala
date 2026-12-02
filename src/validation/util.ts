@@ -21,6 +21,9 @@ export const warning = (code: AlertCode, message: string, deviceId?: string, fie
 /** Nom lisible d'un équipement pour les messages. */
 export const label = (d: Device): string => d.hostname.trim() || '(équipement sans nom)';
 
+/** Numéro de VLAN dans un message : illisible dans le fichier (NaN), il s'affiche « sans numéro ». */
+export const vlanNo = (id: number): string => (Number.isNaN(id) ? 'sans numéro' : String(id));
+
 /** Identifiants de VLAN du plan. */
 export const planIds = (p: Project): Set<number> => new Set(p.vlans.map((v) => v.id));
 

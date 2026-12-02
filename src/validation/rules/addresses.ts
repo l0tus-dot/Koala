@@ -4,7 +4,7 @@ import { subnetConflicts } from '../../generators/cisco-ios/router-ifaces';
 import type { Subnet } from '../../generators/cisco-ios/router-ifaces';
 import type { Device, Project } from '../../model/types';
 import type { Alert } from '../types';
-import { error, label, writtenMgmtCidr } from '../util';
+import { error, label, vlanNo, writtenMgmtCidr } from '../util';
 import type { Rule } from '../util';
 
 /** Pourquoi l'IOS refuse cette adresse sur une interface ; null si elle est acceptée. */
@@ -28,7 +28,7 @@ function ipNotHost(p: Project): Alert[] {
     // Une passerelle hors du réseau est déjà signalée par gateway-outside-network.
     if (!net || gw === null || !inNetwork(gw, net.ip, net.prefix)) return;
     const why = whyNotHost(gw, net.prefix);
-    if (why) out.push(error('ip-not-host', refused(`VLAN ${v.id}`, 'la passerelle', gw, why), undefined, `vlans[${i}].gateway`));
+    if (why) out.push(error('ip-not-host', refused(`VLAN ${vlanNo(v.id)}`, 'la passerelle', gw, why), undefined, `vlans[${i}].gateway`));
   });
   for (const d of p.devices) {
     if (d.kind === 'switch') {

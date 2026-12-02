@@ -63,6 +63,24 @@ describe('formulaire du 3560', () => {
     expect(sw().l3!.svis).toEqual([]);
   });
 
+  it('valeurs illisibles du fichier : modèle, sens et SVI signalés et corrigeables', async () => {
+    open((s) => {
+      to3560(s);
+      s.l3!.svis = [{ vlanId: NaN, helperAddress: '' }];
+      s.acls = [newAcl('standard', [])];
+      s.aclBindings = [{ aclId: s.acls[0].id, iface: 'Vlan10', direction: '' }];
+    });
+    await fireEvent.click(screen.getByRole('checkbox', { name: /numéro illisible/ }));
+    expect(sw().l3!.svis).toEqual([]);
+    const dir = screen.getByLabelText("Sens de l'application 1") as HTMLSelectElement;
+    expect(dir.selectedOptions[0].text).toBe('(choisir)');
+    await fireEvent.change(dir, { target: { value: 'out' } });
+    expect(sw().aclBindings![0].direction).toBe('out');
+    await pickModel('3560-24PS');
+    sw().model = 'x';
+    await vi.waitFor(() => expect(screen.getByText(/n'est pas un switch connu/)).toBeTruthy());
+  });
+
   it('ajouter un port routé donne une ligne et place le focus dessus', async () => {
     open(to3560);
     await click('+ Port routé');

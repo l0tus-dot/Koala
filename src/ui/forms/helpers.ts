@@ -5,9 +5,10 @@ import { firstFreeAclNumber } from '../../model/factories';
 import type { Acl, Vlan } from '../../model/types';
 import type { Alert } from '../../validation/types';
 
-/** « 10 – Admin », ou « 10 » sans nom. */
+/** « 10 – Admin », ou « 10 » sans nom ; numéro illisible dans le fichier : « sans numéro ». */
 export function vlanLabel(v: Vlan): string {
-  return v.name ? `${v.id} – ${v.name}` : `${v.id}`;
+  const id = Number.isNaN(v.id) ? 'sans numéro' : `${v.id}`;
+  return v.name ? `${id} – ${v.name}` : id;
 }
 
 /** Ajoute id au tableau (modifié sur place) s'il n'y est pas, puis trie. */

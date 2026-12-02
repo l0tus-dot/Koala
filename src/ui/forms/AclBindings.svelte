@@ -61,6 +61,7 @@
           {#snippet children(id)}
           <select {id} aria-label="Sens de l'application {n}" aria-describedby={desc} value={b.direction}
             onchange={(e) => pickDirection(b, e.currentTarget.value)}>
+            {#if b.direction === ''}<option value="">(choisir)</option>{/if}
             <option value="in">in (entrée)</option>
             <option value="out">out (sortie)</option>
           </select>

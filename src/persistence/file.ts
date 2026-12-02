@@ -53,7 +53,20 @@ function objects<T extends object>(raw: unknown, defaults: T): T[] {
   return Array.isArray(raw) ? raw.filter(isObject).map((x) => normalize(x, defaults)) : [];
 }
 
-const numbers = (raw: unknown): number[] => (Array.isArray(raw) ? raw.filter(isNumber) : []);
+/** Sans doublon : les listes du formulaire sont indexées par valeur. */
+const unique = <T>(list: T[]): T[] => [...new Set(list)];
+
+const numbers = (raw: unknown): number[] => (Array.isArray(raw) ? unique(raw.filter(isNumber)) : []);
+
+/** Numéro présent mais illisible : gardé invalide (NO_ID). */
+const numberOrNoId = (v: unknown): number => (isNumber(v) ? v : NO_ID);
+
+/** Identifiant absent, vide ou déjà pris : un neuf, pour que chaque élément reste adressable. */
+function uniqueId(raw: unknown, seen: Set<string>): string {
+  const id = typeof raw === 'string' && raw !== '' && !seen.has(raw) ? raw : newId();
+  seen.add(id);
+  return id;
+}
 
 /** Copie owner.link normalisé dans out s'il s'agit d'un objet. */
 function withLink<T extends object>(out: T, raw: Record<string, unknown>): T {
@@ -98,28 +111,22 @@ function normalizeAclRule(raw: Record<string, unknown>): AclRule {
 
 function normalizeAcls(raw: unknown): Acl[] {
   const seen = new Set<string>();
-  return (Array.isArray(raw) ? raw.filter(isObject) : []).map((a) => {
-    // Identifiant absent, vide ou déjà pris dans l'équipement : un neuf, pour que chaque ACL reste adressable.
-    const id = typeof a.id === 'string' && a.id !== '' && !seen.has(a.id) ? a.id : newId();
-    seen.add(id);
-    return { id,
+  return (Array.isArray(raw) ? raw.filter(isObject) : []).map((a): Acl => ({
+    id: uniqueId(a.id, seen),
     type: a.type === 'extended' ? 'extended' : 'standard',
     naming: a.naming === 'named' ? 'named' : 'numbered',
-    number: isNumber(a.number) ? a.number : NO_ID,
+    number: numberOrNoId(a.number),
     name: typeof a.name === 'string' ? a.name : '',
     rules: Array.isArray(a.rules) ? a.rules.filter(isObject).map(normalizeAclRule) : [],
-    } as Acl;
-  });
+  }));
 }
 
 function normalizeAclBindings(raw: unknown): AclBinding[] {
-  return (Array.isArray(raw) ? raw.filter(isObject) : [])
-    .filter((b) => b.direction === 'in' || b.direction === 'out')
-    .map((b) => ({
-      aclId: typeof b.aclId === 'string' ? b.aclId : '',
-      iface: typeof b.iface === 'string' ? b.iface : '',
-      direction: b.direction as 'in' | 'out',
-    }));
+  return (Array.isArray(raw) ? raw.filter(isObject) : []).map((b) => ({
+    aclId: typeof b.aclId === 'string' ? b.aclId : '',
+    iface: typeof b.iface === 'string' ? b.iface : '',
+    direction: b.direction === 'in' || b.direction === 'out' ? b.direction : '',
+  }));
 }
 
 /** Les champs ACL sont optionnels : absents du fichier, absents du projet. */
@@ -132,7 +139,9 @@ function completeAcls(raw: Record<string, unknown>, device: Record<string, unkno
 function completeSwitch(raw: Record<string, unknown>, device: Record<string, unknown>): void {
   device.vlanIds = numbers(raw.vlanIds);
   device.access = objects(raw.access, { ports: '', vlanId: NO_ID });
-  device.trunks = linked(raw.trunks, { iface: '', allowedVlans: [] as number[], nativeVlan: 1 })
+  device.trunks = linked(raw.trunks, { iface: '', allowedVlans: [] as number[], nativeVlan: 1 }, (x, out) => {
+    if (x.nativeVlan !== undefined) out.nativeVlan = numberOrNoId(x.nativeVlan);
+  })
     .map((t) => ({ ...t, allowedVlans: numbers(t.allowedVlans) }));
   if (isObject(raw.mgmt)) device.mgmt = normalize(raw.mgmt, { vlanId: NO_ID, ip: '', defaultGateway: '' });
   if (isObject(raw.parkUnused)) device.parkUnused = normalize(raw.parkUnused, { vlanId: NO_ID, name: '' });
@@ -154,8 +163,8 @@ function normalizeStatic(raw: Record<string, unknown>): NatStatic {
 function normalizeNat(raw: Record<string, unknown>): NatConfig {
   return {
     pat: typeof raw.pat === 'boolean' ? raw.pat : true,
-    aclNumber: Number.isInteger(raw.aclNumber) ? (raw.aclNumber as number) : 1,
-    sources: Array.isArray(raw.sources) ? raw.sources.filter((x): x is string => typeof x === 'string') : [],
+    aclNumber: raw.aclNumber === undefined ? 1 : numberOrNoId(raw.aclNumber),
+    sources: Array.isArray(raw.sources) ? unique(raw.sources.filter((x): x is string => typeof x === 'string')) : [],
     statics: Array.isArray(raw.statics) ? raw.statics.filter(isObject).map(normalizeStatic) : [],
   };
 }
@@ -181,7 +190,7 @@ function completeRouting(raw: Record<string, unknown>, out: Record<string, unkno
 function normalizeL3(raw: Record<string, unknown>): SwitchL3 {
   const out: Record<string, unknown> = {
     ipRouting: typeof raw.ipRouting === 'boolean' ? raw.ipRouting : true,
-    svis: objects(raw.svis, { vlanId: NO_ID, helperAddress: '' }).filter((s) => Number.isInteger(s.vlanId)),
+    svis: objects(raw.svis, { vlanId: NO_ID, helperAddress: '' }),
     routedPorts: linked(raw.routedPorts, { iface: '', ip: '', description: '' }),
   };
   completeRouting(raw, out);
@@ -197,7 +206,7 @@ function completeRouter(raw: Record<string, unknown>, device: Record<string, unk
   if (isObject(raw.roas)) {
     const roas: Record<string, unknown> = normalize(raw.roas, { iface: '', vlanIds: [] as number[], helperAddress: '' });
     roas.vlanIds = numbers(roas.vlanIds);
-    if (isNumber(raw.roas.nativeVlan)) roas.nativeVlan = raw.roas.nativeVlan;
+    if (raw.roas.nativeVlan !== undefined) roas.nativeVlan = numberOrNoId(raw.roas.nativeVlan);
     if (raw.roas.natInside === true) roas.natInside = true;
     device.roas = withLink(roas, raw.roas);
   }
@@ -205,15 +214,19 @@ function completeRouter(raw: Record<string, unknown>, device: Record<string, unk
 }
 
 /** Complète un équipement lu dans un fichier : chaque champ, et chaque élément de tableau, a le bon type. */
-function completeDevice(raw: unknown): Device | null {
+function completeDevice(raw: unknown, ids: Set<string>): Device | null {
   if (!isObject(raw)) return null;
   if (raw.kind !== 'switch' && raw.kind !== 'router') return null;
   const defaults: Device = raw.kind === 'switch' ? newSwitch() : newRouter();
   const rawSecurity = isObject(raw.security) ? raw.security : {};
   const rawSsh = isObject(rawSecurity.ssh) ? rawSecurity.ssh : {};
   const device: Record<string, unknown> = normalize(raw, defaults);
+  device.id = uniqueId(raw.id, ids);
+  // Modèle de mauvais type : vide, que la validation signale (model-unknown) ; absent : modèle par défaut.
+  if (raw.model !== undefined && typeof raw.model !== 'string') device.model = '';
   const security: Record<string, unknown> = normalize(rawSecurity, defaults.security);
-  security.ssh = normalize(rawSsh, defaults.security.ssh);
+  const ssh = normalize(rawSsh, defaults.security.ssh);
+  security.ssh = { ...ssh, modulus: ssh.modulus === 1024 ? 1024 : 2048 };
   device.security = security;
   if (raw.kind === 'switch') completeSwitch(raw, device);
   else completeRouter(raw, device);
@@ -222,9 +235,9 @@ function completeDevice(raw: unknown): Device | null {
 }
 
 function normalizeVlan(raw: unknown): Vlan | null {
-  if (!isObject(raw) || typeof raw.id !== 'number' || !Number.isFinite(raw.id)) return null;
+  if (!isObject(raw)) return null;
   const v: Vlan = {
-    id: raw.id,
+    id: numberOrNoId(raw.id),
     name: typeof raw.name === 'string' ? raw.name : '',
     network: typeof raw.network === 'string' ? raw.network : '',
   };
@@ -255,8 +268,9 @@ export function parseProjectFile(text: string): { ok: true; project: Project } |
   }
   const raw = migrate(parsed);
   const devices: Device[] = [];
+  const ids = new Set<string>();
   for (const d of raw.devices as unknown[]) {
-    const device = completeDevice(d);
+    const device = completeDevice(d, ids);
     if (!device) return { ok: false, error: NOT_KOALA };
     devices.push(device);
   }

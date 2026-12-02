@@ -86,7 +86,8 @@ const names = (a: Device, b: Device, l: Link): string => `${label(a)} ${l.iface}
 
 function linkNativeMismatch(p: Project): Alert[] {
   return trunkPairs(p)
-    .filter(({ ea, eb }) => ea.native !== eb.native)
+    // Un natif illisible est déjà signalé (vlan-id-invalid).
+    .filter(({ ea, eb }) => ea.native !== eb.native && !Number.isNaN(ea.native) && !Number.isNaN(eb.native))
     .map(({ a, b, l, ea, eb }) => error('link-native-mismatch',
       `${names(a, b, l)} : le VLAN natif diffère (${ea.native} et ${eb.native}).`, a.id, l.field));
 }

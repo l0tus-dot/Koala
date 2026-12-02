@@ -25,7 +25,7 @@
       {@const desc = describedBy(list, `${uid}-v${i}`)}
       <li>
         <span>{vlanLabel(v)}{v.network ? ` (${v.network})` : ''}</span>
-        <button type="button" aria-describedby={desc} onclick={() => remove(i)}>Supprimer le VLAN {v.id}</button>
+        <button type="button" aria-describedby={desc} onclick={() => remove(i)}>Supprimer le VLAN {Number.isNaN(v.id) ? 'sans numéro' : v.id}</button>
         <FieldAlerts {list} id="{uid}-v{i}" />
       </li>
     {/each}

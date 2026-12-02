@@ -18,13 +18,14 @@ export type AlertCode =
   | 'nat-empty' | 'nat-static-local-duplicate'
   | 'acl-number-range' | 'acl-name-invalid' | 'acl-name-changed' | 'acl-duplicate' | 'acl-nat-conflict'
   | 'acl-empty' | 'acl-no-permit' | 'acl-addr-invalid' | 'acl-addr-misaligned' | 'acl-port-invalid'
-  | 'acl-binding-missing' | 'acl-iface-unknown' | 'acl-binding-duplicate' | 'acl-vty-extended'
+  | 'acl-binding-missing' | 'acl-binding-direction' | 'acl-iface-unknown' | 'acl-binding-duplicate' | 'acl-vty-extended'
   | 'acl-vty-no-permit' | 'acl-switch-extended' | 'acl-unused' | 'acl-bindings-ignored'
   | 'l3-ignored' | 'l3-svi-not-created' | 'l3-svi-no-gateway' | 'l3-svi-mgmt' | 'l3-svi-duplicate'
   | 'l3-port-conflict' | 'l3-port-unknown' | 'l3-routing-off' | 'l3-routing-off-svis' | 'l3-mgmt-gateway-ignored'
   | 'l3-helper-routing-off'
   | 'rip-no-network' | 'rip-routing-off' | 'rip-address-class' | 'rip-neighbor-off' | 'rip-no-exchange'
   | 'rip-static-wins' | 'rip-default-missing' | 'rip-outside'
+  | 'model-unknown'
   | 'validation-internal';
 
 export type Alert = {

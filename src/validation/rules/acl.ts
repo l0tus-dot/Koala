@@ -21,7 +21,7 @@ function aclName(a: Acl): string {
 /** Règles que le générateur écrit réellement. */
 const written = (a: Acl) => a.rules.filter((r) => ruleText(a, r) !== null);
 const bindingWhere = (iface: string, direction: string): string =>
-  `${iface} en ${direction === 'out' ? 'sortie' : 'entrée'}`;
+  direction === '' ? iface : `${iface} en ${direction === 'out' ? 'sortie' : 'entrée'}`;
 const indexOfAcl = (d: Device, a: Acl): number => aclsOf(d).indexOf(a);
 
 /** Parcourt chaque ACL de chaque équipement. */
@@ -201,6 +201,12 @@ function ifaceUnknown(p: Project): Alert[] {
   });
 }
 
+function bindingDirection(p: Project): Alert[] {
+  return p.devices.flatMap((d) => bindingsOf(d).flatMap((b, j) => b.direction === 'in' || b.direction === 'out' ? [] : [error('acl-binding-direction',
+    `${label(d)} : l'application d'ACL sur « ${b.iface} » n'a pas de sens lisible ; choisis in (entrée) ou out (sortie). La ligne « ip access-group » ne sera pas écrite.`,
+    d.id, `aclBindings[${j}].direction`)]));
+}
+
 function bindingDuplicate(p: Project): Alert[] {
   return p.devices.flatMap((d) => {
     const seen = new Map<string, number>();
@@ -272,6 +278,7 @@ export const aclRules: Rule[] = [
   { name: 'acl-port-invalid', run: portInvalid },
   { name: 'acl-binding-missing', run: bindingMissing },
   { name: 'acl-iface-unknown', run: ifaceUnknown },
+  { name: 'acl-binding-direction', run: bindingDirection },
   { name: 'acl-binding-duplicate', run: bindingDuplicate },
   { name: 'acl-vty-extended', run: vtyExtended },
   { name: 'acl-vty-no-permit', run: vtyNoPermit },

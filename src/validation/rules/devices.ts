@@ -1,4 +1,5 @@
 import { formatIp, inNetwork, parseCidr, parseIp } from '../../addressing/ip';
+import { getModel } from '../../catalog/models';
 import { modelPorts } from '../../catalog/ports';
 import { l3Active, switchL3 } from '../../generators/cisco-ios/l3';
 import { createdVlans, isExtendedVlan } from '../../generators/cisco-ios/switch';
@@ -113,8 +114,17 @@ function usablePorts(d: Device, s: Slot): string[] | null {
   return ports && (!s.single || ports.length === 1) ? ports : null;
 }
 
+const modelKnown = (d: Device): boolean => getModel(d.model)?.kind === d.kind;
+
+function modelUnknown(p: Project): Alert[] {
+  return p.devices.filter((d) => !modelKnown(d)).map((d) => error('model-unknown',
+    `${label(d)} : le modèle ${d.model.trim() ? `« ${d.model} »` : 'vide ou illisible'} n'est pas un ${d.kind === 'switch' ? 'switch' : 'routeur'} connu de Koala, qui ne peut pas vérifier ses interfaces ; choisis un modèle dans la liste.`,
+    d.id, 'model'));
+}
+
 function ifaceUnknown(p: Project): Alert[] {
-  return p.devices.flatMap((d) => slotsOf(d)
+  // Modèle inconnu : déjà signalé, ses interfaces ne veulent rien dire.
+  return p.devices.filter(modelKnown).flatMap((d) => slotsOf(d)
     .filter((s) => !usablePorts(d, s))
     .map((s) => error('iface-unknown', `${label(d)} : ${s.what} n'existe pas sur ce modèle.`, d.id, s.field)));
 }
@@ -263,6 +273,7 @@ export const deviceRules: Rule[] = [
   { name: 'ip-invalid (équipements)', run: ipInvalid },
   { name: 'hostname-invalid', run: hostnameInvalid },
   { name: 'text-question-mark', run: textQuestionMark },
+  { name: 'model-unknown', run: modelUnknown },
   { name: 'iface-unknown', run: ifaceUnknown },
   { name: 'iface-used-twice', run: ifaceUsedTwice },
   { name: 'vlan-id-invalid (équipements)', run: vlanIdInvalid },

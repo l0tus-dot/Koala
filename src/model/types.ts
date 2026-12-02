@@ -28,7 +28,7 @@ export type Acl = {
   name: string;                               // utilisé si named
   rules: AclRule[];
 };
-export type AclBinding = { aclId: string; iface: string; direction: 'in' | 'out' }; // iface : « Gi0/1 » ou « Gi0/0.10 »
+export type AclBinding = { aclId: string; iface: string; direction: 'in' | 'out' | '' }; // iface : « Gi0/1 » ou « Gi0/0.10 » ; '' : sens illisible (signalé)
 export type RoutedPort = { iface: string; ip: string; description: string; link?: LinkRef };
 export type RipConfig = {
   excluded: string[];                                  // réseaux classful décochés, ex. "203.0.113.0"

@@ -23,7 +23,7 @@
   const exclRows: Record<number, HTMLElement> = $state({});
   const exclAdd: Record<number, HTMLButtonElement> = $state({});
 
-  const free = $derived(project.vlans.filter((v) => !r.dhcp.some((p) => p.vlanId === v.id)));
+  const free = $derived(project.vlans.filter((v) => !Number.isNaN(v.id) && !r.dhcp.some((p) => p.vlanId === v.id)));
   let picked = $state<number | null>(null);
   // Par défaut : premier VLAN préféré sans pool, sinon premier VLAN libre.
   const choice = $derived(picked !== null && free.some((v) => v.id === picked)
@@ -55,7 +55,7 @@
 
   const poolVlan = (id: number) => {
     const v = project.vlans.find((x) => x.id === id);
-    return v ? vlanLabel(v) : `${id} (absent du plan)`;
+    return v ? vlanLabel(v) : `${Number.isNaN(id) ? '?' : id} (absent du plan)`;
   };
 </script>
 
