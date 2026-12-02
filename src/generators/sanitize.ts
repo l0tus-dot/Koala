@@ -51,11 +51,23 @@ export function isCustomHostname(s: string): boolean {
   return h !== '' && h !== 'switch' && h !== 'router';
 }
 
-/** Supprime les sauts de ligne. */
-export const oneLine = (s: string): string => s.replace(/[\r\n]+/g, '');
+/** Longueur maximale de la bannière et des descriptions écrites. */
+export const TEXT_MAX = 200;
 
-/** Nom de domaine IOS : ne garde que [A-Za-z0-9.-]. */
-export const toDomainName = (s: string): string => s.replace(/[^A-Za-z0-9.-]/g, '');
+/** Bannière ou description telle qu'elle est écrite : toIosText coupé à TEXT_MAX caractères. */
+export const toShortText = (s: string): string => toIosText(s).slice(0, TEXT_MAX).trim();
+
+/** Mot de passe tel qu'il est écrit : sans caractère de contrôle (saut de ligne, tabulation…) ; vide s'il ne reste que des espaces. */
+export function toSecret(s: string): string {
+  const v = s.replace(/\p{Cc}/gu, '');
+  return v.trim() ? v : '';
+}
+
+/** Nom de domaine IOS : accents retirés, ne garde que [A-Za-z0-9.-]. */
+export const toDomainName = (s: string): string => transliterate(s).replace(/[^A-Za-z0-9.-]/g, '');
+
+/** Utilisateur SSH tel qu'il est écrit. */
+export const toUsername = (s: string): string => toIosWord(s, 64);
 
 /** Premier délimiteur de bannière absent du texte. */
 export function pickBannerDelimiter(text: string): string {

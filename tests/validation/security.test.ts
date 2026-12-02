@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { codes, r1, sw1, withDefect } from './helpers';
+import { generateDevice } from '../../src/generators/cisco-ios';
+import { newSwitchL3 } from '../../src/model/factories';
+import { codes, r1, sw1, validProject, withDefect } from './helpers';
 
 describe('règles de sécurité', () => {
   it('password-empty : enable, console, vty (SSH désactivé)', () => {
@@ -68,5 +70,76 @@ describe('point d’interrogation (I4)', () => {
       ['text-question-mark', 'warning', 'motd'],
       ['text-question-mark', 'warning', 'interfaces[0].description'],
     ]);
+  });
+});
+
+describe('SSH : valeurs nettoyées', () => {
+  const ssh = (patch: { domainName?: string; username?: string }) => withDefect((p) => { Object.assign(r1(p).security.ssh, patch); }).map((a) => [a.level, a.code, a.field]);
+
+  it("ssh-incomplete : vide une fois nettoyé (rien d'autre)", () => {
+    for (const patch of [{ domainName: '???' }, { domainName: ' ' }, { username: '«»' }, { username: '!!' }]) {
+      expect(ssh(patch)).toEqual([['error', 'ssh-incomplete', 'security.ssh']]);
+    }
+  });
+
+  it("ssh-changed : l'écrit diffère du saisi", () => {
+    for (const patch of [{ domainName: 'lycée.local' }, { domainName: 'lab local' }, { username: 'élève' }, { username: 'jean paul' }, { username: 'a'.repeat(65) }]) {
+      expect(ssh(patch)).toEqual([['warning', 'ssh-changed', 'security.ssh']]);
+    }
+    expect(withDefect((p) => { r1(p).security.ssh.domainName = 'lycée.local'; })[0].message).toContain('« lycee.local »');
+    expect(ssh({ domainName: ' lab.local ', username: ' admin ' })).toEqual([]);
+    expect(withDefect((p) => { sw1(p).security.ssh.domainName = 'lycée'; })).toEqual([]);
+  });
+});
+
+describe('password-char : hors ASCII imprimable', () => {
+  const pw = (value: string) => withDefect((p) => { sw1(p).security.consolePassword = value; });
+
+  it('erreur, sans doubler password-space ni montrer le mot de passe', () => {
+    for (const value of ['motdepassé', 'a\tb', 'a\u00a0b', 'a\u0007b', '\u20acuro', 'a\u200bb', '\ud83d\ude00x', '7\tabc', '7\u00a0abc']) {
+      const a = pw(value);
+      expect([value, a.map((x) => [x.level, x.code, x.field])]).toEqual([value, [['error', 'password-char', 'security.consolePassword']]]);
+      expect(a[0].message).not.toContain(value);
+    }
+  });
+
+  it('tout ASCII imprimable est accepté', () => {
+    const all = Array.from({ length: 94 }, (_, i) => String.fromCharCode(33 + i)).filter((c) => c !== '?').join('');
+    expect(pw(all)).toEqual([]);
+  });
+
+  it('fait de caractères de contrôle seulement : vide, une seule alerte', () => {
+    expect(pw('\t\u0007').map((a) => a.code)).toEqual(['password-empty']);
+  });
+
+  it("champ inutilisé : rien", () => {
+    expect(withDefect((p) => { r1(p).security.vtyPassword = 'é'; })).toEqual([]);
+  });
+});
+
+describe('text-too-long : bannière et descriptions', () => {
+  it('avertissement au-delà de 200 caractères écrits, et coupe à la génération', () => {
+    const a = withDefect((p) => { sw1(p).motd = 'b'.repeat(201); r1(p).interfaces[0].description = 'd'.repeat(300); });
+    expect(a.map((x) => [x.level, x.code, x.field])).toEqual([
+      ['warning', 'text-too-long', 'motd'], ['warning', 'text-too-long', 'interfaces[0].description']]);
+    const p = validProject();
+    sw1(p).motd = 'b'.repeat(201);
+    r1(p).interfaces[0].description = 'd'.repeat(300);
+    const lines = p.devices.flatMap((d) => generateDevice(p, d).flatMap((b) => b.lines));
+    expect(lines).toContain(`banner motd #${'b'.repeat(200)}#`);
+    expect(lines).toContain(` description ${'d'.repeat(200)}`);
+    expect(withDefect((q) => { sw1(q).motd = `${'b'.repeat(200)}   `; })).toEqual([]);
+  });
+
+  it('port routé du 3560', () => {
+    const set = (p: ReturnType<typeof validProject>) => {
+      sw1(p).model = '3560-24PS';
+      sw1(p).l3 = { ...newSwitchL3(), routedPorts: [{ iface: 'Gi0/2', ip: '10.1.0.1/30', description: 'x'.repeat(201) }] };
+      sw1(p).mgmt!.defaultGateway = '';
+    };
+    expect(withDefect(set).map((x) => [x.code, x.field])).toEqual([['text-too-long', 'l3.routedPorts[0].description']]);
+    const p = validProject();
+    set(p);
+    expect(generateDevice(p, sw1(p)).flatMap((b) => b.lines)).toContain(` description ${'x'.repeat(200)}`);
   });
 });

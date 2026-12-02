@@ -3,7 +3,7 @@ import { modelPorts } from '../../catalog/ports';
 import { formatIp, isHostAddress, networkOf, parseCidr, parseIp, prefixToMask } from '../../addressing/ip';
 import type { Device, DhcpPool, Project, RoutedPort, SwitchDevice, SwitchL3 } from '../../model/types';
 import { isUsableVlanId, isVlanId } from '../../model/vlan';
-import { toDomainName, toIosText } from '../sanitize';
+import { toDomainName, toShortText } from '../sanitize';
 import { routerSubnets, validIface, vlanGateway, withoutConflicts } from './router-ifaces';
 import type { Subnet } from './router-ifaces';
 
@@ -126,7 +126,7 @@ export function routingLines(project: Project, sw: SwitchDevice, groups: (iface:
   }
   for (const { rp, index, name } of routedPorts(sw)) {
     lines.push(`interface ${name}`);
-    const desc = toIosText(rp.description);
+    const desc = toShortText(rp.description);
     if (desc) lines.push(` description ${desc}`);
     lines.push(' no switchport');
     const s = written.find((x) => x.source.kind === 'routed' && x.source.index === index);

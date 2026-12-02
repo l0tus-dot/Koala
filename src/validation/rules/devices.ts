@@ -3,7 +3,7 @@ import { getModel } from '../../catalog/models';
 import { modelPorts } from '../../catalog/ports';
 import { l3Active, switchL3 } from '../../generators/cisco-ios/l3';
 import { createdVlans, isExtendedVlan } from '../../generators/cisco-ios/switch';
-import { toHostname } from '../../generators/sanitize';
+import { TEXT_MAX, toHostname, toIosText } from '../../generators/sanitize';
 import type { Device, DhcpPool, Project } from '../../model/types';
 import { isUsableVlanId, isVlanId } from '../../model/vlan';
 import type { Alert } from '../types';
@@ -56,27 +56,24 @@ function checkRoutesAndPools(check: Check, r: L3Carrier, base: string): void {
   });
 }
 
+/** Bannière et descriptions écrites d'un équipement. */
+function textsOf(d: Device): { text: string; where: string; field: string }[] {
+  const descriptions = d.kind === 'switch'
+    ? (switchL3(d)?.routedPorts ?? []).map((rp, i) => ({ text: rp.description, where: `la description du port routé ${rp.iface}`, field: `l3.routedPorts[${i}].description` }))
+    : d.interfaces.map((itf, i) => ({ text: itf.description, where: `la description de ${itf.iface}`, field: `interfaces[${i}].description` }));
+  return [{ text: d.motd, where: 'la bannière', field: 'motd' }, ...descriptions];
+}
+
 /** « ? » retiré de la bannière ou d'une description : il déclencherait l'aide de l'IOS. */
 function textQuestionMark(p: Project): Alert[] {
-  const out: Alert[] = [];
-  const why = "le « ? » sera retiré : collé dans l'IOS, il afficherait l'aide au lieu du texte.";
-  for (const d of p.devices) {
-    if (d.motd.includes('?')) out.push(warning('text-question-mark', `${label(d)} : dans la bannière, ${why}`, d.id, 'motd'));
-    if (d.kind === 'switch') {
-      switchL3(d)?.routedPorts.forEach((rp, i) => {
-        if (rp.description.includes('?')) {
-          out.push(warning('text-question-mark', `${label(d)} : dans la description du port routé ${rp.iface}, ${why}`, d.id, `l3.routedPorts[${i}].description`));
-        }
-      });
-      continue;
-    }
-    d.interfaces.forEach((itf, i) => {
-      if (itf.description.includes('?')) {
-        out.push(warning('text-question-mark', `${label(d)} : dans la description de ${itf.iface}, ${why}`, d.id, `interfaces[${i}].description`));
-      }
-    });
-  }
-  return out;
+  return p.devices.flatMap((d) => textsOf(d).filter((t) => t.text.includes('?')).map((t) => warning('text-question-mark',
+    `${label(d)} : dans ${t.where}, le « ? » sera retiré : collé dans l'IOS, il afficherait l'aide au lieu du texte.`, d.id, t.field)));
+}
+
+/** Texte coupé à l'écriture. */
+function textTooLong(p: Project): Alert[] {
+  return p.devices.flatMap((d) => textsOf(d).filter((t) => toIosText(t.text).length > TEXT_MAX).map((t) => warning('text-too-long',
+    `${label(d)} : ${t.where} est trop longue (${toIosText(t.text).length} caractères) ; seuls les ${TEXT_MAX} premiers seront écrits.`, d.id, t.field)));
 }
 
 function hostnameInvalid(p: Project): Alert[] {
@@ -274,6 +271,7 @@ export const deviceRules: Rule[] = [
   { name: 'hostname-invalid', run: hostnameInvalid },
   { name: 'text-question-mark', run: textQuestionMark },
   { name: 'model-unknown', run: modelUnknown },
+  { name: 'text-too-long', run: textTooLong },
   { name: 'iface-unknown', run: ifaceUnknown },
   { name: 'iface-used-twice', run: ifaceUsedTwice },
   { name: 'vlan-id-invalid (équipements)', run: vlanIdInvalid },

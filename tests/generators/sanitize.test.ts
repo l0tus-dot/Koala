@@ -1,9 +1,11 @@
 import { describe, expect, it } from 'vitest';
-import { oneLine, pickBannerDelimiter, toDomainName, toIosText, toIosWord } from '../../src/generators/sanitize';
+import { pickBannerDelimiter, toDomainName, toIosText, toIosWord, toSecret, toShortText } from '../../src/generators/sanitize';
 
 describe('sanitize', () => {
-  it('oneLine et toDomainName', () => {
-    expect(oneLine('a\r\nb\n')).toBe('ab');
+  it('toSecret et toDomainName', () => {
+    expect(toSecret('a\r\nb\n\t\u0007\u007f\u0085c d')).toBe('abc d');
+    expect(['', '  ', ' \t', '\u0007'].map(toSecret)).toEqual(['', '', '', '']);
+    expect(toDomainName('lycée.œuvre.fr')).toBe('lycee.oeuvre.fr');
     expect(toDomainName('lab local!.fr_x-1')).toBe('lablocal.frx-1');
   });
 
@@ -19,6 +21,15 @@ describe('sanitize', () => {
     expect(pickBannerDelimiter('Accès réservé')).toBe('#');
     expect(pickBannerDelimiter('Salle #3')).not.toBe('#');
     expect(pickBannerDelimiter('#^$%~')).toBe('@');
+  });
+});
+
+describe('toShortText', () => {
+  it('coupe à 200 caractères écrits, sans espace final', () => {
+    expect(toShortText('é'.repeat(250))).toBe('e'.repeat(200));
+    expect(toShortText('a'.repeat(199) + ' bcd')).toBe('a'.repeat(199));
+    expect(toShortText('œ'.repeat(120))).toHaveLength(200);
+    expect(toShortText('court')).toBe('court');
   });
 });
 

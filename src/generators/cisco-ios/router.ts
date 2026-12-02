@@ -1,6 +1,6 @@
 import { broadcastOf, formatIp, networkOf, parseCidr, parseIp, prefixToWildcard } from '../../addressing/ip';
 import type { NatStatic, Project, RouterDevice, RouterIface, Vlan } from '../../model/types';
-import { toIosText } from '../sanitize';
+import { toShortText } from '../sanitize';
 import type { Block } from '../types';
 import { accessGroupWriter, deviceAclLines, vtyAclRef } from './acl';
 import { block, commonBlocks } from './common';
@@ -21,7 +21,7 @@ function interfaceLines(r: RouterDevice, written: Subnet[], groups: AccessGroups
     const name = validIface(r, i.iface);
     if (!name) return;
     lines.push(`interface ${name}`);
-    const desc = toIosText(i.description);
+    const desc = toShortText(i.description);
     if (desc) lines.push(` description ${desc}`);
     const s = written.find((x) => x.source.kind === 'iface' && x.source.index === index);
     if (s) lines.push(ipLine(s));
