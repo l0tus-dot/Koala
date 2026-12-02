@@ -1,5 +1,5 @@
-import { formatIp, inNetwork, parseCidr, parseIp } from '../../addressing/ip';
-import { switchL3 } from '../../generators/cisco-ios/l3';
+import { broadcastOf, formatIp, inNetwork, networkOf, parseCidr, parseIp } from '../../addressing/ip';
+import { poolExclusions, poolLines, switchL3 } from '../../generators/cisco-ios/l3';
 import type { Device, DhcpPool, Project, Vlan } from '../../model/types';
 import { isVlanId } from '../../model/vlan';
 import type { Alert } from '../types';
@@ -63,11 +63,7 @@ function fixedNotExcluded(p: Project): Alert[] {
     const net = vlan?.network.trim() ? parseCidr(vlan.network) : null;
     const gw = vlan?.gateway?.trim() ? parseIp(vlan.gateway) : null;
     if (!vlan || !net || gw === null) continue;
-    const excluded = pool.excluded.flatMap((e) => {
-      const from = parseIp(e.from);
-      const to = parseIp(e.to);
-      return from !== null && to !== null && from <= to ? [{ from, to }] : [];
-    });
+    const excluded = poolExclusions(pool);
     const fixed = [
       { what: `la passerelle ${formatIp(gw)}`, ip: gw },
       ...mgmts.map((m) => ({ what: `l'adresse d'administration de ${m.name} (${formatIp(m.ip)})`, ip: m.ip })),
@@ -82,9 +78,28 @@ function fixedNotExcluded(p: Project): Alert[] {
   return out;
 }
 
+/** Pool écrit dont toutes les adresses sont exclues, par lui ou par un autre pool de l'équipement (les exclusions sont globales). */
+function allExcluded(p: Project): Alert[] {
+  const all = pools(p).filter(({ pool }) => poolLines(p, pool).length > 0);
+  return all.flatMap(({ r, at, vlan }) => {
+    const net = vlan ? parseCidr(vlan.network) : null;
+    if (!vlan || !net) return [];
+    const first = networkOf(net.ip, net.prefix) + 1;
+    const last = broadcastOf(networkOf(net.ip, net.prefix), net.prefix) - 1;
+    let free = first;
+    for (const { from, to } of all.filter((e) => e.r === r).flatMap((e) => poolExclusions(e.pool)).sort((a, b) => a.from - b.from)) {
+      if (from <= free && to >= free) free = to + 1;
+    }
+    return free <= last ? [] : [warning('dhcp-all-excluded',
+      `${label(r)} : toutes les adresses du pool DHCP du VLAN ${vlan.id} (${formatIp(first)} à ${formatIp(last)}) sont exclues ; aucun poste ne recevra d'adresse. Réduis les exclusions.`,
+      r.id, `${at}.excluded`)];
+  });
+}
+
 export const dhcpRules: Rule[] = [
   { name: 'vlan-not-in-plan (DHCP)', run: vlanNotInPlan },
   { name: 'dhcp-pool-no-gateway', run: poolNoGateway },
   { name: 'dhcp-exclusion-outside', run: exclusionOutside },
   { name: 'dhcp-fixed-not-excluded', run: fixedNotExcluded },
+  { name: 'dhcp-all-excluded', run: allExcluded },
 ];

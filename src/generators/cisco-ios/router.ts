@@ -54,17 +54,17 @@ function roasLines(r: RouterDevice, written: Subnet[], groups: AccessGroups): st
   return lines;
 }
 
-/** Exclusions par défaut : 10 premières adresses utilisables, plus la passerelle si elle est ailleurs. */
+/** Exclusions par défaut : les premières adresses utilisables (au plus un quart, 10 au maximum), plus la passerelle si elle est ailleurs. */
 export function defaultExclusions(vlan: Vlan): { from: string; to: string }[] {
   const cidr = parseCidr(vlan.network);
   if (!cidr || cidr.prefix > 30) return [];
   const net = networkOf(cidr.ip, cidr.prefix);
   const first = net + 1;
   const last = broadcastOf(net, cidr.prefix) - 1;
-  const to = Math.min(first + 9, last);
-  const out = [{ from: formatIp(first), to: formatIp(to) }];
+  const count = Math.min(10, Math.floor((last - first + 1) / 4));
+  const out = count ? [{ from: formatIp(first), to: formatIp(first + count - 1) }] : [];
   const gw = vlan.gateway ? parseIp(vlan.gateway) : null;
-  if (gw !== null && gw > to && gw <= last) out.push({ from: formatIp(gw), to: formatIp(gw) });
+  if (gw !== null && gw >= first + count && gw <= last) out.push({ from: formatIp(gw), to: formatIp(gw) });
   return out;
 }
 

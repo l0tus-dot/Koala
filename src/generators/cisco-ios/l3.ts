@@ -155,6 +155,15 @@ export function routeLines(r: { staticRoutes: { network: string; nextHop: string
   return lines;
 }
 
+/** Exclusions lisibles d'un pool DHCP. */
+export function poolExclusions(pool: DhcpPool): { from: number; to: number }[] {
+  return pool.excluded.flatMap((e) => {
+    const from = parseIp(e.from);
+    const to = parseIp(e.to);
+    return from !== null && to !== null && from <= to ? [{ from, to }] : [];
+  });
+}
+
 /** Lignes d'un pool DHCP (exclusions puis pool) ; aucune si le VLAN n'a pas de réseau et de passerelle lisibles au plan. */
 export function poolLines(project: Project, pool: DhcpPool): string[] {
   if (!isVlanId(pool.vlanId)) return [];
@@ -162,13 +171,8 @@ export function poolLines(project: Project, pool: DhcpPool): string[] {
   const cidr = vlan && parseCidr(vlan.network);
   const gw = vlan?.gateway ? parseIp(vlan.gateway) : null;
   if (!vlan || !cidr || gw === null) return [];
-  const lines: string[] = [];
-  for (const e of pool.excluded) {
-    const from = parseIp(e.from);
-    const to = parseIp(e.to);
-    if (from === null || to === null || from > to) continue;
-    lines.push(`ip dhcp excluded-address ${formatIp(from)}${from === to ? '' : ` ${formatIp(to)}`}`);
-  }
+  const lines = poolExclusions(pool).map(({ from, to }) =>
+    `ip dhcp excluded-address ${formatIp(from)}${from === to ? '' : ` ${formatIp(to)}`}`);
   lines.push(
     `ip dhcp pool VLAN${vlan.id}`,
     ` network ${formatIp(networkOf(cidr.ip, cidr.prefix))} ${prefixToMask(cidr.prefix)}`,

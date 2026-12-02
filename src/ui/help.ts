@@ -51,7 +51,7 @@ export const HELP: Record<HelpKey, string> = {
   roasHelper:
     "Adresse d'un serveur DHCP situé dans un autre réseau : le routeur lui relaie les demandes des postes (vide si le routeur distribue lui-même). Commande : « ip helper-address 192.168.99.10 » sur chaque sous-interface.",
   dhcpExclusions:
-    "Adresses que le pool ne distribue jamais (passerelle, serveurs, imprimantes) ; par défaut, les 10 premières adresses et la passerelle. Commande : « ip dhcp excluded-address 192.168.10.1 192.168.10.10 ».",
+    "Adresses que le pool ne distribue jamais (passerelle, serveurs, imprimantes) ; par défaut, les premières adresses (un quart du réseau au plus, 10 au maximum) et la passerelle. Commande : « ip dhcp excluded-address 192.168.10.1 192.168.10.10 ».",
   routeNextHop:
     "Adresse du routeur voisin, en général directement connecté, à qui transmettre les paquets pour ce réseau. Commande : « ip route … 10.0.0.2 ».",
   defaultRoute:

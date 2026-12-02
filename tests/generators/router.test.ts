@@ -47,6 +47,18 @@ describe('generateRouter', () => {
     expect(defaultExclusions(project.vlans[2])).toEqual([]);
   });
 
+  it('exclusions par défaut : au plus un quart des adresses utilisables, passerelle en plus', () => {
+    const of = (network: string, gateway: string) => defaultExclusions({ id: 1, name: '', network, gateway }).map((e) => `${e.from}-${e.to}`);
+    expect(of('10.0.0.0/30', '10.0.0.2')).toEqual(['10.0.0.2-10.0.0.2']);
+    expect(of('10.0.0.0/30', '10.0.0.1')).toEqual(['10.0.0.1-10.0.0.1']);
+    expect(of('10.0.0.0/29', '10.0.0.6')).toEqual(['10.0.0.1-10.0.0.1', '10.0.0.6-10.0.0.6']);
+    expect(of('10.0.0.0/28', '10.0.0.1')).toEqual(['10.0.0.1-10.0.0.3']);
+    expect(of('10.0.0.0/28', '10.0.0.4')).toEqual(['10.0.0.1-10.0.0.3', '10.0.0.4-10.0.0.4']);
+    expect(of('10.0.0.0/27', '10.0.0.30')).toEqual(['10.0.0.1-10.0.0.7', '10.0.0.30-10.0.0.30']);
+    expect(of('10.0.0.0/26', '10.0.0.62')).toEqual(['10.0.0.1-10.0.0.10', '10.0.0.62-10.0.0.62']);
+    expect(of('10.0.0.0/30', '')).toEqual([]);
+  });
+
   it('ajoute le helper-address sur chaque sous-interface', () => {
     const { project, r } = fixture();
     r.roas!.helperAddress = '192.168.1.5';
