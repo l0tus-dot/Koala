@@ -434,7 +434,7 @@ interface vlan 20
 
 - [ ] `ip access-group 110 in` sur `interface vlan 20` : acceptée ? OK / KO
 - [ ] Effet en `in` : ping PC2 (VLAN 20) → PC1 (VLAN 10) **bloqué** ; ping PC2 → 8.8.8.8 réussit toujours. Le ping PC1 → PC2 échoue aussi (les réponses de PC2 sont refusées à l'entrée de la SVI 20). OK / KO
-- [ ] Remplacer par `no ip access-group 110 in` puis `ip access-group 110 out` sur `interface vlan 20` : acceptée ? OK / KO
+- [ ] Toujours sous `interface vlan 20`, remplacer par `no ip access-group 110 in` puis `ip access-group 110 out` sur `interface vlan 20` : acceptée ? OK / KO
 - [ ] Effet en `out` : ping PC2 → PC1 **réussit** (l'ACL ne voit plus que ce qui sort vers le VLAN 20, dont la source n'est pas 192.168.20.0/24). Puis prouver que `out` filtre : `access-list 111 deny icmp 192.168.10.0 0.0.0.255 192.168.20.0 0.0.0.255`, `access-list 111 permit ip any any`, et sur `interface vlan 20` `no ip access-group 110 out` puis `ip access-group 111 out` : ping PC1 → PC2 bloqué. OK / KO
 - [ ] Retirer l'ACL (`no ip access-group 111 out`) : les pings repassent. OK / KO
 
