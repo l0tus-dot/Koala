@@ -473,6 +473,7 @@ Codes et niveaux à implémenter (message en français, qui nomme l'équipement 
 | `mgmt-gateway-outside` | error | `defaultGateway` du switch hors du réseau de l'IP mgmt |
 | `link-target-missing` | error | Lien vers un équipement ou une interface qui n'existe pas |
 | `link-not-reciprocal` | warning | A → B mais B ne pointe pas vers A |
+| `link-mask-mismatch` | warning | Lien décrit dont les deux bouts ont une adresse et des masques différents (ajout v2) |
 | `link-native-mismatch` | error | Deux trunks reliés avec un VLAN natif différent (trunk ↔ trunk, ou trunk ↔ ROAS) |
 | `link-allowed-mismatch` | warning | Deux trunks reliés avec des VLANs autorisés différents |
 | `password-empty` | error | `enableSecret`, `consolePassword`, ou `vtyPassword` (si SSH désactivé), ou `userSecret` (si SSH activé) vide |

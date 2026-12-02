@@ -192,11 +192,11 @@ router rip
 - RIP activé sans aucun réseau : erreur.
 - Deux routeurs reliés (lien décrit), l'un en RIP et l'autre non : avertissement.
 - Interface passive qui est la seule vers un voisin RIP (lien décrit, ou même réseau par un switch) : avertissement. Passive d'un seul côté, elle n'envoie plus ses routes, en reçoit encore ; passive des deux côtés : « aucune route ne sera échangée ».
-- Masques différents aux deux bouts d'un lien décrit (interfaces ou ports routés adressés) : avertissement `link-mask-mismatch`, avec ou sans RIP.
 - Route statique vers un réseau aussi appris par RIP : information sous forme d'avertissement (« la statique l'emporte, distance administrative 1 contre 120 »).
 
 ## 9. Transverse
 
+- Masques différents aux deux bouts d'un lien décrit (interfaces ou ports routés adressés) : avertissement `link-mask-mismatch`, avec ou sans RIP.
 - **Explications** : chaque nouveau bloc a son explication et son « pourquoi », avec la même exigence d'exactitude que la v1.
 - **Références** : un projet de référence par lot (`nat`, `acl`, `l3`, `rip`), chacun avec son `.expected.txt` et sa section dans PT-CHECK.md. La vérification dans Packet Tracer est faite par l'utilisateur après chaque lot.
 - **Ordre des blocs dans la config générée** *(choix de Claude)* : base, sécurité, SSH, VLANs, ports, trunks, inutilisés, interfaces, ROAS, SVI, ports routés, `ip routing`, DHCP, routes statiques, RIP, ACL (définitions), NAT, VTY (avec `access-class`), sauvegarde. Les `ip access-group` et `ip nat inside/outside` sont émis dans la définition de chaque interface.

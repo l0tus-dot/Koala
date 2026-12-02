@@ -103,10 +103,12 @@ function linkAllowedMismatch(p: Project): Alert[] {
     .map(({ a, b, l }) => warning('link-allowed-mismatch', `${names(a, b, l)} : les VLAN autorisés diffèrent entre les deux trunks.`, a.id, l.field));
 }
 
-/** Adresse écrite sur une interface physique ou un port routé, avec son champ ; null sinon. */
+/** Adresse écrite sur une interface physique ou un port routé, avec son champ ; null sinon, ou si l'interface est saisie deux fois (iface-used-twice). */
 function written(p: Project, d: Device, iface: string): { cidr: string; prefix: number; field: string } | null {
   const name = validIface(d, iface);
   const on = (entered: string | undefined) => name !== null && entered !== undefined && validIface(d, entered) === name;
+  const entries = d.kind === 'router' ? d.interfaces : d.l3?.routedPorts ?? [];
+  if (entries.filter((x) => on(x.iface)).length > 1) return null;
   for (const { ip, prefix, source } of l3WrittenSubnets(p, d)) {
     const found = { cidr: `${formatIp(ip)}/${prefix}`, prefix };
     if (source.kind === 'iface' && d.kind === 'router' && on(d.interfaces[source.index]?.iface)) {
@@ -131,7 +133,7 @@ function linkMaskMismatch(p: Project): Alert[] {
     const [x, y] = ends.map(({ d, iface }) => written(p, d, iface));
     if (!x || !y || x.prefix === y.prefix) return [];
     return [warning('link-mask-mismatch',
-      `${ends.map(({ d, iface }) => `${label(d)} ${iface}`).join(' et ')} : les masques diffèrent (${x.cidr} et ${y.cidr}). Mets le même masque des deux côtés.`,
+      `${ends.map(({ d, iface }) => `${label(d)} ${iface}`).join(' et ')} : les masques diffèrent (${x.cidr} et ${y.cidr}). Vérifie l'adresse et le masque des deux côtés.`,
       ends[0].d.id, x.field)];
   });
 }

@@ -226,6 +226,10 @@ describe('contrôles RIP', () => {
     const ips = (a: string, b: string) => ({ r1, r2 }: Lab) => { r1.interfaces[0].ip = a; r2.interfaces[0].ip = b; };
     const far = ips('10.0.0.1/30', '10.0.0.6/29');
     expect(text(far)).toBe("R1 : 10.0.0.6/29 (Gi0/0 de R2) n'est pas une adresse utilisable dans le réseau 10.0.0.0/30 de Gi0/0 ; R1 n'utilisera pas les routes envoyées par R2 en RIP. Vérifie l'adresse et le masque des deux côtés.");
+    // La cause (masques) est signalée à part, en plus de la conséquence en RIP.
+    const lab = ripProject();
+    far(lab);
+    expect(validateProject(lab.p).map((a) => a.code)).toEqual(['link-mask-mismatch', 'rip-no-exchange']);
     // Sens inverse : l'alerte reste sur le réseau le plus petit.
     expect(check(ips('10.0.0.6/29', '10.0.0.1/30'))).toEqual([warn('rip-no-exchange', 'r2', 'interfaces[0].ip')]);
     // Adresse de diffusion ou de réseau de l'autre bout.

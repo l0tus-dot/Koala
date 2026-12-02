@@ -23,7 +23,7 @@ describe('règles des liens', () => {
     const masks = ({ p }: ReturnType<typeof lab>) => validateProject(p).filter((a) => a.code === 'link-mask-mismatch');
     const alert = {
       level: 'warning', code: 'link-mask-mismatch', deviceId: 'r1', field: 'interfaces[0].ip',
-      message: 'R1 Gi0/0 et DSW1 Gi0/1 : les masques diffèrent (10.0.0.1/30 et 10.0.0.2/29). Mets le même masque des deux côtés.',
+      message: "R1 Gi0/0 et DSW1 Gi0/1 : les masques diffèrent (10.0.0.1/30 et 10.0.0.2/29). Vérifie l'adresse et le masque des deux côtés.",
     };
 
     it('sans RIP, une seule alerte, quel que soit le côté qui décrit le lien', () => {
@@ -51,6 +51,16 @@ describe('règles des liens', () => {
       l.r.interfaces[0].link!.iface = 'Gi0/2';
       delete l.l3.routedPorts[0].link;
       expect(masks(l)).toEqual([]);
+    });
+
+    it('interface saisie deux fois, ou adresse non écrite (chevauchement) : déjà signalées, rien ici', () => {
+      const twice = lab('10.0.0.1/29', '10.0.0.2/30');
+      twice.r.interfaces.push({ iface: 'Gi0/0', ip: '10.0.9.1/30', description: '' });
+      expect(masks(twice)).toEqual([]);
+      const overlap = lab('10.0.0.1/29', '10.0.0.2/30');
+      overlap.r.interfaces.unshift({ iface: 'Gi0/1', ip: '10.0.0.9/24', description: '' });
+      expect(masks(overlap)).toEqual([]);
+      expect(codes(validateProject(overlap.p))).toContain('iface-overlap');
     });
 
     it('interface NAT outside : signalée aussi', () => {
