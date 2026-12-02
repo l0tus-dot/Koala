@@ -7,7 +7,7 @@ import { toIosWord } from '../sanitize';
 import type { Block } from '../types';
 import { accessGroupWriter, deviceAclLines, vtyAclRef } from './acl';
 import { block, commonBlocks } from './common';
-import { EXTENDED_VLANS_TEXT, L3_ROUTES_TEXT, L3_SWITCH_ACL_TEXT, L3_TRUNK_TEXT, SWITCH_ACL_TEXT, l3MgmtExplanation } from './explanations';
+import { EXTENDED_VLANS_TEXT, L3_ROUTES_TEXT, L3_SWITCH_ACL_TEXT, L3_TRUNK_TEXT, SWITCH_ACL_TEXT, l3MgmtExplanation, routingExplanation } from './explanations';
 import { l3Active, poolLines, routeLines, routedPortSet, routingLines, routingSviVlans, switchL3 } from './l3';
 
 /** Bloc « vlan N » ; aucun pour le VLAN 1 et les réservés 1002 à 1005, qui existent toujours. */
@@ -18,7 +18,7 @@ function vlanLines(id: number, name: string): string[] {
 }
 
 /** Trunks écrits : un seul port du modèle, qui n'est pas un port routé (routé l'emporte). */
-function configuredTrunks(sw: SwitchDevice): { iface: string; trunk: SwitchDevice['trunks'][number] }[] {
+export function configuredTrunks(sw: SwitchDevice): { iface: string; trunk: SwitchDevice['trunks'][number] }[] {
   const out: { iface: string; trunk: SwitchDevice['trunks'][number] }[] = [];
   const routed = routedPortSet(sw);
   for (const trunk of sw.trunks) {
@@ -141,7 +141,7 @@ function l3Blocks(project: Project, sw: SwitchDevice): Block[] {
   if (!isLayer3(sw.model)) return [];
   const l3 = switchL3(sw);
   return [
-    block('routing', routingLines(project, sw, accessGroupWriter(project, sw))),
+    { ...block('routing', routingLines(project, sw, accessGroupWriter(project, sw))), explanation: routingExplanation(l3Active(sw)) },
     block('dhcp', l3 ? l3.dhcp.flatMap((p) => poolLines(project, p)) : []),
     { ...block('routes', l3 && l3Active(sw) ? routeLines(l3) : []), explanation: L3_ROUTES_TEXT },
   ];

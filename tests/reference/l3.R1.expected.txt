@@ -72,9 +72,7 @@ ip route 0.0.0.0 0.0.0.0 203.0.113.1
 ! « no access-list » permet de repartir d'une liste vide pour ne pas empiler
 ! d'anciennes lignes. Avec « overload » (PAT), tous les postes partagent la
 ! seule adresse publique de l'interface outside, le routeur les distinguant
-! par les numéros de port. Un NAT statique associe de façon fixe une adresse
-! (et éventuellement un port) privée à une adresse publique : il sert à rendre
-! un serveur joignable depuis l'extérieur.
+! par les numéros de port.
 no access-list 1
 access-list 1 permit 192.168.10.0 0.0.0.255
 access-list 1 permit 192.168.20.0 0.0.0.255

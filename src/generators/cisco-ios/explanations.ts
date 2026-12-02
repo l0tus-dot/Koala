@@ -1,5 +1,31 @@
 import type { BlockId } from '../types';
 
+/* Fragments partagés entre les explications d'un routeur et d'un switch de niveau 3. */
+
+const ACL_RULES_TEXT =
+  "Une ACL est lue de haut en bas : la première règle qui correspond au paquet s'applique et les suivantes sont ignorées. Toute ACL se termine par un refus implicite (deny implicite) : ce qui n'est autorisé par aucune règle est rejeté, d'où l'éventuel « permit any » (standard) ou « permit ip any any » (étendue) final. Une ACL standard (1 à 99) ne filtre que l'adresse source : on la place près de la destination, pour ne pas bloquer d'autres trafics. Une ACL étendue (100 à 199) filtre le protocole, la source, la destination et le port : on la place près de la source, pour arrêter le trafic au plus tôt. Le wildcard est l'inverse du masque (/24 donne 0.0.0.255) ; « host » désigne une seule adresse et « any » toutes. « no access-list » (ou « no ip access-list » pour une ACL nommée) repart d'une liste vide, et « remark » ajoute un commentaire.";
+
+const ACL_VTY_TEXT =
+  "« access-class … in » sur les lignes VTY filtre qui peut ouvrir une session à distance. Colle la configuration par la console : en SSH, une ACL qui se reconstruit ligne par ligne peut couper ta session.";
+
+const ROUTES_TEXT =
+  "ne connaît que les réseaux directement connectés. Les routes statiques lui indiquent par quel voisin (prochain saut) joindre les autres réseaux, et la route par défaut sert pour toute destination inconnue.";
+
+const ROUTING_ON_TEXT =
+  "« ip routing » transforme le switch en routeur entre ses VLANs. Chaque SVI de routage (« interface vlan N ») devient la passerelle de son VLAN : son adresse est celle que les postes du VLAN utilisent comme passerelle.";
+
+const ROUTING_OFF_TEXT =
+  "« ip routing » n'est pas activé : sans ip routing, les SVI ont une adresse mais les VLANs ne sont pas routés entre eux.";
+
+const ROUTING_COMMON_TEXT =
+  "Sur un 3560, la SVI d'un VLAN ne passe à l'état up que si ce VLAN existe sur le switch et qu'au moins un port actif (access ou trunk) le transporte. « no switchport » fait d'un port un port de routeur : il quitte les VLANs et reçoit directement une adresse IP. Avec le routage actif, « ip default-gateway » est ignoré et c'est la route par défaut (« ip route 0.0.0.0 0.0.0.0 … ») qui compte. Le 3560 ne fait pas de NAT : c'est le routeur de bordure qui s'en charge.";
+
+const NAT_TEXT =
+  "Les adresses privées (RFC 1918 : 10.0.0.0/8, 172.16.0.0/12, 192.168.0.0/16) ne sont pas routées sur Internet : pour sortir, le routeur doit les traduire en adresse publique. « ip nat inside » marque l'interface côté réseau local (LAN) et « ip nat outside » celle côté fournisseur d'accès (FAI). Une liste d'accès standard désigne les réseaux autorisés à être traduits ; son wildcard est l'inverse du masque (/24 donne 0.0.0.255), et « no access-list » permet de repartir d'une liste vide pour ne pas empiler d'anciennes lignes. Avec « overload » (PAT), tous les postes partagent la seule adresse publique de l'interface outside, le routeur les distinguant par les numéros de port.";
+
+const NAT_STATIC_TEXT =
+  "Un NAT statique associe de façon fixe une adresse (et éventuellement un port) privée à une adresse publique : il sert à rendre un serveur joignable depuis l'extérieur.";
+
 export const EXPLANATIONS: Record<BlockId, { title: string; text: string }> = {
   base: {
     title: 'Configuration de base',
@@ -47,11 +73,11 @@ export const EXPLANATIONS: Record<BlockId, { title: string; text: string }> = {
   },
   routing: {
     title: 'Routage entre VLAN (switch de niveau 3)',
-    text: "« ip routing » transforme le switch en routeur entre ses VLANs. Chaque SVI de routage (« interface vlan N ») devient la passerelle de son VLAN : son adresse est celle que les postes du VLAN utilisent comme passerelle. Sur un 3560, la SVI d'un VLAN ne passe à l'état up que si ce VLAN existe sur le switch et qu'au moins un port actif (access ou trunk) le transporte. « no switchport » fait d'un port un port de routeur : il quitte les VLANs et reçoit directement une adresse IP. Avec le routage actif, « ip default-gateway » est ignoré et c'est la route par défaut (« ip route 0.0.0.0 0.0.0.0 … ») qui compte. Le 3560 ne fait pas de NAT : c'est le routeur de bordure qui s'en charge.",
+    text: `${ROUTING_ON_TEXT} ${ROUTING_COMMON_TEXT}`,
   },
   routes: {
     title: 'Routage statique',
-    text: "Un routeur ne connaît que les réseaux directement connectés. Les routes statiques lui indiquent par quel voisin (prochain saut) joindre les autres réseaux, et la route par défaut sert pour toute destination inconnue.",
+    text: `Un routeur ${ROUTES_TEXT}`,
   },
   dhcp: {
     title: 'Serveur DHCP',
@@ -59,11 +85,11 @@ export const EXPLANATIONS: Record<BlockId, { title: string; text: string }> = {
   },
   acl: {
     title: "Listes de contrôle d'accès (ACL)",
-    text: "Une ACL est lue de haut en bas : la première règle qui correspond au paquet s'applique et les suivantes sont ignorées. Toute ACL se termine par un refus implicite (deny implicite) : ce qui n'est autorisé par aucune règle est rejeté, d'où l'éventuel « permit any » (standard) ou « permit ip any any » (étendue) final. Une ACL standard (1 à 99) ne filtre que l'adresse source : on la place près de la destination, pour ne pas bloquer d'autres trafics. Une ACL étendue (100 à 199) filtre le protocole, la source, la destination et le port : on la place près de la source, pour arrêter le trafic au plus tôt. Le wildcard est l'inverse du masque (/24 donne 0.0.0.255) ; « host » désigne une seule adresse et « any » toutes. « no access-list » (ou « no ip access-list » pour une ACL nommée) repart d'une liste vide, et « remark » ajoute un commentaire. « ip access-group … in » filtre ce qui entre dans le routeur par l'interface, « out » ce qui en sort ; une ACL sortante sur l'interface outside du NAT voit les adresses déjà traduites. « access-class … in » sur les lignes VTY filtre qui peut ouvrir une session à distance. Colle la configuration par la console : en SSH, une ACL qui se reconstruit ligne par ligne peut couper ta session.",
+    text: `${ACL_RULES_TEXT} « ip access-group … in » filtre ce qui entre dans le routeur par l'interface, « out » ce qui en sort ; une ACL sortante sur l'interface outside du NAT voit les adresses déjà traduites. ${ACL_VTY_TEXT}`,
   },
   nat: {
     title: "NAT et PAT (traduction d'adresses)",
-    text: "Les adresses privées (RFC 1918 : 10.0.0.0/8, 172.16.0.0/12, 192.168.0.0/16) ne sont pas routées sur Internet : pour sortir, le routeur doit les traduire en adresse publique. « ip nat inside » marque l'interface côté réseau local (LAN) et « ip nat outside » celle côté fournisseur d'accès (FAI). Une liste d'accès standard désigne les réseaux autorisés à être traduits ; son wildcard est l'inverse du masque (/24 donne 0.0.0.255), et « no access-list » permet de repartir d'une liste vide pour ne pas empiler d'anciennes lignes. Avec « overload » (PAT), tous les postes partagent la seule adresse publique de l'interface outside, le routeur les distinguant par les numéros de port. Un NAT statique associe de façon fixe une adresse (et éventuellement un port) privée à une adresse publique : il sert à rendre un serveur joignable depuis l'extérieur.",
+    text: NAT_TEXT,
   },
   save: {
     title: 'Sauvegarde',
@@ -77,10 +103,20 @@ export const L3_TRUNK_TEXT =
 
 /** Explication du bloc acl d'un switch de niveau 3 : filtrage du trafic routé par les SVI et les ports routés. */
 export const L3_SWITCH_ACL_TEXT =
-  "Une ACL est lue de haut en bas : la première règle qui correspond au paquet s'applique et les suivantes sont ignorées. Toute ACL se termine par un refus implicite (deny implicite) : ce qui n'est autorisé par aucune règle est rejeté, d'où l'éventuel « permit any » (standard) ou « permit ip any any » (étendue) final. Une ACL standard (1 à 99) ne filtre que l'adresse source : on la place près de la destination, pour ne pas bloquer d'autres trafics. Une ACL étendue (100 à 199) filtre le protocole, la source, la destination et le port : on la place près de la source, pour arrêter le trafic au plus tôt. Le wildcard est l'inverse du masque (/24 donne 0.0.0.255) ; « host » désigne une seule adresse et « any » toutes. « no access-list » (ou « no ip access-list » pour une ACL nommée) repart d'une liste vide, et « remark » ajoute un commentaire. Sur ce switch de niveau 3, « ip access-group … in » appliqué à une SVI de routage ou à un port routé filtre ce qui entre dans le switch par cette interface, « out » ce qui sort du switch par cette interface. « access-class … in » sur les lignes VTY filtre qui peut ouvrir une session à distance. Colle la configuration par la console : en SSH, une ACL qui se reconstruit ligne par ligne peut couper ta session.";
+  `${ACL_RULES_TEXT} Sur ce switch de niveau 3, « ip access-group … in » appliqué à une SVI de routage ou à un port routé filtre ce qui entre dans le switch par cette interface, « out » ce qui sort du switch par cette interface (le trafic qui reste dans le VLAN n'est pas filtré : seul le trafic routé passe par la SVI). ${ACL_VTY_TEXT}`;
 
 /** Explication du bloc routes d'un switch de niveau 3. */
-export const L3_ROUTES_TEXT = EXPLANATIONS.routes.text.replace('Un routeur', 'Un équipement de niveau 3');
+export const L3_ROUTES_TEXT = `Un équipement de niveau 3 ${ROUTES_TEXT}`;
+
+/** Explication du bloc routing, selon que le routage est actif ou non. */
+export function routingExplanation(active: boolean): string {
+  return active ? EXPLANATIONS.routing.text : `${ROUTING_OFF_TEXT} ${ROUTING_COMMON_TEXT}`;
+}
+
+/** Explication du bloc nat ; le NAT statique n'est cité que si une ligne statique est écrite. */
+export function natExplanation(withStatic: boolean): string {
+  return withStatic ? `${NAT_TEXT} ${NAT_STATIC_TEXT}` : NAT_TEXT;
+}
 
 /** Explication du bloc mgmt d'un switch de niveau 3, selon que le routage est actif ou non. */
 export function l3MgmtExplanation(routing: boolean): string {

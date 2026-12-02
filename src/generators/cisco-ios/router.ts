@@ -4,6 +4,7 @@ import { toIosText } from '../sanitize';
 import type { Block } from '../types';
 import { accessGroupWriter, deviceAclLines, vtyAclRef } from './acl';
 import { block, commonBlocks } from './common';
+import { natExplanation } from './explanations';
 import { ipLine, poolLines, routeLines } from './l3';
 import { generatedRoasIds, natAclWritten, roasIds, routerSubnets, validIface, validPort, writtenSubnets } from './router-ifaces';
 import type { Subnet } from './router-ifaces';
@@ -103,6 +104,11 @@ function staticLine(s: NatStatic): string | null {
   return `ip nat inside source static ${s.protocol} ${formatIp(local)} ${s.localPort} ${formatIp(pub)} ${s.publicPort}`;
 }
 
+/** Lignes de NAT statique écrites. */
+function staticLines(r: RouterDevice): string[] {
+  return (r.nat?.statics ?? []).flatMap((s) => staticLine(s) ?? []);
+}
+
 function natLines(r: RouterDevice): string[] {
   const nat = r.nat;
   if (!nat) return [];
@@ -121,10 +127,7 @@ function natLines(r: RouterDevice): string[] {
       if (name) lines.push(`ip nat inside source list ${acl} interface ${name} overload`);
     }
   }
-  for (const s of nat.statics) {
-    const line = staticLine(s);
-    if (line) lines.push(line);
-  }
+  lines.push(...staticLines(r));
   return lines;
 }
 
@@ -139,7 +142,7 @@ export function generateRouter(project: Project, r: RouterDevice): Block[] {
     block('dhcp', r.dhcp.flatMap((p) => poolLines(project, p))),
     block('routes', routeLines(r)),
     block('acl', deviceAclLines(r)),
-    block('nat', natLines(r)),
+    { ...block('nat', natLines(r)), explanation: natExplanation(staticLines(r).length > 0) },
     vty,
     ...(save ? [save] : []),
   ];

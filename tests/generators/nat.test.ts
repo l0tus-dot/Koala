@@ -28,6 +28,17 @@ const get = (blocks: Block[], id: string) => blocks.find((b) => b.id === id)!.li
 const stat = (o: Partial<NatStatic>): NatStatic => ({ protocol: 'ip', localIp: '172.16.0.200', localPort: null, publicIp: '203.0.113.5', publicPort: null, ...o });
 
 describe('génération NAT', () => {
+  it('explication : le NAT statique n\'est cité que si une ligne statique est écrite', () => {
+    const { project, r } = lycee();
+    const text = () => generateDevice(project, r).find((b) => b.id === 'nat')!.explanation;
+    expect(text()).toContain('Un NAT statique');
+    r.nat!.statics = [stat({ localIp: 'zz' })];
+    expect(text()).not.toContain('NAT statique');
+    r.nat!.statics = [];
+    expect(text()).not.toContain('NAT statique');
+    expect(text()).toContain('overload');
+  });
+
   it('écrit ACL, PAT et NAT statique, et marque les interfaces', () => {
     const { project, r } = lycee();
     const blocks = generateDevice(project, r);

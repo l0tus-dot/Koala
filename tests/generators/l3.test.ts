@@ -248,6 +248,24 @@ describe('génération du 3560', () => {
     expect(generateRouter(project, newRouter()).find((b) => b.id === 'routes')!.explanation).toBe(EXPLANATIONS.routes.text);
   });
 
+  it('explication acl : le trafic interne au VLAN n\'est pas filtré (3560 seulement)', () => {
+    const { project, sw } = fixture();
+    const note = '(le trafic qui reste dans le VLAN n\'est pas filtré : seul le trafic routé passe par la SVI)';
+    expect(generateSwitch(project, sw).find((b) => b.id === 'acl')!.explanation).toContain(note);
+    expect(EXPLANATIONS.acl.text).not.toContain(note);
+  });
+
+  it('explication routing : sans ip routing, les SVI ne sont pas présentées comme des passerelles', () => {
+    const { project, sw } = fixture();
+    const text = () => generateSwitch(project, sw).find((b) => b.id === 'routing')!.explanation;
+    expect(text()).toBe(EXPLANATIONS.routing.text);
+    sw.l3!.ipRouting = false;
+    expect(text()).toContain('sans ip routing, les SVI ont une adresse mais les VLANs ne sont pas routés entre eux');
+    expect(text()).not.toContain('devient la passerelle');
+    expect(text()).not.toContain('transforme');
+    expect(text()).toContain('no switchport');
+  });
+
   it('3560 sans l3 : blocs L3 vides, trunk avec encapsulation', () => {
     const { project, sw } = fixture();
     delete sw.l3;
