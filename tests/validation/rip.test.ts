@@ -105,9 +105,9 @@ describe('contrôles RIP', () => {
       l.sw.vlanIds = [5];
     };
     const rip = (mutate: (l: Lab) => void) => check((l) => { plan(l); mutate(l); }).filter(([code]) => String(code).startsWith('rip-'));
-    expect(rip((l) => { l.sw.l3!.svis = [{ vlanId: 5, helperAddress: '' }]; })).toEqual([warn('rip-address-class', 'dsw1', 'vlans[0].network')]);
+    expect(rip((l) => { l.sw.l3!.svis = [{ vlanId: 5, helperAddress: '' }]; })).toEqual([warn('rip-address-class', 'dsw1', 'vlans[0].gateway')]);
     expect(rip((l) => { l.sw.mgmt = { vlanId: 5, ip: '240.0.5.2/24', defaultGateway: '' }; })).toEqual([warn('rip-address-class', 'dsw1', 'mgmt.ip')]);
-    expect(rip((l) => { l.r1.roas = { iface: 'Gi0/2', vlanIds: [5], helperAddress: '' }; })).toEqual([warn('rip-address-class', 'r1', 'vlans[0].network')]);
+    expect(rip((l) => { l.r1.roas = { iface: 'Gi0/2', vlanIds: [5], helperAddress: '' }; })).toEqual([warn('rip-address-class', 'r1', 'vlans[0].gateway')]);
     expect(check(({ r1, p }) => { p.devices = [r1]; delete r1.interfaces[0].link; r1.interfaces[1].ip = '240.0.0.1/24'; delete r1.rip; })).toEqual([]);
   });
 
@@ -119,6 +119,31 @@ describe('contrôles RIP', () => {
   it('rip-neighbor-off : lien décrit d’un seul côté', () => {
     expect(check((l) => { linkSwitch(l); delete l.sw.l3!.rip; })).toEqual([oneSided, warn('rip-neighbor-off', 'dsw1', 'l3.rip')]);
     expect(check((l) => { linkSwitch(l); delete l.r1.rip; delete l.r2.rip; })).toEqual([oneSided, warn('rip-neighbor-off', 'r1', 'rip')]);
+  });
+
+  it('rip-neighbor-off : pas sur un 3560 sans routage IP', () => {
+    expect(check((l) => { linkSwitch(l); l.sw.l3!.ipRouting = false; }))
+      .toEqual([warn('l3-routing-off-svis', 'dsw1', 'l3.ipRouting'), oneSided, fail('rip-routing-off', 'dsw1', 'l3.rip')]);
+    expect(check((l) => { linkSwitch(l); l.sw.l3!.ipRouting = false; delete l.sw.l3!.rip; }))
+      .toEqual([warn('l3-routing-off-svis', 'dsw1', 'l3.ipRouting'), oneSided]);
+  });
+
+  it('bouts de lien : nom long refusé, parent ROAS adressé, outside du côté qui décrit', () => {
+    // Le nom long n'est pas une saisie lisible : ce lien est signalé et ignoré, l'autre sens décrit suffit.
+    const long = (l: Lab) => { l.r1.interfaces[0].link!.iface = 'GigabitEthernet0/0'; delete l.r2.rip; };
+    const missing = fail('link-target-missing', 'r1', 'interfaces[0].link');
+    expect(check(long)).toEqual([missing, warn('link-not-reciprocal', 'r2', 'interfaces[0].link'), warn('rip-neighbor-off', 'r2', 'rip')]);
+    expect(check((l) => { long(l); delete l.r2.interfaces[0].link; })).toEqual([missing]);
+    expect(check((l) => {
+      delete l.r1.interfaces[0].link;
+      delete l.r2.interfaces[0].link;
+      l.r1.interfaces.push({ iface: 'Gi0/2', ip: '10.0.1.1/30', description: '' });
+      l.r2.interfaces.push({ iface: 'Gi0/2', ip: '10.0.1.2/30', description: '' });
+      l.r1.roas = { iface: 'Gi0/2', vlanIds: [], helperAddress: '', link: { deviceId: 'r2', iface: 'Gi0/2' } };
+      delete l.r2.rip;
+    }).filter(([code]) => String(code).startsWith('rip-'))).toEqual([warn('rip-neighbor-off', 'r2', 'rip')]);
+    expect(check(({ r1, r2 }) => { delete r1.interfaces[0].link; delete r2.rip; r2.interfaces[0].nat = 'outside'; }))
+      .toEqual([warn('link-not-reciprocal', 'r2', 'interfaces[0].link'), warn('nat-roles-without-nat', 'r2', 'nat')]);
   });
 
   it('liens ignorés : bout sans adresse, outside, parent ROAS et trunk', () => {
@@ -140,13 +165,31 @@ describe('contrôles RIP', () => {
       .toEqual([warn('rip-no-exchange', 'r1', 'rip.excluded'), warn('rip-no-exchange', 'r2', 'rip.passive')]);
     expect(check((l) => { linkSwitch(l); l.sw.l3!.rip!.passive = mute('Gi0/1'); }))
       .toEqual([oneSided, warn('rip-no-exchange', 'dsw1', 'l3.rip.passive')]);
-    expect(text(({ r2 }) => { r2.rip!.passive = mute('Gi0/0'); })).toContain('aucune route ne sera échangée');
+    const both = ({ r1, r2 }: Lab) => { r1.rip!.passive = mute('Gi0/0'); r2.rip!.passive = mute('Gi0/0'); };
+    expect(check(both)).toEqual([warn('rip-no-exchange', 'r1', 'rip.passive'), warn('rip-no-exchange', 'r2', 'rip.passive')]);
+    expect(text(both)).toContain('R2 : Gi0/0 est passive ; aucune route ne sera échangée en RIP avec R1.');
+    expect(text(({ r2 }) => { r2.rip!.passive = mute('Gi0/0'); }))
+      .toBe("R2 : Gi0/0 est passive ; R2 n'enverra pas ses routes à R1 en RIP (il reçoit encore les siennes).");
+    const unticked = ({ r2 }: Lab) => { r2.rip!.excluded = ['10.0.0.0']; r2.rip!.passive = mute('Gi0/0'); };
+    expect(check(unticked)).toEqual([warn('rip-no-exchange', 'r2', 'rip.excluded')]);
+    expect(text(unticked)).toBe('R2 : Gi0/0 a un réseau non annoncé (10.0.0.0) et est passive ; aucune route ne sera échangée en RIP avec R1.');
+    // Aucun réseau annoncé : rip-no-network suffit.
+    expect(check(({ r2 }) => { r2.rip!.excluded = ['10.0.0.0', '192.168.2.0']; })).toEqual([fail('rip-no-network', 'r2', 'rip.excluded')]);
   });
 
-  it('rip-no-exchange : un second lien sain suffit', () => {
+  it('rip-no-exchange : chaque sens par un lien suffit', () => {
     expect(check((l) => { secondLink(l); l.r2.rip!.passive = mute('Gi0/0'); })).toEqual([]);
-    expect(check((l) => { secondLink(l); l.r2.rip!.passive = mute('Gi0/0'); l.r1.rip!.passive = mute('Gi0/2'); }))
-      .toEqual([warn('rip-no-exchange', 'r1', 'rip.passive'), warn('rip-no-exchange', 'r2', 'rip.passive')]);
+    expect(check((l) => { secondLink(l); l.r2.rip!.passive = mute('Gi0/0'); l.r1.rip!.passive = mute('Gi0/2'); })).toEqual([]);
+    // Un lien non annoncé, l'autre passif : seul le sens bloqué est signalé, une fois.
+    const mixed = (l: Lab) => {
+      secondLink(l);
+      l.r1.interfaces[2].ip = '172.20.0.1/30';
+      l.r2.interfaces[2].ip = '172.20.0.2/30';
+      l.r1.rip!.excluded = ['172.20.0.0'];
+      l.r2.rip!.passive = mute('Gi0/0');
+    };
+    expect(check(mixed)).toEqual([warn('rip-no-exchange', 'r2', 'rip.passive')]);
+    expect(text(mixed)).toContain('R2 : Gi0/0 est passive ;');
   });
 
   it('rip-static-wins : même réseau et même préfixe seulement', () => {
@@ -176,16 +219,21 @@ describe('contrôles RIP', () => {
     expect(text(active)).toContain('RIP parlerait au FAI');
     expect(check(ticked)).toEqual([warn('rip-outside', 'r1', 'rip.excluded')]);
     expect(text(ticked)).toContain('le réseau du FAI serait annoncé aux voisins');
+    expect(text(active)).toContain('Décoche le réseau 203.0.113.0');
     expect(check((l) => outside(l, '10.9.0.2/30'))).toEqual([]);
+    const shared = (l: Lab) => { outside(l, '10.9.0.2/30'); l.r1.rip!.passive = [{ iface: 'Gi0/2', passive: false }]; };
+    expect(check(shared)).toEqual([warn('rip-outside', 'r1', 'rip.passive')]);
+    expect(text(shared)).toContain('Rends-la passive');
+    expect(text(shared)).not.toContain('écoche');
   });
 
-  it('choix périmés et adresses disparues : ni ligne ni alerte interne', () => {
-    const { p, r1, sw } = ripProject();
-    sw.l3!.routedPorts = [];
-    r1.interfaces = [];
+  it('choix périmés et adresses disparues : ni ligne ni alerte', () => {
+    const { p, r1 } = ripProject();
+    const before = ripLines(p, r1);
+    r1.interfaces.pop();
     r1.rip!.passive = mute('Gi9/9');
-    r1.rip!.excluded = ['zz'];
-    expect(validateProject(p).map((a) => a.code)).not.toContain('validation-internal');
-    expect(ripLines(p, r1)).toEqual([]);
+    r1.rip!.excluded = ['zz', '192.168.1.0'];
+    expect(validateProject(p)).toEqual([]);
+    expect(ripLines(p, r1)).toEqual(before.filter((l) => l !== ' network 192.168.1.0'));
   });
 });

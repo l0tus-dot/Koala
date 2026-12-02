@@ -136,14 +136,19 @@ export function routingLines(project: Project, sw: SwitchDevice, groups: (iface:
   return lines;
 }
 
+/** Route statique telle qu'elle est écrite (`ip` : adresse du réseau) ; null si le réseau ou le prochain saut est illisible. */
+export function writtenRoute(route: { network: string; nextHop: string }): { ip: number; prefix: number; hop: number } | null {
+  const cidr = parseCidr(route.network);
+  const hop = parseIp(route.nextHop);
+  return cidr && hop !== null ? { ip: networkOf(cidr.ip, cidr.prefix), prefix: cidr.prefix, hop } : null;
+}
+
 /** Lignes « ip route » : routes statiques lisibles puis route par défaut. */
 export function routeLines(r: { staticRoutes: { network: string; nextHop: string }[]; defaultRoute: string }): string[] {
   const lines: string[] = [];
   for (const route of r.staticRoutes) {
-    const cidr = parseCidr(route.network);
-    const hop = parseIp(route.nextHop);
-    if (!cidr || hop === null) continue;
-    lines.push(`ip route ${formatIp(networkOf(cidr.ip, cidr.prefix))} ${prefixToMask(cidr.prefix)} ${formatIp(hop)}`);
+    const w = writtenRoute(route);
+    if (w) lines.push(`ip route ${formatIp(w.ip)} ${prefixToMask(w.prefix)} ${formatIp(w.hop)}`);
   }
   const def = parseIp(r.defaultRoute);
   if (def !== null) lines.push(`ip route 0.0.0.0 0.0.0.0 ${formatIp(def)}`);

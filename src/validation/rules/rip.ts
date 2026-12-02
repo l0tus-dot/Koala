@@ -1,5 +1,5 @@
-import { classfulNetwork, formatIp, networkOf, parseCidr, parseIp } from '../../addressing/ip';
-import { l3WrittenSubnets, switchL3 } from '../../generators/cisco-ios/l3';
+import { classfulNetwork, formatIp, networkOf } from '../../addressing/ip';
+import { l3Active, l3WrittenSubnets, switchL3, writtenRoute } from '../../generators/cisco-ios/l3';
 import { hasDefaultRoute, ripActive, ripConfig, ripIfaces } from '../../generators/cisco-ios/rip';
 import type { RipIface } from '../../generators/cisco-ios/rip';
 import { validIface } from '../../generators/cisco-ios/router-ifaces';
@@ -31,7 +31,7 @@ function subnetField(p: Project, { source }: Subnet): string {
     case 'iface': return `interfaces[${source.index}].ip`;
     case 'routed': return `l3.routedPorts[${source.index}].ip`;
     case 'mgmt': return 'mgmt.ip';
-    default: return `vlans[${p.vlans.findIndex((v) => v.id === source.vlanId)}].network`;
+    default: return `vlans[${p.vlans.findIndex((v) => v.id === source.vlanId)}].gateway`;
   }
 }
 
@@ -68,28 +68,44 @@ function neighborOff(p: Project): Alert[] {
   return neighbors(p).flatMap(({ a, b }) => {
     if (ripActive(a) === ripActive(b)) return [];
     const [on, off] = ripActive(a) ? [a, b] : [b, a];
+    // Sans routage IP, un switch ne peut pas utiliser RIP (rip-routing-off si RIP y est configuré).
+    if (off.kind === 'switch' && !l3Active(off)) return [];
     return [warning('rip-neighbor-off',
       `${label(off)} est relié à ${label(on)}, qui utilise RIP, mais RIP n'est pas en service sur ${label(off)} : ils n'échangeront aucune route en RIP.`,
       off.id, at(off, 'rip'))];
   });
 }
 
-const speaks = ({ i }: End): boolean => i.announced && !i.passive;
+/** RIP passe de x vers y : une interface passive n'émet plus mais reçoit encore ; les deux réseaux doivent être annoncés. */
+const sends = ([x, y]: [End, End]): boolean => x.i.announced && !x.i.passive && y.i.announced;
+
+/** Alerte sur les bouts muets de x dans ces liens ; aucune si x n'en a pas ou n'annonce aucun réseau (rip-no-network). */
+function silentAlert(p: Project, x: Device, links: [End, End][], effect: string): Alert[] {
+  const silent = links.flat().filter((e) => e.d === x && (e.i.passive || !e.i.announced));
+  if (silent.length === 0 || !ripIfaces(p, x).some((i) => i.announced)) return [];
+  const why = [...new Set(silent.map(({ i }) => {
+    const reasons = [...(i.announced ? [] : [`a un réseau non annoncé (${i.network})`]), ...(i.passive ? ['est passive'] : [])];
+    return `${i.iface} ${reasons.join(' et ')}`;
+  }))].join(', ');
+  const field = silent.some((e) => !e.i.announced) ? 'rip.excluded' : 'rip.passive';
+  return [warning('rip-no-exchange', `${label(x)} : ${why} ; ${effect}`, x.id, at(x, field))];
+}
 
 function noExchange(p: Project): Alert[] {
   return neighbors(p).flatMap(({ a, b, links }) => {
-    if (!ripActive(a) || !ripActive(b) || links.some(([x, y]) => speaks(x) && speaks(y))) return [];
-    return [a, b].flatMap((d) => {
-      const silent = links.flat().filter((e) => e.d === d && !speaks(e));
-      if (silent.length === 0) return [];
-      const why = [...new Set(silent.map(({ i }) => {
-        const reasons = [...(i.passive ? ['est passive'] : []), ...(i.announced ? [] : [`a un réseau non annoncé (${i.network})`])];
-        return `${i.iface} ${reasons.join(' et ')}`;
-      }))].join(', ');
-      return [warning('rip-no-exchange',
-        `${label(d)} : ${why} ; aucune route ne sera échangée en RIP avec ${label(d === a ? b : a)}.`,
-        d.id, at(d, silent.some((e) => e.i.passive) ? 'rip.passive' : 'rip.excluded'))];
-    });
+    if (!ripActive(a) || !ripActive(b)) return [];
+    /** Liens, vus de x vers l'autre bout, où x envoie ses routes. */
+    const sent = (x: Device) => links.map(([e, f]): [End, End] => (e.d === x ? [e, f] : [f, e])).filter(sends);
+    const ab = sent(a);
+    const ba = sent(b);
+    if (ab.length && ba.length) return [];
+    if (!ab.length && !ba.length) {
+      const none = (x: Device, y: Device) => silentAlert(p, x, links, `aucune route ne sera échangée en RIP avec ${label(y)}.`);
+      return [...none(a, b), ...none(b, a)];
+    }
+    // Un seul sens passe : sur ses liens, les deux réseaux sont annoncés ; le bout qui n'envoie rien y est donc passif.
+    const [x, y, received] = ab.length ? [b, a, ab] : [a, b, ba];
+    return silentAlert(p, x, received, `${label(x)} n'enverra pas ses routes à ${label(y)} en RIP (il reçoit encore les siennes).`);
   });
 }
 
@@ -101,13 +117,13 @@ function staticWins(p: Project): Alert[] {
   for (const d of active(p)) {
     const routes = (d.kind === 'router' ? d : switchL3(d))?.staticRoutes ?? [];
     routes.forEach((route, i) => {
-      const c = parseCidr(route.network);
+      const c = writtenRoute(route);
       // Route par défaut, route non écrite ou réseau directement connecté : la statique ne remplace aucune route RIP.
-      if (!c || c.prefix === 0 || parseIp(route.nextHop) === null || l3WrittenSubnets(p, d).some((s) => sameNet(s, c))) return;
+      if (!c || c.prefix === 0 || l3WrittenSubnets(p, d).some((s) => sameNet(s, c))) return;
       const other = active(p).find((o) => o !== d && ripIfaces(p, o).some((x) => x.announced && sameNet(x.subnet, c)));
       if (!other) return;
       out.push(warning('rip-static-wins',
-        `${label(d)} : la route statique vers ${formatIp(networkOf(c.ip, c.prefix))}/${c.prefix} vise un réseau que ${label(other)} annonce en RIP ; la statique l'emporte (distance administrative 1 contre 120).`,
+        `${label(d)} : la route statique vers ${formatIp(c.ip)}/${c.prefix} vise un réseau que ${label(other)} annonce en RIP ; la statique l'emporte (distance administrative 1 contre 120).`,
         d.id, at(d, `staticRoutes[${i}].network`)));
     });
   }
@@ -125,13 +141,14 @@ function outside(p: Project): Alert[] {
     const ifaces = ripIfaces(p, d);
     return ifaces.flatMap((i) => {
       if (!i.outside || !i.announced) return [];
+      const shared = ifaces.some((x) => x.network === i.network && !x.outside);
       if (!i.passive) {
         return [warning('rip-outside',
-          `${label(d)} : ${i.iface} est une interface NAT outside annoncée et active : RIP parlerait au FAI. Rends-la passive ou décoche le réseau ${i.network}.`,
+          `${label(d)} : ${i.iface} est une interface NAT outside annoncée et active : RIP parlerait au FAI. ${shared ? 'Rends-la passive' : `Décoche le réseau ${i.network}`}.`,
           d.id, at(d, 'rip.passive'))];
       }
       // Réseau de classe partagé avec une interface intérieure : il doit être annoncé, la passive suffit.
-      if (ifaces.some((x) => x.network === i.network && !x.outside)) return [];
+      if (shared) return [];
       return [warning('rip-outside',
         `${label(d)} : le réseau ${i.network} (${i.iface}, NAT outside) est annoncé : le réseau du FAI serait annoncé aux voisins. Décoche-le.`,
         d.id, at(d, 'rip.excluded'))];
