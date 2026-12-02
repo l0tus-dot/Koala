@@ -197,8 +197,9 @@ describe('contrôles RIP', () => {
     const apart = ({ r2 }: Lab) => { r2.interfaces[0].ip = '10.0.2.2/30'; };
     expect(check(apart)).toEqual([warn('rip-no-exchange', 'r1', 'interfaces[0].ip')]);
     expect(text(apart)).toBe('R1 : Gi0/0 (10.0.0.1/30) et Gi0/0 de R2 (10.0.2.2/30) ne sont pas dans le même réseau ; aucune route ne sera échangée en RIP avec R2.');
-    // Préfixes différents : pas le même réseau non plus.
-    expect(check(({ r2 }) => { r2.interfaces[0].ip = '10.0.0.2/29'; })).toEqual([warn('rip-no-exchange', 'r1', 'interfaces[0].ip')]);
+    // Masques différents : RIP passe si chaque adresse est dans le réseau de l'autre, sinon non.
+    expect(check(({ r2 }) => { r2.interfaces[0].ip = '10.0.0.2/29'; })).toEqual([]);
+    expect(check(({ r2 }) => { r2.interfaces[0].ip = '10.0.0.6/29'; })).toEqual([warn('rip-no-exchange', 'r1', 'interfaces[0].ip')]);
     // Port routé.
     expect(check((l) => { linkSwitch(l); l.r1.interfaces[2].ip = '172.16.9.2/30'; }))
       .toEqual([oneSided, warn('rip-no-exchange', 'dsw1', 'l3.routedPorts[0].ip')]);

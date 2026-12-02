@@ -112,12 +112,16 @@ function neighborOff(p: Project): Alert[] {
     off.id, at(off, 'rip')));
 }
 
+/** Chaque adresse est dans le réseau de l'autre : l'IOS accepte les mises à jour, même avec des masques différents. */
+const reach = (a: { ip: number; prefix: number }, b: { ip: number; prefix: number }): boolean =>
+  networkOf(a.ip, a.prefix) === networkOf(b.ip, a.prefix) && networkOf(a.ip, b.prefix) === networkOf(b.ip, b.prefix);
+
 /**
  * RIP passe de x vers y : une interface passive n'émet plus mais reçoit encore ; les deux réseaux doivent être annoncés
  * et les deux adresses dans le même réseau (l'IOS ignore les mises à jour venues d'un autre).
  */
 const sends = ([x, y]: Link): boolean =>
-  x.i.announced && !x.i.passive && y.i.announced && sameNet(x.i.subnet, y.i.subnet);
+  x.i.announced && !x.i.passive && y.i.announced && reach(x.i.subnet, y.i.subnet);
 
 /** Cause d'un échange manquant ; `none` : aucune route dans les deux sens, sinon seul l'envoi par x manque. */
 type Cause = { x: Device; y: Device; field: string; why: string; advice: string; none: boolean };
@@ -144,7 +148,7 @@ function apart(p: Project, links: Link[]): Cause[] {
   const done = new Set<string>();
   return links.flatMap(([e, f]): Cause[] => {
     const key = [e, f].map(({ d, i }) => `${d.id} ${i.name}`).sort().join('|');
-    if (done.has(key) || sameNet(e.i.subnet, f.i.subnet) || !announces(p, e.d) || !announces(p, f.d)) return [];
+    if (done.has(key) || reach(e.i.subnet, f.i.subnet) || !announces(p, e.d) || !announces(p, f.d)) return [];
     done.add(key);
     const cidr = ({ i }: End) => `${formatIp(i.subnet.ip)}/${i.subnet.prefix}`;
     return [{
