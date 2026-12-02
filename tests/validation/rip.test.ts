@@ -364,6 +364,10 @@ describe('contrôles RIP', () => {
     });
   });
 
+  it('rip-static-wins : une route statique vers 0.0.0.0/0 ne remplace aucune route RIP', () => {
+    expect(check(({ r1 }) => { r1.staticRoutes = [{ network: '0.0.0.0/0', nextHop: '10.0.0.2' }]; })).toEqual([]);
+  });
+
   it('rip-static-wins : même réseau et même préfixe seulement', () => {
     const route = (network: string) => ({ network, nextHop: '10.0.0.2' });
     expect(check(({ r1 }) => { r1.staticRoutes = [route('192.168.0.0/16'), route('192.168.2.0/24'), route('0.0.0.0/0')]; }))

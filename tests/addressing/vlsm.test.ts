@@ -85,4 +85,16 @@ describe('computeVlsm', () => {
     expect(t).toContain('Hôtes demandés');
     expect(t).toContain('192.168.1.128/26');
   });
+  it('export texte aligné : chaque colonne commence au même caractère, accents décomposés et sauts de ligne compris', () => {
+    const rows = computeVlsm('10.0.0.0/24', [
+      { label: 'É', hosts: 100, kind: 'vlan' }, { label: 'Salle très longue', hosts: 5, kind: 'vlan' },
+      { label: 'Élèves', hosts: 20, kind: 'vlan' }, { label: 'a\tb\nc', hosts: 3, kind: 'vlan' },
+    ], 'first').rows;
+    const lines = vlsmTableText(rows).split('\n');
+    expect(lines).toHaveLength(5);
+    const shown = (s: string) => [...s.replace(/\p{M}/gu, '')].length;
+    const column = (line: string, cell: string) => shown(line.slice(0, line.indexOf(`  ${cell}  `)));
+    const at = column(lines[0], 'Réseau/CIDR');
+    rows.forEach((r, i) => expect(column(lines[i + 1], `${r.network}/${r.prefix}`)).toBe(at));
+  });
 });

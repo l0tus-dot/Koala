@@ -103,7 +103,8 @@ export function vlsmTableText(rows: VlsmRow[]): string {
   const cells = [
     HEADERS,
     ...rows.map(r => [
-      r.label,
+      // Sur une ligne, accents composés : sinon les colonnes se décalent.
+      r.label.normalize('NFC').replace(/\s+/g, ' '),
       String(r.hostsWanted),
       String(r.blockSize),
       `${r.network}/${r.prefix}`,

@@ -2,6 +2,7 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
+import { computeVlsm, vlsmTableText } from '../../src/addressing/vlsm';
 import { generateDevice } from '../../src/generators/cisco-ios/index';
 import { renderConfig } from '../../src/generators/render';
 import type { Project } from '../../src/model/types';
@@ -48,4 +49,14 @@ describe('exemple du TP (docs/exemples/lycee-koala.json)', () => {
     const config = renderConfig(generateDevice(project, device), { comments: false });
     expect(config.replace(/\r\n/g, '\n')).toBe(read(`${hostname}.txt`));
   });
+});
+
+it('docs/exemples/vlsm.txt est le tableau VLSM calculé', () => {
+  const { rows } = computeVlsm('172.16.0.0/24', [
+    { label: 'Eleves', hosts: 100, kind: 'vlan', vlanId: 30 },
+    { label: 'Profs', hosts: 50, kind: 'vlan', vlanId: 20 },
+    { label: 'Admin', hosts: 20, kind: 'vlan', vlanId: 10 },
+  ], 'last');
+  const file = readFileSync(join(HERE, '../../docs/exemples/vlsm.txt'), 'utf8').replace(/\r\n/g, '\n');
+  expect(vlsmTableText(rows)).toBe(file.trimEnd());
 });

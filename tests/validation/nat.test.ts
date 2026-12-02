@@ -90,6 +90,13 @@ describe('contrôles NAT', () => {
     expect(a[0]).toMatchObject({ level: 'error', field: 'interfaces[1].nat' });
   });
 
+  it('nat-many-outside : PAT seulement', () => {
+    expect(codes(defect((r) => {
+      r.nat!.pat = false;
+      r.interfaces.push({ iface: 'Gi0/2', ip: '198.51.100.2/30', description: '', nat: 'outside' });
+    }))).toEqual([]);
+  });
+
   it('nat-no-inside', () => {
     const a = defect((r) => { r.roas!.natInside = false; });
     expect(codes(a)).toEqual(['nat-no-inside']);

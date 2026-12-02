@@ -51,6 +51,26 @@ describe('règles des passerelles', () => {
     expect(codes(a)).toEqual(['gateway-served-twice']);
     expect(a[0].deviceId).toBe('r2');
   });
+
+  const second = (p: Project, vlanIds: number[], nativeVlan?: number) => {
+    const r2 = newRouter();
+    Object.assign(r2, { id: 'r2', hostname: 'R2' });
+    Object.assign(r2.security, { enableSecret: 'a', consolePassword: 'b', vtyPassword: 'c' });
+    r2.roas = { iface: 'Gi0/0', vlanIds, nativeVlan, helperAddress: '' };
+    p.devices.push(r2);
+  };
+
+  it('gateway-served-twice : VLAN en double dans le plan, une seule alerte', () => {
+    const a = withDefect((p) => {
+      second(p, [20]);
+      p.vlans.push({ id: 20, name: 'Bis', network: '192.168.21.0/24', gateway: '192.168.21.1' });
+    });
+    expect(codes(a).filter((c) => c === 'gateway-served-twice')).toHaveLength(1);
+  });
+
+  it('gateway-served-twice : le VLAN natif du ROAS compte, même hors de vlanIds', () => {
+    expect(codes(withDefect((p) => second(p, [], 20)))).toContain('gateway-served-twice');
+  });
 });
 
 describe('vlan-no-network : passerelle sans réseau', () => {
