@@ -201,6 +201,7 @@ describe('contrôles RIP', () => {
     expect(check(({ r2 }) => { r2.interfaces[0].ip = '10.0.0.2/29'; })).toEqual([]);
     expect(check(({ r2 }) => { r2.interfaces[0].ip = '10.0.0.6/29'; })).toEqual([warn('rip-no-exchange', 'r1', 'interfaces[0].ip')]);
     // Port routé.
+    expect(check((l) => { linkSwitch(l); l.r1.interfaces[2].ip = '172.16.0.2/29'; })).toEqual([oneSided]);
     expect(check((l) => { linkSwitch(l); l.r1.interfaces[2].ip = '172.16.9.2/30'; }))
       .toEqual([oneSided, warn('rip-no-exchange', 'dsw1', 'l3.routedPorts[0].ip')]);
     // Un autre lien échange, ou une seule moitié passe ailleurs.
@@ -211,6 +212,29 @@ describe('contrôles RIP', () => {
       warn('rip-no-exchange', 'r1', 'interfaces[0].ip'), warn('rip-no-exchange', 'r1', 'rip.passive'), warn('rip-no-exchange', 'r2', 'rip.passive')]);
     // Aucun réseau annoncé : rip-no-network suffit.
     expect(check((l) => { apart(l); l.r2.rip!.excluded = ['10.0.0.0', '192.168.2.0']; })).toEqual([fail('rip-no-network', 'r2', 'rip.excluded')]);
+  });
+
+  it('rip-no-exchange : un seul bout accepte les mises à jour de l’autre', () => {
+    const ignored = [warn('rip-no-exchange', 'r1', 'interfaces[0].ip')];
+    const ips = (a: string, b: string) => ({ r1, r2 }: Lab) => { r1.interfaces[0].ip = a; r2.interfaces[0].ip = b; };
+    const far = ips('10.0.0.1/30', '10.0.0.6/29');
+    expect(text(far)).toBe("R1 : 10.0.0.6/29 (Gi0/0 de R2) n'est pas une adresse utilisable dans le réseau 10.0.0.0/30 de Gi0/0 ; R1 n'utilisera pas les routes envoyées par R2 en RIP.");
+    // Sens inverse : l'alerte reste sur le réseau le plus petit.
+    expect(check(ips('10.0.0.6/29', '10.0.0.1/30'))).toEqual([warn('rip-no-exchange', 'r2', 'interfaces[0].ip')]);
+    // Adresse de diffusion ou de réseau de l'autre bout.
+    expect(check(ips('10.0.0.1/30', '10.0.0.3/29'))).toEqual(ignored);
+    expect(check(ips('10.0.0.9/29', '10.0.0.8/28'))).toEqual(ignored);
+    // Bout passif en plus : chaque cause est signalée, sans nier le sens qui passe.
+    const wideMute = (l: Lab) => { far(l); l.r2.rip!.passive = mute('Gi0/0'); };
+    expect(check(wideMute)).toEqual([...ignored, warn('rip-no-exchange', 'r2', 'rip.passive')]);
+    expect(text(wideMute)).toContain("R2 : Gi0/0 est passive ; R2 n'enverra pas ses routes à R1 en RIP");
+    const narrowMute = (l: Lab) => { far(l); l.r1.rip!.passive = mute('Gi0/0'); };
+    expect(check(narrowMute)).toEqual([...ignored, warn('rip-no-exchange', 'r1', 'rip.passive')]);
+    // Masques différents qui passent, une passive : un seul sens manque.
+    expect(check((l) => { ips('10.0.0.1/30', '10.0.0.2/29')(l); l.r2.rip!.passive = mute('Gi0/0'); }))
+      .toEqual([warn('rip-no-exchange', 'r2', 'rip.passive')]);
+    // L'autre sens passe par un second lien.
+    expect(check((l) => { far(l); secondLink(l); l.r1.rip!.passive = mute('Gi0/2'); })).toEqual([]);
   });
 
   describe('voisins par un switch (même réseau, aucun lien direct)', () => {
@@ -260,7 +284,7 @@ describe('contrôles RIP', () => {
 
     it('la paire échange par un autre lien, ou hors du même réseau : rien', () => {
       expect(rip(secondLink)).toEqual([]);
-      expect(rip(({ r2 }) => { r2.interfaces[0].ip = '10.0.0.2/30'; })).toEqual([]);
+      expect(rip(({ r2 }) => { r2.interfaces[0].ip = '10.0.8.2/29'; })).toEqual([]);
       expect(rip(({ r2 }) => { r2.interfaces[0].nat = 'outside'; })).toEqual([warn('rip-outside', 'r2', 'rip.excluded')]);
       expect(rip(({ r2 }) => { r2.interfaces[0].ip = '10.0.0.1/29'; })).toEqual([]);
       // Deux réseaux partagés : l'un des deux suffit.
@@ -268,6 +292,15 @@ describe('contrôles RIP', () => {
         r1.interfaces.push({ iface: 'Gi0/2', ip: '10.0.9.1/30', description: '' });
         r2.interfaces.push({ iface: 'Gi0/2', ip: '10.0.9.2/30', description: '' });
       })).toEqual([]);
+    });
+
+    it('masques différents : voisins si chaque adresse est dans le réseau de l’autre', () => {
+      const masks = ({ r2 }: Lab) => { r2.interfaces[0].ip = '10.0.0.2/30'; };
+      expect(rip(masks)).toEqual([noEx('r1'), noEx('r2')]);
+      expect(rip((l) => { masks(l); bothOpen(l); })).toEqual([]);
+      expect(rip((l) => { masks(l); delete l.r2.rip; })).toEqual([warn('rip-neighbor-off', 'r2', 'rip')]);
+      // Lien direct muet, échange par le réseau partagé.
+      expect(rip((l) => { masks(l); bothOpen(l); secondLink(l); l.r1.rip!.passive.push(...mute('Gi0/2')); l.r2.rip!.passive.push(...mute('Gi0/2')); })).toEqual([]);
     });
 
     it('lien direct en défaut, échange par le switch : rien', () => {

@@ -1,4 +1,4 @@
-import { classfulNetwork, formatIp, networkOf } from '../../addressing/ip';
+import { classfulNetwork, formatIp, isHostAddress, networkOf } from '../../addressing/ip';
 import { l3Active, l3WrittenSubnets, switchL3, writtenRoute } from '../../generators/cisco-ios/l3';
 import { hasDefaultRoute, ripActive, ripConfig, ripIfaces } from '../../generators/cisco-ios/rip';
 import type { RipIface } from '../../generators/cisco-ios/rip';
@@ -46,8 +46,16 @@ type Link = [End, End];
 /** `direct` : liens décrits ; `shared` : réseaux communs sans lien décrit (équipements reliés par un switch). */
 type Neighbors = { a: Device; b: Device; direct: Link[]; shared: Link[] };
 
-const sameNet = (a: { ip: number; prefix: number }, b: { ip: number; prefix: number }): boolean =>
+const sameNet = (a: Address, b: Address): boolean =>
   a.prefix === b.prefix && networkOf(a.ip, a.prefix) === networkOf(b.ip, b.prefix);
+
+type Address = { ip: number; prefix: number };
+
+/** y peut utiliser les mises à jour de x : l'adresse de x est utilisable dans le réseau de y (le masque de x ne compte pas). */
+const accepts = (y: Address, x: Address): boolean =>
+  networkOf(x.ip, y.prefix) === networkOf(y.ip, y.prefix) && isHostAddress(x.ip, y.prefix);
+
+const reach = (a: Address, b: Address): boolean => accepts(a, b) && accepts(b, a);
 
 /** Liens décrits dont les deux bouts ont une adresse écrite ; liens outside exclus. */
 function directLinks(p: Project): Link[] {
@@ -63,13 +71,13 @@ function directLinks(p: Project): Link[] {
   });
 }
 
-/** Bouts d'équipements différents dans le même réseau ; un bout déjà relié par un lien décrit n'est pas sur un réseau partagé. */
+/** Bouts d'équipements différents qui se joignent, même avec des masques différents ; un bout déjà relié par un lien décrit n'est pas sur un réseau partagé. */
 function sharedNets(p: Project, direct: Link[]): Link[] {
   const linked = (d: Device, i: RipIface) => direct.some((l) => l.some((e) => e.d === d && e.i.name === i.name));
   const ends = p.devices.flatMap((d) => ripIfaces(p, d).filter((i) => !i.outside && !linked(d, i)).map((i): End => ({ d, i })));
   return ends.flatMap((x, k) => ends.slice(k + 1)
     // Même adresse des deux côtés : doublon, signalé ailleurs.
-    .filter((y) => y.d !== x.d && sameNet(x.i.subnet, y.i.subnet) && x.i.subnet.ip !== y.i.subnet.ip)
+    .filter((y) => y.d !== x.d && reach(x.i.subnet, y.i.subnet) && x.i.subnet.ip !== y.i.subnet.ip)
     .map((y): Link => [x, y]));
 }
 
@@ -112,19 +120,15 @@ function neighborOff(p: Project): Alert[] {
     off.id, at(off, 'rip')));
 }
 
-/** Chaque adresse est dans le réseau de l'autre : l'IOS accepte les mises à jour, même avec des masques différents. */
-const reach = (a: { ip: number; prefix: number }, b: { ip: number; prefix: number }): boolean =>
-  networkOf(a.ip, a.prefix) === networkOf(b.ip, a.prefix) && networkOf(a.ip, b.prefix) === networkOf(b.ip, b.prefix);
-
 /**
  * RIP passe de x vers y : une interface passive n'émet plus mais reçoit encore ; les deux réseaux doivent être annoncés
- * et les deux adresses dans le même réseau (l'IOS ignore les mises à jour venues d'un autre).
+ * et l'adresse de x utilisable dans le réseau de y (l'IOS ignore les mises à jour venues d'un autre).
  */
 const sends = ([x, y]: Link): boolean =>
-  x.i.announced && !x.i.passive && y.i.announced && reach(x.i.subnet, y.i.subnet);
+  x.i.announced && !x.i.passive && y.i.announced && accepts(y.i.subnet, x.i.subnet);
 
-/** Cause d'un échange manquant ; `none` : aucune route dans les deux sens, sinon seul l'envoi par x manque. */
-type Cause = { x: Device; y: Device; field: string; why: string; advice: string; none: boolean };
+/** Cause d'un échange manquant ; `none` : aucune route dans les deux sens, `mute` : seul l'envoi par x manque, `ignore` : x n'utilise pas les routes de y. */
+type Cause = { x: Device; y: Device; field: string; why: string; advice: string; effect: 'none' | 'mute' | 'ignore' };
 
 const announces = (p: Project, d: Device): boolean => ripIfaces(p, d).some((i) => i.announced);
 
@@ -143,16 +147,25 @@ function silent(p: Project, x: Device, links: Link[], advise: boolean): Pick<Cau
   return [{ x, field: at(x, field), why, advice }];
 }
 
-/** Liens dont les deux bouts ne sont pas dans le même réseau, une cause par lien. */
+/** Liens dont un bout au moins n'accepte pas l'adresse de l'autre, une cause par lien. */
 function apart(p: Project, links: Link[]): Cause[] {
   const done = new Set<string>();
   return links.flatMap(([e, f]): Cause[] => {
     const key = [e, f].map(({ d, i }) => `${d.id} ${i.name}`).sort().join('|');
     if (done.has(key) || reach(e.i.subnet, f.i.subnet) || !announces(p, e.d) || !announces(p, f.d)) return [];
     done.add(key);
+    const [xe, ye] = accepts(e.i.subnet, f.i.subnet) ? [f, e] : [e, f];
     const cidr = ({ i }: End) => `${formatIp(i.subnet.ip)}/${i.subnet.prefix}`;
+    const cause = { x: xe.d, y: ye.d, field: subnetField(p, xe.i.subnet), advice: '' };
+    if (accepts(ye.i.subnet, xe.i.subnet)) {
+      const { ip, prefix } = xe.i.subnet;
+      return [{
+        ...cause, effect: 'ignore',
+        why: `${cidr(ye)} (${ye.i.iface} de ${label(ye.d)}) n'est pas une adresse utilisable dans le réseau ${formatIp(networkOf(ip, prefix))}/${prefix} de ${xe.i.iface}`,
+      }];
+    }
     return [{
-      x: e.d, y: f.d, field: subnetField(p, e.i.subnet), advice: '', none: true,
+      ...cause, effect: 'none',
       why: `${e.i.iface} (${cidr(e)}) et ${f.i.iface} de ${label(f.d)} (${cidr(f)}) ne sont pas dans le même réseau`,
     }];
   });
@@ -170,12 +183,12 @@ function exchangeCauses(p: Project, { a, b, direct, shared }: Neighbors): Cause[
   const ba = sent(b);
   if (ab.length && ba.length) return [];
   if (!ab.length && !ba.length) {
-    const none = (x: Device, y: Device) => silent(p, x, links, noLink).map((c): Cause => ({ ...c, y, none: true }));
+    const none = (x: Device, y: Device) => silent(p, x, links, noLink).map((c): Cause => ({ ...c, y, effect: 'none' }));
     return [...apart(p, links), ...none(a, b), ...none(b, a)];
   }
-  // Un seul sens passe : sur ses liens, les deux réseaux sont annoncés ; le bout qui n'envoie rien y est donc passif.
+  // Un seul sens passe : sur ses liens, les deux réseaux sont annoncés ; le bout qui n'envoie rien y est donc passif, ou ignoré.
   const [x, y, received] = ab.length ? [b, a, ab] : [a, b, ba];
-  return silent(p, x, received, noLink).map((c): Cause => ({ ...c, y, none: false }));
+  return [...apart(p, received), ...silent(p, x, received, noLink).map((c): Cause => ({ ...c, y, effect: 'mute' }))];
 }
 
 /** Une alerte par équipement et par cause, quel que soit le nombre de voisins touchés. */
@@ -187,11 +200,11 @@ function noExchange(p: Project): Alert[] {
   }
   return [...groups.values()].map((causes) => {
     const { x, field, why, advice } = causes[0];
-    const none = causes.filter((c) => c.none).map((c) => c.y);
-    const mute = causes.filter((c) => !c.none).map((c) => c.y);
+    const [none, mute, ignored] = (['none', 'mute', 'ignore'] as const).map((e) => causes.filter((c) => c.effect === e).map((c) => c.y));
     const effects = [
       ...(none.length ? [`aucune route ne sera échangée en RIP avec ${listed(none)}`] : []),
       ...(mute.length ? [`${label(x)} n'enverra pas ses routes à ${listed(mute)} en RIP (il reçoit encore les ${mute.length > 1 ? 'leurs' : 'siennes'})`] : []),
+      ...(ignored.length ? [`${label(x)} n'utilisera pas les routes envoyées par ${listed(ignored)} en RIP`] : []),
     ];
     return warning('rip-no-exchange', `${label(x)} : ${why} ; ${effects.join(', et ')}.${advice}`, x.id, field);
   });
