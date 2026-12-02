@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { classfulNetwork, parseIp, formatIp, parseCidr, networkOf, broadcastOf, prefixToMask, prefixToWildcard, inNetwork, overlaps } from '../../src/addressing/ip';
+import { classfulNetwork, parseIp, formatIp, parseCidr, networkOf, broadcastOf, prefixToMask, prefixToWildcard, inNetwork, overlaps, isHostAddress } from '../../src/addressing/ip';
 
 describe('ip', () => {
   it('parse et formate', () => {
@@ -69,5 +69,15 @@ describe('classfulNetwork', () => {
   ])('%s → %s', (ip, net) => {
     const n = classfulNetwork(parseIp(ip)!);
     expect(n === null ? null : formatIp(n)).toBe(net);
+  });
+});
+
+describe('isHostAddress', () => {
+  it.each([
+    ['10.0.0.1', 24, true], ['1.0.0.1', 24, true], ['126.1.1.1', 24, true], ['128.0.0.1', 24, true], ['223.255.255.1', 24, true],
+    ['0.0.0.1', 24, false], ['0.1.2.3', 8, false], ['127.0.0.1', 8, false], ['224.0.0.5', 24, false], ['239.1.1.1', 24, false],
+    ['240.0.0.1', 24, false], ['255.255.255.1', 24, false], ['10.0.0.0', 24, false], ['10.0.0.255', 24, false], ['10.0.0.1', 31, false],
+  ])('%s/%i → %s', (ip, prefix, ok) => {
+    expect(isHostAddress(parseIp(ip)!, prefix)).toBe(ok);
   });
 });

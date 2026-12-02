@@ -4,13 +4,15 @@ import { subnetConflicts } from '../../generators/cisco-ios/router-ifaces';
 import type { Subnet } from '../../generators/cisco-ios/router-ifaces';
 import type { Device, Project } from '../../model/types';
 import type { Alert } from '../types';
-import { error, label, vlanNo, writtenMgmtCidr } from '../util';
+import { error, label, vlanNo, whyNotUnicast, writtenMgmtCidr } from '../util';
 import type { Rule } from '../util';
 
 /** Pourquoi l'IOS refuse cette adresse sur une interface ; null si elle est acceptée. */
 function whyNotHost(ip: number, prefix: number): string | null {
   if (isHostAddress(ip, prefix)) return null;
   if (prefix < 1 || prefix > 30) return `le préfixe /${prefix} ne laisse aucune adresse d'hôte sur une interface Ethernet`;
+  const why = whyNotUnicast(ip);
+  if (why) return why;
   const net = networkOf(ip, prefix);
   const where = `du réseau ${formatIp(net)}/${prefix}`;
   return ip === net ? `c'est l'adresse ${where}` : `c'est l'adresse de diffusion ${where}`;
@@ -19,7 +21,7 @@ function whyNotHost(ip: number, prefix: number): string | null {
 const refused = (subject: string, what: string, ip: number, why: string): string =>
   `${subject} : ${what} ${formatIp(ip)} est refusée par l'IOS (${why}) ; elle ne sera pas écrite.`;
 
-/** Adresses d'interface, d'administration ou de passerelle que l'IOS refuse : réseau, diffusion, /0, /31, /32. */
+/** Adresses d'interface, d'administration ou de passerelle que l'IOS refuse : réseau, diffusion, /0, /31, /32, premier octet 0, 127 ou à partir de 224. */
 function ipNotHost(p: Project): Alert[] {
   const out: Alert[] = [];
   p.vlans.forEach((v, i) => {

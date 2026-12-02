@@ -1,4 +1,4 @@
-import { parseCidr, parseIp } from '../addressing/ip';
+import { classfulNetwork, parseCidr, parseIp } from '../addressing/ip';
 import { routingSviVlans } from '../generators/cisco-ios/l3';
 import type { Device, Project, SwitchDevice } from '../model/types';
 import type { Alert, AlertCode } from './types';
@@ -34,6 +34,15 @@ export const mgmtCidr = (sw: SwitchDevice): { ip: number; prefix: number } | nul
 /** Adresse de gestion réellement écrite : null aussi si son VLAN porte une SVI de routage qui la remplace (l3-svi-mgmt). */
 export const writtenMgmtCidr = (p: Project, sw: SwitchDevice): { ip: number; prefix: number } | null =>
   sw.mgmt && routingSviVlans(p, sw).includes(sw.mgmt.vlanId) ? null : mgmtCidr(sw);
+
+/** Pourquoi une adresse ne peut être celle d'aucun équipement (premier octet) ; null si elle est utilisable. */
+export function whyNotUnicast(ip: number): string | null {
+  if (classfulNetwork(ip) !== null) return null;
+  const first = ip >>> 24;
+  if (first === 0) return 'une adresse qui commence par 0 ne désigne aucun équipement';
+  if (first === 127) return "127.x.x.x est la boucle locale de l'équipement";
+  return first < 240 ? "c'est une adresse multicast (224 à 239)" : "c'est une adresse réservée (240 à 255)";
+}
 
 /** Ajoute une alerte ip-invalid si la valeur est non vide mais illisible. */
 export function checkIp(

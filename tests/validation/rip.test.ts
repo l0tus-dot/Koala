@@ -98,19 +98,10 @@ describe('contrôles RIP', () => {
     expect(check(({ sw }) => { sw.model = '2960-24TT'; })).toEqual([warn('l3-ignored', 'dsw1', 'l3')]);
   });
 
-  it('rip-address-class : interface, port routé, administration, SVI et sous-interface', () => {
-    expect(check(({ r1 }) => { r1.interfaces[1].ip = '240.0.0.1/24'; })).toEqual([warn('rip-address-class', 'r1', 'interfaces[1].ip')]);
+  it('adresse hors des classes A, B et C : refusée (ip-not-host), jamais annoncée', () => {
+    expect(check(({ r1 }) => { r1.interfaces[1].ip = '240.0.0.1/24'; })).toEqual([fail('ip-not-host', 'r1', 'interfaces[1].ip')]);
     expect(check(({ sw }) => { sw.l3!.routedPorts[0].ip = '240.0.0.1/24'; })).toEqual([
-      fail('rip-no-network', 'dsw1', 'l3.rip.excluded'), warn('rip-address-class', 'dsw1', 'l3.routedPorts[0].ip')]);
-    const plan = (l: Lab) => {
-      l.p.vlans = [{ id: 5, name: 'V5', network: '240.0.5.0/24', gateway: '240.0.5.1' }];
-      l.sw.vlanIds = [5];
-    };
-    const rip = (mutate: (l: Lab) => void) => check((l) => { plan(l); mutate(l); }).filter(([code]) => String(code).startsWith('rip-'));
-    expect(rip((l) => { l.sw.l3!.svis = [{ vlanId: 5, helperAddress: '' }]; })).toEqual([warn('rip-address-class', 'dsw1', 'vlans[0].gateway')]);
-    expect(rip((l) => { l.sw.mgmt = { vlanId: 5, ip: '240.0.5.2/24', defaultGateway: '' }; })).toEqual([warn('rip-address-class', 'dsw1', 'mgmt.ip')]);
-    expect(rip((l) => { l.r1.roas = { iface: 'Gi0/2', vlanIds: [5], helperAddress: '' }; })).toEqual([warn('rip-address-class', 'r1', 'vlans[0].gateway')]);
-    expect(check(({ r1, p }) => { p.devices = [r1]; delete r1.interfaces[0].link; r1.interfaces[1].ip = '240.0.0.1/24'; delete r1.rip; })).toEqual([]);
+      fail('ip-not-host', 'dsw1', 'l3.routedPorts[0].ip'), fail('rip-no-network', 'dsw1', 'l3.rip.excluded')]);
   });
 
   it('rip-neighbor-off : sur celui qui n’a pas RIP, une alerte par paire', () => {

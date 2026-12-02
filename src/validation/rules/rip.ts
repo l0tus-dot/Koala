@@ -1,4 +1,4 @@
-import { classfulNetwork, formatIp, isHostAddress, networkOf } from '../../addressing/ip';
+import { formatIp, isHostAddress, networkOf } from '../../addressing/ip';
 import { l3Active, l3WrittenSubnets, switchL3, writtenRoute } from '../../generators/cisco-ios/l3';
 import { hasDefaultRoute, ripActive, ripConfig, ripIfaces } from '../../generators/cisco-ios/rip';
 import type { RipIface } from '../../generators/cisco-ios/rip';
@@ -33,12 +33,6 @@ function subnetField(p: Project, { source }: Subnet): string {
     case 'mgmt': return 'mgmt.ip';
     default: return `vlans[${p.vlans.findIndex((v) => v.id === source.vlanId)}].gateway`;
   }
-}
-
-function addressClass(p: Project): Alert[] {
-  return active(p).flatMap((d) => l3WrittenSubnets(p, d).filter((s) => classfulNetwork(s.ip) === null).map((s) => warning('rip-address-class',
-    `${label(d)} : l'adresse ${formatIp(s.ip)} de ${s.what} n'appartient pas à une classe A, B ou C utilisable ; son réseau ne sera pas annoncé en RIP.`,
-    d.id, subnetField(p, s))));
 }
 
 type End = { d: Device; i: RipIface };
@@ -260,7 +254,6 @@ function outside(p: Project): Alert[] {
 export const ripRules: Rule[] = [
   { name: 'rip-no-network', run: noNetwork },
   { name: 'rip-routing-off', run: routingOff },
-  { name: 'rip-address-class', run: addressClass },
   { name: 'rip-neighbor-off', run: neighborOff },
   { name: 'rip-no-exchange', run: noExchange },
   { name: 'rip-static-wins', run: staticWins },

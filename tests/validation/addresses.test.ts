@@ -1,8 +1,9 @@
 import { describe, expect, it } from 'vitest';
+import { generateDevice } from '../../src/generators/cisco-ios';
 import { newProject, newRouter } from '../../src/model/factories';
 import type { Project } from '../../src/model/types';
 import { validateProject } from '../../src/validation';
-import { codes, r1, sw1, withDefect } from './helpers';
+import { codes, r1, sw1, validProject, withDefect } from './helpers';
 
 const only = (code: string, mutate: (p: Project) => void) => withDefect(mutate).filter((a) => a.code === code);
 
@@ -125,5 +126,19 @@ describe('interface physique passerelle : routeur compté une fois, même préfi
     const c = codes(validateProject(p));
     expect(c).toContain('ip-duplicate');
     expect(c).toContain('gateway-unserved');
+  });
+});
+
+describe('ip-not-host : premier octet inutilisable', () => {
+  it.each([
+    ['0.0.0.1/24', 'commence par 0'], ['127.0.0.1/8', 'boucle locale'], ['224.0.0.5/24', 'multicast'],
+    ['240.0.0.1/24', 'réservée'], ['0.0.0.0/24', 'commence par 0'],
+  ])('%s', (ip, why) => {
+    const a = withDefect((p) => { r1(p).interfaces[0].ip = ip; });
+    expect(a.map((x) => [x.code, x.field])).toEqual([['ip-not-host', 'interfaces[0].ip']]);
+    expect(a[0].message).toContain(why);
+    const p = validProject();
+    r1(p).interfaces[0].ip = ip;
+    expect(generateDevice(p, r1(p)).flatMap((b) => b.lines).join('\n')).not.toContain(ip.split('/')[0]);
   });
 });
