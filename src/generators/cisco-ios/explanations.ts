@@ -79,6 +79,10 @@ export const EXPLANATIONS: Record<BlockId, { title: string; text: string }> = {
     title: 'Routage statique',
     text: `Un routeur ${ROUTES_TEXT}`,
   },
+  rip: {
+    title: 'Routage dynamique RIPv2',
+    text: "Avec RIP, les équipements voisins s'échangent toutes les 30 s les réseaux qu'ils connaissent. « network » est classful : il active RIP sur toutes les interfaces qui appartiennent à ce réseau de classe A, B ou C. « version 2 » transmet les masques avec les réseaux, et « no auto-summary » garde les sous-réseaux au lieu de les résumer à leur classe, ce qui est utile quand ils sont discontigus. RIP compte les routeurs traversés : 15 sauts au plus, au-delà le réseau est considéré comme injoignable. Le réseau d'une interface passive (« passive-interface ») est annoncé, mais cette interface n'émet pas de mises à jour : c'est le choix normal côté postes. « default-information originate » diffuse la route par défaut aux voisins.",
+  },
   dhcp: {
     title: 'Serveur DHCP',
     text: "Le DHCP distribue automatiquement adresse, passerelle et DNS aux postes. Les adresses exclues sont réservées aux équipements fixes (passerelle, serveurs) pour éviter qu'elles soient attribuées par erreur.",

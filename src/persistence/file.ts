@@ -1,5 +1,5 @@
 import { newId, newRouter, newSwitch } from '../model/factories';
-import type { Acl, AclAddr, AclBinding, AclRule, Device, LinkRef, NatConfig, NatRole, NatStatic, Project, SwitchL3, Vlan } from '../model/types';
+import type { Acl, AclAddr, AclBinding, AclRule, Device, LinkRef, NatConfig, NatRole, NatStatic, Project, RipConfig, SwitchL3, Vlan } from '../model/types';
 import { toIosWord } from '../generators/sanitize';
 
 const NOT_KOALA = "Ce fichier n'est pas un projet Koala.";
@@ -156,12 +156,22 @@ function normalizeNat(raw: Record<string, unknown>): NatConfig {
   };
 }
 
-/** Routes statiques, route par défaut et pools DHCP : communs au routeur et au switch de niveau 3. */
+function normalizeRip(raw: Record<string, unknown>): RipConfig {
+  return {
+    excluded: Array.isArray(raw.excluded) ? raw.excluded.filter((x): x is string => typeof x === 'string') : [],
+    passive: (Array.isArray(raw.passive) ? raw.passive.filter(isObject) : []).flatMap(({ iface, passive }) =>
+      (typeof iface === 'string' && typeof passive === 'boolean' ? [{ iface, passive }] : [])),
+    defaultOriginate: raw.defaultOriginate === true,
+  };
+}
+
+/** Routes statiques, route par défaut, pools DHCP et RIP (optionnel) : communs au routeur et au switch de niveau 3. */
 function completeRouting(raw: Record<string, unknown>, out: Record<string, unknown>): void {
   out.staticRoutes = objects(raw.staticRoutes, { network: '', nextHop: '' });
   out.defaultRoute = typeof raw.defaultRoute === 'string' ? raw.defaultRoute : '';
   out.dhcp = objects(raw.dhcp, { vlanId: NO_ID, dns: '', domainName: '', excluded: [] as unknown[] })
     .map((pool) => ({ ...pool, excluded: objects(pool.excluded, { from: '', to: '' }) }));
+  if (isObject(raw.rip)) out.rip = normalizeRip(raw.rip);
 }
 
 function normalizeL3(raw: Record<string, unknown>): SwitchL3 {

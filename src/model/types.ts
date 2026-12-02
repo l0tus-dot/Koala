@@ -30,6 +30,11 @@ export type Acl = {
 };
 export type AclBinding = { aclId: string; iface: string; direction: 'in' | 'out' }; // iface : « Gi0/1 » ou « Gi0/0.10 »
 export type RoutedPort = { iface: string; ip: string; description: string; link?: LinkRef };
+export type RipConfig = {
+  excluded: string[];                                  // réseaux classful décochés, ex. "203.0.113.0"
+  passive: { iface: string; passive: boolean }[];      // choix explicites ; sinon valeur par défaut calculée
+  defaultOriginate: boolean;
+};
 export type SwitchL3 = {
   ipRouting: boolean;
   svis: { vlanId: number; helperAddress: string }[];   // IP = passerelle du VLAN au plan
@@ -37,6 +42,7 @@ export type SwitchL3 = {
   staticRoutes: { network: string; nextHop: string }[];
   defaultRoute: string;
   dhcp: DhcpPool[];
+  rip?: RipConfig;
 };
 export type SwitchDevice = DeviceBase & {
   kind: 'switch'; vlanIds: number[]; access: AccessPort[]; trunks: TrunkPort[];
@@ -53,7 +59,7 @@ export type DhcpPool = { vlanId: number; dns: string; domainName: string; exclud
 export type RouterDevice = DeviceBase & {
   kind: 'router'; interfaces: RouterIface[];
   roas?: { iface: string; vlanIds: number[]; nativeVlan?: number; helperAddress: string; link?: LinkRef; natInside?: boolean };
-  staticRoutes: { network: string; nextHop: string }[]; defaultRoute: string; dhcp: DhcpPool[]; nat?: NatConfig;
+  staticRoutes: { network: string; nextHop: string }[]; defaultRoute: string; dhcp: DhcpPool[]; nat?: NatConfig; rip?: RipConfig;
   acls?: Acl[]; aclBindings?: AclBinding[]; vtyAcl?: string;
 };
 export type Device = SwitchDevice | RouterDevice;

@@ -1,0 +1,125 @@
+import { modelPorts } from '../../catalog/ports';
+import { classfulNetwork, formatIp } from '../../addressing/ip';
+import type { Device, LinkRef, Project, RipConfig, RouterDevice, SwitchDevice } from '../../model/types';
+import { l3Active, l3WrittenSubnets, routeLines, routedPorts, routedPortSet, switchL3 } from './l3';
+import { validIface } from './router-ifaces';
+import type { Subnet } from './router-ifaces';
+
+/* RIPv2 d'un équipement de niveau 3 (routeur ou 3560) : réseaux classful, interfaces passives et lignes. */
+
+/** Configuration RIP de l'équipement ; null si absente ou sur un switch de niveau 2. */
+export function ripConfig(d: Device): RipConfig | null {
+  return (d.kind === 'router' ? d.rip : switchL3(d)?.rip) ?? null;
+}
+
+/** RIP en vigueur : configuration présente et, sur un switch, routage actif. */
+export function ripActive(d: Device): boolean {
+  return ripConfig(d) !== null && (d.kind === 'router' || l3Active(d));
+}
+
+/** `iface` : nom court (« Gi0/1 », « Gi0/0.10 », « Vlan10 ») ; `name` : nom écrit ; `network` : réseau de classe. */
+export type RipIface = {
+  iface: string; name: string; network: string; subnet: Subnet; outside: boolean; link?: LinkRef; passive: boolean; announced: boolean;
+};
+
+type Base = { iface: string; name: string; outside: boolean; link?: LinkRef; defaultPassive: boolean };
+
+/** Vrai si le lien mène à un switch autrement que par un port routé ; une cible disparue compte comme « sans lien ». */
+function leadsToSwitchedPort(project: Project, link: LinkRef | undefined): boolean {
+  const target = link && project.devices.find((x) => x.id === link.deviceId);
+  if (!link || target?.kind !== 'switch') return false;
+  const ports = modelPorts(target.model, link.iface);
+  return !(ports?.length === 1 && routedPortSet(target).has(ports[0]));
+}
+
+function routerIface(project: Project, r: RouterDevice, s: Subnet): Base | null {
+  const short = (iface: string) => modelPorts(r.model, iface)?.[0] ?? iface;
+  if (s.source.kind === 'roas') {
+    const parent = r.roas && validIface(r, r.roas.iface);
+    if (!r.roas || !parent) return null;
+    const sub = `.${s.source.vlanId}`;
+    return { iface: short(r.roas.iface) + sub, name: parent + sub, outside: false, link: r.roas.link, defaultPassive: true };
+  }
+  const i = s.source.kind === 'iface' ? r.interfaces[s.source.index] : undefined;
+  const name = i && validIface(r, i.iface);
+  if (!i || !name) return null;
+  // Interface saisie deux fois : outside dès qu'une des saisies l'est (« ip nat outside » est écrit).
+  const outside = r.interfaces.some((x) => x.nat === 'outside' && validIface(r, x.iface) === name);
+  // Interface physique du ROAS : même câble que les sous-interfaces.
+  const link = i.link ?? (r.roas && validIface(r, r.roas.iface) === name ? r.roas.link : undefined);
+  return { iface: short(i.iface), name, outside, link, defaultPassive: outside || leadsToSwitchedPort(project, link) };
+}
+
+function switchIface(project: Project, sw: SwitchDevice, s: Subnet): Base | null {
+  const source = s.source;
+  if (source.kind === 'mgmt' || source.kind === 'svi') {
+    const name = `Vlan${source.vlanId}`;
+    return { iface: name, name, outside: false, defaultPassive: true };
+  }
+  const port = source.kind === 'routed' ? routedPorts(sw).find((x) => x.index === source.index) : undefined;
+  if (!port) return null;
+  const link = port.rp.link;
+  return { iface: port.port, name: port.name, outside: false, link, defaultPassive: leadsToSwitchedPort(project, link) };
+}
+
+/**
+ * Interfaces que RIP peut activer : une par adresse écrite de classe A, B ou C, dans l'ordre d'écriture.
+ * Sans configuration RIP, `passive` est la valeur par défaut et aucun réseau n'est annoncé.
+ */
+export function ripIfaces(project: Project, d: Device): RipIface[] {
+  const rip = ripConfig(d);
+  const out: RipIface[] = [];
+  for (const subnet of l3WrittenSubnets(project, d)) {
+    const net = classfulNetwork(subnet.ip);
+    const base = d.kind === 'router' ? routerIface(project, d, subnet) : switchIface(project, d, subnet);
+    if (net === null || !base) continue;
+    const { defaultPassive, link, ...rest } = base;
+    const network = formatIp(net);
+    out.push({
+      ...rest, network, subnet,
+      ...(link ? { link } : {}),
+      passive: rip?.passive.find((x) => x.iface === base.iface)?.passive ?? defaultPassive,
+      announced: rip !== null && !rip.excluded.includes(network),
+    });
+  }
+  return out;
+}
+
+/** Réseaux de classe des interfaces, sans doublon, dans l'ordre des interfaces. */
+export function ripNetworks(project: Project, d: Device): { network: string; announced: boolean }[] {
+  const out: { network: string; announced: boolean }[] = [];
+  for (const { network, announced } of ripIfaces(project, d)) {
+    if (!out.some((n) => n.network === network)) out.push({ network, announced });
+  }
+  return out;
+}
+
+/** Configuration initiale : les réseaux dont toutes les interfaces sont NAT outside (côté FAI) sont décochés. */
+export function newRipConfig(project: Project, d: Device): RipConfig {
+  const ifaces = ripIfaces(project, d);
+  const networks = [...new Set(ifaces.map((i) => i.network))];
+  return {
+    excluded: networks.filter((n) => ifaces.every((i) => i.network !== n || i.outside)),
+    passive: [],
+    defaultOriginate: false,
+  };
+}
+
+/** Lignes « router rip » ; aucune si RIP n'est pas en vigueur ou si aucun réseau n'est annoncé. */
+export function ripLines(project: Project, d: Device): string[] {
+  const rip = ripConfig(d);
+  if (!rip || !ripActive(d)) return [];
+  const ifaces = ripIfaces(project, d).filter((i) => i.announced);
+  if (ifaces.length === 0) return [];
+  const networks = new Set(ifaces.map((i) => i.network));
+  const passive = new Set(ifaces.filter((i) => i.passive).map((i) => i.name));
+  const routes = d.kind === 'router' ? d : switchL3(d);
+  const hasDefault = routes !== null && routeLines(routes).some((l) => l.startsWith('ip route 0.0.0.0 0.0.0.0 '));
+  return [
+    'router rip', ' version 2', ' no auto-summary',
+    ...[...networks].map((n) => ` network ${n}`),
+    ...[...passive].map((n) => ` passive-interface ${n}`),
+    ...(rip.defaultOriginate && hasDefault ? [' default-information originate'] : []),
+    ' exit',
+  ];
+}

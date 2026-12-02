@@ -78,8 +78,8 @@ describe('commonBlocks', () => {
     const l = commonBlocks(sw).head[0].lines.find((x) => x.startsWith('banner'))!;
     expect(l.slice(13, -1)).not.toContain(l[12]);
   });
-  it('EXPLANATIONS couvre les 17 blocs', () => {
-    expect(Object.keys(EXPLANATIONS)).toHaveLength(17);
+  it('EXPLANATIONS couvre les 18 blocs', () => {
+    expect(Object.keys(EXPLANATIONS)).toHaveLength(18);
   });
 });
 

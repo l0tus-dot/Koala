@@ -74,6 +74,13 @@ export function isHostAddress(ip: number, prefix: number): boolean {
   return ip !== net && ip !== broadcastOf(net, prefix);
 }
 
+/** Réseau de classe A (/8), B (/16) ou C (/24) d'une adresse ; null hors de ces classes (0, boucle locale, multicast…). */
+export function classfulNetwork(ip: number): number | null {
+  const first = ip >>> 24;
+  if (first === 0 || first === 127 || first > 223) return null;
+  return networkOf(ip, first < 128 ? 8 : first < 192 ? 16 : 24);
+}
+
 /** Adresse privée (RFC 1918) : 10.0.0.0/8, 172.16.0.0/12 ou 192.168.0.0/16. */
 export function isPrivateIp(ip: number): boolean {
   return inNetwork(ip, 0x0a000000, 8) || inNetwork(ip, 0xac100000, 12) || inNetwork(ip, 0xc0a80000, 16);

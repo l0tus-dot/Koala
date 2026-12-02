@@ -453,3 +453,36 @@ describe('fichier projet : switch de niveau 3', () => {
     expect(newSwitchL3().svis).toEqual([]);
   });
 });
+
+describe('rip', () => {
+  const rip = { excluded: ['203.0.113.0'], passive: [{ iface: 'Gi0/1', passive: true }], defaultOriginate: true };
+  function load(value?: unknown) {
+    const p = newProject('RIP', 'project');
+    const r = newRouter();
+    const sw = newSwitch('3560-24PS');
+    sw.l3 = newSwitchL3();
+    if (value !== undefined) {
+      r.rip = value as RouterDevice['rip'];
+      sw.l3.rip = value as RouterDevice['rip'];
+    }
+    p.devices = [r, sw];
+    const res = parseProjectFile(serializeProject(p, { includePasswords: true }));
+    if (!res.ok) throw new Error(res.error);
+    return [res.project.devices[0] as RouterDevice, (res.project.devices[1] as SwitchDevice).l3!];
+  }
+
+  it('aller-retour', () => {
+    for (const x of load(rip)) expect(x.rip).toEqual(rip);
+  });
+  it('normalisation', () => {
+    const bad = {
+      excluded: ['10.0.0.0', 3, null], defaultOriginate: 'oui',
+      passive: [null, 'x', { iface: 3, passive: true }, { iface: 'Gi0/0' }, { iface: 'Gi0/0', passive: false, extra: 1 }],
+    };
+    for (const x of load(bad)) expect(x.rip).toEqual({ excluded: ['10.0.0.0'], passive: [{ iface: 'Gi0/0', passive: false }], defaultOriginate: false });
+    for (const x of load({})) expect(x.rip).toEqual({ excluded: [], passive: [], defaultOriginate: false });
+  });
+  it('absent ou non objet : pas de clé', () => {
+    for (const v of [undefined, 'x', null, []]) for (const x of load(v)) expect('rip' in x).toBe(false);
+  });
+});

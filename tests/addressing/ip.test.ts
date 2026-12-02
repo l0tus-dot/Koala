@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { parseIp, formatIp, parseCidr, networkOf, broadcastOf, prefixToMask, prefixToWildcard, inNetwork, overlaps } from '../../src/addressing/ip';
+import { classfulNetwork, parseIp, formatIp, parseCidr, networkOf, broadcastOf, prefixToMask, prefixToWildcard, inNetwork, overlaps } from '../../src/addressing/ip';
 
 describe('ip', () => {
   it('parse et formate', () => {
@@ -58,5 +58,16 @@ describe('ip', () => {
     expect(prefixToWildcard(30)).toBe('0.0.0.3');
     expect(prefixToWildcard(32)).toBe('0.0.0.0');
     expect(prefixToWildcard(0)).toBe('255.255.255.255');
+  });
+});
+
+describe('classfulNetwork', () => {
+  it.each([
+    ['10.1.2.3', '10.0.0.0'], ['172.16.5.1', '172.16.0.0'], ['192.168.1.9', '192.168.1.0'],
+    ['1.2.3.4', '1.0.0.0'], ['126.1.1.1', '126.0.0.0'], ['128.1.1.1', '128.1.0.0'], ['191.1.1.1', '191.1.0.0'], ['223.1.1.1', '223.1.1.0'],
+    ['127.0.0.1', null], ['224.0.0.5', null], ['0.1.1.1', null], ['255.1.1.1', null],
+  ])('%s → %s', (ip, net) => {
+    const n = classfulNetwork(parseIp(ip)!);
+    expect(n === null ? null : formatIp(n)).toBe(net);
   });
 });
