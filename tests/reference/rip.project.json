@@ -1,0 +1,106 @@
+{
+  "app": "koala",
+  "schemaVersion": 1,
+  "name": "rip",
+  "mode": "project",
+  "vlans": [
+    { "id": 10, "name": "Admin", "network": "172.16.10.0/24", "gateway": "172.16.10.254" },
+    { "id": 20, "name": "Eleves", "network": "172.16.20.0/24", "gateway": "172.16.20.254" }
+  ],
+  "devices": [
+    {
+      "id": "rip-r1",
+      "kind": "router",
+      "model": "2911",
+      "hostname": "R1",
+      "motd": "Acces reserve aux personnes autorisees",
+      "noDomainLookup": true,
+      "loggingSync": true,
+      "save": true,
+      "security": {
+        "enableSecret": "Classe2026",
+        "consolePassword": "Console2026",
+        "vtyPassword": "Distant2026",
+        "encryptPasswords": true,
+        "ssh": { "enabled": true, "domainName": "lab.local", "username": "admin", "userSecret": "Admin2026", "modulus": 2048 }
+      },
+      "interfaces": [
+        { "iface": "Gi0/0", "ip": "10.0.0.1/30", "description": "Vers R2", "nat": "inside", "link": { "deviceId": "rip-r2", "iface": "Gi0/0" } },
+        { "iface": "Gi0/1", "ip": "10.0.0.5/30", "description": "Vers DSW1", "nat": "inside", "link": { "deviceId": "rip-dsw1", "iface": "Gi0/1" } },
+        { "iface": "Gi0/2", "ip": "203.0.113.2/30", "description": "Vers FAI", "nat": "outside" }
+      ],
+      "staticRoutes": [],
+      "defaultRoute": "203.0.113.1",
+      "dhcp": [],
+      "nat": {
+        "pat": true,
+        "aclNumber": 1,
+        "sources": ["172.16.10.0/24", "172.16.20.0/24", "172.16.30.0/24"],
+        "statics": []
+      },
+      "rip": { "excluded": ["203.0.113.0"], "passive": [], "defaultOriginate": true }
+    },
+    {
+      "id": "rip-r2",
+      "kind": "router",
+      "model": "2911",
+      "hostname": "R2",
+      "motd": "Acces reserve aux personnes autorisees",
+      "noDomainLookup": true,
+      "loggingSync": true,
+      "save": true,
+      "security": {
+        "enableSecret": "Classe2026",
+        "consolePassword": "Console2026",
+        "vtyPassword": "Distant2026",
+        "encryptPasswords": true,
+        "ssh": { "enabled": true, "domainName": "lab.local", "username": "admin", "userSecret": "Admin2026", "modulus": 2048 }
+      },
+      "interfaces": [
+        { "iface": "Gi0/0", "ip": "10.0.0.2/30", "description": "Vers R1", "link": { "deviceId": "rip-r1", "iface": "Gi0/0" } },
+        { "iface": "Gi0/1", "ip": "172.16.30.1/24", "description": "LAN R2" }
+      ],
+      "staticRoutes": [],
+      "defaultRoute": "",
+      "dhcp": [],
+      "rip": { "excluded": [], "passive": [{ "iface": "Gi0/1", "passive": true }], "defaultOriginate": false }
+    },
+    {
+      "id": "rip-dsw1",
+      "kind": "switch",
+      "model": "3560-24PS",
+      "hostname": "DSW1",
+      "motd": "Acces reserve aux personnes autorisees",
+      "noDomainLookup": true,
+      "loggingSync": true,
+      "save": true,
+      "security": {
+        "enableSecret": "Classe2026",
+        "consolePassword": "Console2026",
+        "vtyPassword": "Distant2026",
+        "encryptPasswords": true,
+        "ssh": { "enabled": true, "domainName": "lab.local", "username": "admin", "userSecret": "Admin2026", "modulus": 2048 }
+      },
+      "vlanIds": [10, 20],
+      "access": [
+        { "ports": "Fa0/1-10", "vlanId": 10 },
+        { "ports": "Fa0/11-20", "vlanId": 20 }
+      ],
+      "trunks": [],
+      "l3": {
+        "ipRouting": true,
+        "svis": [
+          { "vlanId": 10, "helperAddress": "" },
+          { "vlanId": 20, "helperAddress": "" }
+        ],
+        "routedPorts": [
+          { "iface": "Gi0/1", "ip": "10.0.0.6/30", "description": "Vers R1", "link": { "deviceId": "rip-r1", "iface": "Gi0/1" } }
+        ],
+        "staticRoutes": [],
+        "defaultRoute": "",
+        "dhcp": [],
+        "rip": { "excluded": [], "passive": [], "defaultOriginate": false }
+      }
+    }
+  ]
+}

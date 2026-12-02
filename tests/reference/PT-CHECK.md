@@ -465,6 +465,128 @@ ip dhcp pool VLAN20
 
 ---
 
+## 8. RIPv2 — `rip.R1.expected.txt`, `rip.R2.expected.txt` et `rip.DSW1.expected.txt`
+
+But : vérifier que R1, R2 et DSW1 (3560) s'échangent leurs réseaux en RIPv2, **sans aucune route statique entre sites**, et que R1 diffuse sa route par défaut (R*). Le réseau de classe 172.16.0.0 est **discontigu** : 172.16.30.0/24 est derrière R2, 172.16.10.0/24 et 172.16.20.0/24 sont derrière DSW1, et des liens en 10.0.0.0 les séparent. C'est le cas que `no auto-summary` résout.
+
+### Topologie
+
+- **R1** et **R2** : routeurs **2911**. **DSW1** : switch **3560-24PS**.
+- **ISP** : le même routeur **2911** que dans la section 5, configuré à la main avec **la même config** (`Gi0/0` en 203.0.113.1/30, `Loopback0` en 8.8.8.8/32). PC-EXT n'est pas nécessaire ici.
+- Câble croisé (ou automatique) : **R1 Gi0/0 ↔ R2 Gi0/0** (réseau 10.0.0.0/30 : R1 = 10.0.0.1, R2 = 10.0.0.2).
+- Câble droit : **R1 Gi0/1 ↔ DSW1 Gi0/1** (réseau 10.0.0.4/30 : R1 = 10.0.0.5, DSW1 = 10.0.0.6 ; port routé côté DSW1).
+- Câble croisé (ou automatique) : **R1 Gi0/2 ↔ ISP Gi0/0** (réseau 203.0.113.0/30 : R1 = 203.0.113.2, ISP = 203.0.113.1). Attention, c'est `Gi0/2` ici, pas `Gi0/1`.
+- **PC1** sur **DSW1 Fa0/1** (VLAN 10, Admin) : adresse fixe 172.16.10.10/24, passerelle 172.16.10.254.
+- **PC2** sur **DSW1 Fa0/11** (VLAN 20, Eleves) : adresse fixe 172.16.20.10/24, passerelle 172.16.20.254.
+- **PC3** sur **R2 Gi0/1** (câble croisé ou automatique) : adresse fixe 172.16.30.10/24, passerelle 172.16.30.1.
+
+Aucun DHCP dans ce projet. Les SVI de DSW1 montent grâce aux ports access : PC1 et PC2 doivent être branchés. L'ISP n'a toujours **aucune route** vers les réseaux privés et ne parle pas RIP.
+
+Une fois tout branché et les trois configs collées, attendre au moins **une minute** (spanning-tree, mises à jour RIP toutes les 30 s) avant les vérifications.
+
+### Points à surveiller
+
+- [ ] `router rip`, `version 2`, `no auto-summary` et `network …` : acceptés sur les 2911 **et** sur le 3560 ? OK / KO
+- [ ] `passive-interface GigabitEthernet0/1` sur R2 : accepté ? OK / KO
+- [ ] `passive-interface Vlan10` et `passive-interface Vlan20` sur le 3560 : acceptés ? Noter la forme dans `show running-config`. OK / KO
+- [ ] `default-information originate` sous `router rip` sur R1 : accepté ? OK / KO
+- [ ] À noter : le 3560 de Packet Tracer échange-t-il bien ses routes en RIP sur son port routé `Gi0/1` (routes `R` dans les deux sens, voir ci-dessous) ? OUI / NON
+- [ ] À noter : si une route `R` manque, attendre encore 30 s, puis relever `show ip protocols` et `show ip interface brief` sur l'équipement concerné : ..........
+
+### `rip.R1.expected.txt` (2911)
+
+- [ ] Config collée sans erreur. OK / KO
+- [ ] `show ip interface brief` : `Gi0/0` (10.0.0.1), `Gi0/1` (10.0.0.5) et `Gi0/2` (203.0.113.2) en `up / up`. OK / KO
+- [ ] `show ip protocols` : protocole `rip`, version 2 en émission et en réception sur `Gi0/0` et `Gi0/1` mais **pas** sur `Gi0/2` ; un seul réseau, `10.0.0.0` (**pas** `203.0.113.0`) ; aucune interface passive ; sources 10.0.0.2 et 10.0.0.6, distance 120. À noter : libellés exacts, et si le résumé automatique est indiqué comme inactif. OK / KO
+- [ ] `show ip route rip` : `R` 172.16.30.0/24 `[120/1] via 10.0.0.2` ; `R` 172.16.10.0/24 et 172.16.20.0/24 `[120/1] via 10.0.0.6`. Aucune route 172.16.0.0/16 (le masque /24 peut figurer sur la ligne d'en-tête « is subnetted »). OK / KO
+- [ ] `show ip route` : `S* 0.0.0.0/0 [1/0] via 203.0.113.1` ; aucune autre route `S`. OK / KO
+- [ ] `show ip nat statistics` : `Outside interfaces: GigabitEthernet0/2`, `Inside interfaces: GigabitEthernet0/0, GigabitEthernet0/1`. OK / KO
+
+Lignes refusées :
+
+```
+(aucune / copier ici les lignes et le message exact)
+```
+
+### `rip.R2.expected.txt` (2911)
+
+- [ ] Config collée sans erreur. OK / KO
+- [ ] `show ip protocols` : réseaux `10.0.0.0` et `172.16.0.0` ; `GigabitEthernet0/1` en interface passive ; source 10.0.0.1. OK / KO
+- [ ] `show ip route rip` : `R` 10.0.0.4/30 `[120/1] via 10.0.0.1` ; `R` 172.16.10.0/24 et 172.16.20.0/24 `[120/2] via 10.0.0.1` ; `R* 0.0.0.0/0 [120/1] via 10.0.0.1`. À noter : si R* n'apparaît pas avec `show ip route rip`, la chercher dans `show ip route`. OK / KO
+- [ ] `show ip route` : aucune route `S`, et le réseau 203.0.113.0/30 **n'apparaît pas** (non annoncé par R1). OK / KO
+- [ ] `debug ip rip`, attendre 30 s : les mises à jour partent par `Gi0/0`, **aucune** par `Gi0/1` (passive) ; puis `undebug all`. À noter : le texte exact des messages. OK / KO
+
+Lignes refusées :
+
+```
+(aucune / copier ici les lignes et le message exact)
+```
+
+### `rip.DSW1.expected.txt` (3560-24PS)
+
+- [ ] Config collée sans erreur. OK / KO
+- [ ] `show vlan brief` : 10 Admin (Fa0/1-10), 20 Eleves (Fa0/11-20) ; `Gi0/1` (port routé) n'apparaît pas. OK / KO
+- [ ] `show ip interface brief` : `Vlan10` (172.16.10.254), `Vlan20` (172.16.20.254) et `GigabitEthernet0/1` (10.0.0.6) en `up / up` (PC1 et PC2 branchés). OK / KO
+- [ ] `show ip protocols` : réseaux `10.0.0.0` et `172.16.0.0` ; `Vlan10` et `Vlan20` en interfaces passives ; source 10.0.0.5. OK / KO
+- [ ] `show ip route rip` : `R` 10.0.0.0/30 `[120/1] via 10.0.0.5` ; `R` 172.16.30.0/24 `[120/2] via 10.0.0.5` ; `R* 0.0.0.0/0 [120/1] via 10.0.0.5` (même remarque que sur R2 pour R*). OK / KO
+
+Lignes refusées :
+
+```
+(aucune / copier ici les lignes et le message exact)
+```
+
+### Tests de bout en bout
+
+- [ ] Ping PC1 → PC2 réussit (routé par DSW1 ; le premier ping peut échouer à cause d'ARP). OK / KO
+- [ ] Ping PC3 → PC1 (172.16.10.10) et PC3 → PC2 (172.16.20.10) réussissent, sans aucune route statique entre sites. OK / KO
+- [ ] `tracert 172.16.10.10` sur PC3 : 172.16.30.1 (R2), 10.0.0.1 (R1), 10.0.0.6 (DSW1), puis PC1. OK / KO
+- [ ] Les pings de PC1, PC2 et PC3 vers 8.8.8.8 réussissent (route par défaut R* apprise en RIP, puis PAT de R1). OK / KO
+- [ ] Juste après, `show ip nat translations` sur R1 : des entrées `icmp 203.0.113.2:<n> 172.16.<10, 20 ou 30>.10:<n> 8.8.8.8:<n> 8.8.8.8:<n>`. OK / KO
+- [ ] Sur ISP, `ping 172.16.30.10` **échoue** (réseau privé non routé : c'est attendu). OK / KO
+
+### Essai sans `no auto-summary` (hors config de référence)
+
+À faire en dernier, **sans sauvegarder**. Avec le résumé automatique, R2 et DSW1 annoncent 172.16.0.0/16 au lieu de leurs sous-réseaux quand la mise à jour sort par une interface d'un autre réseau de classe (ici 10.0.0.0). L'essai porte sur **R2 et DSW1** ; ne rien changer dans la configuration de R1.
+
+1. Sur **R2**, puis sur **DSW1** :
+
+```
+enable
+configure terminal
+router rip
+ auto-summary
+ end
+```
+
+2. Les anciennes routes /24 peuvent rester plusieurs minutes dans la table de R1. Sur **R1**, en mode `enable`, taper `clear ip route *`, puis attendre une minute ; si la commande est refusée ou si des /24 restent, attendre 5 minutes (un réseau qui n'est plus annoncé est supprimé au bout de 240 s par défaut).
+
+3. Sur **R1**, `show ip route rip` :
+
+- [ ] Les routes 172.16.10.0/24, 172.16.20.0/24 et 172.16.30.0/24 ont disparu ; à la place, **une seule destination, 172.16.0.0/16, avec deux chemins de même coût** : `R 172.16.0.0/16 [120/1] via 10.0.0.2` et `[120/1] via 10.0.0.6` (un de chaque voisin, dans un ordre quelconque). R1 ne sait plus derrière quel voisin se trouve chaque sous-réseau. OK / KO
+- [ ] À noter : `clear ip route *` est-il accepté sur R1, et combien de temps faut-il pour que les /24 disparaissent ? ..........
+- [ ] À noter : sur R2 et sur DSW1, que montre `show ip route` pour 172.16.0.0 (une route /16 apprise de R1 ? d'anciennes /24 encore présentes ?) ? ..........
+- [ ] À noter : résultat des pings PC3 → PC1, PC3 → PC2 et PC1 → 8.8.8.8, à lancer deux fois chacun (réussis, intermittents ou en échec : R1 peut envoyer le trafic, retours de 8.8.8.8 compris, vers le mauvais voisin, selon sa façon de répartir entre les deux chemins). ..........
+
+4. **Retour à la référence.** Sur **R2**, puis sur **DSW1** :
+
+```
+enable
+configure terminal
+router rip
+ no auto-summary
+ end
+```
+
+Puis `clear ip route *` sur R1, R2 et DSW1 et attendre une minute (commande refusée : attendre 5 minutes, le temps que la /16 expire).
+
+- [ ] `show ip route rip` sur R1 : les trois /24 sont revenues (172.16.30.0 via 10.0.0.2, 172.16.10.0 et 172.16.20.0 via 10.0.0.6), la 172.16.0.0/16 a disparu. OK / KO
+- [ ] Ping PC3 → PC1 réussit de nouveau. OK / KO
+
+Si la table reste incohérente : `reload` de R1, R2 et DSW1, **sans sauvegarder** (la configuration de référence est déjà dans la startup-config grâce au `write memory` de la fin du collage), puis attendre une minute.
+
+---
+
 ## Bilan
 
 | Fichier | OK / KO | Lignes refusées |
@@ -482,3 +604,6 @@ ip dhcp pool VLAN20
 | `l3.R1.expected.txt` | | |
 | `l3.DSW1.expected.txt` | | |
 | `l3.SW1.expected.txt` | | |
+| `rip.R1.expected.txt` | | |
+| `rip.R2.expected.txt` | | |
+| `rip.DSW1.expected.txt` | | |

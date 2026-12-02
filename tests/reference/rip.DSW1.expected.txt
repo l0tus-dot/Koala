@@ -1,0 +1,134 @@
+enable
+configure terminal
+! === Configuration de base ===
+! Le nom d'équipement (hostname) permet de reconnaître la machine dans
+! l'invite de commandes et dans les journaux. « no ip domain-lookup » évite
+! que l'IOS tente une résolution DNS (et reste bloqué un long moment) quand on
+! tape une commande avec une faute. La bannière s'affiche à la connexion et
+! sert d'avertissement légal.
+hostname DSW1
+no ip domain-lookup
+banner motd #Acces reserve aux personnes autorisees#
+!
+! === Sécurité des accès ===
+! « enable secret » protège le mode privilégié avec un vrai hachage,
+! contrairement à « enable password » qui est stocké en clair.
+! « service password-encryption » chiffre les autres mots de passe en type 7,
+! mais ce chiffrement est réversible : il ne protège que d'un regard
+! par-dessus l'épaule. Sur la console (line console 0), « password » et
+! « login » protègent l'accès physique. « logging synchronous » empêche les
+! messages du système de couper ce que vous êtes en train de taper.
+enable secret Classe2026
+service password-encryption
+line console 0
+ password Console2026
+ login
+ logging synchronous
+ exit
+!
+! === Accès distant SSH ===
+! Telnet fait circuler les mots de passe en clair sur le réseau ; SSH chiffre
+! toute la session. Il faut un nom de domaine, un utilisateur local et une clé
+! RSA d'au moins 768 bits pour pouvoir utiliser SSH version 2. La génération
+! de la clé exige aussi un nom d'équipement (hostname) autre que celui par
+! défaut.
+ip domain-name lab.local
+username admin secret Admin2026
+crypto key generate rsa general-keys modulus 2048
+ip ssh version 2
+!
+! === Création des VLAN ===
+! Un VLAN découpe le switch en réseaux logiques séparés, même s'ils partagent
+! le même matériel. On le crée et on le nomme explicitement pour garder un
+! plan lisible ; sinon, l'IOS le crée dès qu'on lui affecte un port, avec un
+! nom générique (VLAN0010).
+vlan 10
+ name Admin
+ exit
+vlan 20
+ name Eleves
+ exit
+!
+! === Ports d'accès ===
+! Un port en mode access appartient à un seul VLAN et sert à brancher un poste
+! ou un serveur. Le switch ajoute ou retire l'étiquette VLAN lui-même, la
+! machine n'a rien à configurer.
+interface range FastEthernet0/1 - 10
+ switchport mode access
+ switchport access vlan 10
+ exit
+interface range FastEthernet0/11 - 20
+ switchport mode access
+ switchport access vlan 20
+ exit
+!
+! === Routage entre VLAN (switch de niveau 3) ===
+! « ip routing » transforme le switch en routeur entre ses VLANs. Chaque SVI
+! de routage (« interface vlan N ») devient la passerelle de son VLAN : son
+! adresse est celle que les postes du VLAN utilisent comme passerelle. Sur un
+! 3560, la SVI d'un VLAN ne passe à l'état up que si ce VLAN existe sur le
+! switch et qu'au moins un port actif (access ou trunk) le transporte.
+! « no switchport » fait d'un port un port de routeur : il quitte les VLANs et
+! reçoit directement une adresse IP. Avec le routage actif,
+! « ip default-gateway » est ignoré et c'est la route par défaut (« ip route
+! 0.0.0.0 0.0.0.0 … ») qui compte. Le 3560 ne fait pas de NAT : c'est le
+! routeur de bordure qui s'en charge.
+ip routing
+interface vlan 10
+ description Passerelle VLAN 10
+ ip address 172.16.10.254 255.255.255.0
+ no shutdown
+ exit
+interface vlan 20
+ description Passerelle VLAN 20
+ ip address 172.16.20.254 255.255.255.0
+ no shutdown
+ exit
+interface GigabitEthernet0/1
+ description Vers R1
+ no switchport
+ ip address 10.0.0.6 255.255.255.252
+ no shutdown
+ exit
+!
+! === Routage dynamique RIPv2 ===
+! Avec RIP, les équipements voisins s'échangent toutes les 30 s les réseaux
+! qu'ils connaissent. « network » est classful : il active RIP sur toutes les
+! interfaces qui appartiennent à ce réseau de classe A, B ou C. « version 2 »
+! transmet les masques avec les réseaux, et « no auto-summary » garde les
+! sous-réseaux au lieu de les résumer à leur classe, ce qui est utile quand
+! ils sont discontigus. RIP compte les routeurs traversés : 15 sauts au plus,
+! au-delà le réseau est considéré comme injoignable. Le réseau d'une interface
+! passive (« passive-interface ») est annoncé, mais cette interface n'émet pas
+! de mises à jour : c'est le choix normal côté postes.
+! « default-information originate » diffuse la route par défaut aux voisins.
+! Ce bloc ne fait qu'ajouter des lignes : un réseau décoché après un premier
+! collage doit être retiré à la main sur l'équipement (« no network … » sous
+! « router rip »).
+router rip
+ version 2
+ no auto-summary
+ network 172.16.0.0
+ network 10.0.0.0
+ passive-interface Vlan10
+ passive-interface Vlan20
+ exit
+!
+! === Lignes VTY (accès distant) ===
+! Les lignes VTY reçoivent les connexions distantes (Telnet ou SSH). « login »
+! impose une authentification : sans mot de passe défini, la connexion est
+! refusée ; avec « no login », elle serait acceptée sans aucun contrôle.
+! « login local » utilise les comptes créés par « username », et
+! « transport input ssh » interdit Telnet.
+line vty 0 15
+ login local
+ transport input ssh
+ exit
+!
+end
+! === Sauvegarde ===
+! La configuration en cours (running-config) est en mémoire vive et disparaît
+! au redémarrage. « write memory » la copie dans la mémoire permanente
+! (startup-config).
+write memory
+!
