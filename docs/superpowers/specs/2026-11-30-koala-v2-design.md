@@ -192,6 +192,7 @@ router rip
 - RIP activé sans aucun réseau : erreur.
 - Deux routeurs reliés (lien décrit), l'un en RIP et l'autre non : avertissement.
 - Interface passive qui est la seule vers un voisin RIP (lien décrit, ou même réseau par un switch) : avertissement. Passive d'un seul côté, elle n'envoie plus ses routes, en reçoit encore ; passive des deux côtés : « aucune route ne sera échangée ».
+- Masques différents aux deux bouts d'un lien décrit (interfaces ou ports routés adressés) : avertissement `link-mask-mismatch`, avec ou sans RIP.
 - Route statique vers un réseau aussi appris par RIP : information sous forme d'avertissement (« la statique l'emporte, distance administrative 1 contre 120 »).
 
 ## 9. Transverse

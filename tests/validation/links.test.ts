@@ -1,9 +1,65 @@
 import { describe, expect, it } from 'vitest';
 import { generateDevice } from '../../src/generators/cisco-ios';
 import { validateProject } from '../../src/validation';
+import { newProject, newRouter, newSwitch, newSwitchL3 } from '../../src/model/factories';
 import { codes, r1, sw1, validProject, withDefect } from './helpers';
 
 describe('règles des liens', () => {
+  describe('link-mask-mismatch', () => {
+    /** R1 Gi0/0 relié au port routé Gi0/1 de DSW1 (3560), lien décrit des deux côtés. */
+    function lab(router: string, sw: string) {
+      const p = newProject('Lab', 'project');
+      const r = newRouter('2911');
+      Object.assign(r, { id: 'r1', hostname: 'R1' });
+      r.interfaces = [{ iface: 'Gi0/0', ip: router, description: '', link: { deviceId: 'dsw1', iface: 'Gi0/1' } }];
+      const s = newSwitch('3560-24PS');
+      Object.assign(s, { id: 'dsw1', hostname: 'DSW1' });
+      const l3 = newSwitchL3();
+      l3.routedPorts = [{ iface: 'Gi0/1', ip: sw, description: '', link: { deviceId: 'r1', iface: 'Gi0/0' } }];
+      s.l3 = l3;
+      p.devices = [r, s];
+      return { p, r, l3 };
+    }
+    const masks = ({ p }: ReturnType<typeof lab>) => validateProject(p).filter((a) => a.code === 'link-mask-mismatch');
+    const alert = {
+      level: 'warning', code: 'link-mask-mismatch', deviceId: 'r1', field: 'interfaces[0].ip',
+      message: 'R1 Gi0/0 et DSW1 Gi0/1 : les masques diffèrent (10.0.0.1/30 et 10.0.0.2/29). Mets le même masque des deux côtés.',
+    };
+
+    it('sans RIP, une seule alerte, quel que soit le côté qui décrit le lien', () => {
+      expect(masks(lab('10.0.0.1/30', '10.0.0.2/29'))).toEqual([alert]);
+      const fromSwitch = lab('10.0.0.1/30', '10.0.0.2/29');
+      delete fromSwitch.r.interfaces[0].link;
+      expect(masks(fromSwitch)).toEqual([alert]);
+      const fromRouter = lab('10.0.0.1/30', '10.0.0.2/29');
+      delete fromRouter.l3.routedPorts[0].link;
+      expect(masks(fromRouter)).toEqual([alert]);
+    });
+
+    it('équipement placé en premier dans le projet : champ du port routé', () => {
+      const l = lab('10.0.0.1/30', '10.0.0.2/29');
+      l.p.devices.reverse();
+      expect(masks(l).map((a) => [a.deviceId, a.field])).toEqual([['dsw1', 'l3.routedPorts[0].ip']]);
+    });
+
+    it('même masque, adresse vide ou illisible, lien vers un port sans adresse : rien', () => {
+      expect(masks(lab('10.0.0.1/30', '10.0.0.2/30'))).toEqual([]);
+      expect(masks(lab('10.0.0.1/30', '10.0.9.2/30'))).toEqual([]);
+      expect(masks(lab('10.0.0.1/30', ''))).toEqual([]);
+      expect(masks(lab('abc', '10.0.0.2/29'))).toEqual([]);
+      const l = lab('10.0.0.1/30', '10.0.0.2/29');
+      l.r.interfaces[0].link!.iface = 'Gi0/2';
+      delete l.l3.routedPorts[0].link;
+      expect(masks(l)).toEqual([]);
+    });
+
+    it('interface NAT outside : signalée aussi', () => {
+      const l = lab('10.0.0.1/30', '10.0.0.2/29');
+      l.r.interfaces[0].nat = 'outside';
+      expect(masks(l)).toEqual([alert]);
+    });
+  });
+
   it('link-target-missing : équipement cible supprimé (Review Focus 4)', () => {
     const p = validProject();
     p.devices = p.devices.filter((d) => d.id !== 'r1');

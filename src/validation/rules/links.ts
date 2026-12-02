@@ -1,6 +1,8 @@
 import { modelPorts } from '../../catalog/ports';
-import { switchL3 } from '../../generators/cisco-ios/l3';
+import { formatIp } from '../../addressing/ip';
+import { l3WrittenSubnets, switchL3 } from '../../generators/cisco-ios/l3';
 import { configuredTrunks } from '../../generators/cisco-ios/switch';
+import { validIface } from '../../generators/cisco-ios/router-ifaces';
 import type { Device, LinkRef, Project } from '../../model/types';
 import type { Alert } from '../types';
 import { error, label, warning } from '../util';
@@ -101,9 +103,43 @@ function linkAllowedMismatch(p: Project): Alert[] {
     .map(({ a, b, l }) => warning('link-allowed-mismatch', `${names(a, b, l)} : les VLAN autorisés diffèrent entre les deux trunks.`, a.id, l.field));
 }
 
+/** Adresse écrite sur une interface physique ou un port routé, avec son champ ; null sinon. */
+function written(p: Project, d: Device, iface: string): { cidr: string; prefix: number; field: string } | null {
+  const name = validIface(d, iface);
+  const on = (entered: string | undefined) => name !== null && entered !== undefined && validIface(d, entered) === name;
+  for (const { ip, prefix, source } of l3WrittenSubnets(p, d)) {
+    const found = { cidr: `${formatIp(ip)}/${prefix}`, prefix };
+    if (source.kind === 'iface' && d.kind === 'router' && on(d.interfaces[source.index]?.iface)) {
+      return { ...found, field: `interfaces[${source.index}].ip` };
+    }
+    if (source.kind === 'routed' && d.kind === 'switch' && on(d.l3?.routedPorts[source.index]?.iface)) {
+      return { ...found, field: `l3.routedPorts[${source.index}].ip` };
+    }
+  }
+  return null;
+}
+
+/** Les deux bouts d'un lien n'ont pas le même masque ; une alerte par lien, sur le premier équipement du projet. */
+function linkMaskMismatch(p: Project): Alert[] {
+  const done = new Set<string>();
+  return resolved(p).flatMap(({ a, b, l }) => {
+    const ends = [{ d: a, iface: l.iface }, { d: b, iface: l.link.iface }]
+      .sort((x, y) => p.devices.indexOf(x.d) - p.devices.indexOf(y.d));
+    const key = ends.map(({ d, iface }) => `${d.id}|${validIface(d, iface)}`).join('~');
+    if (a === b || done.has(key)) return [];
+    done.add(key);
+    const [x, y] = ends.map(({ d, iface }) => written(p, d, iface));
+    if (!x || !y || x.prefix === y.prefix) return [];
+    return [warning('link-mask-mismatch',
+      `${ends.map(({ d, iface }) => `${label(d)} ${iface}`).join(' et ')} : les masques diffèrent (${x.cidr} et ${y.cidr}). Mets le même masque des deux côtés.`,
+      ends[0].d.id, x.field)];
+  });
+}
+
 export const linkRules: Rule[] = [
   { name: 'link-target-missing', run: linkTargetMissing },
   { name: 'link-not-reciprocal', run: linkNotReciprocal },
+  { name: 'link-mask-mismatch', run: linkMaskMismatch },
   { name: 'link-native-mismatch', run: linkNativeMismatch },
   { name: 'link-allowed-mismatch', run: linkAllowedMismatch },
 ];

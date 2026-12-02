@@ -39,16 +39,18 @@ function ripProject() {
 }
 type Lab = ReturnType<typeof ripProject>;
 
+/** Alertes du projet, sans « masques différents » (link-mask-mismatch, indépendante de RIP : links.test.ts). */
+const alerts = (p: Project) => validateProject(p).filter((a) => a.code !== 'link-mask-mismatch');
 /** Alertes sous la forme [code, niveau, équipement, champ] après une modification. */
 function check(mutate: (lab: Lab) => void): unknown[][] {
   const lab = ripProject();
   mutate(lab);
-  return validateProject(lab.p).map((a) => [a.code, a.level, a.deviceId, a.field]);
+  return alerts(lab.p).map((a) => [a.code, a.level, a.deviceId, a.field]);
 }
 const text = (mutate: (lab: Lab) => void): string => {
   const lab = ripProject();
   mutate(lab);
-  return validateProject(lab.p).map((a) => a.message).join('\n');
+  return alerts(lab.p).map((a) => a.message).join('\n');
 };
 const warn = (code: string, id: string, field: string) => [code, 'warning', id, field];
 const fail = (code: string, id: string, field: string) => [code, 'error', id, field];
