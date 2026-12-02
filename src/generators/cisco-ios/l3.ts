@@ -1,6 +1,6 @@
 import { isLayer3 } from '../../catalog/models';
 import { modelPorts } from '../../catalog/ports';
-import { formatIp, isHostAddress, networkOf, parseCidr, parseIp, prefixToMask } from '../../addressing/ip';
+import { classfulNetwork, formatIp, isHostAddress, networkOf, parseCidr, parseIp, prefixToMask } from '../../addressing/ip';
 import type { Device, DhcpPool, Project, RoutedPort, SwitchDevice, SwitchL3 } from '../../model/types';
 import { isUsableVlanId, isVlanId } from '../../model/vlan';
 import { toDomainName, toShortText } from '../sanitize';
@@ -164,19 +164,19 @@ export function poolExclusions(pool: DhcpPool): { from: number; to: number }[] {
   });
 }
 
-/** Lignes d'un pool DHCP (exclusions puis pool) ; aucune si le VLAN n'a pas de réseau et de passerelle lisibles au plan. */
+/** Lignes d'un pool DHCP (exclusions puis pool) ; aucune si le VLAN n'a pas de réseau et de passerelle utilisables au plan. */
 export function poolLines(project: Project, pool: DhcpPool): string[] {
   if (!isVlanId(pool.vlanId)) return [];
   const vlan = project.vlans.find((v) => v.id === pool.vlanId);
   const cidr = vlan && parseCidr(vlan.network);
-  const gw = vlan?.gateway ? parseIp(vlan.gateway) : null;
-  if (!vlan || !cidr || gw === null) return [];
+  const gw = vlanGateway(vlan);
+  if (!vlan || !cidr || !gw || classfulNetwork(cidr.ip) === null) return [];
   const lines = poolExclusions(pool).map(({ from, to }) =>
     `ip dhcp excluded-address ${formatIp(from)}${from === to ? '' : ` ${formatIp(to)}`}`);
   lines.push(
     `ip dhcp pool VLAN${vlan.id}`,
     ` network ${formatIp(networkOf(cidr.ip, cidr.prefix))} ${prefixToMask(cidr.prefix)}`,
-    ` default-router ${formatIp(gw)}`,
+    ` default-router ${formatIp(gw.ip)}`,
   );
   const dns = parseIp(pool.dns);
   if (dns !== null) lines.push(` dns-server ${formatIp(dns)}`);

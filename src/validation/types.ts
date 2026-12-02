@@ -8,7 +8,7 @@ export type AlertCode =
   | 'password-empty' | 'password-space' | 'password-type-prefix'
   | 'password-char' | 'ssh-incomplete' | 'ssh-changed' | 'ssh-default-hostname'
   | 'dhcp-pool-no-gateway' | 'dhcp-exclusion-outside' | 'dhcp-fixed-not-excluded'
-  | 'dhcp-all-excluded'
+  | 'dhcp-all-excluded' | 'dhcp-pool-duplicate' | 'helper-invalid'
   | 'vlan1-rename' | 'ip-not-host' | 'iface-overlap'
   | 'password-question-mark' | 'text-question-mark' | 'text-too-long'
   | 'vlan-name-duplicate' | 'mgmt-ip-outside-vlan' | 'vlan-extended'

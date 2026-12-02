@@ -1,10 +1,11 @@
 import { broadcastOf, formatIp, inNetwork, networkOf, parseCidr, parseIp } from '../../addressing/ip';
-import { poolExclusions, poolLines, switchL3 } from '../../generators/cisco-ios/l3';
+import { l3WrittenSubnets, poolExclusions, poolLines, switchL3 } from '../../generators/cisco-ios/l3';
 import type { Device, DhcpPool, Project, Vlan } from '../../model/types';
 import { isVlanId } from '../../model/vlan';
 import type { Alert } from '../types';
-import { error, label, warning, writtenMgmtCidr } from '../util';
+import { error, label, warning, whyNotUnicast, writtenMgmtCidr } from '../util';
 import type { Rule } from '../util';
+import { whyNotHost } from './addresses';
 
 /** Pool DHCP d'un routeur ou d'un 3560 ; `at` : chemin du pool dans la saisie (« dhcp[0] », « l3.dhcp[0] »). */
 type Entry = { r: Device; at: string; pool: DhcpPool; vlan: Vlan | undefined };
@@ -78,6 +79,37 @@ function fixedNotExcluded(p: Project): Alert[] {
   return out;
 }
 
+function poolDuplicate(p: Project): Alert[] {
+  const all = pools(p);
+  return all.flatMap((e) => {
+    const same = all.filter((x) => x.r === e.r && x.pool.vlanId === e.pool.vlanId);
+    if (!isVlanId(e.pool.vlanId) || same[1] !== e) return [];
+    const [first, second] = same.map((x) => all.filter((y) => y.r === x.r).indexOf(x) + 1);
+    return [error('dhcp-pool-duplicate',
+      `${label(e.r)} : le VLAN ${e.pool.vlanId} a deux pools DHCP sur cet équipement (pools ${first} et ${second}) : l'IOS n'en fait qu'un, et les réglages du second (DNS, domaine) remplacent ceux du premier. Garde-en un seul.`,
+      e.r.id, `${e.at}.vlanId`)];
+  });
+}
+
+/** Adresses de relais (ip helper-address) qui ne désignent aucun serveur : 255.255.255.255, réseau, diffusion, multicast… */
+function helperInvalid(p: Project): Alert[] {
+  return p.devices.flatMap((d) => {
+    const helpers = d.kind === 'router'
+      ? (d.roas ? [{ text: d.roas.helperAddress, field: 'roas.helperAddress' }] : [])
+      : (switchL3(d)?.svis ?? []).map((s, i) => ({ text: s.helperAddress, field: `l3.svis[${i}].helperAddress` }));
+    const nets = [...p.vlans.flatMap((v) => parseCidr(v.network) ?? []), ...l3WrittenSubnets(p, d)];
+    return helpers.flatMap(({ text, field }) => {
+      const ip = parseIp(text);
+      if (ip === null) return [];
+      const net = nets.find((n) => inNetwork(ip, n.ip, n.prefix));
+      const why = whyNotUnicast(ip) ?? (net && net.prefix <= 30 ? whyNotHost(ip, net.prefix) : null);
+      return why ? [warning('helper-invalid',
+        `${label(d)} : l'adresse de relais DHCP ${formatIp(ip)} n'est pas celle d'un serveur (${why}) : les demandes DHCP n'arriveront pas. Mets l'adresse du serveur DHCP.`,
+        d.id, field)] : [];
+    });
+  });
+}
+
 /** Pool écrit dont toutes les adresses sont exclues, par lui ou par un autre pool de l'équipement (les exclusions sont globales). */
 function allExcluded(p: Project): Alert[] {
   const all = pools(p).filter(({ pool }) => poolLines(p, pool).length > 0);
@@ -101,5 +133,7 @@ export const dhcpRules: Rule[] = [
   { name: 'dhcp-pool-no-gateway', run: poolNoGateway },
   { name: 'dhcp-exclusion-outside', run: exclusionOutside },
   { name: 'dhcp-fixed-not-excluded', run: fixedNotExcluded },
+  { name: 'dhcp-pool-duplicate', run: poolDuplicate },
+  { name: 'helper-invalid', run: helperInvalid },
   { name: 'dhcp-all-excluded', run: allExcluded },
 ];

@@ -72,6 +72,15 @@ describe('generateRouter', () => {
     expect(linesOf(generateRouter(project, r), 'dhcp')).toEqual([]);
   });
 
+  it('ignore un pool DHCP au réseau ou à la passerelle inutilisable', () => {
+    const { project, r } = fixture();
+    for (const [network, gateway] of [['192.168.10.0/24', '192.168.10.0'], ['192.168.10.0/24', '192.168.10.255'], ['192.168.10.0/31', '192.168.10.1'],
+      ['192.168.10.1/32', '192.168.10.1'], ['127.0.0.0/8', '127.0.0.1'], ['0.0.0.0/8', '10.0.0.1'], ['224.0.0.0/24', '10.0.0.1']]) {
+      Object.assign(project.vlans[0], { network, gateway });
+      expect([network, gateway, linesOf(generateRouter(project, r), 'dhcp')]).toEqual([network, gateway, []]);
+    }
+  });
+
   it('émet une seule adresse quand from === to et omet dns/domaine vides', () => {
     const { project, r } = fixture();
     r.dhcp = [{ vlanId: 10, dns: '', domainName: '', excluded: [{ from: '192.168.10.5', to: '192.168.10.5' }] }];

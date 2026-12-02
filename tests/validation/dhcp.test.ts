@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { newSwitch, newSwitchL3 } from '../../src/model/factories';
 import { codes, r1, withDefect } from './helpers';
 
 describe('règles DHCP', () => {
@@ -48,5 +49,34 @@ describe('règles DHCP', () => {
         r1(p).dhcp[0].excluded = [{ from: '192.168.10.1', to: '192.168.10.99' }, { from: '192.168.10.101', to: '192.168.10.254' }];
       }))).toEqual([]);
     });
+  });
+});
+
+describe('pools et relais DHCP (lot B)', () => {
+  it('dhcp-pool-duplicate : deux pools pour le même VLAN sur un équipement', () => {
+    const a = withDefect((p) => { r1(p).dhcp.push({ vlanId: 10, dns: '1.1.1.1', domainName: '', excluded: [{ from: '192.168.10.1', to: '192.168.10.2' }] }); });
+    expect(codes(a)).toEqual(['dhcp-pool-duplicate']);
+    expect(a[0]).toMatchObject({ level: 'error', deviceId: 'r1', field: 'dhcp[1].vlanId' });
+    expect(a[0].message).toBe("R1 : le VLAN 10 a deux pools DHCP sur cet équipement (pools 1 et 2) : l'IOS n'en fait qu'un, et les réglages du second (DNS, domaine) remplacent ceux du premier. Garde-en un seul.");
+  });
+
+  it('helper-invalid : 255.255.255.255, adresse de réseau ou de diffusion, multicast', () => {
+    const helper = (ip: string) => withDefect((p) => { r1(p).roas!.helperAddress = ip; });
+    const a = helper('255.255.255.255');
+    expect(codes(a)).toEqual(['helper-invalid']);
+    expect(a[0]).toMatchObject({ level: 'warning', deviceId: 'r1', field: 'roas.helperAddress' });
+    expect(a[0].message).toBe("R1 : l'adresse de relais DHCP 255.255.255.255 n'est pas celle d'un serveur (c'est une adresse réservée (240 à 255)) : les demandes DHCP n'arriveront pas. Mets l'adresse du serveur DHCP.");
+    for (const ip of ['192.168.20.0', '192.168.20.255', '10.0.0.3', '224.0.0.1', '127.0.0.1', '0.0.0.0']) expect([ip, codes(helper(ip))]).toEqual([ip, ['helper-invalid']]);
+    for (const ip of ['192.168.20.5', '10.9.9.0', '']) expect(codes(helper(ip))).toEqual([]);
+  });
+
+  it('helper-invalid : SVI de routage d’un 3560', () => {
+    const a = withDefect((p) => {
+      const d = newSwitch('3560-24PS');
+      Object.assign(d, { id: 'd1', hostname: 'DSW1', security: structuredClone(r1(p).security), vlanIds: [20] });
+      d.l3 = { ...newSwitchL3(), svis: [{ vlanId: 20, helperAddress: '255.255.255.255' }] };
+      p.devices.push(d);
+    });
+    expect(a.filter((x) => x.code === 'helper-invalid').map((x) => [x.deviceId, x.field])).toEqual([['d1', 'l3.svis[0].helperAddress']]);
   });
 });
