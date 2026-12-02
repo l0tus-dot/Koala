@@ -1,7 +1,7 @@
 <script lang="ts">
   import HelpTip from '../HelpTip.svelte';
   import Section from './Section.svelte';
-  import { hasDefaultRoute, newRipConfig, ripIfaces, ripNetworks } from '../../generators/cisco-ios/rip';
+  import { hasDefaultRoute, newRipConfig, ripIfaces, ripNetworks, ripPassives } from '../../generators/cisco-ios/rip';
   import type { Device, Project, RipConfig, SwitchL3 } from '../../model/types';
   import type { Alert } from '../../validation/types';
   import { fieldAlerts } from '../state.svelte';
@@ -17,14 +17,7 @@
   const networks = $derived(ripNetworks(project, d).map((n) => ({
     ...n, names: [...new Set(ifaces.filter((i) => i.network === n.network).map((i) => i.iface))].join(', '),
   })));
-  /** Une case par interface annoncée ; saisie deux fois, elle est passive si l'une de ses entrées l'est (comme à la génération). */
-  const announced = $derived.by(() => {
-    const list = ifaces.filter((i) => i.announced);
-    return [...new Set(list.map((i) => i.iface))].map((iface) => {
-      const entries = list.filter((i) => i.iface === iface);
-      return { iface, passive: entries.some((i) => i.passive), byDefault: entries.some((i) => i.defaultPassive) };
-    });
-  });
+  const announced = $derived(ripPassives(project, d));
   const ripList = $derived(fieldAlerts(all, d.id, `${prefix}rip`));
   const netList = $derived(fieldAlerts(all, d.id, `${prefix}rip.excluded`));
   const passiveList = $derived(fieldAlerts(all, d.id, `${prefix}rip.passive`));
@@ -71,7 +64,7 @@
           <label><input type="checkbox" checked={n.announced}
             onchange={(e) => toggleNetwork(rip, n.network, e.currentTarget.checked)} /> {n.network} ({n.names})</label>
         {:else}
-          <span class="hint">Donne d'abord une adresse IP à une interface.</span>
+          <span class="hint">Aucune adresse de classe A, B ou C : donne une adresse IP à une interface.</span>
         {/each}
       </div>
       <FieldAlerts list={netList} id="{uid}-net-alerts" />
@@ -80,7 +73,7 @@
       <div role="group" aria-labelledby="{uid}-passives" aria-describedby={describedBy(passiveList, `${uid}-passive-alerts`)}>
         <p class="sub-title"><span id="{uid}-passives">Interfaces passives</span> <HelpTip help="ripPassive" label="Interfaces passives" /></p>
         <div class="checks">
-          {#each announced as i (i.iface)}
+          {#each announced as i (i.name)}
             <label><input type="checkbox" checked={i.passive}
               onchange={(e) => togglePassive(rip, i.iface, i.byDefault, e.currentTarget.checked)} /> {i.iface}</label>
           {/each}

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { generateDevice } from '../../src/generators/cisco-ios/index';
-import { newRipConfig, ripActive, ripConfig, ripIfaces, ripLines, ripNetworks } from '../../src/generators/cisco-ios/rip';
+import { newRipConfig, ripActive, ripConfig, ripIfaces, ripLines, ripNetworks, ripPassives } from '../../src/generators/cisco-ios/rip';
 import { newProject, newRouter, newSwitch, newSwitchL3 } from '../../src/model/factories';
 
 function lab() {
@@ -112,6 +112,24 @@ describe('RIPv2 sur un routeur', () => {
     r1.rip = newRipConfig(p, r1);
     expect(ripIfaces(p, r1).filter((i) => i.iface === 'Gi0/1').map((i) => [i.outside, i.passive])).toEqual([[true, true], [true, true]]);
     expect(r1.rip.excluded).toEqual(['10.0.0.0', '203.0.113.0', '192.0.2.0']);
+  });
+
+  it('ripPassives : une entrée par interface écrite, passive si une entrée annoncée l’est', () => {
+    const { p, r1 } = lab();
+    const sw = newSwitch('2960-24TT');
+    p.devices.push(sw);
+    r1.interfaces = [
+      r1.interfaces[0],
+      { iface: 'Gi0/1', ip: '192.168.1.1/24', description: '', link: { deviceId: sw.id, iface: 'Fa0/1' } },
+    ];
+    r1.rip = { excluded: ['172.16.0.0'], passive: [], defaultOriginate: false };
+    const one = { iface: 'Gi0/1', name: 'GigabitEthernet0/1' };
+    expect(ripPassives(p, r1)).toEqual([{ ...one, passive: true, byDefault: true }]);
+    r1.rip.passive = [{ iface: 'Gi0/1', passive: false }];
+    expect(ripPassives(p, r1)).toEqual([{ ...one, passive: false, byDefault: true }]);
+    // L'entrée reliée au switch n'est plus annoncée : elle ne compte pas.
+    r1.rip = { excluded: ['172.16.0.0', '192.168.1.0'], passive: [], defaultOriginate: false };
+    expect(ripPassives(p, r1)).toEqual([{ ...one, passive: false, byDefault: false }]);
   });
 
   it('interface physique du ROAS adressée : le lien du ROAS compte', () => {

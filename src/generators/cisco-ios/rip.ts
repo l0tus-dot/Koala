@@ -98,6 +98,24 @@ export function ripNetworks(project: Project, d: Device): { network: string; ann
   return out;
 }
 
+/** Interface annoncée : état passif effectif et valeur par défaut. */
+export type RipPassive = { iface: string; name: string; passive: boolean; byDefault: boolean };
+
+/** Une entrée par nom écrit ; saisie plusieurs fois, une interface est passive si l'une de ses entrées annoncées l'est. */
+export function ripPassives(project: Project, d: Device): RipPassive[] {
+  const out = new Map<string, RipPassive>();
+  for (const { iface, name, passive, defaultPassive, announced } of ripIfaces(project, d)) {
+    if (!announced) continue;
+    const seen = out.get(name);
+    out.set(name, {
+      iface, name,
+      passive: passive || seen?.passive === true,
+      byDefault: defaultPassive || seen?.byDefault === true,
+    });
+  }
+  return [...out.values()];
+}
+
 /** Configuration initiale : les réseaux dont toutes les interfaces sont NAT outside (côté FAI) sont décochés. */
 export function newRipConfig(project: Project, d: Device): RipConfig {
   const ifaces = ripIfaces(project, d);
@@ -120,11 +138,10 @@ export function ripLines(project: Project, d: Device): string[] {
   if (!rip || !ripActive(d)) return [];
   const networks = ripNetworks(project, d).filter((n) => n.announced);
   if (networks.length === 0) return [];
-  const passive = new Set(ripIfaces(project, d).filter((i) => i.announced && i.passive).map((i) => i.name));
   return [
     'router rip', ' version 2', ' no auto-summary',
     ...networks.map((n) => ` network ${n.network}`),
-    ...[...passive].map((n) => ` passive-interface ${n}`),
+    ...ripPassives(project, d).filter((i) => i.passive).map((i) => ` passive-interface ${i.name}`),
     ...(rip.defaultOriginate && hasDefaultRoute(d) ? [' default-information originate'] : []),
     ' exit',
   ];

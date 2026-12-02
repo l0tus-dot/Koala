@@ -19,16 +19,16 @@ const VLANS = [
   { id: 20, name: 'B', network: '172.16.20.0/24', gateway: '172.16.20.1' },
 ];
 
-function show(d: Device) {
+function show(d: Device, ...others: Device[]) {
   const p = newProject('Lab', 'project');
   p.vlans.push(...VLANS);
-  p.devices.push(d);
+  p.devices.push(d, ...others);
   openProject(p);
   render(App);
 }
 
 /** Routeur : ROAS (VLAN 10 et 20), Gi0/1 vers un réseau 10.0.0.0/30, Gi0/2 outside. */
-function openRouter(setup?: (r: RouterDevice) => void) {
+function openRouter(setup?: (r: RouterDevice) => void, ...others: Device[]) {
   const r = newRouter('2911');
   r.roas = { iface: 'Gi0/0', vlanIds: [10, 20], helperAddress: '' };
   r.interfaces = [
@@ -36,7 +36,7 @@ function openRouter(setup?: (r: RouterDevice) => void) {
     { iface: 'Gi0/2', ip: '203.0.113.2/30', description: '', nat: 'outside' },
   ];
   setup?.(r);
-  show(r);
+  show(r, ...others);
 }
 
 function openSwitch(setup?: (s: SwitchDevice) => void, model = '3560-24PS') {
@@ -110,6 +110,43 @@ describe('formulaire RIPv2', () => {
     expect(box('Gi0/1', group('Interfaces passives')).checked).toBe(false);
   });
 
+  it('interface saisie deux fois, dont une reliée à un switch : case passive', async () => {
+    const s = newSwitch('2960-24TT');
+    openRouter((r) => {
+      r.interfaces.push({ iface: 'Gi0/1', ip: '192.168.1.1/24', description: '', link: { deviceId: s.id, iface: 'Fa0/1' } });
+    }, s);
+    await tick(NAME);
+    const passives = group('Interfaces passives');
+    expect(labels('Interfaces passives').filter((x) => x === 'Gi0/1')).toHaveLength(1);
+    expect(box('Gi0/1', passives).checked).toBe(true);
+    await tick('Gi0/1', passives);
+    expect(router().rip!.passive).toEqual([{ iface: 'Gi0/1', passive: false }]);
+    expect(box('Gi0/1', passives).checked).toBe(false);
+    await tick('Gi0/1', passives);
+    expect(router().rip!.passive).toEqual([]);
+  });
+
+  it('3560 : case de la route par défaut', async () => {
+    openSwitch();
+    await tick(NAME);
+    const name = 'Annoncer la route par défaut';
+    expect(screen.queryByRole('checkbox', { name })).toBeNull();
+    await fireEvent.input(screen.getByLabelText('Route par défaut (prochain saut)'), { target: { value: '10.0.0.1' } });
+    await tick(name);
+    expect(sw().l3!.rip!.defaultOriginate).toBe(true);
+    await tick(name);
+    expect(sw().l3!.rip!.defaultOriginate).toBe(false);
+  });
+
+  it('voisin en RIP, RIP non coché ici : alerte liée à la case d’activation', () => {
+    const r2 = newRouter('2911');
+    r2.interfaces = [{ iface: 'Gi0/0', ip: '10.0.0.2/30', description: '' }];
+    r2.rip = { excluded: [], passive: [], defaultOriginate: false };
+    openRouter((r) => { r.interfaces[0].link = { deviceId: r2.id, iface: 'Gi0/0' }; }, r2);
+    expect(box(NAME).checked).toBe(false);
+    expect(described(box(NAME))).toMatch(/RIP n'est pas en service/);
+  });
+
   it('route par défaut : case affichée si une route est écrite ou si elle est déjà cochée', async () => {
     openRouter();
     await tick(NAME);
@@ -148,7 +185,7 @@ describe('formulaire RIPv2', () => {
   it('sans adresse : indication et erreur, aucune case', async () => {
     openRouter((r) => { r.interfaces = []; delete r.roas; });
     await tick(NAME);
-    expect(screen.getByText("Donne d'abord une adresse IP à une interface.")).toBeTruthy();
+    expect(screen.getByText('Aucune adresse de classe A, B ou C : donne une adresse IP à une interface.')).toBeTruthy();
     expect(labels('Réseaux annoncés')).toEqual([]);
     expect(described(group('Réseaux annoncés'))).toMatch(/aucun réseau n'est annoncé/);
   });
@@ -157,6 +194,9 @@ describe('formulaire RIPv2', () => {
     openRouter((r) => { r.rip = { excluded: ['192.168.99.0'], passive: [{ iface: 'Gi0/9', passive: true }], defaultOriginate: false }; });
     expect(labels('Réseaux annoncés')).toHaveLength(3);
     expect(labels('Interfaces passives')).not.toContain('Gi0/9');
+    for (const n of labels('Réseaux annoncés')) expect(box(n).checked).toBe(true);
+    const states = labels('Interfaces passives').sort().map((n) => [n, box(n, group('Interfaces passives')).checked]);
+    expect(states).toEqual([['Gi0/0.10', true], ['Gi0/0.20', true], ['Gi0/1', false], ['Gi0/2', true]]);
   });
 
   it('3560 : écrit dans l3.rip', async () => {
