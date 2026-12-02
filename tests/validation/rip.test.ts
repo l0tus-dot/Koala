@@ -215,7 +215,7 @@ describe('contrôles RIP', () => {
   it('rip-outside : active, ou réseau du FAI annoncé ; réseau partagé et passive accepté', () => {
     const ticked = (l: Lab) => { outside(l, '203.0.113.2/30'); l.r1.rip!.excluded = []; };
     const active = (l: Lab) => { ticked(l); l.r1.rip!.passive = [{ iface: 'Gi0/2', passive: false }]; };
-    expect(check(active)).toEqual([warn('rip-outside', 'r1', 'rip.passive')]);
+    expect(check(active)).toEqual([warn('rip-outside', 'r1', 'rip.excluded')]);
     expect(text(active)).toContain('RIP parlerait au FAI');
     expect(check(ticked)).toEqual([warn('rip-outside', 'r1', 'rip.excluded')]);
     expect(text(ticked)).toContain('le réseau du FAI serait annoncé aux voisins');

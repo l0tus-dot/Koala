@@ -145,7 +145,7 @@ function outside(p: Project): Alert[] {
       if (!i.passive) {
         return [warning('rip-outside',
           `${label(d)} : ${i.iface} est une interface NAT outside annoncée et active : RIP parlerait au FAI. ${shared ? 'Rends-la passive' : `Décoche le réseau ${i.network}`}.`,
-          d.id, at(d, 'rip.passive'))];
+          d.id, at(d, shared ? 'rip.passive' : 'rip.excluded'))];
       }
       // Réseau de classe partagé avec une interface intérieure : il doit être annoncé, la passive suffit.
       if (shared) return [];
