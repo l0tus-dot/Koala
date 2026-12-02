@@ -57,6 +57,11 @@ describe('règles des liens', () => {
       const twice = lab('10.0.0.1/29', '10.0.0.2/30');
       twice.r.interfaces.push({ iface: 'Gi0/0', ip: '10.0.9.1/30', description: '' });
       expect(masks(twice)).toEqual([]);
+      expect(codes(validateProject(twice.p))).toContain('iface-used-twice');
+      const twicePort = lab('10.0.0.1/29', '10.0.0.2/30');
+      twicePort.l3.routedPorts.push({ iface: 'Gi0/1', ip: '10.0.9.1/30', description: '' });
+      expect(masks(twicePort)).toEqual([]);
+      expect(codes(validateProject(twicePort.p))).toContain('iface-used-twice');
       const overlap = lab('10.0.0.1/29', '10.0.0.2/30');
       overlap.r.interfaces.unshift({ iface: 'Gi0/1', ip: '10.0.0.9/24', description: '' });
       expect(masks(overlap)).toEqual([]);
