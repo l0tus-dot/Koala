@@ -1,6 +1,6 @@
 # Koala v2 — Conception
 
-*30/11/2026 — statut : relu, en attente de validation*
+*30/11/2026 — statut : validée, v2 construite*
 
 ## 1. Intention
 
@@ -169,7 +169,7 @@ interface GigabitEthernet0/1
 
 **Modèle** *(choix de Claude)*
 - Une case « Activer RIPv2 ».
-- La liste des réseaux annoncés est **calculée** à partir des interfaces de l'équipement (physiques, sous-interfaces, SVI de routage, ports routés), **sous forme classful** (un réseau de classe A, B ou C par ligne, sans doublon). On coche ou décoche ces réseaux classful *(choix de Claude)*. Pour ne pas annoncer sur une interface précise sans retirer tout son réseau de classe, on utilise `passive-interface`.
+- La liste des réseaux annoncés est **calculée** à partir des interfaces de l'équipement (physiques, sous-interfaces, SVI de routage, ports routés), **sous forme classful** (un réseau de classe A, B ou C par ligne, sans doublon). On coche ou décoche ces réseaux classful *(choix de Claude)*. Pour ne plus envoyer de mises à jour par une interface précise sans retirer tout son réseau de classe, on utilise `passive-interface` : l'interface n'envoie plus ses routes, en reçoit encore, et son réseau reste annoncé.
 - Option « Interfaces passives » : cochée par défaut sur les interfaces côté LAN (sous-interfaces et SVI), décochée sur les interfaces reliées à un autre routeur.
 - Option « Annoncer la route par défaut » (`default-information originate`), proposée quand une route par défaut existe.
 
@@ -191,13 +191,13 @@ router rip
 **Contrôles**
 - RIP activé sans aucun réseau : erreur.
 - Deux routeurs reliés (lien décrit), l'un en RIP et l'autre non : avertissement.
-- Interface passive qui est la seule vers un voisin RIP : avertissement (« aucune route ne sera échangée »).
+- Interface passive qui est la seule vers un voisin RIP (lien décrit, ou même réseau par un switch) : avertissement. Passive d'un seul côté, elle n'envoie plus ses routes, en reçoit encore ; passive des deux côtés : « aucune route ne sera échangée ».
 - Route statique vers un réseau aussi appris par RIP : information sous forme d'avertissement (« la statique l'emporte, distance administrative 1 contre 120 »).
 
 ## 9. Transverse
 
 - **Explications** : chaque nouveau bloc a son explication et son « pourquoi », avec la même exigence d'exactitude que la v1.
-- **Références** : un projet de référence par lot (`nat`, `acl`, `switch-l3`, `rip`), chacun avec son `.expected.txt` et sa section dans PT-CHECK.md. La vérification dans Packet Tracer est faite par l'utilisateur après chaque lot.
+- **Références** : un projet de référence par lot (`nat`, `acl`, `l3`, `rip`), chacun avec son `.expected.txt` et sa section dans PT-CHECK.md. La vérification dans Packet Tracer est faite par l'utilisateur après chaque lot.
 - **Ordre des blocs dans la config générée** *(choix de Claude)* : base, sécurité, SSH, VLANs, ports, trunks, inutilisés, interfaces, ROAS, SVI, ports routés, `ip routing`, DHCP, routes statiques, RIP, ACL (définitions), NAT, VTY (avec `access-class`), sauvegarde. Les `ip access-group` et `ip nat inside/outside` sont émis dans la définition de chaque interface.
 - **Interface** : une section repliable par nouvelle fonction. Les sections apparaissent seulement si le modèle de l'équipement les permet (routeur ou switch L3).
 - **Fichier** : `schemaVersion` reste à 1, les nouveaux champs sont optionnels. Un fichier v1 s'ouvre sans perte ; un fichier v2 ouvert par une v1 perd silencieusement les nouveautés. Cette limite est acceptée.

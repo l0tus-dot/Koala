@@ -549,6 +549,8 @@ Lignes refusées :
 
 À faire en dernier, **sans sauvegarder**. Avec le résumé automatique, R2 et DSW1 annoncent 172.16.0.0/16 au lieu de leurs sous-réseaux quand la mise à jour sort par une interface d'un autre réseau de classe (ici 10.0.0.0). L'essai porte sur **R2 et DSW1** ; ne rien changer dans la configuration de R1.
 
+Les blocs ci-dessous commencent par `enable` : si l'invite est déjà « # », sauter cette ligne ; sinon, taper `enable` seul, répondre au mot de passe (`Classe2026`), puis coller la suite.
+
 1. Sur **R2**, puis sur **DSW1** :
 
 ```
@@ -583,7 +585,7 @@ Puis `clear ip route *` sur R1, R2 et DSW1 et attendre une minute (commande refu
 - [ ] `show ip route rip` sur R1 : les trois /24 sont revenues (172.16.30.0 via 10.0.0.2, 172.16.10.0 et 172.16.20.0 via 10.0.0.6), la 172.16.0.0/16 a disparu. OK / KO
 - [ ] Ping PC3 → PC1 réussit de nouveau. OK / KO
 
-Si la table reste incohérente : `reload` de R1, R2 et DSW1, **sans sauvegarder** (la configuration de référence est déjà dans la startup-config grâce au `write memory` de la fin du collage), puis attendre une minute.
+Si la table reste incohérente : `reload` de R1, R2 et DSW1, **sans sauvegarder** (la configuration de référence est déjà dans la startup-config grâce au `write memory` de la fin du collage) : si l'IOS demande « System configuration has been modified. Save? [yes/no] », répondre **no**. Attendre ensuite une minute.
 
 ---
 
