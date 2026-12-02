@@ -97,29 +97,31 @@ export function ripNetworks(project: Project, d: Device): { network: string; ann
 /** Configuration initiale : les réseaux dont toutes les interfaces sont NAT outside (côté FAI) sont décochés. */
 export function newRipConfig(project: Project, d: Device): RipConfig {
   const ifaces = ripIfaces(project, d);
-  const networks = [...new Set(ifaces.map((i) => i.network))];
   return {
-    excluded: networks.filter((n) => ifaces.every((i) => i.network !== n || i.outside)),
+    excluded: ripNetworks(project, d).map((n) => n.network).filter((n) => ifaces.every((i) => i.network !== n || i.outside)),
     passive: [],
     defaultOriginate: false,
   };
+}
+
+/** Une route par défaut est écrite : champ dédié ou route statique vers 0.0.0.0/0. */
+export function hasDefaultRoute(d: Device): boolean {
+  const routes = d.kind === 'router' ? d : switchL3(d);
+  return routes !== null && routeLines(routes).some((l) => l.startsWith('ip route 0.0.0.0 0.0.0.0 '));
 }
 
 /** Lignes « router rip » ; aucune si RIP n'est pas en vigueur ou si aucun réseau n'est annoncé. */
 export function ripLines(project: Project, d: Device): string[] {
   const rip = ripConfig(d);
   if (!rip || !ripActive(d)) return [];
-  const ifaces = ripIfaces(project, d).filter((i) => i.announced);
-  if (ifaces.length === 0) return [];
-  const networks = new Set(ifaces.map((i) => i.network));
-  const passive = new Set(ifaces.filter((i) => i.passive).map((i) => i.name));
-  const routes = d.kind === 'router' ? d : switchL3(d);
-  const hasDefault = routes !== null && routeLines(routes).some((l) => l.startsWith('ip route 0.0.0.0 0.0.0.0 '));
+  const networks = ripNetworks(project, d).filter((n) => n.announced);
+  if (networks.length === 0) return [];
+  const passive = new Set(ripIfaces(project, d).filter((i) => i.announced && i.passive).map((i) => i.name));
   return [
     'router rip', ' version 2', ' no auto-summary',
-    ...[...networks].map((n) => ` network ${n}`),
+    ...networks.map((n) => ` network ${n.network}`),
     ...[...passive].map((n) => ` passive-interface ${n}`),
-    ...(rip.defaultOriginate && hasDefault ? [' default-information originate'] : []),
+    ...(rip.defaultOriginate && hasDefaultRoute(d) ? [' default-information originate'] : []),
     ' exit',
   ];
 }

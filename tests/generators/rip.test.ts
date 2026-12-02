@@ -105,6 +105,15 @@ describe('RIPv2 sur un routeur', () => {
     expect(ripIfaces(p, r1)[0].passive).toBe(true);
   });
 
+  it('interface saisie deux fois dont une outside : passive, réseaux des deux saisies décochés', () => {
+    const { p, r1 } = lab();
+    r1.interfaces[0].nat = 'outside';
+    r1.interfaces.push({ iface: 'Gi0/1', ip: '192.0.2.1/30', description: '' });
+    r1.rip = newRipConfig(p, r1);
+    expect(ripIfaces(p, r1).filter((i) => i.iface === 'Gi0/1').map((i) => [i.outside, i.passive])).toEqual([[true, true], [true, true]]);
+    expect(r1.rip.excluded).toEqual(['10.0.0.0', '203.0.113.0', '192.0.2.0']);
+  });
+
   it('interface physique du ROAS adressée : le lien du ROAS compte', () => {
     const { p, r1 } = lab();
     const { sw } = labL3();
@@ -156,7 +165,7 @@ describe('RIPv2 sur un routeur', () => {
   it('explication', () => {
     const { p, r1 } = lab();
     const text = generateDevice(p, r1).find((b) => b.id === 'rip')!.explanation;
-    for (const s of ['30 s', 'classful', 'version 2', 'no auto-summary', 'discontigus', '15 sauts', 'passive', 'default-information originate']) {
+    for (const s of ['30 s', 'classful', 'version 2', 'no auto-summary', 'discontigus', '15 sauts', 'passive', 'default-information originate', '« no network … »']) {
       expect(text).toContain(s);
     }
   });
@@ -172,6 +181,17 @@ describe('RIPv2 sur un 3560', () => {
     const ids = blocks.map((b) => b.id);
     expect(ids[ids.indexOf('routes') + 1]).toBe('rip');
     expect(ripIfaces(p, sw).map((i) => i.iface)).toEqual(['Vlan99', 'Vlan10', 'Gi0/1']);
+  });
+
+  it('port routé relié à un trunk : passif ; relié à un port routé : actif', () => {
+    const { p, sw } = labL3();
+    const other = labL3().sw;
+    p.devices.push(other);
+    other.trunks = [{ iface: 'Gi0/2', allowedVlans: [10], nativeVlan: 1 }];
+    sw.l3!.routedPorts[0].link = { deviceId: other.id, iface: 'Gi0/2' };
+    expect(passives(ripLines(p, sw))).toContain(' passive-interface GigabitEthernet0/1');
+    sw.l3!.routedPorts[0].link = { deviceId: other.id, iface: 'Gi0/1' };
+    expect(passives(ripLines(p, sw))).not.toContain(' passive-interface GigabitEthernet0/1');
   });
 
   it('routage inactif, 2960 ou rip absent : aucune ligne', () => {
