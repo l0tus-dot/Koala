@@ -107,6 +107,23 @@ describe('formulaire ACL (routeur)', () => {
     expect(router().acls![0].rules[0]).toMatchObject({ protocol: 'icmp', port: null });
   });
 
+  it('« Autre… » vide : port invalide gardé à 0, jamais « tous les ports »', async () => {
+    lycee();
+    await click('+ ACL étendue');
+    const g = acl('100');
+    await pick('Protocole de la règle 1', 'tcp', g);
+    await pick('Port de destination de la règle 1', 'other', g);
+    expect(router().acls![0].rules[0].port).toBe(0);
+    const n = within(g).getByLabelText('Numéro de port de la règle 1') as HTMLInputElement;
+    expect(n.value).toBe('');
+    await fireEvent.input(n, { target: { value: '8080' } });
+    await fireEvent.input(n, { target: { value: '' } });
+    expect(router().acls![0].rules[0].port).toBe(0);
+    expect(within(g).getByLabelText('Numéro de port de la règle 1')).toBe(n);
+    await pick('Port de destination de la règle 1', '', g);
+    expect(router().acls![0].rules[0].port).toBeNull();
+  });
+
   it('destination en étendue seulement ; passer en standard garde les règles avec un rappel', async () => {
     lycee();
     await click('+ ACL étendue');

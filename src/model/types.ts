@@ -17,7 +17,7 @@ export type AclRule = {
   protocol: 'ip' | 'tcp' | 'udp' | 'icmp';   // ignoré pour une ACL standard
   src: AclAddr;
   dst: AclAddr;                               // ignoré pour une ACL standard
-  port: number | null;                        // eq <port>, tcp/udp seulement
+  port: number | null;                        // eq <port>, tcp/udp seulement ; null = tous ; 0 = vide ou illisible (signalé)
   remark: string;                             // '' = pas de remark
 };
 export type Acl = {

@@ -71,12 +71,16 @@ function linked<T extends object>(raw: unknown, defaults: T, extra?: (raw: Recor
     : [];
 }
 
+/** Adresse absente ou de forme inconnue : réseau vide, que la validation signale ; jamais « any », qui ouvrirait la règle. */
 function normalizeAddr(raw: unknown): AclAddr {
-  if (!isObject(raw)) return { kind: 'any' };
+  if (!isObject(raw)) return { kind: 'net', cidr: '' };
   if (raw.kind === 'host') return { kind: 'host', ip: typeof raw.ip === 'string' ? raw.ip : '' };
-  if (raw.kind === 'net') return { kind: 'net', cidr: typeof raw.cidr === 'string' ? raw.cidr : '' };
-  return { kind: 'any' };
+  if (raw.kind === 'any') return { kind: 'any' };
+  return { kind: 'net', cidr: raw.kind === 'net' && typeof raw.cidr === 'string' ? raw.cidr : '' };
 }
+
+/** Port d'une règle : absent ou null = tous les ports ; illisible = 0, refusé par validPort, qui survit à l'enregistrement. */
+const aclPort = (v: unknown): number | null => (v === undefined || v === null ? null : isNumber(v) ? v : 0);
 
 function normalizeAclRule(raw: Record<string, unknown>): AclRule {
   const known = raw.protocol === 'ip' || raw.protocol === 'tcp' || raw.protocol === 'udp' || raw.protocol === 'icmp';
@@ -87,7 +91,7 @@ function normalizeAclRule(raw: Record<string, unknown>): AclRule {
     protocol,
     src: normalizeAddr(raw.src),
     dst: normalizeAddr(raw.dst),
-    port: portOrNull(raw.port),
+    port: aclPort(raw.port),
     remark: typeof raw.remark === 'string' ? raw.remark : '',
   };
 }

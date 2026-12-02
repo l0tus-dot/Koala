@@ -308,10 +308,41 @@ describe('fichier projet', () => {
       }).devices[0] as RouterDevice;
       expect(out.acls![0]).toMatchObject({ type: 'standard', naming: 'numbered' });
       expect(out.acls![1].rules[0].src).toEqual({ kind: 'net', cidr: '' });
-      expect(out.acls![1].rules[1].src).toEqual({ kind: 'any' });
+      expect(out.acls![1].rules[1].src).toEqual({ kind: 'net', cidr: '' });
       expect(out.acls![1].rules[2].protocol).toBe('ip');
-      expect(out.acls![1].rules[0].port).toBeNull();
+      expect(out.acls![1].rules[0].port).toBe(0);
       expect(out.aclBindings).toHaveLength(1);
+    });
+
+    it("port d'ACL : illisible gardé invalide (0), absent ou null = tous les ports", () => {
+      for (const [port, expected] of [['http', 0], ['', 0], [1e999, 0], [{}, 0], [true, 0], [70000, 70000], [0, 0], [null, null], [undefined, null]] as const) {
+        const p = routerWithAcls();
+        const text = serializeProject(p, { includePasswords: true })
+          .replace('"port": 443', port === 1e999 ? '"port": 1e999' : port === undefined ? '"x": 1' : `"port": ${JSON.stringify(port)}`);
+        const res = parseProjectFile(text);
+        if (!res.ok) throw new Error(res.error);
+        const r = res.project.devices[0] as RouterDevice;
+        expect([port, r.acls![1].rules[0].port]).toEqual([port, expected]);
+        const lines = generateDevice(res.project, r).flatMap((b) => b.lines);
+        expect(lines.some((l) => l.includes('permit tcp'))).toBe(expected === null);
+        expect(validateProject(res.project).some((a) => a.code === 'acl-port-invalid')).toBe(expected !== null);
+        expect(load(res.project)).toEqual(res.project);
+      }
+    });
+
+    it("adresse d'ACL illisible : signalée, jamais « any »", () => {
+      for (const src of [undefined, null, 'any', 5, [], {}, { kind: 'zzz' }, { ip: '1.1.1.1' }]) {
+        const out = load(routerWithAcls(), (d) => {
+          const rules = (d.acls as Record<string, unknown>[])[1].rules as Record<string, unknown>[];
+          rules[0].src = src;
+          rules[2].dst = src;
+        });
+        const r = out.devices[0] as RouterDevice;
+        expect(r.acls![1].rules[0].src).toEqual({ kind: 'net', cidr: '' });
+        expect(r.acls![1].rules[2].dst).toEqual({ kind: 'net', cidr: '' });
+        expect(validateProject(out).filter((a) => a.code === 'acl-addr-invalid').map((a) => a.field))
+          .toEqual(['acls[1].rules[0].src', 'acls[1].rules[2].dst']);
+      }
     });
 
     it('switch avec ACL étendue : gardée telle quelle', () => {

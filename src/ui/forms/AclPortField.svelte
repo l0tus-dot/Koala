@@ -20,6 +20,8 @@
     other = value === 'other';
     if (value === '') rule.port = null;
     else if (!other) rule.port = Number(value);
+    // Pas encore de numéro : 0 (invalide, signalé), car null voudrait dire « tous les ports ».
+    else rule.port ??= 0;
   }
 </script>
 
@@ -36,7 +38,8 @@
 {#if choice === 'other'}
   <Field label="Numéro de port">
     {#snippet children(id)}<input {id} type="number" min="1" max="65535" aria-label="Numéro de port de la règle {n}"
-      aria-describedby={desc} bind:value={rule.port} placeholder="8080" />{/snippet}
+      aria-describedby={desc} value={rule.port || ''}
+      oninput={(e) => (rule.port = Number(e.currentTarget.value))} placeholder="8080" />{/snippet}
   </Field>
 {/if}
 </div>

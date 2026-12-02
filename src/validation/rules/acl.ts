@@ -142,7 +142,7 @@ function addrInvalid(p: Project): Alert[] {
       const value = addr.kind === 'host' ? addr.ip : addr.kind === 'net' ? addr.cidr : '';
       const hint = addr.kind === 'net' ? ' (attendu : 192.168.10.0/24)' : '';
       return error('acl-addr-invalid',
-        `${label(d)} : la règle ${k + 1} de ${aclName(a)} a une ${text} « ${value} » illisible${hint} ; la règle ne sera pas écrite.`,
+        `${label(d)} : la règle ${k + 1} de ${aclName(a)} a une ${text} ${value.trim() ? `« ${value} » illisible` : 'vide ou illisible'}${hint} ; la règle ne sera pas écrite.`,
         d.id, `acls[${i}].rules[${k}].${key}`);
     })));
 }
@@ -166,7 +166,7 @@ function portInvalid(p: Project): Alert[] {
     const tcpUdp = r.protocol === 'tcp' || r.protocol === 'udp';
     if (tcpUdp && validPort(r.port)) return [];
     const why = tcpUdp
-      ? `le port ${Number.isFinite(r.port) ? r.port : 'vide'} doit être un entier de 1 à 65535`
+      ? `le port ${r.port ? r.port : 'est vide ou illisible, il'} doit être un entier de 1 à 65535`
       : `un port n'existe qu'avec tcp ou udp, pas avec ${r.protocol}`;
     return [error('acl-port-invalid',
       `${label(d)} : la règle ${k + 1} de ${aclName(a)} est incohérente : ${why} ; la règle ne sera pas écrite.`, d.id, `acls[${i}].rules[${k}].port`)];
