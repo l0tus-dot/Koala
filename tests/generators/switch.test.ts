@@ -59,6 +59,15 @@ describe('generateSwitch', () => {
     expect(lines.slice(-3)).toEqual(['vlan 500', ' name NATIF', ' exit']);
   });
 
+  it('plusieurs VLAN natifs absents du plan : noms distincts ; le VLAN 1 ne compte pas', () => {
+    const { project, sw } = fixture();
+    sw.vlanIds = [10, 20];
+    sw.trunks = [{ iface: 'Gi0/1', allowedVlans: [10], nativeVlan: 500 }, { iface: 'Gi0/2', allowedVlans: [10], nativeVlan: 98 }];
+    expect(linesOf(generateSwitch(project, sw), 'vlans').slice(-6)).toEqual(['vlan 98', ' name NATIF98', ' exit', 'vlan 500', ' name NATIF500', ' exit']);
+    sw.trunks[1].nativeVlan = 1;
+    expect(linesOf(generateSwitch(project, sw), 'vlans').slice(-3)).toEqual(['vlan 500', ' name NATIF', ' exit']);
+  });
+
   it('nom de VLAN vide : pas de ligne name ; modèle inconnu : pas de ports inutilisés', () => {
     const { project, sw } = fixture();
     project.vlans[0].name = '';

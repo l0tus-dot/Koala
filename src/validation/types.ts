@@ -11,7 +11,7 @@ export type AlertCode =
   | 'dhcp-all-excluded'
   | 'vlan1-rename' | 'ip-not-host' | 'iface-overlap'
   | 'password-question-mark' | 'text-question-mark' | 'text-too-long'
-  | 'mgmt-ip-outside-vlan' | 'vlan-extended'
+  | 'vlan-name-duplicate' | 'mgmt-ip-outside-vlan' | 'vlan-extended'
   | 'nat-no-outside' | 'nat-many-outside' | 'nat-no-inside' | 'nat-outside-no-ip'
   | 'nat-no-sources' | 'nat-source-invalid' | 'nat-source-misaligned' | 'nat-source-public'
   | 'nat-acl-number' | 'nat-static-ports' | 'nat-static-ip' | 'nat-static-local-unknown'

@@ -11,10 +11,13 @@ import { EXTENDED_VLANS_TEXT, L3_ROUTES_TEXT, L3_SWITCH_ACL_TEXT, L3_TRUNK_TEXT,
 import { l3Active, poolLines, routeLines, routedPortSet, routingLines, routingSviVlans, switchL3 } from './l3';
 import { ripActive, ripConfig, ripLines } from './rip';
 
+/** Nom de VLAN tel qu'il est écrit. */
+const vlanName = (name: string): string => toIosWord(name, 32);
+
 /** Bloc « vlan N » ; aucun pour le VLAN 1 et les réservés 1002 à 1005, qui existent toujours. */
 function vlanLines(id: number, name: string): string[] {
   if (isBuiltinVlan(id)) return [];
-  const word = toIosWord(name, 32);
+  const word = vlanName(name);
   return [`vlan ${id}`, ...(word ? [` name ${word}`] : []), ' exit'];
 }
 
@@ -29,26 +32,28 @@ export function configuredTrunks(sw: SwitchDevice): { iface: string; trunk: Swit
   return out;
 }
 
-/** Lignes du bloc vlans et identifiants des VLAN réellement créés. */
-function vlansPlan(project: Project, sw: SwitchDevice): { lines: string[]; created: Set<number> } {
-  const lines: string[] = [];
+type NamedVlan = { id: number; name: string; source: 'plan' | 'native' | 'park' };
+
+/** VLAN du bloc vlans (plan puis natifs absents du plan), leurs lignes et leurs identifiants. */
+function vlansPlan(project: Project, sw: SwitchDevice): { vlans: NamedVlan[]; lines: string[]; created: Set<number> } {
+  const vlans: NamedVlan[] = [];
   const created = new Set<number>();
   for (const id of sw.vlanIds) {
     const vlan = project.vlans.find((v) => v.id === id);
     if (!vlan || !isVlanId(id) || created.has(id)) continue;
     created.add(id);
-    lines.push(...vlanLines(id, vlan.name));
+    vlans.push({ id, name: vlan.name, source: 'plan' });
   }
   const natives = new Set<number>();
   for (const { trunk } of configuredTrunks(sw)) {
-    if (isUsableVlanId(trunk.nativeVlan) && !project.vlans.some((v) => v.id === trunk.nativeVlan)) natives.add(trunk.nativeVlan);
+    if (isUsableVlanId(trunk.nativeVlan) && trunk.nativeVlan !== 1 && !project.vlans.some((v) => v.id === trunk.nativeVlan)) natives.add(trunk.nativeVlan);
   }
   for (const id of [...natives].sort((a, b) => a - b)) {
-    if (created.has(id)) continue;
     created.add(id);
-    lines.push(...vlanLines(id, 'NATIF'));
+    // L'IOS refuse deux VLAN du même nom.
+    vlans.push({ id, name: natives.size > 1 ? `NATIF${id}` : 'NATIF', source: 'native' });
   }
-  return { lines, created };
+  return { vlans, lines: vlans.flatMap((v) => vlanLines(v.id, v.name)), created };
 }
 
 function configuredAccess(project: Project, sw: SwitchDevice): SwitchDevice['access'] {
@@ -99,6 +104,14 @@ export function createdVlans(project: Project, sw: SwitchDevice): number[] {
   const park = parkVlan(sw);
   if (park !== null && !isBuiltinVlan(park)) created.add(park);
   return [...created].filter((id) => !isBuiltinVlan(id)).sort((a, b) => a - b);
+}
+
+/** VLAN créés avec un nom, tel qu'il est écrit (parking compris). */
+export function namedVlans(project: Project, sw: SwitchDevice): NamedVlan[] {
+  const { vlans, created } = vlansPlan(project, sw);
+  const park = parkVlan(sw);
+  const all: NamedVlan[] = park !== null && !created.has(park) ? [...vlans, { id: park, name: sw.parkUnused!.name, source: 'park' }] : vlans;
+  return all.filter((v) => !isBuiltinVlan(v.id)).map((v) => ({ ...v, name: vlanName(v.name) })).filter((v) => v.name);
 }
 
 /** VLAN étendu (1006 à 4094) : sa création exige le mode VTP transparent. */

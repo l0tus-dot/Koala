@@ -2,7 +2,7 @@ import { formatIp, inNetwork, parseCidr, parseIp } from '../../addressing/ip';
 import { getModel } from '../../catalog/models';
 import { modelPorts } from '../../catalog/ports';
 import { l3Active, switchL3 } from '../../generators/cisco-ios/l3';
-import { createdVlans, isExtendedVlan } from '../../generators/cisco-ios/switch';
+import { createdVlans, isExtendedVlan, namedVlans } from '../../generators/cisco-ios/switch';
 import { TEXT_MAX, toHostname, toIosText } from '../../generators/sanitize';
 import type { Device, DhcpPool, Project } from '../../model/types';
 import { isUsableVlanId, isVlanId } from '../../model/vlan';
@@ -202,6 +202,29 @@ function mgmtIpOutsideVlan(p: Project): Alert[] {
   });
 }
 
+/** Noms de VLAN écrits identiques sur un même switch ; entre VLAN du plan, une seule alerte pour tout le projet. */
+function vlanNameDuplicate(p: Project): Alert[] {
+  const out = new Map<string, Alert>();
+  for (const d of p.devices) {
+    if (d.kind !== 'switch') continue;
+    const groups = new Map<string, ReturnType<typeof namedVlans>>();
+    for (const v of namedVlans(p, d)) groups.set(v.name, [...(groups.get(v.name) ?? []), v]);
+    for (const [name, list] of groups) {
+      if (list.length < 2) continue;
+      const ids = list.map((v) => v.id);
+      const text = `les VLAN ${ids.slice(0, -1).join(', ')} et ${ids[ids.length - 1]} seront écrits avec le même nom (« ${name} ») : l'IOS refuse deux VLAN du même nom sur un switch. Donne un nom différent à chacun.`;
+      const last = list[list.length - 1];
+      const key = ids.join(',');
+      if (last.source === 'plan') {
+        out.set(key, warning('vlan-name-duplicate', text.replace('les', 'Les'), undefined, `vlans[${p.vlans.findIndex((v) => v.id === last.id)}].name`));
+      } else {
+        out.set(`${d.id}|${key}`, warning('vlan-name-duplicate', `${label(d)} : ${text}`, d.id, last.source === 'park' ? 'parkUnused.name' : 'trunks'));
+      }
+    }
+  }
+  return [...out.values()];
+}
+
 /** VLAN étendus créés sur un switch : il passera en mode VTP transparent. */
 function vlanExtended(p: Project): Alert[] {
   return p.devices.flatMap((d) => {
@@ -279,5 +302,6 @@ export const deviceRules: Rule[] = [
   { name: 'vlan-not-on-switch', run: vlanNotOnSwitch },
   { name: 'mgmt-gateway-outside', run: mgmtGatewayOutside },
   { name: 'mgmt-ip-outside-vlan', run: mgmtIpOutsideVlan },
+  { name: 'vlan-name-duplicate', run: vlanNameDuplicate },
   { name: 'vlan-extended', run: vlanExtended },
 ];

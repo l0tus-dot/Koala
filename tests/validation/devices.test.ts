@@ -164,3 +164,35 @@ describe('VLAN 1 toujours valide (derniers ajustements)', () => {
     expect(hit[0].message).toContain('hors 1002 à 1005');
   });
 });
+
+describe('vlan-name-duplicate', () => {
+  it('noms écrits identiques après nettoyage et coupe, une seule alerte', () => {
+    const a = withDefect((p) => { p.vlans[0].name = 'Élèves'; p.vlans[1].name = 'Eleves'; });
+    expect(codes(a)).toEqual(['vlan-name-duplicate']);
+    expect(a[0]).toMatchObject({ level: 'warning', field: 'vlans[1].name' });
+    expect(a[0].deviceId).toBeUndefined();
+    expect(a[0].message).toBe('Les VLAN 10 et 20 seront écrits avec le même nom (« Eleves ») : l\'IOS refuse deux VLAN du même nom sur un switch. Donne un nom différent à chacun.');
+    const long = 'a'.repeat(32);
+    expect(codes(withDefect((p) => { p.vlans[0].name = `${long}1`; p.vlans[1].name = `${long}2`; }))).toEqual(['vlan-name-duplicate']);
+  });
+
+  it('parking et natif hors plan compris, sur le switch', () => {
+    const a = withDefect((p) => { sw1(p).parkUnused = { vlanId: 999, name: 'Admin' }; });
+    expect(codes(a)).toEqual(['vlan-name-duplicate']);
+    expect(a[0]).toMatchObject({ level: 'warning', deviceId: 'sw1', field: 'parkUnused.name' });
+    expect(a[0].message).toBe('SW1 : les VLAN 10 et 999 seront écrits avec le même nom (« Admin ») : l\'IOS refuse deux VLAN du même nom sur un switch. Donne un nom différent à chacun.');
+    const b = withDefect((p) => {
+      p.vlans[0].name = 'NATIF';
+      sw1(p).trunks[0].nativeVlan = 99;
+      r1(p).roas!.nativeVlan = 99;
+    });
+    expect(codes(b)).toEqual(['vlan-name-duplicate']);
+    expect(b[0]).toMatchObject({ deviceId: 'sw1', field: 'trunks' });
+  });
+
+  it('noms vides, VLAN jamais ensemble sur un switch, VLAN 1 : rien', () => {
+    expect(codes(withDefect((p) => { p.vlans[0].name = ''; p.vlans[1].name = ''; }))).toEqual([]);
+    expect(codes(withDefect((p) => { p.vlans.push({ id: 30, name: 'Admin', network: '' }); }))).toEqual([]);
+    expect(codes(withDefect((p) => { p.vlans[0].name = 'x'; p.vlans.push({ id: 1, name: 'x', network: '' }); sw1(p).vlanIds.push(1); }))).toEqual(['vlan1-rename']);
+  });
+});
