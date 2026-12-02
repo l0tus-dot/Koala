@@ -251,3 +251,27 @@ describe('contrôles NAT', () => {
     expect(codes(defect((r) => { r.nat!.statics = [stat({ publicIp: '203.0.113.6' }), stat(t)]; }))).toEqual(['nat-static-local-duplicate']);
   });
 });
+
+describe('NAT : textes et doublons des statiques, source qui déborde (lot B)', () => {
+  it('nat-static-ports : le texte dit quel port manque', () => {
+    const text = (o: Partial<NatStatic>) => defect((r) => { r.nat!.statics = [stat({ protocol: 'tcp', ...o })]; })[0].message;
+    expect(text({})).toBe('R1 : le NAT statique 1 est incohérent : en TCP, il faut le port local et le port public (aucun n\'est renseigné). La ligne ne sera pas écrite.');
+    expect(text({ localPort: 80 })).toContain('(un seul est renseigné)');
+  });
+
+  it('un doublon avec une statique non écrite n’est pas signalé', () => {
+    const t = { protocol: 'tcp' as const, localPort: 80, publicPort: 80 };
+    expect(codes(defect((r) => { r.nat!.statics = [stat({ ...t, localIp: 'x' }), stat(t)]; }))).toEqual(['nat-static-ip']);
+    expect(codes(defect((r) => { r.nat!.statics = [stat({ ...t, localPort: null }), stat(t)]; }))).toEqual(['nat-static-ports']);
+    expect(codes(defect((r) => { r.nat!.statics = [stat({ ...t, publicIp: 'x' }), stat(t)]; }))).toEqual(['nat-static-ip']);
+  });
+
+  it('nat-source-public : réseau qui commence en adresses privées et déborde', () => {
+    const a = defect((r) => { r.nat!.sources[2] = '172.16.0.0/11'; });
+    const b = defect((r) => { r.nat!.sources[2] = '192.168.0.0/15'; });
+    expect(codes(b)).toContain('nat-source-public');
+    expect(b.find((x) => x.code === 'nat-source-public')!.message)
+      .toBe('R1 : la source NAT 3 (192.168.0.0/15) déborde des adresses privées (10.0.0.0/8, 172.16.0.0/12, 192.168.0.0/16) ; on ne traduit normalement que des réseaux privés.');
+    expect(codes(a)).toContain('nat-source-public');
+  });
+});

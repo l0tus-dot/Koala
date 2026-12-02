@@ -1,5 +1,5 @@
-import { formatIp, inNetwork, isPrivateIp, networkOf, parseCidr, parseIp } from '../../addressing/ip';
-import { natAclValid, natOutsideIface, natSourceCandidates, validPort, writtenSubnets } from '../../generators/cisco-ios/router';
+import { broadcastOf, formatIp, inNetwork, isPrivateIp, networkOf, parseCidr, parseIp } from '../../addressing/ip';
+import { natAclValid, natOutsideIface, natSourceCandidates, staticLine, validPort, writtenSubnets } from '../../generators/cisco-ios/router';
 import { hasDefaultRoute } from '../../generators/cisco-ios/rip';
 import type { NatConfig, Project, RouterDevice } from '../../model/types';
 import type { Alert } from '../types';
@@ -79,9 +79,9 @@ function sources(p: Project): Alert[] {
         out.push(warning('nat-source-misaligned',
           `${who} « ${src} » n'est pas une adresse réseau ; l'ACL utilisera ${formatIp(net)}/${c.prefix}.`, r.id, field));
       }
-      if (!isPrivateIp(net)) {
+      if (!isPrivateIp(net) || !isPrivateIp(broadcastOf(net, c.prefix))) {
         out.push(warning('nat-source-public',
-          `${who} (${formatIp(net)}/${c.prefix}) n'est pas une adresse privée (10.0.0.0/8, 172.16.0.0/12, 192.168.0.0/16) ; on ne traduit normalement que des réseaux privés.`, r.id, field));
+          `${who} (${formatIp(net)}/${c.prefix}) ${isPrivateIp(net) ? 'déborde des adresses privées' : "n'est pas une adresse privée"} (10.0.0.0/8, 172.16.0.0/12, 192.168.0.0/16) ; on ne traduit normalement que des réseaux privés.`, r.id, field));
       }
     });
   }
@@ -104,7 +104,7 @@ function staticPorts(p: Project): Alert[] {
         why = 'protocole inconnu (attendu : ip, tcp ou udp)';
       } else if (s.protocol === 'tcp' || s.protocol === 'udp') {
         if (s.localPort === null || s.publicPort === null) {
-          why = `en ${s.protocol.toUpperCase()}, il faut le port local et le port public (un seul est renseigné)`;
+          why = `en ${s.protocol.toUpperCase()}, il faut le port local et le port public (${s.localPort === null && s.publicPort === null ? "aucun n'est" : 'un seul est'} renseigné)`;
         } else if (!validPort(s.localPort) || !validPort(s.publicPort)) {
           why = 'les ports doivent être des entiers de 1 à 65535';
         }
@@ -174,7 +174,7 @@ function staticDuplicate(p: Project): Alert[] {
     const seen = new Map<string, number>();
     nat.statics.forEach((s, i) => {
       const ip = parseIp(s.publicIp);
-      if (ip === null) return;
+      if (ip === null || staticLine(s) === null) return;
       const port = s.protocol === 'ip' ? '' : String(s.publicPort);
       const key = `${s.protocol}|${ip}|${port}`;
       const first = seen.get(key);
@@ -191,15 +191,11 @@ function staticDuplicate(p: Project): Alert[] {
 function staticLocalDuplicate(p: Project): Alert[] {
   const out: Alert[] = [];
   for (const { r, nat } of natRouters(p)) {
-    // Seules les statiques lisibles (celles qui seraient écrites) sont comparées.
+    // Seules les statiques écrites sont comparées.
     const keys = nat.statics.map((s) => {
       const ip = parseIp(s.localIp);
-      if (ip === null) return null;
-      if (s.protocol === 'ip') return { ip, protocol: s.protocol, port: null };
-      if ((s.protocol === 'tcp' || s.protocol === 'udp') && validPort(s.localPort) && validPort(s.publicPort)) {
-        return { ip, protocol: s.protocol, port: s.localPort };
-      }
-      return null;
+      if (ip === null || staticLine(s) === null) return null;
+      return { ip, protocol: s.protocol, port: s.protocol === 'ip' ? null : s.localPort };
     });
     keys.forEach((k, i) => {
       if (!k) return;

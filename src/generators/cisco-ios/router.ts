@@ -95,7 +95,8 @@ export function natOutsideIface(r: RouterDevice): RouterIface | undefined {
   return r.interfaces.find((i) => i.nat === 'outside' && validIface(r, i.iface));
 }
 
-function staticLine(s: NatStatic): string | null {
+/** Ligne d'un NAT statique ; null s'il ne peut pas être écrit. */
+export function staticLine(s: NatStatic): string | null {
   const local = parseIp(s.localIp);
   const pub = parseIp(s.publicIp);
   if (local === null || pub === null) return null;
