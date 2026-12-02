@@ -58,7 +58,7 @@ export function addrText(a: AclAddr): string | null {
 }
 
 /** Longueur maximale d'une remarque d'ACL sur l'IOS. */
-const REMARK_MAX = 100;
+export const REMARK_MAX = 100;
 
 /** Corps de la règle (« permit … ») ; null si elle ne peut pas être écrite. */
 export function ruleText(acl: Acl, rule: AclRule): string | null {

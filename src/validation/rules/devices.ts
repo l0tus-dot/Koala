@@ -1,14 +1,16 @@
-import { formatIp, inNetwork, parseCidr, parseIp } from '../../addressing/ip';
+import { formatIp, inNetwork, isHostAddress, parseCidr, parseIp } from '../../addressing/ip';
 import { getModel } from '../../catalog/models';
 import { modelPorts } from '../../catalog/ports';
-import { l3Active, switchL3 } from '../../generators/cisco-ios/l3';
+import { REMARK_MAX, deviceAcls, ruleText } from '../../generators/cisco-ios/acl';
+import { l3Active, routingSviVlans, switchL3 } from '../../generators/cisco-ios/l3';
 import { createdVlans, isExtendedVlan, namedVlans, parkVlan } from '../../generators/cisco-ios/switch';
 import { TEXT_MAX, toHostname, toIosText } from '../../generators/sanitize';
 import type { Device, DhcpPool, Project } from '../../model/types';
 import { isUsableVlanId, isVlanId } from '../../model/vlan';
 import type { Alert } from '../types';
-import { checkIp, enumerate, error, label, mgmtCidr, planIds, warning, writtenMgmtCidr } from '../util';
+import { checkIp, enumerate, error, label, planIds, warning, writtenMgmtCidr } from '../util';
 import type { Rule } from '../util';
+import { aclName } from './acl';
 
 /** Porteur de routes et de pools DHCP : routeur ou partie L3 d'un 3560. */
 type L3Carrier = { staticRoutes: { network: string; nextHop: string }[]; defaultRoute: string; dhcp: DhcpPool[] };
@@ -56,12 +58,16 @@ function checkRoutesAndPools(check: Check, r: L3Carrier, base: string): void {
   });
 }
 
-/** Bannière et descriptions écrites d'un équipement. */
-function textsOf(d: Device): { text: string; where: string; field: string }[] {
+/** Bannière, descriptions et remarques d'ACL écrites d'un équipement ; `max` : longueur écrite. */
+function textsOf(d: Device): { text: string; where: string; field: string; max: number }[] {
   const descriptions = d.kind === 'switch'
     ? (switchL3(d)?.routedPorts ?? []).map((rp, i) => ({ text: rp.description, where: `la description du port routé ${rp.iface}`, field: `l3.routedPorts[${i}].description` }))
     : d.interfaces.map((itf, i) => ({ text: itf.description, where: `la description de ${itf.iface}`, field: `interfaces[${i}].description` }));
-  return [{ text: d.motd, where: 'la bannière', field: 'motd' }, ...descriptions];
+  const written = new Set(deviceAcls(d).map(({ acl }) => acl));
+  const remarks = (d.acls ?? []).flatMap((a, i) => a.rules.flatMap((rule, k) => written.has(a) && ruleText(a, rule) !== null
+    ? [{ text: rule.remark ?? '', where: `la remarque de la règle ${k + 1} de ${aclName(a)}`, field: `acls[${i}].rules[${k}].remark`, max: REMARK_MAX }]
+    : []));
+  return [...[{ text: d.motd, where: 'la bannière', field: 'motd' }, ...descriptions].map((t) => ({ ...t, max: TEXT_MAX })), ...remarks];
 }
 
 /** « ? » retiré de la bannière ou d'une description : il déclencherait l'aide de l'IOS. */
@@ -72,8 +78,8 @@ function textQuestionMark(p: Project): Alert[] {
 
 /** Texte coupé à l'écriture. */
 function textTooLong(p: Project): Alert[] {
-  return p.devices.flatMap((d) => textsOf(d).filter((t) => toIosText(t.text).length > TEXT_MAX).map((t) => warning('text-too-long',
-    `${label(d)} : ${t.where} est trop longue (${toIosText(t.text).length} caractères) ; seuls les ${TEXT_MAX} premiers seront écrits.`, d.id, t.field)));
+  return p.devices.flatMap((d) => textsOf(d).filter((t) => toIosText(t.text).length > t.max).map((t) => warning('text-too-long',
+    `${label(d)} : ${t.where} est trop longue (${toIosText(t.text).length} caractères) ; seuls les ${t.max} premiers seront écrits.`, d.id, t.field)));
 }
 
 function hostnameInvalid(p: Project): Alert[] {
@@ -88,6 +94,17 @@ function hostnameInvalid(p: Project): Alert[] {
       ? [warning('hostname-invalid', `${label(d)} : le nom sera écrit « ${written} » : ${rule}`, d.id, 'hostname')]
       : [error('hostname-invalid', `${label(d)} : le nom ne sera pas écrit (commande « hostname » omise) : ${rule}`, d.id, 'hostname')];
   });
+}
+
+/** Noms écrits identiques (l'IOS garde la casse, mais deux noms qui ne diffèrent que par elle se confondent). */
+function hostnameDuplicate(p: Project): Alert[] {
+  const groups = new Map<string, Device[]>();
+  for (const d of p.devices) {
+    const name = toHostname(d.hostname).toLowerCase();
+    if (name) groups.set(name, [...(groups.get(name) ?? []), d]);
+  }
+  return [...groups.values()].filter((list) => list.length > 1).map((list) => warning('hostname-duplicate',
+    `Plusieurs équipements portent le même nom « ${toHostname(list[1].hostname)} » : donne un nom différent à chacun pour les reconnaître.`, list[1].id, 'hostname'));
 }
 
 /** Interfaces d'un équipement, avec leur champ et le texte à afficher. */
@@ -161,6 +178,15 @@ function vlanNotInPlan(p: Project): Alert[] {
         for (const id of new Set(t.allowedVlans)) missing(id, `trunks[${i}].allowedVlans`, `le trunk ${t.iface} autorise`);
       });
       if (d.mgmt) missing(d.mgmt.vlanId, 'mgmt.vlanId', "l'administration utilise");
+      // Natif ou parking : créé quand même ; VLAN utilisé ci-dessus : déjà signalé.
+      const created = createdVlans(p, d);
+      const used = new Set([...d.access.map((a) => a.vlanId), ...d.trunks.flatMap((t) => t.allowedVlans), d.mgmt?.vlanId, ...(switchL3(d)?.svis ?? []).map((s) => s.vlanId)]);
+      const lost = [...new Set(d.vlanIds)].filter((id) => isUsableVlanId(id) && id !== 1 && !plan.has(id) && !created.includes(id) && !used.has(id));
+      if (lost.length) {
+        out.push(warning('vlan-not-in-plan',
+          `${who} : la liste des VLANs contient ${lost.length > 1 ? 'les VLAN' : 'le VLAN'} ${enumerate(lost.map(String))}, ${lost.length > 1 ? 'absents' : 'absent'} du plan d'adressage : ${lost.length > 1 ? 'ils ne seront pas créés' : 'il ne sera pas créé'}.`,
+          d.id, 'vlanIds'));
+      }
     } else if (d.roas) {
       for (const id of new Set(d.roas.vlanIds)) missing(id, 'roas.vlanIds', 'le ROAS dessert');
     }
@@ -173,9 +199,10 @@ function vlanNotOnSwitch(p: Project): Alert[] {
   const out: Alert[] = [];
   for (const d of p.devices) {
     if (d.kind !== 'switch') continue;
+    const created = createdVlans(p, d);
     const missing = (id: number, field: string, text: string): void => {
-      // Le VLAN 1 existe toujours sur un switch.
-      if (isVlanId(id) && id !== 1 && plan.has(id) && !d.vlanIds.includes(id)) {
+      // Le VLAN 1 existe toujours sur un switch ; le parking crée aussi le sien.
+      if (isVlanId(id) && id !== 1 && plan.has(id) && !d.vlanIds.includes(id) && !created.includes(id)) {
         out.push(error('vlan-not-on-switch', `${label(d)} : ${text} le VLAN ${id}, qui n'est pas créé sur ce switch.`, d.id, field));
       }
     };
@@ -192,10 +219,11 @@ function vlanNotOnSwitch(p: Project): Alert[] {
 /** Adresse d'administration hors du réseau (plan) de son VLAN. */
 function mgmtIpOutsideVlan(p: Project): Alert[] {
   return p.devices.flatMap((d) => {
-    const ip = d.kind === 'switch' ? mgmtCidr(d) : null;
+    const ip = d.kind === 'switch' ? writtenMgmtCidr(p, d) : null;
     const vlan = d.kind === 'switch' && d.mgmt ? p.vlans.find((v) => v.id === d.mgmt!.vlanId) : undefined;
     const net = vlan?.network.trim() ? parseCidr(vlan.network) : null;
-    return ip && vlan && net && !inNetwork(ip.ip, net.ip, net.prefix)
+    // Adresse refusée, donc non écrite : ip-not-host.
+    return ip && vlan && net && isHostAddress(ip.ip, ip.prefix) && !inNetwork(ip.ip, net.ip, net.prefix)
       ? [warning('mgmt-ip-outside-vlan',
         `${label(d)} : l'adresse d'administration ${formatIp(ip.ip)} n'est pas dans le réseau du VLAN ${vlan.id} (${vlan.network}).`, d.id, 'mgmt.ip')]
       : [];
@@ -239,6 +267,14 @@ function vlanNameDuplicate(p: Project): Alert[] {
     }
   }
   return [...out.values()];
+}
+
+/** Administration sans adresse ; sur un VLAN de SVI de routage, rien n'est écrit (l3-svi-mgmt). */
+function mgmtNoIp(p: Project): Alert[] {
+  return p.devices.flatMap((d) => d.kind === 'switch' && d.mgmt && !d.mgmt.ip.trim() && isUsableVlanId(d.mgmt.vlanId) && !routingSviVlans(p, d).includes(d.mgmt.vlanId)
+    ? [warning('mgmt-no-ip',
+      `${label(d)} : l'administration n'a pas d'adresse : « interface vlan ${d.mgmt.vlanId} » sera écrite sans adresse, et ne permettra pas d'administrer le switch à distance.`, d.id, 'mgmt.ip')]
+    : []);
 }
 
 /** VLAN étendus créés sur un switch : il passera en mode VTP transparent. */
@@ -308,6 +344,7 @@ function vlanIdInvalid(p: Project): Alert[] {
 export const deviceRules: Rule[] = [
   { name: 'ip-invalid (équipements)', run: ipInvalid },
   { name: 'hostname-invalid', run: hostnameInvalid },
+  { name: 'hostname-duplicate', run: hostnameDuplicate },
   { name: 'text-question-mark', run: textQuestionMark },
   { name: 'model-unknown', run: modelUnknown },
   { name: 'text-too-long', run: textTooLong },
@@ -320,5 +357,6 @@ export const deviceRules: Rule[] = [
   { name: 'mgmt-ip-outside-vlan', run: mgmtIpOutsideVlan },
   { name: 'park-vlan-used', run: parkVlanUsed },
   { name: 'vlan-name-duplicate', run: vlanNameDuplicate },
+  { name: 'mgmt-no-ip', run: mgmtNoIp },
   { name: 'vlan-extended', run: vlanExtended },
 ];

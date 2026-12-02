@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { generateDevice } from '../../src/generators/cisco-ios';
+import { newSwitchL3 } from '../../src/model/factories';
 import { validateProject } from '../../src/validation';
 import { codes, r1, sw1, validProject, withDefect } from './helpers';
 
@@ -217,5 +218,68 @@ describe('park-vlan-used', () => {
     expect(park(() => {})).toEqual([]);
     expect(park((p) => { p.vlans.push({ id: 999, name: 'Parking', network: '' }); sw1(p).vlanIds.push(999); })).toEqual([]);
     expect(park((p) => { sw1(p).trunks[0].nativeVlan = 999; r1(p).roas!.nativeVlan = 999; })).toEqual([]);
+  });
+});
+
+describe('noms, administration et VLAN hors plan (lot B)', () => {
+  it('hostname-duplicate : noms écrits identiques, sans tenir compte des majuscules', () => {
+    const a = withDefect((p) => { r1(p).hostname = 'sw1'; });
+    expect(codes(a)).toEqual(['hostname-duplicate']);
+    expect(a[0]).toMatchObject({ level: 'warning', deviceId: 'r1', field: 'hostname' });
+    expect(a[0].message).toBe('Plusieurs équipements portent le même nom « sw1 » : donne un nom différent à chacun pour les reconnaître.');
+    expect(codes(withDefect((p) => { r1(p).hostname = ''; sw1(p).hostname = ''; }))).not.toContain('hostname-duplicate');
+  });
+
+  it('mgmt-no-ip : administration sans adresse', () => {
+    const a = withDefect((p) => { sw1(p).mgmt!.ip = ' '; });
+    expect(codes(a)).toEqual(['mgmt-no-ip']);
+    expect(a[0]).toMatchObject({ level: 'warning', deviceId: 'sw1', field: 'mgmt.ip' });
+    expect(a[0].message).toBe("SW1 : l'administration n'a pas d'adresse : « interface vlan 10 » sera écrite sans adresse, et ne permettra pas d'administrer le switch à distance.");
+    expect(codes(withDefect((p) => { sw1(p).mgmt!.ip = 'x'; }))).toEqual(['ip-invalid']);
+  });
+
+  it('VLAN du switch absent du plan : averti, sauf s’il est créé (natif, parking) ou déjà signalé', () => {
+    const a = withDefect((p) => { sw1(p).vlanIds.push(50); });
+    expect(codes(a)).toEqual(['vlan-not-in-plan']);
+    expect(a[0]).toMatchObject({ level: 'warning', deviceId: 'sw1', field: 'vlanIds' });
+    expect(a[0].message).toBe('SW1 : la liste des VLANs contient le VLAN 50, absent du plan d\'adressage : il ne sera pas créé.');
+    expect(codes(withDefect((p) => { sw1(p).vlanIds.push(50); sw1(p).access.push({ ports: 'Fa0/24', vlanId: 50 }); }))).toEqual(['vlan-not-in-plan']);
+    expect(codes(withDefect((p) => { sw1(p).vlanIds.push(1, 999); sw1(p).parkUnused = { vlanId: 999, name: 'Parking' }; }))).toEqual([]);
+    expect(codes(withDefect((p) => { sw1(p).vlanIds.push(99); sw1(p).trunks[0].nativeVlan = 99; r1(p).roas!.nativeVlan = 99; }))).toEqual([]);
+  });
+
+  it('mgmt-ip-outside-vlan : rien si l’adresse n’est pas écrite', () => {
+    expect(codes(withDefect((p) => { sw1(p).mgmt!.ip = '192.168.77.0/24'; sw1(p).mgmt!.defaultGateway = ''; }))).toEqual(['ip-not-host']);
+    const a = withDefect((p) => {
+      Object.assign(sw1(p), { model: '3560-24PS', l3: { ...newSwitchL3(), svis: [{ vlanId: 10, helperAddress: '' }] } });
+      sw1(p).mgmt!.ip = '192.168.77.2/24';
+      r1(p).roas!.vlanIds = [20];
+    });
+    expect(codes(a)).toContain('l3-svi-mgmt');
+    expect(codes(a)).not.toContain('mgmt-ip-outside-vlan');
+  });
+
+  it('vlan-not-on-switch : natif au plan créé par le parking, rien', () => {
+    expect(codes(withDefect((p) => {
+      p.vlans.push({ id: 999, name: 'Parking', network: '' });
+      sw1(p).parkUnused = { vlanId: 999, name: 'Parking' };
+      sw1(p).trunks[0].nativeVlan = 999;
+      r1(p).roas!.nativeVlan = 999;
+    }))).toEqual([]);
+  });
+
+  it('remarque d’ACL : « ? » et texte trop long signalés, pour une règle écrite', () => {
+    const remark = (text: string, cidr = '192.168.10.0/24') => withDefect((p) => {
+      sw1(p).acls = [{ id: 'a', type: 'standard', naming: 'numbered', number: 10, name: '', rules: [
+        { action: 'permit', protocol: 'ip', src: { kind: 'net', cidr }, dst: { kind: 'any' }, port: null, remark: text }] }];
+      sw1(p).vtyAcl = 'a';
+    });
+    const a = remark('Admin ?');
+    expect(codes(a)).toEqual(['text-question-mark']);
+    expect(a[0]).toMatchObject({ level: 'warning', deviceId: 'sw1', field: 'acls[0].rules[0].remark' });
+    expect(a[0].message).toBe('SW1 : dans la remarque de la règle 1 de l\'ACL 10, le « ? » sera retiré : collé dans l\'IOS, il afficherait l\'aide au lieu du texte.');
+    expect(remark('a'.repeat(101)).map((x) => x.message)).toEqual(['SW1 : la remarque de la règle 1 de l\'ACL 10 est trop longue (101 caractères) ; seuls les 100 premiers seront écrits.']);
+    expect(remark('a'.repeat(100))).toEqual([]);
+    expect(codes(remark('Admin ?', 'x'))).not.toContain('text-question-mark');
   });
 });

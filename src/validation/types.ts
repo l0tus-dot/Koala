@@ -1,9 +1,9 @@
 export type AlertCode =
   | 'ip-invalid' | 'vlan-id-invalid' | 'vlan-duplicate' | 'network-overlap'
-  | 'gateway-outside-network' | 'ip-duplicate' | 'hostname-invalid'
+  | 'gateway-outside-network' | 'ip-duplicate' | 'hostname-invalid' | 'hostname-duplicate'
   | 'iface-unknown' | 'iface-used-twice' | 'vlan-not-in-plan' | 'vlan-not-on-switch'
   | 'roas-vlan-no-gateway' | 'vlan-no-network' | 'gateway-unserved' | 'gateway-served-twice'
-  | 'mgmt-gateway-outside' | 'link-target-missing' | 'link-not-reciprocal' | 'link-mask-mismatch'
+  | 'mgmt-no-ip' | 'mgmt-gateway-outside' | 'link-target-missing' | 'link-not-reciprocal' | 'link-mask-mismatch'
   | 'link-native-mismatch' | 'link-allowed-mismatch' | 'link-roas-vlan-missing' | 'link-trunk-routed' | 'trunk-no-vlan'
   | 'password-empty' | 'password-space' | 'password-type-prefix'
   | 'password-char' | 'ssh-incomplete' | 'ssh-changed' | 'ssh-default-hostname'
