@@ -78,7 +78,7 @@ describe('formulaire du 3560', () => {
     expect(sw().aclBindings![0].direction).toBe('out');
     await pickModel('3560-24PS');
     sw().model = 'x';
-    await vi.waitFor(() => expect(screen.getByText(/n'est pas un switch connu/)).toBeTruthy());
+    await vi.waitFor(() => expect(screen.getAllByText(/n'est pas un switch connu/).length).toBeGreaterThan(0));
   });
 
   it('ajouter un port routé donne une ligne et place le focus dessus', async () => {

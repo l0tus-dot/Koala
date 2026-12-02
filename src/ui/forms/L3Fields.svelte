@@ -61,7 +61,7 @@
     {@const l3 = sw.l3}
     <div role="group" aria-labelledby="{uid}-svis">
       <p class="sub-title" id="{uid}-svis">SVI de routage</p>
-      {#each rows as row (row.id)}
+      {#each rows as row (String(row.id))}
         {@const i = l3.svis.findIndex((s) => Object.is(s.vlanId, row.id))}
         {@const svi = l3.svis[i]}
         {@const list = svi ? fieldAlerts(all, sw.id, `l3.svis[${i}]`, true) : []}
