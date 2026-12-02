@@ -116,6 +116,41 @@ describe('contrôles du 3560', () => {
     expect(codes(a)).toEqual(['l3-svi-mgmt']);
   });
 
+  it('l3-svi-mgmt : l\'adresse d\'administration non écrite n\'est ni un doublon, ni refusée, ni comparée à sa passerelle', () => {
+    for (const ip of ['192.168.10.254/24', '192.168.10.0/24', '10.0.0.1/30']) {
+      const a = check((p) => { dsw(p).mgmt = { vlanId: 10, ip, defaultGateway: '' }; });
+      expect(codes(a)).not.toContain('ip-duplicate');
+      expect(codes(a)).not.toContain('ip-not-host');
+      expect(codes(a)).toContain('l3-svi-mgmt');
+    }
+    const gw = check((p) => {
+      l3(p).ipRouting = false;
+      l3(p).defaultRoute = '';
+      dsw(p).mgmt = { vlanId: 10, ip: '192.168.10.2/24', defaultGateway: '10.9.9.9' };
+    });
+    expect(codes(gw)).toEqual(['l3-svi-mgmt', 'l3-routing-off-svis']);
+    // Une SVI d\'administration écrite reste contrôlée.
+    const written = check((p) => { dsw(p).mgmt = { vlanId: 99, ip: '192.168.99.0/24', defaultGateway: '' }; });
+    expect(codes(written)).toContain('ip-not-host');
+  });
+
+  it('liens : un trunk écarté au profit d\'un port routé n\'est pas une extrémité trunk', () => {
+    const build = (routed: boolean) => check((p) => {
+      p.devices.pop();
+      const sw2 = structuredClone(dsw(p));
+      Object.assign(sw2, { id: 'sw2', hostname: 'SW2', model: '2960-24TT', acls: [], aclBindings: [], mgmt: undefined, l3: undefined });
+      sw2.trunks = [{ iface: 'Gi0/1', allowedVlans: [20], nativeVlan: 20, link: { deviceId: 'dsw1', iface: 'Gi0/2' } }];
+      dsw(p).trunks = [{ iface: 'Gi0/2', allowedVlans: [10], nativeVlan: 10, link: { deviceId: 'sw2', iface: 'Gi0/1' } }];
+      l3(p).routedPorts = routed ? [{ iface: 'Gi0/2', ip: '10.0.0.2/30', description: '' }] : [];
+      p.devices.push(sw2);
+    });
+    expect(codes(build(false))).toEqual(expect.arrayContaining(['link-native-mismatch', 'link-allowed-mismatch']));
+    const a = codes(build(true));
+    expect(a).toContain('l3-port-conflict');
+    expect(a).not.toContain('link-native-mismatch');
+    expect(a).not.toContain('link-allowed-mismatch');
+  });
+
   it('l3-svi-mgmt : VLAN d\'administration aussi SVI de routage', () => {
     const a = check((p) => { dsw(p).mgmt = { vlanId: 10, ip: '192.168.10.2/24', defaultGateway: '' }; });
     expect(a).toMatchObject([{ level: 'error', code: 'l3-svi-mgmt', deviceId: 'dsw1', field: 'mgmt.vlanId' }]);
@@ -168,14 +203,14 @@ describe('contrôles du 3560', () => {
     const a = check((p) => { l3(p).ipRouting = false; l3(p).svis = []; dsw(p).aclBindings = []; dsw(p).acls = []; });
     expect(codes(a)).toEqual(['l3-routing-off', 'l3-routing-off-svis', 'gateway-unserved', 'gateway-unserved']);
     expect(a[0]).toMatchObject({ level: 'error', field: 'l3.ipRouting' });
-    expect(a[0].message).toContain("l'IOS refuse ces routes sans routage IP ; elles ne seront pas écrites");
+    expect(a[0].message).toContain("sans routage IP ces routes n'auraient aucun effet ; Koala ne les écrit pas");
   });
 
   it('l3-routing-off-svis : ip routing décoché avec des SVI de routage', () => {
     const a = check((p) => { l3(p).ipRouting = false; l3(p).defaultRoute = ''; });
     expect(a).toMatchObject([{ level: 'warning', code: 'l3-routing-off-svis', deviceId: 'dsw1', field: 'l3.ipRouting' }]);
     expect(a).toHaveLength(1);
-    expect(a[0].message).toContain('SVI de routage ou ports routés');
+    expect(a[0].message).toContain('les SVI de routage écrites et les ports routés écrits ont une adresse');
     expect(a[0].message).toContain('ne seront pas routés entre eux');
   });
 
@@ -196,10 +231,10 @@ describe('contrôles du 3560', () => {
     expect(a[0].message).not.toContain('aucune route par défaut');
     const none = check((p) => { dsw(p).mgmt!.defaultGateway = '10.9.9.9'; l3(p).defaultRoute = ''; });
     expect(codes(none)).toEqual(['l3-mgmt-gateway-ignored']);
-    expect(none[0].message).toContain('aucune route par défaut');
+    expect(none[0].message).toContain('aucune route par défaut valide');
     const bad = check((p) => { dsw(p).mgmt!.defaultGateway = '192.168.99.1'; l3(p).defaultRoute = 'zz'; });
     expect(codes(bad)).toEqual(['ip-invalid', 'l3-mgmt-gateway-ignored']);
-    expect(bad[1].message).not.toContain('aucune route par défaut');
+    expect(bad[1].message).toContain('aucune route par défaut valide');
   });
 
   it('gateway-served-twice : VLAN desservi par une SVI du 3560 et par un ROAS (focus 2)', () => {
@@ -245,6 +280,19 @@ describe('contrôles du 3560', () => {
       dsw(p).aclBindings = [];
     });
     expect(codes(a)).toEqual(['l3-routing-off-svis']);
+  });
+
+  it('l3-routing-off-svis : un port routé sans adresse lisible ne compte pas', () => {
+    const off = (p: Project) => { l3(p).ipRouting = false; l3(p).defaultRoute = ''; };
+    const svisOnly = check((p) => { off(p); l3(p).routedPorts[0].ip = ''; });
+    expect(svisOnly.find((x) => x.code === 'l3-routing-off-svis')!.message).toContain('les SVI de routage écrites');
+    expect(svisOnly.find((x) => x.code === 'l3-routing-off-svis')!.message).not.toContain('ports routés');
+    for (const ip of ['', 'zz']) {
+      const none = check((p) => { off(p); l3(p).svis = []; dsw(p).acls = []; dsw(p).aclBindings = []; l3(p).routedPorts[0].ip = ip; });
+      expect(codes(none)).not.toContain('l3-routing-off-svis');
+    }
+    const portsOnly = check((p) => { off(p); l3(p).svis = []; dsw(p).acls = []; dsw(p).aclBindings = []; });
+    expect(portsOnly.find((x) => x.code === 'l3-routing-off-svis')!.message).toContain('les ports routés écrits');
   });
 
   it('l3-helper-routing-off : relais DHCP sur une SVI sans routage IP', () => {

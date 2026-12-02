@@ -4,7 +4,7 @@ import { subnetConflicts } from '../../generators/cisco-ios/router-ifaces';
 import type { Subnet } from '../../generators/cisco-ios/router-ifaces';
 import type { Device, Project } from '../../model/types';
 import type { Alert } from '../types';
-import { error, label, mgmtCidr } from '../util';
+import { error, label, writtenMgmtCidr } from '../util';
 import type { Rule } from '../util';
 
 /** Pourquoi l'IOS refuse cette adresse sur une interface ; null si elle est acceptée. */
@@ -32,7 +32,7 @@ function ipNotHost(p: Project): Alert[] {
   });
   for (const d of p.devices) {
     if (d.kind === 'switch') {
-      const c = mgmtCidr(d);
+      const c = writtenMgmtCidr(p, d);
       const why = c && whyNotHost(c.ip, c.prefix);
       if (c && why) out.push(error('ip-not-host', refused(label(d), "l'adresse d'administration", c.ip, why), d.id, 'mgmt.ip'));
       for (const { rp, index } of routedPorts(d)) {

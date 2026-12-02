@@ -2,7 +2,7 @@ import { formatIp, inNetwork, networkOf, overlaps, parseCidr, parseIp } from '..
 import { routedPorts } from '../../generators/cisco-ios/l3';
 import type { Project } from '../../model/types';
 import type { Alert } from '../types';
-import { checkIp, error, label, mgmtCidr, warning } from '../util';
+import { checkIp, error, label, warning, writtenMgmtCidr } from '../util';
 import type { Rule } from '../util';
 
 function ipInvalid(p: Project): Alert[] {
@@ -92,7 +92,7 @@ function ipDuplicate(p: Project): Alert[] {
   });
   for (const d of p.devices) {
     if (d.kind === 'switch') {
-      add(mgmtCidr(d)?.ip ?? null, { owner: `l'administration de ${label(d)}`, deviceId: d.id, field: 'mgmt.ip' });
+      add(writtenMgmtCidr(p, d)?.ip ?? null, { owner: `l'administration de ${label(d)}`, deviceId: d.id, field: 'mgmt.ip' });
       // Les SVI de routage portent la passerelle du VLAN : seules les adresses des ports routés s'ajoutent.
       for (const { rp, index } of routedPorts(d)) {
         const c = rp.ip.trim() ? parseCidr(rp.ip) : null;

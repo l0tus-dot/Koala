@@ -6,7 +6,7 @@ import { toHostname } from '../../generators/sanitize';
 import type { Device, DhcpPool, Project } from '../../model/types';
 import { isUsableVlanId, isVlanId } from '../../model/vlan';
 import type { Alert } from '../types';
-import { checkIp, error, label, mgmtCidr, planIds, warning } from '../util';
+import { checkIp, error, label, mgmtCidr, planIds, warning, writtenMgmtCidr } from '../util';
 import type { Rule } from '../util';
 
 /** Porteur de routes et de pools DHCP : routeur ou partie L3 d'un 3560. */
@@ -209,7 +209,7 @@ function vlanExtended(p: Project): Alert[] {
 
 function mgmtGatewayOutside(p: Project): Alert[] {
   return p.devices.flatMap((d) => {
-    const ip = d.kind === 'switch' ? mgmtCidr(d) : null;
+    const ip = d.kind === 'switch' ? writtenMgmtCidr(p, d) : null;
     // Routage actif : la passerelle d'administration est ignorée (l3-mgmt-gateway-ignored).
     const gw = d.kind === 'switch' && !l3Active(d) && d.mgmt?.defaultGateway.trim() ? parseIp(d.mgmt.defaultGateway) : null;
     return ip && gw !== null && !inNetwork(gw, ip.ip, ip.prefix)

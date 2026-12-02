@@ -1,4 +1,4 @@
-import { formatIp, parseIp } from '../../addressing/ip';
+import { formatIp, parseCidr, parseIp } from '../../addressing/ip';
 import { isLayer3 } from '../../catalog/models';
 import { modelPorts } from '../../catalog/ports';
 import { l3Active, routeLines, routedPorts, routingSviVlans, switchL3, writtenSvis } from '../../generators/cisco-ios/l3';
@@ -103,13 +103,18 @@ function routingOff(p: Project): Alert[] {
     if (l3.ipRouting) continue;
     if (routeLines(l3).length) {
       out.push(error('l3-routing-off',
-        `${label(sw)} : le routage IP (ip routing) est décoché alors que des routes sont saisies : l'IOS refuse ces routes sans routage IP ; elles ne seront pas écrites.`,
+        `${label(sw)} : le routage IP (ip routing) est décoché alors que des routes sont saisies : sans routage IP ces routes n'auraient aucun effet ; Koala ne les écrit pas.`,
         sw.id, 'l3.ipRouting'));
     }
     const written = writtenSvis(p, sw);
-    if (written.length || routedPorts(sw).length) {
+    // Un port routé sans adresse lisible n'a aucun réseau à router.
+    const shown = [
+      ...(written.length ? ['les SVI de routage écrites'] : []),
+      ...(routedPorts(sw).some(({ rp }) => parseCidr(rp.ip)) ? ['les ports routés écrits'] : []),
+    ];
+    if (shown.length) {
       out.push(warning('l3-routing-off-svis',
-        `${label(sw)} : le routage IP (ip routing) est décoché : les SVI de routage ou ports routés sont écrits, mais leurs réseaux (les VLANs compris) ne seront pas routés entre eux.`,
+        `${label(sw)} : le routage IP (ip routing) est décoché : ${shown.join(' et ')} ont une adresse, mais leurs réseaux (les VLANs compris) ne seront pas routés entre eux.`,
         sw.id, 'l3.ipRouting'));
     }
     for (const id of written) {
@@ -127,8 +132,8 @@ function mgmtGatewayIgnored(p: Project): Alert[] {
   return l3Switches(p).flatMap(({ sw, l3 }) => {
     const gw = sw.mgmt ? parseIp(sw.mgmt.defaultGateway) : null;
     if (!l3Active(sw) || gw === null) return [];
-    const noRoute = !l3.defaultRoute.trim()
-      ? " Or aucune route par défaut n'est saisie : le switch ne joindra pas les réseaux distants."
+    const noRoute = parseIp(l3.defaultRoute) === null
+      ? " Or aucune route par défaut valide n'est saisie : le switch ne joindra pas les réseaux distants."
       : '';
     return [warning('l3-mgmt-gateway-ignored',
       `${label(sw)} : la passerelle par défaut d'administration ${formatIp(gw)} est ignorée : le routage IP est actif, c'est la route par défaut qui compte.${noRoute}`,

@@ -1,5 +1,6 @@
 import { modelPorts } from '../../catalog/ports';
 import { switchL3 } from '../../generators/cisco-ios/l3';
+import { configuredTrunks } from '../../generators/cisco-ios/switch';
 import type { Device, LinkRef, Project } from '../../model/types';
 import type { Alert } from '../types';
 import { error, label, warning } from '../util';
@@ -21,10 +22,10 @@ function linksOf(d: Device): Link[] {
   return out;
 }
 
-/** Réglages trunk d'une interface : trunk d'un switch, ou ROAS d'un routeur (sans natif = VLAN 1). */
+/** Réglages trunk d'une interface : trunk écrit d'un switch, ou ROAS d'un routeur (sans natif = VLAN 1). */
 function endpoint(d: Device, iface: string): Endpoint | null {
   if (d.kind === 'switch') {
-    const t = d.trunks.find((x) => x.iface === iface);
+    const t = configuredTrunks(d).find((x) => x.trunk.iface === iface)?.trunk;
     return t ? { native: t.nativeVlan, allowed: t.allowedVlans, kind: 'trunk' } : null;
   }
   return d.roas && d.roas.iface === iface

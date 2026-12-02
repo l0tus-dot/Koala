@@ -1,4 +1,5 @@
 import { parseCidr, parseIp } from '../addressing/ip';
+import { routingSviVlans } from '../generators/cisco-ios/l3';
 import type { Device, Project, SwitchDevice } from '../model/types';
 import type { Alert, AlertCode } from './types';
 
@@ -26,6 +27,10 @@ export const planIds = (p: Project): Set<number> => new Set(p.vlans.map((v) => v
 /** Adresse de gestion d'un switch lue en CIDR ; null si absente ou illisible. */
 export const mgmtCidr = (sw: SwitchDevice): { ip: number; prefix: number } | null =>
   sw.mgmt?.ip.trim() ? parseCidr(sw.mgmt.ip) : null;
+
+/** Adresse de gestion réellement écrite : null aussi si son VLAN porte une SVI de routage qui la remplace (l3-svi-mgmt). */
+export const writtenMgmtCidr = (p: Project, sw: SwitchDevice): { ip: number; prefix: number } | null =>
+  sw.mgmt && routingSviVlans(p, sw).includes(sw.mgmt.vlanId) ? null : mgmtCidr(sw);
 
 /** Ajoute une alerte ip-invalid si la valeur est non vide mais illisible. */
 export function checkIp(
