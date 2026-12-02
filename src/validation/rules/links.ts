@@ -1,11 +1,12 @@
 import { modelPorts } from '../../catalog/ports';
 import { formatIp } from '../../addressing/ip';
-import { l3WrittenSubnets, switchL3 } from '../../generators/cisco-ios/l3';
+import { l3WrittenSubnets, routedPorts, switchL3 } from '../../generators/cisco-ios/l3';
 import { configuredTrunks } from '../../generators/cisco-ios/switch';
-import { validIface } from '../../generators/cisco-ios/router-ifaces';
+import { roasIds, validIface } from '../../generators/cisco-ios/router-ifaces';
 import type { Device, LinkRef, Project } from '../../model/types';
+import { isUsableVlanId } from '../../model/vlan';
 import type { Alert } from '../types';
-import { error, label, warning } from '../util';
+import { error, label, planIds, warning } from '../util';
 import type { Rule } from '../util';
 
 type Link = { iface: string; link: LinkRef; field: string };
@@ -82,7 +83,60 @@ function trunkPairs(p: Project): Pair[] {
   return out;
 }
 
-const names = (a: Device, b: Device, l: Link): string => `${label(a)} ${l.iface} et ${label(b)} ${l.link.iface}`;
+const portName = (d: Device, iface: string): string => `${label(d)} ${iface}`;
+const names = (a: Device, b: Device, l: Link): string => `${portName(a, l.iface)} et ${portName(b, l.link.iface)}`;
+
+/** Trunk écrit sans aucun VLAN coché : seul le natif passe. */
+function trunkNoVlan(p: Project): Alert[] {
+  return p.devices.flatMap((d) => d.kind !== 'switch' ? [] : configuredTrunks(d)
+    .filter(({ trunk }) => trunk.allowedVlans.length === 0)
+    .map(({ trunk }) => warning('trunk-no-vlan',
+      `${label(d)} : aucun VLAN n'est coché sur le trunk ${trunk.iface} : ${isUsableVlanId(trunk.nativeVlan) ? `seul son VLAN natif (${trunk.nativeVlan})` : 'aucun VLAN ne'} passera. Coche les VLANs à transporter.`,
+      d.id, `trunks[${d.trunks.indexOf(trunk)}].allowedVlans`)));
+}
+
+/** VLAN étiqueté du ROAS que le trunk relié ne transporte pas (absent du plan : vlan-not-in-plan ; trunk vide : trunk-no-vlan). */
+function linkRoasVlanMissing(p: Project): Alert[] {
+  const plan = planIds(p);
+  return trunkPairs(p).flatMap(({ a, b, l, ea, eb }) => {
+    const [sw, iface, trunk, r] = ea.kind === 'trunk' ? [a, l.iface, ea, b] : [b, l.link.iface, eb, a];
+    if (sw.kind !== 'switch' || r.kind !== 'router' || trunk.allowed.length === 0) return [];
+    const { ids, nativeVlan } = roasIds(r);
+    const missing = ids.filter((id) => id !== nativeVlan && plan.has(id) && id !== trunk.native && !trunk.allowed.includes(id));
+    if (missing.length === 0) return [];
+    const list = `${missing.length > 1 ? 'les VLAN' : 'le VLAN'} ${missing.join(', ')}`;
+    return [warning('link-roas-vlan-missing',
+      `${portName(sw, iface)} et ${portName(r, ea.kind === 'trunk' ? l.link.iface : l.iface)} : le routeur dessert ${list} (ROAS), mais le trunk ne ${missing.length > 1 ? 'les ' : "l'"}autorise pas : ${missing.length > 1 ? 'leurs' : 'ses'} postes ne joindront pas leur passerelle.`,
+      sw.id, `trunks[${sw.trunks.findIndex((t) => t.iface === iface)}].allowedVlans`)];
+  });
+}
+
+/** Ce qu'est une extrémité de lien non trunk : interface simple de routeur saisie ou port routé écrit ; null sinon. */
+function routedEnd(d: Device, iface: string): string | null {
+  const name = validIface(d, iface);
+  if (name === null) return null;
+  if (d.kind === 'switch') return routedPorts(d).some((x) => x.name === name) ? 'un port routé' : null;
+  if (d.roas && validIface(d, d.roas.iface) === name) return null;
+  return d.interfaces.some((x) => validIface(d, x.iface) === name) ? 'une interface simple de routeur' : null;
+}
+
+function linkTrunkRouted(p: Project): Alert[] {
+  const done = new Set<string>();
+  return resolved(p).flatMap(({ a, b, l }) => {
+    const ends = [{ d: a, iface: l.iface }, { d: b, iface: l.link.iface }];
+    const trunk = ends.find((e) => e.d.kind === 'switch' && endpoint(e.d, e.iface));
+    const other = ends.find((e) => e !== trunk);
+    const what = trunk && other ? routedEnd(other.d, other.iface) : null;
+    if (!trunk || !other || !what || trunk.d.kind !== 'switch') return [];
+    const key = [trunk, other].map(({ d, iface }) => `${d.id}|${validIface(d, iface)}`).join('~');
+    if (done.has(key)) return [];
+    done.add(key);
+    const instead = other.d.kind === 'router' ? 'le router-on-a-stick' : 'un trunk des deux côtés';
+    return [warning('link-trunk-routed',
+      `${portName(trunk.d, trunk.iface)} est un trunk, mais ${portName(other.d, other.iface)} est ${what} : seul le VLAN natif, non étiqueté, y passera. Utilise un port d'accès, ou ${instead}.`,
+      trunk.d.id, `trunks[${trunk.d.trunks.findIndex((t) => t.iface === trunk.iface)}].link`)];
+  });
+}
 
 function linkNativeMismatch(p: Project): Alert[] {
   return trunkPairs(p)
@@ -100,7 +154,8 @@ const sameSet = (a: number[], b: number[]): boolean => {
 
 function linkAllowedMismatch(p: Project): Alert[] {
   return trunkPairs(p)
-    .filter(({ ea, eb }) => ea.kind === 'trunk' && eb.kind === 'trunk' && !sameSet(ea.allowed, eb.allowed))
+    // Trunk vide : trunk-no-vlan le dit.
+    .filter(({ ea, eb }) => ea.kind === 'trunk' && eb.kind === 'trunk' && ea.allowed.length > 0 && eb.allowed.length > 0 && !sameSet(ea.allowed, eb.allowed))
     .map(({ a, b, l }) => warning('link-allowed-mismatch', `${names(a, b, l)} : les VLAN autorisés diffèrent entre les deux trunks.`, a.id, l.field));
 }
 
@@ -143,6 +198,9 @@ export const linkRules: Rule[] = [
   { name: 'link-target-missing', run: linkTargetMissing },
   { name: 'link-not-reciprocal', run: linkNotReciprocal },
   { name: 'link-mask-mismatch', run: linkMaskMismatch },
+  { name: 'trunk-no-vlan', run: trunkNoVlan },
+  { name: 'link-roas-vlan-missing', run: linkRoasVlanMissing },
+  { name: 'link-trunk-routed', run: linkTrunkRouted },
   { name: 'link-native-mismatch', run: linkNativeMismatch },
   { name: 'link-allowed-mismatch', run: linkAllowedMismatch },
 ];

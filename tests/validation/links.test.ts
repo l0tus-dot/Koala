@@ -131,4 +131,61 @@ describe('règles des liens', () => {
     expect(codes(a)).toEqual(['link-allowed-mismatch']);
     expect(a[0].level).toBe('warning');
   });
+  describe('trunk-no-vlan', () => {
+    it('aucun VLAN coché : seul le natif passerait, sans autre alerte pour le même trunk', () => {
+      const a = withDefect((p) => { sw1(p).trunks[0].allowedVlans = []; });
+      expect(codes(a)).toEqual(['trunk-no-vlan']);
+      expect(a[0]).toMatchObject({ level: 'warning', deviceId: 'sw1', field: 'trunks[0].allowedVlans' });
+      expect(a[0].message).toBe('SW1 : aucun VLAN n\'est coché sur le trunk Gi0/1 : seul son VLAN natif (1) passera. Coche les VLANs à transporter.');
+    });
+
+    it('trunk non écrit (interface inconnue) : rien', () => {
+      expect(codes(withDefect((p) => { sw1(p).trunks.push({ iface: 'Gi0/9', allowedVlans: [], nativeVlan: 1 }); }))).toEqual(['iface-unknown']);
+    });
+  });
+
+  describe('link-roas-vlan-missing', () => {
+    it('VLAN du ROAS absent du trunk relié', () => {
+      const a = withDefect((p) => { sw1(p).trunks[0].allowedVlans = [10]; });
+      expect(codes(a)).toEqual(['link-roas-vlan-missing']);
+      expect(a[0]).toMatchObject({ level: 'warning', deviceId: 'sw1', field: 'trunks[0].allowedVlans' });
+      expect(a[0].message).toBe('SW1 Gi0/1 et R1 Gi0/0 : le routeur dessert le VLAN 20 (ROAS), mais le trunk ne l\'autorise pas : ses postes ne joindront pas leur passerelle.');
+      expect(codes(withDefect((p) => { sw1(p).trunks[0].allowedVlans = [10]; p.devices.reverse(); }))).toEqual(['link-roas-vlan-missing']);
+    });
+
+    it('natif du trunk ou VLAN absent du plan : déjà signalés, rien', () => {
+      expect(codes(withDefect((p) => {
+        Object.assign(sw1(p).trunks[0], { allowedVlans: [10], nativeVlan: 20 });
+        r1(p).roas!.nativeVlan = 20;
+      }))).toEqual([]);
+      expect(codes(withDefect((p) => { r1(p).roas!.vlanIds.push(50); }))).toEqual(['vlan-not-in-plan']);
+    });
+  });
+
+  describe('link-trunk-routed', () => {
+    it('trunk relié à une interface simple de routeur, une seule alerte quel que soit le côté', () => {
+      const make = (both: boolean) => withDefect((p) => {
+        sw1(p).trunks.push({ iface: 'Gi0/2', allowedVlans: [10], nativeVlan: 1, link: { deviceId: 'r1', iface: 'Gi0/1' } });
+        if (both) r1(p).interfaces[0].link = { deviceId: 'sw1', iface: 'Gi0/2' };
+      });
+      const a = make(true);
+      expect(codes(a)).toEqual(['link-trunk-routed']);
+      expect(a[0]).toMatchObject({ level: 'warning', deviceId: 'sw1', field: 'trunks[1].link' });
+      expect(a[0].message).toBe('SW1 Gi0/2 est un trunk, mais R1 Gi0/1 est une interface simple de routeur : seul le VLAN natif, non étiqueté, y passera. Utilise un port d\'accès, ou le router-on-a-stick.');
+      expect(codes(make(false))).toEqual(['link-not-reciprocal', 'link-trunk-routed']);
+    });
+
+    it('trunk relié à un port routé', () => {
+      const a = withDefect((p) => {
+        const d = newSwitch('3560-24PS');
+        Object.assign(d, { id: 'd1', hostname: 'DSW1', security: structuredClone(sw1(p).security) });
+        d.l3 = newSwitchL3();
+        d.l3.routedPorts = [{ iface: 'Gi0/1', ip: '10.0.9.1/30', description: '', link: { deviceId: 'sw1', iface: 'Gi0/2' } }];
+        p.devices.push(d);
+        sw1(p).trunks.push({ iface: 'Gi0/2', allowedVlans: [10], nativeVlan: 1, link: { deviceId: 'd1', iface: 'Gi0/1' } });
+      });
+      expect(codes(a)).toEqual(['link-trunk-routed']);
+      expect(a[0].message).toBe('SW1 Gi0/2 est un trunk, mais DSW1 Gi0/1 est un port routé : seul le VLAN natif, non étiqueté, y passera. Utilise un port d\'accès, ou un trunk des deux côtés.');
+    });
+  });
 });
