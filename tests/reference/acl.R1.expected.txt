@@ -95,10 +95,13 @@ ip dhcp pool VLAN20
 ! « no ip access-list » pour une ACL nommée) repart d'une liste vide, et
 ! « remark » ajoute un commentaire. « ip access-group … in » filtre ce qui
 ! entre dans le routeur par l'interface, « out » ce qui en sort ; une ACL
-! sortante sur l'interface outside du NAT voit les adresses déjà traduites.
-! « access-class … in » sur les lignes VTY filtre qui peut ouvrir une session
-! à distance. Colle la configuration par la console : en SSH, une ACL qui se
-! reconstruit ligne par ligne peut couper ta session.
+! sortante sur l'interface outside du NAT voit les adresses déjà traduites. En
+! entrée, une ACL filtre aussi ce qui est destiné à l'équipement lui-même :
+! les demandes DHCP des postes (de 0.0.0.0 vers 255.255.255.255, port UDP 67)
+! et les mises à jour RIP des voisins (vers 224.0.0.9, port UDP 520) doivent
+! être autorisées. « access-class … in » sur les lignes VTY filtre qui peut
+! ouvrir une session à distance. Colle la configuration par la console : en
+! SSH, une ACL qui se reconstruit ligne par ligne peut couper ta session.
 no access-list 110
 access-list 110 remark Eleves vers le serveur web
 access-list 110 permit tcp 192.168.20.0 0.0.0.255 host 192.168.10.200 eq 80

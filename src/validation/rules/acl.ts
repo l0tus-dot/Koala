@@ -10,10 +10,10 @@ import type { Rule } from '../util';
 const aclsOf = (d: Device): Acl[] => d.acls ?? [];
 const routerOf = (d: Device): RouterDevice | null => (d.kind === 'router' ? d : null);
 /** Applications sur interface que le générateur lit : celles d'un routeur ou d'un switch de niveau 3 (ignorées sur un 2960). */
-const bindingsOf = (d: Device): AclBinding[] => (d.kind === 'router' || isLayer3(d.model) ? d.aclBindings ?? [] : []);
+export const bindingsOf = (d: Device): AclBinding[] => (d.kind === 'router' || isLayer3(d.model) ? d.aclBindings ?? [] : []);
 
 /** « l'ACL 10 », « l'ACL « ADMIN » », « l'ACL sans numéro » : l'ACL telle que l'élève l'a saisie (comme dans le formulaire). */
-function aclName(a: Acl): string {
+export function aclName(a: Acl): string {
   const ref = aclShortRef(a);
   return a.naming === 'named' && a.name.trim() ? `l'ACL « ${ref} »` : `l'ACL ${ref}`;
 }

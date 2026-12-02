@@ -5,6 +5,9 @@ import type { BlockId } from '../types';
 const ACL_RULES_TEXT =
   "Une ACL est lue de haut en bas : la première règle qui correspond au paquet s'applique et les suivantes sont ignorées. Toute ACL se termine par un refus implicite (deny implicite) : ce qui n'est autorisé par aucune règle est rejeté, d'où l'éventuel « permit any » (standard) ou « permit ip any any » (étendue) final. Une ACL standard (1 à 99) ne filtre que l'adresse source : on la place près de la destination, pour ne pas bloquer d'autres trafics. Une ACL étendue (100 à 199) filtre le protocole, la source, la destination et le port : on la place près de la source, pour arrêter le trafic au plus tôt. Le wildcard est l'inverse du masque (/24 donne 0.0.0.255) ; « host » désigne une seule adresse et « any » toutes. « no access-list » (ou « no ip access-list » pour une ACL nommée) repart d'une liste vide, et « remark » ajoute un commentaire.";
 
+const ACL_IN_TEXT =
+  "En entrée, une ACL filtre aussi ce qui est destiné à l'équipement lui-même : les demandes DHCP des postes (de 0.0.0.0 vers 255.255.255.255, port UDP 67) et les mises à jour RIP des voisins (vers 224.0.0.9, port UDP 520) doivent être autorisées.";
+
 const ACL_VTY_TEXT =
   "« access-class … in » sur les lignes VTY filtre qui peut ouvrir une session à distance. Colle la configuration par la console : en SSH, une ACL qui se reconstruit ligne par ligne peut couper ta session.";
 
@@ -92,7 +95,7 @@ export const EXPLANATIONS: Record<BlockId, { title: string; text: string }> = {
   },
   acl: {
     title: "Listes de contrôle d'accès (ACL)",
-    text: `${ACL_RULES_TEXT} « ip access-group … in » filtre ce qui entre dans le routeur par l'interface, « out » ce qui en sort ; une ACL sortante sur l'interface outside du NAT voit les adresses déjà traduites. ${ACL_VTY_TEXT}`,
+    text: `${ACL_RULES_TEXT} « ip access-group … in » filtre ce qui entre dans le routeur par l'interface, « out » ce qui en sort ; une ACL sortante sur l'interface outside du NAT voit les adresses déjà traduites. ${ACL_IN_TEXT} ${ACL_VTY_TEXT}`,
   },
   nat: {
     title: "NAT et PAT (traduction d'adresses)",
@@ -110,7 +113,7 @@ export const L3_TRUNK_TEXT =
 
 /** Explication du bloc acl d'un switch de niveau 3 : filtrage du trafic routé par les SVI et les ports routés. */
 export const L3_SWITCH_ACL_TEXT =
-  `${ACL_RULES_TEXT} Sur ce switch de niveau 3, « ip access-group … in » appliqué à une SVI de routage ou à un port routé filtre ce qui entre dans le switch par cette interface, « out » ce qui sort du switch par cette interface (le trafic qui reste dans le VLAN n'est pas filtré : seul le trafic routé passe par la SVI). ${ACL_VTY_TEXT}`;
+  `${ACL_RULES_TEXT} Sur ce switch de niveau 3, « ip access-group … in » appliqué à une SVI de routage ou à un port routé filtre ce qui entre dans le switch par cette interface, « out » ce qui sort du switch par cette interface (le trafic qui reste dans le VLAN n'est pas filtré : seul le trafic routé passe par la SVI). ${ACL_IN_TEXT} ${ACL_VTY_TEXT}`;
 
 /** Explication du bloc routes d'un switch de niveau 3. */
 export const L3_ROUTES_TEXT = `Un équipement de niveau 3 ${ROUTES_TEXT}`;
