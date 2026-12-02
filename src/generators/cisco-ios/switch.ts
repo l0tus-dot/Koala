@@ -109,7 +109,8 @@ function trunkLines(sw: SwitchDevice): string[] {
     const allowed = [...new Set([...t.allowedVlans, ...(native === null ? [] : [native])])].filter(isVlanId).sort((a, b) => a - b);
     lines.push(rangeCommand(iface), ...encapsulation, ' switchport mode trunk');
     if (native !== null) lines.push(` switchport trunk native vlan ${native}`);
-    lines.push(...allowedLines(allowed));
+    // Sans « allowed vlan », tous les VLAN passeraient.
+    lines.push(...(allowed.length ? allowedLines(allowed) : [' switchport trunk allowed vlan none']));
     lines.push(' no shutdown', ' exit');
   }
   return lines;

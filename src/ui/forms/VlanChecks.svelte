@@ -15,7 +15,7 @@
       addSorted(ids, id);
       return;
     }
-    const i = ids.indexOf(id);
+    const i = ids.findIndex((x) => Object.is(x, id));
     if (i >= 0) ids.splice(i, 1);
     onremove?.(id);
   }
@@ -29,8 +29,8 @@
       <label><input type="checkbox" checked={ids.includes(v.id)} onchange={(e) => toggle(v.id, e.currentTarget.checked)} />
         {vlanLabel(v)}</label>
     {/each}
-    {#each orphans as id (id)}
-      <label><input type="checkbox" checked onchange={() => toggle(id, false)} /> {id} (absent du plan)</label>
+    {#each orphans as id (String(id))}
+      <label><input type="checkbox" checked onchange={() => toggle(id, false)} /> {Number.isNaN(id) ? 'numéro illisible (décoche-le)' : `${id} (absent du plan)`}</label>
     {/each}
     {#if vlans.length === 0 && orphans.length === 0}
       <span class="hint">Aucun VLAN dans le plan.</span>

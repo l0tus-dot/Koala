@@ -252,3 +252,16 @@ describe('formulaire du 3560', () => {
     expect(sectionOf('l3.dhcp[0].dns')).toBe('dhcp');
   });
 });
+
+it('numéro illisible dans la liste des VLANs : affiché, décochable, pas recopié dans un nouveau trunk', async () => {
+  open((s) => { s.vlanIds = [NaN, 10]; });
+  await click('+ Trunk', section('Trunks'));
+  await click("+ Ports d'accès", section("Ports d'accès"));
+  expect(sw().trunks[0].allowedVlans).toEqual([10]);
+  expect(sw().access[0].vlanId).toBe(10);
+  await fireEvent.click(within(section('VLANs')).getByRole('checkbox', { name: '20 – Profs' }));
+  expect(sw().vlanIds).toEqual([10, 20, NaN]);
+  const box = within(section('VLANs')).getByRole('checkbox', { name: 'numéro illisible (décoche-le)' });
+  await fireEvent.click(box);
+  expect(sw().vlanIds).toEqual([10, 20]);
+});

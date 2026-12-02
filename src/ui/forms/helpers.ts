@@ -15,7 +15,8 @@ export function vlanLabel(v: Vlan): string {
 export function addSorted(arr: number[], id: number): void {
   if (arr.includes(id)) return;
   arr.push(id);
-  arr.sort((a, b) => a - b);
+  // Un numéro illisible (NaN) va à la fin.
+  arr.sort((a, b) => (Number.isNaN(a) ? 1 : Number.isNaN(b) ? -1 : a - b));
 }
 
 /** Première interface du modèle non utilisée, de préférence commençant par prefer ; '' si aucune. */

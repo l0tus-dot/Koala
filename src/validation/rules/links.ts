@@ -100,7 +100,7 @@ function linkRoasVlanMissing(p: Project): Alert[] {
   const plan = planIds(p);
   return trunkPairs(p).flatMap(({ a, b, l, ea, eb }) => {
     const [sw, iface, trunk, r] = ea.kind === 'trunk' ? [a, l.iface, ea, b] : [b, l.link.iface, eb, a];
-    if (sw.kind !== 'switch' || r.kind !== 'router' || trunk.allowed.length === 0) return [];
+    if (sw.kind !== 'switch' || r.kind !== 'router' || trunk.allowed.length === 0 || unreadable(trunk)) return [];
     const { ids, nativeVlan } = roasIds(r);
     const missing = ids.filter((id) => id !== nativeVlan && plan.has(id) && id !== trunk.native && !trunk.allowed.includes(id));
     if (missing.length === 0) return [];
@@ -146,6 +146,9 @@ function linkNativeMismatch(p: Project): Alert[] {
       `${names(a, b, l)} : le VLAN natif diffère (${ea.native} et ${eb.native}).`, a.id, l.field));
 }
 
+/** Liste dont un numéro est illisible : déjà signalée (vlan-id-invalid), rien à comparer. */
+const unreadable = (e: Endpoint): boolean => e.allowed.some(Number.isNaN);
+
 const sameSet = (a: number[], b: number[]): boolean => {
   const x = [...new Set(a)].sort((m, n) => m - n);
   const y = [...new Set(b)].sort((m, n) => m - n);
@@ -155,7 +158,8 @@ const sameSet = (a: number[], b: number[]): boolean => {
 function linkAllowedMismatch(p: Project): Alert[] {
   return trunkPairs(p)
     // Trunk vide : trunk-no-vlan le dit.
-    .filter(({ ea, eb }) => ea.kind === 'trunk' && eb.kind === 'trunk' && ea.allowed.length > 0 && eb.allowed.length > 0 && !sameSet(ea.allowed, eb.allowed))
+    .filter(({ ea, eb }) => ea.kind === 'trunk' && eb.kind === 'trunk' && ea.allowed.length > 0 && eb.allowed.length > 0
+      && !unreadable(ea) && !unreadable(eb) && !sameSet(ea.allowed, eb.allowed))
     .map(({ a, b, l }) => warning('link-allowed-mismatch', `${names(a, b, l)} : les VLAN autorisés diffèrent entre les deux trunks.`, a.id, l.field));
 }
 

@@ -9,6 +9,7 @@
   import IfaceSelect from './IfaceSelect.svelte';
   import LinkPicker from './LinkPicker.svelte';
   import VlanChecks from './VlanChecks.svelte';
+  import { isVlanId } from '../../model/vlan';
   import VlanIdInput from './VlanIdInput.svelte';
 
   let { sw, project, all }: { sw: SwitchDevice; project: Project; all: Alert[] } = $props();
@@ -18,7 +19,7 @@
 
   function add() {
     const iface = firstFreeIface(sw.model, sw.trunks.map((t) => t.iface), 'Gi');
-    sw.trunks.push({ iface, allowedVlans: [...sw.vlanIds], nativeVlan: 1 });
+    sw.trunks.push({ iface, allowedVlans: sw.vlanIds.filter(isVlanId), nativeVlan: 1 });
     focusRow(rows, sw.trunks.length - 1);
   }
 

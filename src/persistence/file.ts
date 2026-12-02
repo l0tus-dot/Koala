@@ -56,10 +56,14 @@ function objects<T extends object>(raw: unknown, defaults: T): T[] {
 /** Sans doublon : les listes du formulaire sont indexées par valeur. */
 const unique = <T>(list: T[]): T[] => [...new Set(list)];
 
-const numbers = (raw: unknown): number[] => (Array.isArray(raw) ? unique(raw.filter(isNumber)) : []);
-
 /** Numéro présent mais illisible : gardé invalide (NO_ID). */
 const numberOrNoId = (v: unknown): number => (isNumber(v) ? v : NO_ID);
+
+/** Liste de numéros : ses éléments illisibles, ou la liste entière, sont gardés invalides (NO_ID) ; absente : vide. */
+function numbers(raw: unknown): number[] {
+  if (raw === undefined || raw === null) return [];
+  return Array.isArray(raw) ? unique(raw.map(numberOrNoId)) : [NO_ID];
+}
 
 /** Identifiant absent, vide ou déjà pris : un neuf, pour que chaque élément reste adressable. */
 function uniqueId(raw: unknown, seen: Set<string>): string {
@@ -140,9 +144,9 @@ function completeSwitch(raw: Record<string, unknown>, device: Record<string, unk
   device.vlanIds = numbers(raw.vlanIds);
   device.access = objects(raw.access, { ports: '', vlanId: NO_ID });
   device.trunks = linked(raw.trunks, { iface: '', allowedVlans: [] as number[], nativeVlan: 1 }, (x, out) => {
+    out.allowedVlans = numbers(x.allowedVlans);
     if (x.nativeVlan !== undefined) out.nativeVlan = numberOrNoId(x.nativeVlan);
-  })
-    .map((t) => ({ ...t, allowedVlans: numbers(t.allowedVlans) }));
+  });
   if (isObject(raw.mgmt)) device.mgmt = normalize(raw.mgmt, { vlanId: NO_ID, ip: '', defaultGateway: '' });
   if (isObject(raw.parkUnused)) device.parkUnused = normalize(raw.parkUnused, { vlanId: NO_ID, name: '' });
   if (isObject(raw.l3)) device.l3 = normalizeL3(raw.l3);
@@ -205,7 +209,7 @@ function completeRouter(raw: Record<string, unknown>, device: Record<string, unk
   completeRouting(raw, device);
   if (isObject(raw.roas)) {
     const roas: Record<string, unknown> = normalize(raw.roas, { iface: '', vlanIds: [] as number[], helperAddress: '' });
-    roas.vlanIds = numbers(roas.vlanIds);
+    roas.vlanIds = numbers(raw.roas.vlanIds);
     if (raw.roas.nativeVlan !== undefined) roas.nativeVlan = numberOrNoId(raw.roas.nativeVlan);
     if (raw.roas.natInside === true) roas.natInside = true;
     device.roas = withLink(roas, raw.roas);

@@ -188,4 +188,18 @@ describe('règles des liens', () => {
       expect(a[0].message).toBe('SW1 Gi0/2 est un trunk, mais DSW1 Gi0/1 est un port routé : seul le VLAN natif, non étiqueté, y passera. Utilise un port d\'accès, ou un trunk des deux côtés.');
     });
   });
+  it('VLAN autorisé illisible : seul vlan-id-invalid le dit', () => {
+    const a = withDefect((p) => {
+      const sw2 = structuredClone(sw1(p));
+      sw2.id = 'sw2';
+      sw2.hostname = 'SW2';
+      sw2.mgmt = undefined;
+      sw2.trunks = [{ iface: 'Gi0/1', allowedVlans: [NaN, 10], nativeVlan: 1, link: { deviceId: 'sw1', iface: 'Gi0/2' } }];
+      sw2.access = [];
+      sw1(p).trunks.push({ iface: 'Gi0/2', allowedVlans: [10, 20], nativeVlan: 1, link: { deviceId: 'sw2', iface: 'Gi0/1' } });
+      sw1(p).trunks[0].allowedVlans = [NaN];
+      p.devices.push(sw2);
+    });
+    expect(codes(a)).toEqual(['vlan-id-invalid', 'vlan-id-invalid']);
+  });
 });

@@ -17,7 +17,7 @@
 
   /** VLANs proposés : ceux créés sur le switch, puis ceux d'une SVI hors du switch (pour pouvoir la décocher). */
   const rows = $derived.by(() => {
-    const ids = [...sw.vlanIds];
+    const ids = sw.vlanIds.filter((x) => !Number.isNaN(x));
     for (const s of sw.l3?.svis ?? []) if (!ids.includes(s.vlanId)) ids.push(s.vlanId);
     return ids.map((id) => ({ id, text: sviText(id) }));
   });

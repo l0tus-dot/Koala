@@ -106,7 +106,7 @@ describe('fichier projet', () => {
     expect(rt).not.toHaveProperty('roas');
     expect(rt.security.enableSecret).toBe('');
     expect(rt.security.ssh.modulus).toBe(2048);
-    expect(sw).toMatchObject({ vlanIds: [], mgmt: { vlanId: 1 } });
+    expect(sw).toMatchObject({ vlanIds: [NaN], mgmt: { vlanId: 1 } });
     expect(sw).not.toHaveProperty('parkUnused');
   });
 
@@ -169,11 +169,11 @@ describe('fichier projet', () => {
     expect(rt.dhcp[0]).toEqual({ vlanId: 10, dns: '', domainName: '', excluded: [] });
     expect(rt.dhcp[1].excluded).toEqual([{ from: '192.168.10.1', to: '' }]);
     expect(rt.dhcp).toHaveLength(2);
-    expect(rt.roas).toEqual({ iface: '', vlanIds: [10], nativeVlan: NaN, helperAddress: '', link: { deviceId: '', iface: 'Gi0/1' } });
-    expect(sw.vlanIds).toEqual([10]);
+    expect(rt.roas).toEqual({ iface: '', vlanIds: [10, NaN], nativeVlan: NaN, helperAddress: '', link: { deviceId: '', iface: 'Gi0/1' } });
+    expect(sw.vlanIds).toEqual([10, NaN]);
     expect(sw.access).toHaveLength(2);
     expect(sw.access[0]).toMatchObject({ ports: 'Fa0/1' });
-    expect(sw.trunks).toEqual([{ iface: 'Gi0/1', allowedVlans: [10], nativeVlan: 1 }]);
+    expect(sw.trunks).toEqual([{ iface: 'Gi0/1', allowedVlans: [10, NaN], nativeVlan: 1 }]);
     expect(sw.mgmt).toMatchObject({ ip: '', defaultGateway: '' });
     expect(sw.parkUnused).toMatchObject({ name: '' });
     for (const d of r.project.devices) expect(() => generateDevice(r.project, d)).not.toThrow();
@@ -601,5 +601,42 @@ describe('doublons et valeurs illisibles', () => {
         .toEqual([['error', 'model-unknown', 'model']]);
     }
     expect(found(parse([{ kind: 'router', id: 'r' }]), 'model-unknown')).toEqual([]);
+  });
+  it('numéros de VLAN illisibles des listes : gardés invalides, signalés, jamais élargis', () => {
+    const load = (list: unknown, native: unknown) => {
+      const r = parseProjectFile(JSON.stringify({
+        app: 'koala', schemaVersion: 1, name: 'x', mode: 'project',
+        vlans: [{ id: 10, name: 'A', network: '192.168.10.0/24', gateway: '192.168.10.1' }],
+        devices: [
+          { kind: 'switch', id: 's', vlanIds: list, trunks: [{ iface: 'Gi0/1', allowedVlans: list, nativeVlan: native }] },
+          { kind: 'router', id: 'r', roas: { iface: 'Gi0/0', vlanIds: list } },
+        ],
+      }));
+      if (!r.ok) throw new Error(r.error);
+      return r.project;
+    };
+    for (const [list, read] of [[[10, 'x', null, {}], [10, NaN]], [['x'], [NaN]], ['10', [NaN]], [10, [NaN]], [{}, [NaN]]] as const) {
+      for (const native of [1, 'x']) {
+        const p = load(list, native);
+        const [s, r] = p.devices as [SwitchDevice, RouterDevice];
+        expect([s.vlanIds, s.trunks[0].allowedVlans, r.roas!.vlanIds]).toEqual([read, read, read]);
+        const invalid = validateProject(p).filter((a) => a.code === 'vlan-id-invalid');
+        for (const field of ['vlanIds', 'trunks[0].allowedVlans', 'roas.vlanIds']) {
+          expect(invalid.filter((a) => a.field === field).map((a) => a.message)).toEqual([expect.stringContaining('vide ou illisible')]);
+        }
+        expect(validateProject(p).map((a) => a.code)).not.toContain('trunk-no-vlan');
+        const lines = generateDevice(p, s).flatMap((b) => b.lines);
+        const want = [...(read.length > 1 ? ['10'] : [])];
+        if (native === 1) want.unshift('1');
+        expect(lines.filter((l) => l.includes('allowed vlan'))).toEqual([` switchport trunk allowed vlan ${want.join(',') || 'none'}`]);
+        expect([...lines, ...generateDevice(p, r).flatMap((b) => b.lines)].join('\n')).not.toMatch(/NaN|null/);
+        const again = parseProjectFile(serializeProject(p, { includePasswords: true }));
+        expect(again.ok && again.project).toEqual(p);
+      }
+    }
+    for (const none of [undefined, null]) {
+      const [s, r] = load(none, 1).devices as [SwitchDevice, RouterDevice];
+      expect([s.vlanIds, s.trunks[0].allowedVlans, r.roas!.vlanIds]).toEqual([[], [], []]);
+    }
   });
 });

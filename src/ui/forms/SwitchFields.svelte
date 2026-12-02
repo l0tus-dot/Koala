@@ -14,6 +14,7 @@
   import StaticRoutes from './StaticRoutes.svelte';
   import FieldAlerts from './FieldAlerts.svelte';
   import { addSorted, describedBy } from './helpers';
+  import { isVlanId } from '../../model/vlan';
   import TrunkPorts from './TrunkPorts.svelte';
   import VlanChecks from './VlanChecks.svelte';
   import VlanIdInput from './VlanIdInput.svelte';
@@ -33,7 +34,7 @@
   }
 
   function toggleMgmt(on: boolean) {
-    if (on) sw.mgmt = { vlanId: sw.vlanIds[0] ?? 1, ip: '', defaultGateway: '' };
+    if (on) sw.mgmt = { vlanId: sw.vlanIds.find(isVlanId) ?? 1, ip: '', defaultGateway: '' };
     else delete sw.mgmt;
   }
 

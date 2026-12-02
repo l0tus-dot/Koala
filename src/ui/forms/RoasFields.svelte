@@ -66,7 +66,7 @@
         <select {id} aria-label="VLAN natif du ROAS" aria-describedby={desc} value={roas.nativeVlan ?? ''}
           onchange={(e) => pickNative(e.currentTarget.value)}>
           <option value="">aucun</option>
-          {#each roas.vlanIds as vid (vid)}
+          {#each roas.vlanIds.filter((x) => !Number.isNaN(x)) as vid (vid)}
             <option value={vid}>{vid}</option>
           {/each}
         </select>

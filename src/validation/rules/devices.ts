@@ -312,7 +312,7 @@ function vlanIdInvalid(p: Project): Alert[] {
       const i = ids.findIndex((id) => !(usable ? isUsableVlanId(id) : isVlanId(id)));
       if (i >= 0) {
         const bad = ids[i];
-        const shown = typeof bad === 'number' && !Number.isNaN(bad) ? `« ${bad} »` : 'vide';
+        const shown = typeof bad === 'number' && !Number.isNaN(bad) ? `« ${bad} »` : 'vide ou illisible';
         const range = usable ? 'entre 1 et 4094, hors 1002 à 1005 (réservés)' : 'entre 1 et 4094';
         out.push(error('vlan-id-invalid',
           `${label(d)} : ${text} a un numéro de VLAN ${shown} : il faut un entier ${range}.`, d.id, field));

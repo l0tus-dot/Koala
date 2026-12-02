@@ -7,6 +7,7 @@
   import { fieldAlerts } from '../state.svelte';
   import FieldAlerts from './FieldAlerts.svelte';
   import { describedBy, focusRow } from './helpers';
+  import { isVlanId } from '../../model/vlan';
   import VlanSelect from './VlanSelect.svelte';
 
   let { sw, project, all }: { sw: SwitchDevice; project: Project; all: Alert[] } = $props();
@@ -15,7 +16,7 @@
   let addButton = $state<HTMLButtonElement>();
 
   function add() {
-    sw.access.push({ ports: '', vlanId: sw.vlanIds[0] ?? project.vlans[0]?.id ?? 1 });
+    sw.access.push({ ports: '', vlanId: sw.vlanIds.find(isVlanId) ?? project.vlans[0]?.id ?? 1 });
     focusRow(rows, sw.access.length - 1);
   }
 
