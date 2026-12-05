@@ -645,10 +645,10 @@ describe("type d'ACL illisible : signalé, jamais élargi", () => {
   const base = { id: 'a', naming: 'numbered', number: 110, name: 'FILTRE', rules: [
     { action: 'permit', protocol: 'tcp', src: { kind: 'any' }, dst: { kind: 'host', ip: '10.0.0.5' }, port: 80, remark: 'web' },
   ] };
-  const load = (acl: object, kind: 'router' | 'switch' = 'router') => {
+  const load = (acl: object, kind: 'router' | 'switch' = 'router', model?: string) => {
     const r = parseProjectFile(JSON.stringify({
       app: 'koala', schemaVersion: 1, name: 'x', mode: 'project', vlans: [],
-      devices: [{ kind, id: 'd', acls: [{ ...base, ...acl }], vtyAcl: 'a',
+      devices: [{ kind, id: 'd', ...(model ? { model } : {}), acls: [{ ...base, ...acl }], vtyAcl: 'a',
         ...(kind === 'router' ? { interfaces: [{ iface: 'Gi0/0', ip: '10.0.0.1/24' }], aclBindings: [{ aclId: 'a', iface: 'Gi0/0', direction: 'in' }] } : {}) }],
     }));
     if (!r.ok) throw new Error(r.error);
@@ -671,9 +671,25 @@ describe("type d'ACL illisible : signalé, jamais élargi", () => {
       [' ip access-group 10 in', 'no access-list 10', 'access-list 10 deny any', ' access-class 10 in']);
     expect(acls(load({ type: 'zzz', naming: 'named' }))).toEqual(
       [' ip access-group FILTRE in', 'no ip access-list standard FILTRE', 'ip access-list standard FILTRE', ' deny any', ' access-class FILTRE in']);
+  });
+
+  it('2960 : numérotée 100 à 199, traitée comme une étendue, rien n’est écrit (R6)', () => {
     const sw = load({ type: 'zzz' }, 'switch');
-    expect(acls(sw)).toEqual(['no access-list 110', 'access-list 110 deny ip any any', ' access-class 110 in']);
+    expect(acls(sw)).toEqual([]);
     expect(alerts(sw).map((a) => a.code)).toEqual(['acl-type-invalid']);
+    const msg = alerts(sw)[0].message;
+    expect(msg).not.toContain('refus de tout');
+    expect(msg).toContain("numéro d'ACL étendue");
+    expect(msg).toContain('access-class');
+    // Numéro standard ou ACL nommée : un refus de tout reste écrit sur le 2960.
+    expect(acls(load({ type: 'zzz', number: 10 }, 'switch'))).toEqual(['no access-list 10', 'access-list 10 deny any', ' access-class 10 in']);
+    expect(alerts(load({ type: 'zzz', number: 10 }, 'switch'))[0].message).toContain('seulement un refus de tout');
+    expect(acls(load({ type: 'zzz', naming: 'named' }, 'switch'))).toEqual(
+      ['no ip access-list standard FILTRE', 'ip access-list standard FILTRE', ' deny any', ' access-class FILTRE in']);
+    // Le 3560 écrit les étendues : le refus de tout reste.
+    const l3 = load({ type: 'zzz' }, 'switch', '3560-24PS');
+    expect(acls(l3)).toEqual(['no access-list 110', 'access-list 110 deny ip any any', ' access-class 110 in']);
+    expect(alerts(l3)[0].message).toContain('seulement un refus de tout');
   });
 
   it('numéro hors de toute plage : pas écrite, sans promettre un refus', () => {

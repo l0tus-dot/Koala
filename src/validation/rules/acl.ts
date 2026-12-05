@@ -1,5 +1,5 @@
 import { formatIp, networkOf, parseCidr } from '../../addressing/ip';
-import { aclRef, aclShortRef, aclTargets, addrText, deviceAcls, inRange, ruleText } from '../../generators/cisco-ios/acl';
+import { aclRef, aclShortRef, aclTargets, addrText, deviceAcls, inRange, ruleText, writtenAsExtended } from '../../generators/cisco-ios/acl';
 import { natAclWritten, validPort } from '../../generators/cisco-ios/router-ifaces';
 import { isLayer3 } from '../../catalog/models';
 import type { Acl, AclAddr, AclBinding, Device, Project, RouterDevice } from '../../model/types';
@@ -39,9 +39,17 @@ function numberRange(p: Project): Alert[] {
 }
 
 function typeInvalid(p: Project): Alert[] {
-  return eachAcl(p, (d, a, i) => a.type !== '' ? [] : [error('acl-type-invalid',
-    `${label(d)} : le type de ${aclName(a)} est illisible (ni standard ni étendue) ; par sécurité, Koala n'écrit aucune de ses règles${deviceAcls(d).some((w) => w.acl === a) ? ', seulement un refus de tout' : ''}. Choisis son type.`,
-    d.id, `acls[${i}].type`)]);
+  return eachAcl(p, (d, a, i) => {
+    if (a.type !== '') return [];
+    // 2960 : numérotée 100 à 199, elle serait écrite comme une étendue, que ce switch n'écrit pas (comme acl-switch-extended).
+    const l2Extended = d.kind === 'switch' && !isLayer3(d.model) && writtenAsExtended(a) && inRange(a, a.number);
+    const end = l2Extended
+      ? ` ; elle porte un numéro d'ACL étendue, que ce switch n'écrit pas : ni l'ACL ni son « access-class » ne seront écrits`
+      : deviceAcls(d).some((w) => w.acl === a) ? ', seulement un refus de tout' : '';
+    return [error('acl-type-invalid',
+      `${label(d)} : le type de ${aclName(a)} est illisible (ni standard ni étendue) ; par sécurité, Koala n'écrit aucune de ses règles${end}. Choisis son type.`,
+      d.id, `acls[${i}].type`)];
+  });
 }
 
 function nameInvalid(p: Project): Alert[] {

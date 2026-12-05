@@ -36,10 +36,14 @@ export function writtenAcls(acls: Acl[], natNumber?: number): { acl: Acl; ref: s
   return out;
 }
 
+/** ACL écrite comme étendue : de type étendue, ou de type illisible numérotée 100 à 199 (son refus de tout est étendu). */
+export const writtenAsExtended = (a: Acl): boolean =>
+  a.type === 'extended' || (a.type === '' && a.naming !== 'named' && a.number >= 100);
+
 /** ACL que l'équipement écrit : toutes sur un routeur ou un switch de niveau 3, pas les étendues sur un 2960. */
 export function deviceAcls(d: Device): { acl: Acl; ref: string }[] {
   if (d.kind === 'switch') {
-    return writtenAcls(isLayer3(d.model) ? d.acls ?? [] : (d.acls ?? []).filter((a) => a.type !== 'extended'));
+    return writtenAcls(isLayer3(d.model) ? d.acls ?? [] : (d.acls ?? []).filter((a) => !writtenAsExtended(a)));
   }
   // L'ACL réellement écrite par le NAT l'emporte sur une ACL de même numéro.
   return writtenAcls(d.acls ?? [], natAclWritten(d) ?? undefined);
@@ -85,7 +89,7 @@ function definitionLines(acl: Acl, ref: string): string[] {
   const lines = named
     ? [`no ip access-list ${kind} ${ref}`, `ip access-list ${kind} ${ref}`]
     : [`no access-list ${ref}`];
-  if (acl.type === '') lines.push(`${prefix}deny ${!named && acl.number >= 100 ? 'ip any any' : 'any'}`);
+  if (acl.type === '') lines.push(`${prefix}deny ${writtenAsExtended(acl) ? 'ip any any' : 'any'}`);
   for (const rule of acl.rules) {
     const text = ruleText(acl, rule);
     if (text === null) continue;

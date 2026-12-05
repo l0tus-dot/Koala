@@ -221,7 +221,7 @@ Trois relectures indépendantes ont conduit aux lots A, B et C (plan `2026-12-02
 - VLANs autorisés d'un trunk écrits en plages (`10-12,20`), coupés en `switchport trunk allowed vlan add …` si la ligne est trop longue ; trunk sans VLAN utilisable : `switchport trunk allowed vlan none`.
 - Exclusions DHCP proposées : au plus un quart des adresses utilisables, 10 au maximum, plus la passerelle. Les exclusions déjà saisies ne changent pas. Un pool sur un réseau inutilisable n'est pas écrit.
 - Bannière et descriptions coupées à 200 caractères ; nom de domaine SSH translittéré (sans accents).
-- ACL dont le type est illisible (fichier abîmé) : écrite comme un seul refus de tout, jamais lue comme une ACL standard ; règle `deny` illisible retirée, avec un message qui dit que le filtrage devient plus permissif.
+- ACL dont le type est illisible (fichier abîmé) : écrite comme un seul refus de tout, jamais lue comme une ACL standard ; sur un 2960, numérotée 100 à 199, elle serait étendue : rien n'est écrit (ni l'ACL ni `access-class`), comme une ACL étendue, et l'erreur le dit ; règle `deny` illisible retirée, avec un message qui dit que le filtrage devient plus permissif.
 - Fichiers : une valeur illisible (port ou adresse d'ACL, numéro de VLAN, sens d'application) reste invalide et signalée ; elle ne devient jamais « tous les ports » ni `any`, et aucun enregistrement n'est supprimé en silence.
 
 **Nouvelles alertes principales**
