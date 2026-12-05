@@ -155,6 +155,36 @@ describe('assistant VLSM', () => {
     expect((screen.getByLabelText('Première adresse utilisable') as HTMLInputElement).checked).toBe(true);
   });
 
+  it('plan modifié pendant la fermeture : besoins repris du plan, base et passerelle gardées (R1)', async () => {
+    projectWith([10, 20]);
+    await openAssistant('10.0.0.0/16');
+    await fireEvent.input(screen.getByLabelText('Hôtes du besoin 1'), { target: { value: '42' } });
+    await fireEvent.click(screen.getByLabelText('Première adresse utilisable'));
+    await fireEvent.click(screen.getByRole('button', { name: "Fermer l'assistant" }));
+    await fireEvent.click(screen.getByRole('button', { name: 'Supprimer le VLAN 2' }));
+    await fireEvent.click(screen.getByRole('button', { name: 'Assistant VLSM' }));
+    expect(screen.queryByLabelText('Nom du besoin 2')).toBeNull();
+    expect((screen.getByLabelText('Réseau de départ') as HTMLInputElement).value).toBe('10.0.0.0/16');
+    expect((screen.getByLabelText('Première adresse utilisable') as HTMLInputElement).checked).toBe(true);
+    await fireEvent.click(screen.getByRole('button', { name: 'Calculer' }));
+    await fireEvent.click(screen.getByRole('button', { name: 'Appliquer au plan' }));
+    // Le VLAN 20 supprimé n'est pas recréé.
+    expect(app.project!.vlans.map((v) => v.id)).toEqual([10]);
+  });
+
+  it('VLAN renommé ou ajouté au plan pendant la fermeture : pris en compte (R1)', async () => {
+    projectWith([10]);
+    await openAssistant('10.0.0.0/16');
+    await fireEvent.click(screen.getByRole('button', { name: "Fermer l'assistant" }));
+    await fireEvent.input(screen.getByLabelText('Nom du VLAN 1'), { target: { value: 'Admin' } });
+    await fireEvent.click(screen.getByRole('button', { name: 'Assistant VLSM' }));
+    expect((screen.getByLabelText('Nom du besoin 1') as HTMLInputElement).value).toBe('Admin');
+    await fireEvent.click(screen.getByRole('button', { name: "Fermer l'assistant" }));
+    await fireEvent.click(screen.getByRole('button', { name: '+ VLAN' }));
+    await fireEvent.click(screen.getByRole('button', { name: 'Assistant VLSM' }));
+    expect((screen.getByLabelText('VLAN du besoin 2') as HTMLInputElement).value).toBe('20');
+  });
+
   it('un autre projet ouvert repart d’une saisie neuve (C5)', async () => {
     projectWith([10]);
     await openAssistant('10.0.0.0/16');

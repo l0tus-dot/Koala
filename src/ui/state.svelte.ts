@@ -21,13 +21,20 @@ export type VlsmNeed = { label: string; hosts: number | null; kind: 'vlan' | 'li
 
 /**
  * Saisie de l'assistant VLSM, gardée quand on le ferme. needs à null : besoins repris du plan à la prochaine ouverture.
+ * planKey : clé du plan quand les besoins en ont été repris ; plan changé depuis, besoins repris à nouveau.
  * Remise à zéro à l'ouverture d'un autre projet ; mémoire de session seulement.
  */
-export const vlsmInput: { base: string; gateway: 'first' | 'last'; needs: VlsmNeed[] | null } = $state({
+export const vlsmInput: { base: string; gateway: 'first' | 'last'; needs: VlsmNeed[] | null; planKey: string } = $state({
   base: '',
   gateway: 'last',
   needs: null,
+  planKey: '',
 });
+
+/** Ce que l'assistant VLSM reprend du plan : numéro, nom et hôtes voulus de chaque VLAN. */
+export function vlsmPlanKey(p: Project): string {
+  return JSON.stringify(p.vlans.map((v) => [v.id, v.name, v.hostsWanted ?? null]));
+}
 
 export function openProject(p: Project): void {
   vlsmInput.base = '';

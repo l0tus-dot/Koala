@@ -3,15 +3,19 @@
   import Field from './forms/Field.svelte';
   import { computeVlsm, type VlsmError, type VlsmRow } from '../addressing/vlsm';
   import type { Project } from '../model/types';
-  import { applyVlsm, vlsmInput, type VlsmNeed } from './state.svelte';
+  import { applyVlsm, vlsmInput, vlsmPlanKey, type VlsmNeed } from './state.svelte';
   import VlsmTable from './VlsmTable.svelte';
   import { focusRow } from './forms/helpers';
 
   let { project, onclose, onapplied }: { project: Project; onclose: () => void; onapplied: (count: number) => void } = $props();
 
-  // Saisie gardée hors du composant : fermer l'assistant ne la perd pas. Sans saisie en cours, besoins repris du plan.
+  // Saisie gardée hors du composant : fermer l'assistant ne la perd pas. Sans saisie en cours, ou si le plan a changé
+  // depuis (VLAN supprimé, renommé, ajouté), besoins repris du plan ; base et passerelle gardées.
   // svelte-ignore state_referenced_locally
-  if (vlsmInput.needs === null) {
+  const planKey = vlsmPlanKey(project);
+  // svelte-ignore state_referenced_locally
+  if (vlsmInput.needs === null || vlsmInput.planKey !== planKey) {
+    vlsmInput.planKey = planKey;
     vlsmInput.needs = project.vlans.filter((v) => !Number.isNaN(v.id))
       .map((v) => ({ label: v.name, hosts: v.hostsWanted ?? null, kind: 'vlan', vlanId: v.id }));
   }
