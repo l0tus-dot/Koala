@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { cleanup, fireEvent, render, screen } from '@testing-library/svelte';
+import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/svelte';
 import App from '../../src/App.svelte';
 import { app, applyVlsm, closeProject, openProject } from '../../src/ui/state.svelte';
 import { newProject } from '../../src/model/factories';
@@ -287,5 +287,36 @@ describe('applyVlsm', () => {
     );
     applyVlsm(p, rows);
     expect(p.vlans).toEqual([{ id: 20, name: 'Admin', network: '10.0.0.0/27', gateway: '10.0.0.30', hostsWanted: 20 }]);
+  });
+});
+
+describe('focus après suppression ou fermeture (C6)', () => {
+  it('supprimer un VLAN du plan : focus sur la ligne suivante, puis sur « + VLAN »', async () => {
+    projectWith([10, 20]);
+    render(App);
+    await fireEvent.click(screen.getByRole('button', { name: 'Supprimer le VLAN 1' }));
+    await waitFor(() => expect(document.activeElement).toBe(screen.getByLabelText('ID du VLAN 1')));
+    await fireEvent.click(screen.getByRole('button', { name: 'Supprimer le VLAN 1' }));
+    await waitFor(() => expect(document.activeElement).toBe(screen.getByRole('button', { name: '+ VLAN' })));
+  });
+
+  it('retirer un besoin : focus sur le besoin suivant, puis sur « + Besoin »', async () => {
+    projectWith([10, 20]);
+    await openAssistant('192.168.1.0/24');
+    await fireEvent.click(screen.getByRole('button', { name: 'Retirer le besoin 1' }));
+    await waitFor(() => expect(document.activeElement).toBe(screen.getByLabelText('Nom du besoin 1')));
+    await fireEvent.click(screen.getByRole('button', { name: 'Retirer le besoin 1' }));
+    await waitFor(() => expect(document.activeElement).toBe(screen.getByRole('button', { name: '+ Besoin' })));
+  });
+
+  it('fermer ou appliquer l’assistant : focus sur « Assistant VLSM »', async () => {
+    projectWith([10]);
+    await openAssistant('192.168.1.0/24');
+    await fireEvent.click(screen.getByRole('button', { name: "Fermer l'assistant" }));
+    await waitFor(() => expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Assistant VLSM' })));
+    await fireEvent.click(screen.getByRole('button', { name: 'Assistant VLSM' }));
+    await fireEvent.click(screen.getByRole('button', { name: 'Calculer' }));
+    await fireEvent.click(screen.getByRole('button', { name: 'Appliquer au plan' }));
+    await waitFor(() => expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Assistant VLSM' })));
   });
 });

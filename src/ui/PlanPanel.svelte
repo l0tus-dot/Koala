@@ -4,7 +4,7 @@
   import { tick } from 'svelte';
   import { alerts, planFocus } from './state.svelte';
   import FieldAlerts from './forms/FieldAlerts.svelte';
-  import { describedBy } from './forms/helpers';
+  import { describedBy, focusRow } from './forms/helpers';
   import VlanIdInput from './forms/VlanIdInput.svelte';
   import VlsmAssistant from './VlsmAssistant.svelte';
 
@@ -13,6 +13,19 @@
   let assistant = $state(false);
   let status = $state('');
   let rows = $state<HTMLElement>();
+  let addButton = $state<HTMLButtonElement>();
+  let assistantButton = $state<HTMLButtonElement>();
+
+  /** Assistant fermé (ou appliqué) : focus rendu au bouton qui l'ouvre. */
+  function closeAssistant() {
+    assistant = false;
+    tick().then(() => assistantButton?.focus());
+  }
+
+  function removeVlan(i: number) {
+    project.vlans.splice(i, 1);
+    focusRow(rows, i, addButton);
+  }
 
   // Alerte du plan cliquée : focus sur la ligne du VLAN, ou sur le titre si l'assistant est ouvert (sa saisie reste).
   $effect(() => {
@@ -36,19 +49,19 @@
 </script>
 
 {#if assistant}
-  <VlsmAssistant {project} onclose={() => (assistant = false)}
-    onapplied={(n) => { assistant = false; status = `Plan mis à jour : ${n} VLAN.`; }} />
+  <VlsmAssistant {project} onclose={closeAssistant}
+    onapplied={(n) => { closeAssistant(); status = `Plan mis à jour : ${n} VLAN.`; }} />
 {:else}
   <div class="row">
-    <button onclick={() => { status = ''; addVlan(); }}>+ VLAN</button>
-    <button onclick={() => { status = ''; assistant = true; }}>Assistant VLSM</button>
+    <button bind:this={addButton} onclick={() => { status = ''; addVlan(); }}>+ VLAN</button>
+    <button bind:this={assistantButton} onclick={() => { status = ''; assistant = true; }}>Assistant VLSM</button>
   </div>
   {#if status}<p class="ok" role="status">{status}</p>{/if}
   <div bind:this={rows}>
   {#each project.vlans as v, i (v)}
     {@const list = vlanAlerts(i)}
     {@const desc = describedBy(list, `${uid}-${i}`)}
-    <div class="vlan">
+    <div class="vlan" data-row>
       <VlanIdInput bind:value={v.id} text="ID du VLAN {i + 1}" describedby={desc} />
       <Field label="Nom du VLAN {i + 1}">
         {#snippet children(id)}<input {id} type="text" aria-describedby={desc} bind:value={v.name} />{/snippet}
@@ -59,7 +72,7 @@
       <Field label="Passerelle du VLAN {i + 1}">
         {#snippet children(id)}<input {id} type="text" aria-describedby={desc} value={v.gateway ?? ''} oninput={(e) => (v.gateway = e.currentTarget.value || undefined)} placeholder="192.168.10.1" />{/snippet}
       </Field>
-      <button onclick={() => project.vlans.splice(i, 1)}>Supprimer le VLAN {i + 1}</button>
+      <button onclick={() => removeVlan(i)}>Supprimer le VLAN {i + 1}</button>
       <FieldAlerts {list} id="{uid}-{i}" />
     </div>
   {/each}

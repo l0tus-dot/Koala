@@ -5,6 +5,7 @@
   import type { Project } from '../model/types';
   import { applyVlsm, vlsmInput, type VlsmNeed } from './state.svelte';
   import VlsmTable from './VlsmTable.svelte';
+  import { focusRow } from './forms/helpers';
 
   let { project, onclose, onapplied }: { project: Project; onclose: () => void; onapplied: (count: number) => void } = $props();
 
@@ -16,6 +17,15 @@
   }
   const needs = vlsmInput.needs;
   let result = $state<{ rows: VlsmRow[]; errors: VlsmError[]; needErrors: string[]; unlinked: number } | null>(null);
+
+  let needRows = $state<HTMLElement>();
+  let addNeedButton = $state<HTMLButtonElement>();
+
+  function removeNeed(i: number) {
+    needs.splice(i, 1);
+    result = null;
+    focusRow(needRows, i, addNeedButton);
+  }
 
   const validId = (id: number | null) => id !== null && Number.isInteger(id) && id >= 1 && id <= 4094;
 
@@ -86,8 +96,9 @@
     <label><input type="radio" name="gw" value="last" bind:group={vlsmInput.gateway} /> Dernière adresse utilisable</label>
   </fieldset>
 
+  <div class="needs" bind:this={needRows}>
   {#each needs as n, i (i)}
-    <div class="need">
+    <div class="need" data-row>
       <label>Nom du besoin {i + 1} <input type="text" bind:value={n.label} /></label>
       <Field label="Hôtes du besoin {i + 1}" help="vlsmHosts">
         {#snippet children(id)}<input {id} type="number" min="1" bind:value={n.hosts} />{/snippet}
@@ -105,11 +116,12 @@
           {#snippet children(id)}<input {id} type="number" min="1" max="4094" bind:value={n.vlanId} />{/snippet}
         </Field>
       {/if}
-      <button type="button" onclick={() => { needs.splice(i, 1); result = null; }}>Retirer le besoin {i + 1}</button>
+      <button type="button" onclick={() => removeNeed(i)}>Retirer le besoin {i + 1}</button>
     </div>
   {/each}
+  </div>
   <div class="row">
-    <button type="button" onclick={() => { needs.push({ label: '', hosts: null, kind: 'vlan', vlanId: null }); result = null; }}>+ Besoin</button>
+    <button type="button" bind:this={addNeedButton} onclick={() => { needs.push({ label: '', hosts: null, kind: 'vlan', vlanId: null }); result = null; }}>+ Besoin</button>
     <button type="submit" class="primary">Calculer</button>
   </div>
 
@@ -149,6 +161,7 @@
   .assistant { display: grid; gap: 0.7rem; }
   h3 { margin: 0; font-size: 0.95rem; }
   fieldset { border: 1px solid var(--border); border-radius: 6px; display: flex; flex-wrap: wrap; align-items: center; gap: 0.6rem 1rem; }
+  .needs { display: grid; gap: 0.7rem; }
   .need { display: flex; flex-wrap: wrap; gap: 0.5rem; align-items: end; padding-bottom: 0.5rem; border-bottom: 1px solid var(--border); }
   .need > label { flex-direction: column; align-items: start; gap: 0.15rem; font-size: 0.85rem; }
   input[type='number'], select { padding: 0.4rem 0.6rem; border: 1px solid var(--border); border-radius: 6px; background: var(--surface); width: 7rem; }

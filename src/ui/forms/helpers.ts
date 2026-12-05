@@ -32,13 +32,13 @@ export function describedBy(list: Alert[], id: string): string | undefined {
 }
 
 /**
- * Après ajout ou retrait d'une ligne : focus sur le premier champ de la ligne index du conteneur,
- * ou sur fallback s'il n'y en a pas.
+ * Après ajout ou retrait d'une ligne (enfant « .entry » ou « [data-row] » du conteneur) : focus sur
+ * le premier champ de la ligne index, ou sur fallback s'il n'y en a pas.
  */
 export async function focusRow(container: HTMLElement | undefined, index: number, fallback?: HTMLElement,
   selector = 'input, select, button:not(.help-btn)'): Promise<void> {
   await tick();
-  const rows = container ? container.querySelectorAll<HTMLElement>(':scope > .entry') : [];
+  const rows = container ? container.querySelectorAll<HTMLElement>(':scope > .entry, :scope > [data-row]') : [];
   const row = rows[index];
   const target = row?.querySelector<HTMLElement>(selector) ?? fallback;
   target?.focus();
