@@ -346,6 +346,19 @@ describe('corrections de la revue', () => {
     await fireEvent.click(within(vlans).getByLabelText('10 – Admin'));
     expect('nativeVlan' in router().roas!).toBe(false);
   });
+
+  it('ROAS : un natif non coché (fichier) reste visible dans la liste (C2)', async () => {
+    const p = newProject('TP', 'project');
+    p.vlans.push({ id: 10, name: 'Admin', network: '192.168.10.0/24', gateway: '192.168.10.254' });
+    const r = newRouter('2911');
+    r.roas = { iface: 'Gi0/0', vlanIds: [10], nativeVlan: 99, helperAddress: '' };
+    p.devices.push(r);
+    openProject(p);
+    render(App);
+    const select = screen.getByLabelText('VLAN natif du ROAS') as HTMLSelectElement;
+    expect(select.value).toBe('99');
+    expect(select.selectedOptions[0].textContent).toContain('99');
+  });
 });
 
 describe('finitions du plan et des champs VLAN', () => {

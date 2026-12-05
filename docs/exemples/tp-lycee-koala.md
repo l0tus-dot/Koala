@@ -73,7 +73,7 @@ Pour le refaire soi-même :
 4. **+ Routeur** (modèle 2911, hostname R1) :
    - Général : bannière, mots de passe (enable `Lycee2026`, console `Console2026`, VTY `Distant2026`), SSH activé (domaine `lycee.local`, utilisateur `admin`, mot de passe `Admin2026`) ;
    - Interfaces : Gi0/1, `203.0.113.2/30`, description « Vers FAI », NAT `outside` ;
-   - Router-on-a-stick : interface Gi0/0, VLANs 10, 20 et 30, VLAN natif 99, relié à SW1 Gi0/1, cocher « Sous-interfaces côté LAN (NAT inside) » ;
+   - Router-on-a-stick : interface Gi0/0, cocher les VLANs 10, 20, 30 et 99, puis choisir le VLAN natif 99 (la liste ne propose que les VLANs cochés), relié à SW1 Gi0/1, cocher « Sous-interfaces côté LAN (NAT inside) » ;
    - Route par défaut : `203.0.113.1` ;
    - DHCP : un pool par VLAN 10, 20, 30 (DNS `8.8.8.8`, domaine `lycee.local`, exclusions proposées par défaut) ;
    - NAT / PAT : cocher « Activer le NAT » ; le PAT est coché, avec l'ACL n° 1, et les trois réseaux des VLANs (`172.16.0.192/27`, `172.16.0.128/26`, `172.16.0.0/25`) sont proposés comme sources et déjà cochés ; aucun NAT statique ;

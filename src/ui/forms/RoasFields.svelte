@@ -69,6 +69,10 @@
           {#each roas.vlanIds.filter((x) => !Number.isNaN(x)) as vid (vid)}
             <option value={vid}>{vid}</option>
           {/each}
+          {#if roas.nativeVlan !== undefined && !roas.vlanIds.includes(roas.nativeVlan)}
+            <!-- Natif venu d'un fichier sans être coché : montré tel quel plutôt que « aucun ». -->
+            <option value={roas.nativeVlan}>{Number.isNaN(roas.nativeVlan) ? 'numéro illisible' : `${roas.nativeVlan} (non coché)`}</option>
+          {/if}
         </select>
         {/snippet}
       </Field>
