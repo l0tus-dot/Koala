@@ -29,7 +29,7 @@ Un exemple complet de TP est dans [docs/exemples/tp-lycee-koala.md](docs/exemple
 
 ## Pour l'enseignant
 
-Il faut Node.js 22 ou plus récent :
+Il faut Node.js 22.22 ou plus récent :
 
 ```
 npm install
