@@ -94,3 +94,4 @@ Alertes et fichiers :
 - Choix : R9, une application illisible devient une application vide (ACL, interface et sens manquants : trois erreurs existantes), une ACL des VTY illisible un identifiant neuf qui ne désigne aucune ACL (`acl-binding-missing`) ; `null` reste « absent ». R10, `pat` absent vaut aussi faux. R11, `vlanNo()` partout où un numéro du plan ou d'un pool peut être illisible.
 - Références et TP inchangés, toujours sans alerte.
 - Reste : fusion, puis Packet Tracer (PT-CHECK, section 9 comprise).
+- Relecture des corrections : I1 (règle d'ACL non objet gardée, signalée, jamais écrite), M1 (test 2960 numéro 200), M2 (message 2960 : choisir « standard » et 1 à 99), M3 (« ne désigne aucune ACL » / « (aucune ACL) », VTY « introuvable ») faits (859 tests). Les autres listes du fichier filtrées en silence ne portent pas de ligne de filtrage.
