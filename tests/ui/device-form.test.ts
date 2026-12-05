@@ -359,6 +359,18 @@ describe('corrections de la revue', () => {
     expect(select.value).toBe('99');
     expect(select.selectedOptions[0].textContent).toContain('99');
   });
+
+  it('ROAS : natif illisible montré même si la liste cochée contient aussi un numéro illisible (R4)', async () => {
+    const p = newProject('TP', 'project');
+    p.vlans.push({ id: 10, name: 'Admin', network: '192.168.10.0/24', gateway: '192.168.10.254' });
+    const r = newRouter('2911');
+    r.roas = { iface: 'Gi0/0', vlanIds: [10, NaN], nativeVlan: NaN, helperAddress: '' };
+    p.devices.push(r);
+    openProject(p);
+    render(App);
+    const select = screen.getByLabelText('VLAN natif du ROAS') as HTMLSelectElement;
+    expect(select.selectedOptions[0].textContent).toBe('numéro illisible');
+  });
 });
 
 describe('finitions du plan et des champs VLAN', () => {
