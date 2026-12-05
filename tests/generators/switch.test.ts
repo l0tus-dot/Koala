@@ -198,6 +198,20 @@ describe('VLAN autorisés écrits en plages', () => {
     expect(trunk([10, 11, 12, 20, 30, 31])).toEqual([' switchport trunk allowed vlan 1,10-12,20,30,31']);
   });
 
+  it('aucun VLAN utilisable : « allowed vlan none », le trunk est fermé à tous les VLAN (R7)', () => {
+    for (const [allowed, native] of [[[], NaN], [[NaN, 0, 5000], NaN], [[], 0]] as [number[], number][]) {
+      const { project, sw } = fixture();
+      sw.trunks = [{ iface: 'Gi0/1', allowedVlans: allowed, nativeVlan: native }];
+      expect(linesOf(generateSwitch(project, sw), 'trunks')).toEqual(
+        ['interface GigabitEthernet0/1', ' switchport mode trunk', ' switchport trunk allowed vlan none', ' no shutdown', ' exit']);
+    }
+    const { project, sw } = fixture();
+    sw.model = '3560-24PS';
+    sw.trunks = [{ iface: 'Gi0/1', allowedVlans: [], nativeVlan: NaN }];
+    expect(linesOf(generateSwitch(project, sw), 'trunks')).toEqual(['interface GigabitEthernet0/1',
+      ' switchport trunk encapsulation dot1q', ' switchport mode trunk', ' switchport trunk allowed vlan none', ' no shutdown', ' exit']);
+  });
+
   it('liste longue coupée en « allowed vlan add », sans perdre de VLAN', () => {
     const ids = Array.from({ length: 60 }, (_, i) => 1100 + 2 * i);
     const lines = trunk(ids);
