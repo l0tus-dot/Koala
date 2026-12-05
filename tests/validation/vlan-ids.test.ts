@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { Project } from '../../src/model/types';
 import { r1, sw1, withDefect } from './helpers';
+import { newSwitch, newSwitchL3 } from '../../src/model/factories';
 
 const bad = null as unknown as number;
 
@@ -50,5 +51,24 @@ describe('VLAN 1 et 1002 à 1005 (C1)', () => {
     expect(a).toEqual([expect.objectContaining({ code: 'vlan1-rename', level: 'warning', field: 'vlans[2].name' })]);
     expect(a[0].message).toBe('Le VLAN 1 existe toujours et ne peut pas être renommé : son nom ne sera pas écrit.');
     expect(withDefect((p) => { p.vlans.push({ id: 1, name: ' ', network: '' }); })).toEqual([]);
+  });
+});
+
+describe('numéro de VLAN illisible dans les messages (R11)', () => {
+  it('jamais « NaN » : « sans numéro »', () => {
+    const a = withDefect((p) => {
+      r1(p).dhcp[0].vlanId = NaN;
+      r1(p).dhcp[0].dns = 'zz';
+      r1(p).dhcp[0].excluded = [{ from: 'zz', to: 'zz' }];
+      p.vlans.push({ id: NaN, name: 'X', network: '', gateway: '192.168.30.1' }, { id: NaN, name: 'Y', network: '192.168.40.0/24', gateway: '192.168.40.1' });
+      const l3 = newSwitch('3560-24PS');
+      l3.id = 'dsw';
+      l3.hostname = 'DSW1';
+      l3.l3 = { ...newSwitchL3(), svis: [{ vlanId: NaN, helperAddress: 'zz' }], dhcp: [{ vlanId: NaN, dns: 'zz', domainName: '', excluded: [] }] };
+      p.devices.push(l3);
+    });
+    const withNaN = a.filter((x) => x.message.includes('NaN'));
+    expect(withNaN.map((x) => x.message)).toEqual([]);
+    expect(a.some((x) => x.message.includes('pool VLAN sans numéro'))).toBe(true);
   });
 });

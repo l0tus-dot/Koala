@@ -3,7 +3,7 @@ import { l3WrittenSubnets, poolExclusions, poolLines, switchL3 } from '../../gen
 import type { Device, DhcpPool, Project, Vlan } from '../../model/types';
 import { isVlanId } from '../../model/vlan';
 import type { Alert } from '../types';
-import { error, label, warning, whyNotUnicast, writtenMgmtCidr } from '../util';
+import { error, label, vlanNo, warning, whyNotUnicast, writtenMgmtCidr } from '../util';
 import type { Rule } from '../util';
 import { whyNotHost } from './addresses';
 
@@ -21,7 +21,7 @@ export function pools(p: Project): Entry[] {
 
 function vlanNotInPlan(p: Project): Alert[] {
   return pools(p).filter((e) => !e.vlan && isVlanId(e.pool.vlanId)).map(({ r, at, pool }) => error('vlan-not-in-plan',
-    `${label(r)} : le pool DHCP vise le VLAN ${pool.vlanId}, absent du plan d'adressage.`, r.id, `${at}.vlanId`));
+    `${label(r)} : le pool DHCP vise le VLAN ${vlanNo(pool.vlanId)}, absent du plan d'adressage.`, r.id, `${at}.vlanId`));
 }
 
 function poolNoGateway(p: Project): Alert[] {
@@ -38,7 +38,7 @@ function exclusionOutside(p: Project): Alert[] {
       const from = parseIp(e.from);
       const to = parseIp(e.to);
       const field = `${at}.excluded[${j}]`;
-      const who = `${label(r)} : l'exclusion ${j + 1} du pool VLAN ${vlan.id}`;
+      const who = `${label(r)} : l'exclusion ${j + 1} du pool VLAN ${vlanNo(vlan.id)}`;
       // Une valeur non vide mais illisible est déjà signalée par ip-invalid.
       if ((e.from.trim() && from === null) || (e.to.trim() && to === null)) return;
       if (from === null || to === null) {
@@ -72,7 +72,7 @@ function fixedNotExcluded(p: Project): Alert[] {
     for (const f of fixed) {
       if (inNetwork(f.ip, net.ip, net.prefix) && !excluded.some((x) => f.ip >= x.from && f.ip <= x.to)) {
         out.push(warning('dhcp-fixed-not-excluded',
-          `${label(r)} : ${f.what} est dans le pool DHCP du VLAN ${vlan.id} sans être exclue ; elle pourrait être distribuée.`, r.id, `${at}.excluded`));
+          `${label(r)} : ${f.what} est dans le pool DHCP du VLAN ${vlanNo(vlan.id)} sans être exclue ; elle pourrait être distribuée.`, r.id, `${at}.excluded`));
       }
     }
   }
@@ -86,7 +86,7 @@ function poolDuplicate(p: Project): Alert[] {
     if (!isVlanId(e.pool.vlanId) || same[1] !== e) return [];
     const [first, second] = same.map((x) => all.filter((y) => y.r === x.r).indexOf(x) + 1);
     return [error('dhcp-pool-duplicate',
-      `${label(e.r)} : le VLAN ${e.pool.vlanId} a deux pools DHCP sur cet équipement (pools ${first} et ${second}) : l'IOS n'en fait qu'un, et les réglages du second (DNS, domaine) remplacent ceux du premier. Garde-en un seul.`,
+      `${label(e.r)} : le VLAN ${vlanNo(e.pool.vlanId)} a deux pools DHCP sur cet équipement (pools ${first} et ${second}) : l'IOS n'en fait qu'un, et les réglages du second (DNS, domaine) remplacent ceux du premier. Garde-en un seul.`,
       e.r.id, `${e.at}.vlanId`)];
   });
 }
@@ -123,7 +123,7 @@ function allExcluded(p: Project): Alert[] {
       if (from <= free && to >= free) free = to + 1;
     }
     return free <= last ? [] : [warning('dhcp-all-excluded',
-      `${label(r)} : toutes les adresses du pool DHCP du VLAN ${vlan.id} (${formatIp(first)} à ${formatIp(last)}) sont exclues ; aucun poste ne recevra d'adresse. Réduis les exclusions.`,
+      `${label(r)} : toutes les adresses du pool DHCP du VLAN ${vlanNo(vlan.id)} (${formatIp(first)} à ${formatIp(last)}) sont exclues ; aucun poste ne recevra d'adresse. Réduis les exclusions.`,
       r.id, `${at}.excluded`)];
   });
 }

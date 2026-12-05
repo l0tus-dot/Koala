@@ -8,7 +8,7 @@ import { TEXT_MAX, toHostname, toIosText } from '../../generators/sanitize';
 import type { Device, DhcpPool, Project } from '../../model/types';
 import { isUsableVlanId, isVlanId } from '../../model/vlan';
 import type { Alert } from '../types';
-import { checkIp, enumerate, error, label, planIds, warning, writtenMgmtCidr } from '../util';
+import { checkIp, enumerate, error, label, planIds, vlanNo, warning, writtenMgmtCidr } from '../util';
 import type { Rule } from '../util';
 import { aclName } from './acl';
 
@@ -28,7 +28,7 @@ function ipInvalid(p: Project): Alert[] {
       }
       const l3 = switchL3(d);
       if (!l3) continue;
-      l3.svis.forEach((svi, i) => check(svi.helperAddress, 'ip', `l3.svis[${i}].helperAddress`, `l'adresse du serveur DHCP (helper) de la SVI du VLAN ${svi.vlanId}`));
+      l3.svis.forEach((svi, i) => check(svi.helperAddress, 'ip', `l3.svis[${i}].helperAddress`, `l'adresse du serveur DHCP (helper) de la SVI du VLAN ${vlanNo(svi.vlanId)}`));
       l3.routedPorts.forEach((rp, i) => check(rp.ip, 'cidr', `l3.routedPorts[${i}].ip`, `l'adresse du port routé ${rp.iface}`));
       checkRoutesAndPools(check, l3, 'l3.');
       continue;
@@ -50,10 +50,10 @@ function checkRoutesAndPools(check: Check, r: L3Carrier, base: string): void {
   });
   check(r.defaultRoute, 'ip', `${base}defaultRoute`, 'la route par défaut');
   r.dhcp.forEach((pool, i) => {
-    check(pool.dns, 'ip', `${base}dhcp[${i}].dns`, `le serveur DNS du pool VLAN ${pool.vlanId}`);
+    check(pool.dns, 'ip', `${base}dhcp[${i}].dns`, `le serveur DNS du pool VLAN ${vlanNo(pool.vlanId)}`);
     pool.excluded.forEach((e, j) => {
-      check(e.from, 'ip', `${base}dhcp[${i}].excluded[${j}].from`, `le début de l'exclusion ${j + 1} du pool VLAN ${pool.vlanId}`);
-      check(e.to, 'ip', `${base}dhcp[${i}].excluded[${j}].to`, `la fin de l'exclusion ${j + 1} du pool VLAN ${pool.vlanId}`);
+      check(e.from, 'ip', `${base}dhcp[${i}].excluded[${j}].from`, `le début de l'exclusion ${j + 1} du pool VLAN ${vlanNo(pool.vlanId)}`);
+      check(e.to, 'ip', `${base}dhcp[${i}].excluded[${j}].to`, `la fin de l'exclusion ${j + 1} du pool VLAN ${vlanNo(pool.vlanId)}`);
     });
   });
 }
@@ -225,7 +225,7 @@ function mgmtIpOutsideVlan(p: Project): Alert[] {
     // Adresse refusée, donc non écrite : ip-not-host.
     return ip && vlan && net && isHostAddress(ip.ip, ip.prefix) && !inNetwork(ip.ip, net.ip, net.prefix)
       ? [warning('mgmt-ip-outside-vlan',
-        `${label(d)} : l'adresse d'administration ${formatIp(ip.ip)} n'est pas dans le réseau du VLAN ${vlan.id} (${vlan.network}).`, d.id, 'mgmt.ip')]
+        `${label(d)} : l'adresse d'administration ${formatIp(ip.ip)} n'est pas dans le réseau du VLAN ${vlanNo(vlan.id)} (${vlan.network}).`, d.id, 'mgmt.ip')]
       : [];
   });
 }

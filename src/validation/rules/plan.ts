@@ -40,7 +40,7 @@ function vlanDuplicate(p: Project): Alert[] {
     if (Number.isNaN(v.id)) return; // vlan-id-invalid
     if (seen.has(v.id) && !reported.has(v.id)) {
       reported.add(v.id);
-      out.push(error('vlan-duplicate', `Le VLAN ${v.id} apparaît deux fois dans le plan d'adressage.`, undefined, `vlans[${i}].id`));
+      out.push(error('vlan-duplicate', `Le VLAN ${vlanNo(v.id)} apparaît deux fois dans le plan d'adressage.`, undefined, `vlans[${i}].id`));
     }
     seen.add(v.id);
   });
