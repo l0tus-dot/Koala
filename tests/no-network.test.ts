@@ -1,6 +1,8 @@
-import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
+import { execFileSync } from 'node:child_process';
+import { mkdtempSync, readdirSync, readFileSync, rmSync, statSync } from 'node:fs';
+import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
 const racine = process.cwd();
 
@@ -51,17 +53,39 @@ describe('aucun appel réseau dans le code livré', () => {
 
 });
 
-const unique = join(racine, 'dist-single', 'index.html');
+/**
+ * Fichier unique construit à neuf pour le test (dossier temporaire, jamais dist-single/) :
+ * le contrôle porte sur le code actuel, pas sur une ancienne construction.
+ */
+describe('fichier HTML unique, construit à neuf', () => {
+  let dossier = '';
+  let html = '';
 
-describe.skipIf(!existsSync(unique))('dist-single/index.html (si compilé)', () => {
-  const html = existsSync(unique) ? readFileSync(unique, 'utf8') : '';
+  beforeAll(() => {
+    dossier = mkdtempSync(join(tmpdir(), 'koala-single-'));
+    const env = { ...process.env };
+    delete env.VITEST;
+    delete env.NODE_ENV;
+    execFileSync(process.execPath, [join(racine, 'node_modules', 'vite', 'bin', 'vite.js'), 'build', '--mode', 'single',
+      '--outDir', dossier, '--emptyOutDir', '--logLevel', 'error'], { cwd: racine, env, stdio: 'pipe' });
+    html = readFileSync(join(dossier, 'index.html'), 'utf8');
+  }, 120_000);
+
+  afterAll(() => {
+    if (dossier) rmSync(dossier, { recursive: true, force: true });
+  });
+
+  it('est construit et contient l’application', () => {
+    expect(html).toMatch(/<script[^>]*>[\s\S]{1000,}<\/script>/i);
+  });
 
   it('ne référence aucun fichier ni URL externe', () => {
     expect(html).not.toMatch(/<script[^>]*\ssrc=/i);
     expect(html).not.toMatch(/<link[^>]*\shref=["'](?!data:)/i);
   });
 
-  it("n'ouvre ni WebSocket ni EventSource", () => {
+  it("n'ouvre ni WebSocket ni EventSource, et n'envoie rien", () => {
     expect(html).not.toMatch(/new\s+WebSocket|new\s+EventSource/);
+    expect(html).not.toMatch(/\bfetch\s*\(|XMLHttpRequest|sendBeacon/);
   });
 });

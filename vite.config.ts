@@ -45,7 +45,8 @@ export default defineConfig(({ mode }) => {
             }),
           ]),
     ],
-    build: single ? { outDir: 'dist-single', emptyOutDir: true } : undefined,
+    // Fichier unique : tout le code est en ligne, le polyfill modulepreload (qui appelle fetch) n'a rien à précharger.
+    build: single ? { outDir: 'dist-single', emptyOutDir: true, modulePreload: { polyfill: false } } : undefined,
     publicDir: single ? false : 'public',
     resolve: process.env.VITEST ? { conditions: ['browser'] } : undefined,
     test: {
