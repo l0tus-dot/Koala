@@ -77,7 +77,38 @@ describe('panneau de configuration', () => {
     }
   });
 
-  it('Copier signale un échec', async () => {
+  it('sans presse-papiers (page non sécurisée) : même repli (C4)', async () => {
+    openProject(switchProject());
+    render(App);
+    const orig = Object.getOwnPropertyDescriptor(navigator, 'clipboard');
+    Object.defineProperty(navigator, 'clipboard', { value: undefined, configurable: true });
+    try {
+      await fireEvent.click(screen.getByRole('button', { name: 'Copier' }));
+      expect((await screen.findByLabelText('Configuration à copier') as HTMLTextAreaElement).value).toBe(expected(false));
+    } finally {
+      if (orig) Object.defineProperty(navigator, 'clipboard', orig);
+      else delete (navigator as unknown as Record<string, unknown>).clipboard;
+    }
+  });
+
+  it('« Configuration copiée. » disparaît après une modification (C4)', async () => {
+    openProject(switchProject());
+    render(App);
+    const orig = Object.getOwnPropertyDescriptor(navigator, 'clipboard');
+    Object.defineProperty(navigator, 'clipboard', { value: { writeText: vi.fn().mockResolvedValue(undefined) }, configurable: true });
+    try {
+      await fireEvent.click(screen.getByRole('button', { name: 'Copier' }));
+      expect(await screen.findByText('Configuration copiée.')).toBeTruthy();
+      app.project!.devices[0].hostname = 'SW9';
+      await tick();
+      expect(screen.queryByText('Configuration copiée.')).toBeNull();
+    } finally {
+      if (orig) Object.defineProperty(navigator, 'clipboard', orig);
+      else delete (navigator as unknown as Record<string, unknown>).clipboard;
+    }
+  });
+
+  it('Copier signale un échec et propose la configuration complète, sélectionnée (C4)', async () => {
     openProject(switchProject());
     render(App);
     const orig = Object.getOwnPropertyDescriptor(navigator, 'clipboard');
@@ -86,7 +117,16 @@ describe('panneau de configuration', () => {
     });
     try {
       await fireEvent.click(screen.getByRole('button', { name: 'Copier' }));
-      expect(await screen.findByText('Copie impossible : sélectionne le texte et copie-le à la main.')).toBeTruthy();
+      expect(await screen.findByText('Copie impossible : la configuration est sélectionnée ci-dessous, copie-la avec Ctrl+C.')).toBeTruthy();
+      const area = screen.getByLabelText('Configuration à copier') as HTMLTextAreaElement;
+      expect(area.value).toBe(expected(false));
+      expect(document.activeElement).toBe(area);
+      expect([area.selectionStart, area.selectionEnd]).toEqual([0, area.value.length]);
+      // Une modification rend la zone périmée : elle disparaît avec le message.
+      app.project!.devices[0].hostname = 'SW9';
+      await tick();
+      expect(screen.queryByLabelText('Configuration à copier')).toBeNull();
+      expect(screen.queryByText(/Copie impossible/)).toBeNull();
     } finally {
       if (orig) Object.defineProperty(navigator, 'clipboard', orig);
       else delete (navigator as unknown as Record<string, unknown>).clipboard;

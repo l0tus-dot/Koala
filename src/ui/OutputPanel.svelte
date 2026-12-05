@@ -36,10 +36,21 @@
   }
 
   let message = $state('');
+  /** Configuration à copier à la main quand le presse-papiers refuse ; null sinon. */
+  let manual = $state<string | null>(null);
+  let manualArea = $state<HTMLTextAreaElement>();
+  // Autre équipement, commentaires ou toute modification : message et zone de copie deviennent périmés.
   $effect(() => {
     void app.selectedDeviceId;
     void app.comments;
+    void blocks;
     message = '';
+    manual = null;
+  });
+  $effect(() => {
+    if (manual === null || !manualArea) return;
+    manualArea.focus();
+    manualArea.select();
   });
 
   const word = (d: Device) => toIosWord(d.hostname, 63) || 'equipement';
@@ -72,9 +83,12 @@
     if (!cur) return;
     try {
       await navigator.clipboard.writeText(cur.text);
+      manual = null;
       message = 'Configuration copiée.';
     } catch {
-      message = 'Copie impossible : sélectionne le texte et copie-le à la main.';
+      // Refus, ou presse-papiers absent (page non sécurisée) : texte complet sélectionné, prêt pour Ctrl+C.
+      manual = cur.text;
+      message = 'Copie impossible : la configuration est sélectionnée ci-dessous, copie-la avec Ctrl+C.';
     }
   }
 
@@ -106,6 +120,9 @@
     </div>
     <p class="hint paste">À coller sur un équipement vierge (réponds « no » au dialogue initial). Sur un équipement déjà configuré, retire les lignes enable / crypto key.</p>
     <p class="msg" role="status">{message}</p>
+    {#if manual !== null}
+      <textarea bind:this={manualArea} class="manual" readonly rows="10" aria-label="Configuration à copier" value={manual}></textarea>
+    {/if}
     {#if blocks === null}
       <p class="field-err" role="alert">{FAILED}</p>
     {/if}
@@ -130,6 +147,7 @@
 <style>
   .paste { margin: 0.4rem 0 0; font-size: 0.85rem; }
   .msg { margin: 0.2rem 0; min-height: 1.2rem; font-size: 0.9rem; }
+  .manual { width: 100%; box-sizing: border-box; font-family: ui-monospace, 'Cascadia Mono', Consolas, monospace; font-size: 0.85rem; }
   article { margin: 0.6rem 0; }
   h3 { font-size: 0.95rem; margin: 0 0 0.2rem; }
   details { font-size: 0.85rem; color: var(--muted); }
