@@ -1,17 +1,18 @@
 <script lang="ts">
   import { newProject, newRouter, newSwitch } from '../model/factories';
   import { loadDraft } from '../persistence/draft';
-  import { openFile, openProject } from './state.svelte';
+  import { confirmReplace, openFile, openProject } from './state.svelte';
 
   const draft = loadDraft();
   let fileInput: HTMLInputElement;
 
   function startProject() {
-    openProject(newProject('Mon projet', 'project'));
+    if (confirmReplace()) openProject(newProject('Mon projet', 'project'));
   }
   let singleChoice = $state(false);
 
   function startSingle(kind: 'switch' | 'router') {
+    if (!confirmReplace()) return;
     const p = newProject('Équipement seul', 'single');
     p.devices.push(kind === 'switch' ? newSwitch() : newRouter());
     openProject(p);
@@ -31,7 +32,7 @@
     <button class="primary" onclick={startProject}>Nouveau projet</button>
     <button aria-expanded={singleChoice} aria-controls={singleChoice ? 'single-choice' : undefined}
       onclick={() => (singleChoice = !singleChoice)}>Un seul équipement</button>
-    <button onclick={() => fileInput.click()}>Ouvrir</button>
+    <button onclick={() => { if (confirmReplace()) fileInput.click(); }}>Ouvrir</button>
     {#if draft}
       <button onclick={() => openProject(draft)}>Reprendre « {draft.name} »</button>
     {/if}

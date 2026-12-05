@@ -1,7 +1,7 @@
 import type { VlsmRow } from '../addressing/vlsm';
 import { newRouter, newSwitch } from '../model/factories';
 import type { Device, Project, Vlan } from '../model/types';
-import { saveDraft } from '../persistence/draft';
+import { loadDraft, saveDraft } from '../persistence/draft';
 import { parseProjectFile } from '../persistence/file';
 import { validateProject } from '../validation';
 import type { Alert } from '../validation/types';
@@ -28,9 +28,15 @@ export function projectHasContent(): boolean {
   return !!app.project && (app.project.vlans.length > 0 || app.project.devices.length > 0);
 }
 
-/** Avant de remplacer le projet courant (Nouveau, Ouvrir, glisser-déposer) : confirmation s'il n'est pas vide. */
+/**
+ * Avant de remplacer le projet courant (Nouveau, Ouvrir, glisser-déposer) : confirmation s'il n'est pas vide.
+ * Depuis l'accueil, c'est le brouillon enregistré qui serait écrasé : même confirmation s'il n'est pas vide.
+ */
 export function confirmReplace(): boolean {
-  return !projectHasContent() || window.confirm('Le projet en cours sera remplacé. Continuer ?');
+  if (app.project) return !projectHasContent() || window.confirm('Le projet en cours sera remplacé. Continuer ?');
+  const draft = loadDraft();
+  const filled = !!draft && (draft.vlans.length > 0 || draft.devices.length > 0);
+  return !filled || window.confirm(`Le brouillon « ${draft.name} » sera remplacé. Continuer ?`);
 }
 
 export function closeProject(): void {

@@ -54,6 +54,69 @@ describe('accueil', () => {
   });
 });
 
+describe('accueil : brouillon non vide (C1)', () => {
+  const MSG = 'Le brouillon « TP réseau » sera remplacé. Continuer ?';
+  function draftWithSwitch() {
+    const p = newProject('TP réseau', 'project');
+    p.devices.push(newSwitch());
+    saveDraft(p);
+  }
+
+  it('Nouveau projet demande confirmation et garde le brouillon si on refuse', async () => {
+    draftWithSwitch();
+    render(App);
+    const confirm = vi.spyOn(window, 'confirm').mockReturnValue(false);
+    await fireEvent.click(screen.getByRole('button', { name: 'Nouveau projet' }));
+    expect(confirm).toHaveBeenCalledWith(MSG);
+    expect(app.project).toBeNull();
+    confirm.mockReturnValue(true);
+    await fireEvent.click(screen.getByRole('button', { name: 'Nouveau projet' }));
+    expect(app.project?.name).toBe('Mon projet');
+  });
+
+  it('Un switch / Un routeur demandent confirmation', async () => {
+    draftWithSwitch();
+    render(App);
+    const confirm = vi.spyOn(window, 'confirm').mockReturnValue(false);
+    await fireEvent.click(screen.getByRole('button', { name: 'Un seul équipement' }));
+    await fireEvent.click(screen.getByRole('button', { name: 'Un switch' }));
+    await fireEvent.click(screen.getByRole('button', { name: 'Un routeur' }));
+    expect(confirm).toHaveBeenCalledTimes(2);
+    expect(app.project).toBeNull();
+  });
+
+  it('Ouvrir demande confirmation avant le choix du fichier', async () => {
+    draftWithSwitch();
+    render(App);
+    const click = vi.spyOn(HTMLInputElement.prototype, 'click').mockImplementation(() => {});
+    const confirm = vi.spyOn(window, 'confirm').mockReturnValue(false);
+    await fireEvent.click(screen.getByRole('button', { name: 'Ouvrir' }));
+    expect(confirm).toHaveBeenCalledWith(MSG);
+    expect(click).not.toHaveBeenCalled();
+  });
+
+  it('un fichier déposé sur l’accueil demande confirmation', async () => {
+    draftWithSwitch();
+    render(App);
+    const text = serializeProject(newProject('Déposé', 'project'), { includePasswords: false });
+    const confirm = vi.spyOn(window, 'confirm').mockReturnValue(false);
+    await fireEvent.drop(window, { dataTransfer: { files: [new File([text], 'd.json')] } });
+    expect(confirm).toHaveBeenCalledWith(MSG);
+    await tick();
+    expect(app.project).toBeNull();
+    expect(loadDraft()?.name).toBe('TP réseau');
+  });
+
+  it('brouillon vide : aucune confirmation', async () => {
+    saveDraft(newProject('Vide', 'project'));
+    render(App);
+    const confirm = vi.spyOn(window, 'confirm');
+    await fireEvent.click(screen.getByRole('button', { name: 'Nouveau projet' }));
+    expect(confirm).not.toHaveBeenCalled();
+    expect(app.project?.name).toBe('Mon projet');
+  });
+});
+
 describe('barre de projet', () => {
   it('Nouveau demande confirmation si le projet n’est pas vide', async () => {
     const p = newProject('A', 'project');
