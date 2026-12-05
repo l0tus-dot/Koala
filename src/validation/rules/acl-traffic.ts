@@ -62,26 +62,32 @@ function targetOf(d: Device, { source }: Subnet): string {
   return `Vlan${source.vlanId}`;
 }
 
+/** Réseaux des pools DHCP que l'équipement écrit : calculés une fois par équipement. */
+function writtenPoolNets(p: Project, d: Device): Net[] {
+  return pools(p).flatMap(({ r, pool, vlan }) => {
+    const c = r === d && vlan ? parseCidr(vlan.network) : null;
+    return c !== null && poolLines(p, pool).length > 0 ? [c] : [];
+  });
+}
+
 /** L'interface de cette adresse sert le DHCP : relais, ou pool écrit pour son réseau. */
-function servesDhcp(p: Project, d: Device, s: Subnet): boolean {
+function servesDhcp(d: Device, s: Subnet, poolNets: Net[]): boolean {
   const source = s.source;
   let helper = '';
   if (source.kind === 'roas' && d.kind === 'router') helper = d.roas?.helperAddress ?? '';
   if (source.kind === 'svi' && d.kind === 'switch') helper = switchL3(d)?.svis.find((x) => x.vlanId === source.vlanId)?.helperAddress ?? '';
   if (parseIp(helper) !== null) return true;
-  return pools(p).some(({ r, pool, vlan }) => {
-    const c = vlan ? parseCidr(vlan.network) : null;
-    return r === d && c !== null && c.prefix === s.prefix && inNetwork(c.ip, s.ip, s.prefix) && poolLines(p, pool).length > 0;
-  });
+  return poolNets.some((c) => c.prefix === s.prefix && inNetwork(c.ip, s.ip, s.prefix));
 }
 
 function blocksDhcp(p: Project): Alert[] {
   return p.devices.flatMap((d) => {
     const acls = inbound(p, d);
+    let poolNets: Net[] | null = null;
     return l3WrittenSubnets(p, d).flatMap((s) => {
       const iface = targetOf(d, s);
       const on = acls.get(iface);
-      if (!on || !servesDhcp(p, d, s) || !drops(on.acl, { src: { ip: 0, prefix: 32 }, dst: 0xffffffff, port: 67 })) return [];
+      if (!on || !servesDhcp(d, s, poolNets ??= writtenPoolNets(p, d)) || !drops(on.acl, { src: { ip: 0, prefix: 32 }, dst: 0xffffffff, port: 67 })) return [];
       const add = on.acl.type === 'extended' ? 'permit udp any any eq 67' : 'permit host 0.0.0.0';
       return [warning('acl-blocks-dhcp',
         `${label(d)} : ${aclName(on.acl)}, en entrée sur ${iface}, rejette les demandes DHCP des postes (de 0.0.0.0 vers 255.255.255.255, port UDP 67) : ils ne recevront pas d'adresse. Ajoute en tête « ${add} ».`,
