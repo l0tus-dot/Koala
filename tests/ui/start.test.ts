@@ -118,7 +118,7 @@ describe('accueil : brouillon non vide (C1)', () => {
 });
 
 describe('barre de projet', () => {
-  it('Nouveau demande confirmation si le projet n’est pas vide', async () => {
+  it('Nouveau revient à l’accueil sans question, brouillon gardé (R2)', async () => {
     const p = newProject('A', 'project');
     p.devices.push(newSwitch());
     saveDraft(p);
@@ -126,10 +126,12 @@ describe('barre de projet', () => {
     await fireEvent.click(screen.getByRole('button', { name: 'Reprendre « A »' }));
     const confirm = vi.spyOn(window, 'confirm').mockReturnValue(false);
     await fireEvent.click(screen.getByRole('button', { name: 'Nouveau' }));
-    expect(confirm).toHaveBeenCalledWith('Le projet en cours sera remplacé. Continuer ?');
-    expect(app.project).not.toBeNull();
-    confirm.mockReturnValue(true);
-    await fireEvent.click(screen.getByRole('button', { name: 'Nouveau' }));
+    expect(confirm).not.toHaveBeenCalled();
+    expect(app.project).toBeNull();
+    expect(loadDraft()?.devices).toHaveLength(1);
+    // L'accueil confirme avant d'écraser ce brouillon.
+    await fireEvent.click(screen.getByRole('button', { name: 'Nouveau projet' }));
+    expect(confirm).toHaveBeenCalledTimes(1);
     expect(app.project).toBeNull();
   });
 

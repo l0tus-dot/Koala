@@ -32,8 +32,9 @@
     saveButton?.focus();
   }
 
+  /** Nouveau : retour à l'accueil sans question ; le brouillon est gardé et l'accueil confirme avant de l'écraser. */
   function newProjectClick() {
-    if (confirmReplace()) closeProject();
+    closeProject();
   }
 
   function openClick() {

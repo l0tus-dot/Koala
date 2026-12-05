@@ -52,7 +52,7 @@ export function projectHasContent(): boolean {
 }
 
 /**
- * Avant de remplacer le projet courant (Nouveau, Ouvrir, glisser-déposer) : confirmation s'il n'est pas vide.
+ * Avant de remplacer le projet courant (Ouvrir, glisser-déposer) : confirmation s'il n'est pas vide.
  * Depuis l'accueil, c'est le brouillon enregistré qui serait écrasé : même confirmation s'il n'est pas vide.
  */
 export function confirmReplace(): boolean {
