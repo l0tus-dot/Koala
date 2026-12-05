@@ -265,3 +265,13 @@ it('numéro illisible dans la liste des VLANs : affiché, décochable, pas recop
   await fireEvent.click(box);
   expect(sw().vlanIds).toEqual([10, 20]);
 });
+
+it('« + Trunk » ne prend ni un port routé ni un port d’accès (C6)', async () => {
+  open((s) => {
+    to3560(s);
+    s.l3!.routedPorts.push({ iface: 'Gi0/1', ip: '10.0.0.1/30', description: '' });
+    s.access.push({ ports: 'Gi0/2', vlanId: 10 }, { ports: 'Fa0/1-3', vlanId: 20 });
+  });
+  await click('+ Trunk', section('Trunks'));
+  expect(sw().trunks[0].iface).toBe('Fa0/4');
+});

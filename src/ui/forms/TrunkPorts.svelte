@@ -10,6 +10,8 @@
   import LinkPicker from './LinkPicker.svelte';
   import VlanChecks from './VlanChecks.svelte';
   import { isVlanId } from '../../model/vlan';
+  import { isLayer3 } from '../../catalog/models';
+  import { expandPortSpec } from '../../catalog/ports';
   import VlanIdInput from './VlanIdInput.svelte';
 
   let { sw, project, all }: { sw: SwitchDevice; project: Project; all: Alert[] } = $props();
@@ -17,8 +19,15 @@
   let rows = $state<HTMLElement>();
   let addButton = $state<HTMLButtonElement>();
 
+  /** Interfaces déjà prises : trunks, ports d'accès (plages développées) et ports routés d'un switch de niveau 3. */
+  function usedIfaces(): string[] {
+    const routed = isLayer3(sw.model) ? (sw.l3?.routedPorts ?? []).map((r) => r.iface) : [];
+    return [...sw.trunks.map((t) => t.iface), ...sw.access.map((a) => a.ports), ...routed]
+      .flatMap((spec) => expandPortSpec(spec.trim()) ?? [spec]);
+  }
+
   function add() {
-    const iface = firstFreeIface(sw.model, sw.trunks.map((t) => t.iface), 'Gi');
+    const iface = firstFreeIface(sw.model, usedIfaces(), 'Gi');
     sw.trunks.push({ iface, allowedVlans: sw.vlanIds.filter(isVlanId), nativeVlan: 1 });
     focusRow(rows, sw.trunks.length - 1);
   }
