@@ -204,12 +204,18 @@ describe('fichier projet', () => {
       expect(parseProjectFile(serializeProject(p, { includePasswords: true }))).toEqual({ ok: true, project: p });
     });
 
+    it('seule la valeur true active le PAT ; illisible ou absente : pas de PAT (R10)', () => {
+      for (const [pat, out] of [[true, true], [false, false], ['true', false], [1, false], ['x', false], [null, false], [undefined, false]] as [unknown, boolean][]) {
+        expect(route({ nat: { pat, sources: ['10.0.0.0/8'] } }).nat!.pat).toBe(out);
+      }
+    });
+
     it('normalise', () => {
       const r = route({
         nat: { pat: 'x', sources: [1, '10.0.0.0/8'], statics: [null, { protocol: 'ftp' }] },
         interfaces: [{ iface: 'Gi0/0', ip: '', description: '', nat: 'dmz' }],
       });
-      expect(r.nat!.pat).toBe(true);
+      expect(r.nat!.pat).toBe(false);
       expect(r.nat!.aclNumber).toBe(1);
       expect(r.nat!.sources).toEqual(['10.0.0.0/8']);
       expect(r.nat!.statics).toHaveLength(1);
@@ -573,7 +579,7 @@ describe('doublons et valeurs illisibles', () => {
 
   it("numéro d'ACL du NAT et SVI illisibles : signalés", () => {
     const p = parse([
-      { kind: 'router', id: 'r', nat: { aclNumber: 'x' } },
+      { kind: 'router', id: 'r', nat: { pat: true, aclNumber: 'x' } },
       { kind: 'switch', id: 's', model: '3560-24PS', l3: { svis: [{ vlanId: 'x' }, { vlanId: 2.5 }] } },
     ]);
     expect(found(p, 'nat-acl-number')).toEqual(['nat.aclNumber']);

@@ -176,7 +176,8 @@ function normalizeStatic(raw: Record<string, unknown>): NatStatic {
 
 function normalizeNat(raw: Record<string, unknown>): NatConfig {
   return {
-    pat: typeof raw.pat === 'boolean' ? raw.pat : true,
+    // Seule la valeur true active le PAT : illisible ou absente, pas de traduction (échec fermé).
+    pat: raw.pat === true,
     aclNumber: raw.aclNumber === undefined ? 1 : numberOrNoId(raw.aclNumber),
     sources: Array.isArray(raw.sources) ? unique(raw.sources.filter((x): x is string => typeof x === 'string')) : [],
     statics: Array.isArray(raw.statics) ? raw.statics.filter(isObject).map(normalizeStatic) : [],
