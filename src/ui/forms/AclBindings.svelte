@@ -44,7 +44,7 @@
         <Field label="ACL">
           {#snippet children(id)}
           <select {id} aria-label="ACL de l'application {n}" aria-describedby={desc} bind:value={b.aclId}>
-            {#if !acls.some((a) => a.id === b.aclId)}<option value={b.aclId}>(ACL supprimée)</option>{/if}
+            {#if !acls.some((a) => a.id === b.aclId)}<option value={b.aclId}>{b.aclId ? '(ACL supprimée)' : '(aucune ACL)'}</option>{/if}
             {#each acls as a (a.id)}<option value={a.id}>ACL {aclShortRef(a)}</option>{/each}
           </select>
           {/snippet}

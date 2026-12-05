@@ -219,12 +219,14 @@ function bindingMissing(p: Project): Alert[] {
     bindingsOf(d).forEach((b, j) => {
       if (exists(b.aclId)) return;
       out.push(error('acl-binding-missing',
-        `${label(d)} : l'application sur ${bindingWhere(b.iface, b.direction)} désigne une ACL qui n'existe plus ; aucune ligne « ip access-group » ne sera écrite.`,
+        // ACL vide : fichier abîmé, l'application n'a jamais désigné d'ACL.
+        `${label(d)} : l'application sur ${bindingWhere(b.iface, b.direction)} ${b.aclId ? "désigne une ACL qui n'existe plus" : 'ne désigne aucune ACL'} ; aucune ligne « ip access-group » ne sera écrite.`,
         d.id, `aclBindings[${j}].aclId`));
     });
     if (d.vtyAcl && !exists(d.vtyAcl)) {
       out.push(error('acl-binding-missing',
-        `${label(d)} : les lignes VTY désignent une ACL qui n'existe plus ; aucune ligne « access-class » ne sera écrite.`, d.id, 'vtyAcl'));
+        // Supprimer une ACL retire aussi vtyAcl : une ACL introuvable vient d'un fichier (supprimée ou illisible).
+        `${label(d)} : les lignes VTY désignent une ACL introuvable ; aucune ligne « access-class » ne sera écrite. Choisis une ACL ou « aucune ».`, d.id, 'vtyAcl'));
     }
     return out;
   });

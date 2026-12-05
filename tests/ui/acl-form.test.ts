@@ -284,6 +284,18 @@ describe('formulaire ACL (routeur)', () => {
     expect(router().aclBindings ?? []).toEqual([]);
   });
 
+  it('application sans ACL (fichier abîmé) : « (aucune ACL) » ; ACL supprimée ou VTY introuvable : leurs libellés (M3)', () => {
+    lycee((r) => {
+      r.acls = [newAcl('standard', [])];
+      r.aclBindings = [{ aclId: '', iface: 'Gi0/1', direction: 'in' }, { aclId: 'partie', iface: 'Gi0/1', direction: 'out' }];
+      r.vtyAcl = 'partie';
+    });
+    const picked = (label: string) => (screen.getByLabelText(label) as HTMLSelectElement).selectedOptions[0].textContent;
+    expect(picked("ACL de l'application 1")).toBe('(aucune ACL)');
+    expect(picked("ACL de l'application 2")).toBe('(ACL supprimée)');
+    expect(picked('ACL sur les lignes VTY')).toBe('(ACL introuvable)');
+  });
+
   it('ACL des lignes VTY : vtyAcl = id, « aucune » retire la clé', async () => {
     lycee();
     await click('+ ACL standard');

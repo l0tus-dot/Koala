@@ -91,7 +91,7 @@
       {#snippet children(id)}
       <select {id} aria-describedby={describedBy(vtyList, `${uid}-vty`)} value={d.vtyAcl ?? ''} onchange={(e) => pickVty(e.currentTarget.value)}>
         <option value="">aucune</option>
-        {#if d.vtyAcl && !(d.acls ?? []).some((a) => a.id === d.vtyAcl)}<option value={d.vtyAcl}>(ACL supprimée)</option>{/if}
+        {#if d.vtyAcl && !(d.acls ?? []).some((a) => a.id === d.vtyAcl)}<option value={d.vtyAcl}>(ACL introuvable)</option>{/if}
         {#each d.acls ?? [] as a (a.id)}<option value={a.id}>ACL {aclShortRef(a)}</option>{/each}
       </select>
       {/snippet}

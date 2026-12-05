@@ -150,6 +150,18 @@ describe('contrôles des ACL', () => {
     expect(sw).toMatchObject([{ code: 'acl-binding-missing', deviceId: 'sw1', field: 'vtyAcl' }]);
   });
 
+  it('acl-binding-missing : ACL vide (fichier abîmé) ou VTY introuvable, textes justes (M3)', () => {
+    const gone = withAcls((r) => { r.acls!.splice(0, 1); });
+    expect(gone[0].message).toContain("désigne une ACL qui n'existe plus");
+    const empty = withAcls((r) => { r.aclBindings![0].aclId = ''; }).filter((a) => a.code === 'acl-binding-missing');
+    expect(empty).toMatchObject([{ field: 'aclBindings[0].aclId' }]);
+    expect(empty[0].message).toContain('ne désigne aucune ACL');
+    expect(empty[0].message).not.toContain("n'existe plus");
+    const vty = withAcls((_, s) => { s.vtyAcl = 'inconnue'; });
+    expect(vty[0].message).toContain('les lignes VTY désignent une ACL introuvable');
+    expect(vty[0].message).not.toContain("n'existe plus");
+  });
+
   it('acl-iface-unknown : interface absente, dont sous-interface ROAS décochée (focus 3)', () => {
     const a = withAcls((r) => { r.aclBindings![0].iface = 'Gi0/5'; });
     expect(codes(a)).toEqual(['acl-iface-unknown']);
