@@ -9,17 +9,24 @@
 
   let depth = $state(0);
 
+  /** Seuls les fichiers sont interceptés : un texte glissé dans un champ garde son comportement normal. */
+  function hasFiles(e: DragEvent): boolean {
+    const dt = e.dataTransfer;
+    return !!dt && ([...(dt.types ?? [])].includes('Files') || (dt.files?.length ?? 0) > 0);
+  }
   function onDragEnter(e: DragEvent) {
+    if (!hasFiles(e)) return;
     e.preventDefault();
     depth++;
   }
-  function onDragLeave() {
-    depth = Math.max(0, depth - 1);
+  function onDragLeave(e: DragEvent) {
+    if (hasFiles(e)) depth = Math.max(0, depth - 1);
   }
   function onDragOver(e: DragEvent) {
-    e.preventDefault();
+    if (hasFiles(e)) e.preventDefault();
   }
   async function onDrop(e: DragEvent) {
+    if (!hasFiles(e)) return;
     e.preventDefault();
     depth = 0;
     const file = e.dataTransfer?.files?.[0];

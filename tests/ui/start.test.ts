@@ -301,11 +301,27 @@ describe('barre de projet', () => {
     it('ouvre un .json déposé sur la fenêtre', async () => {
       render(App);
       const text = serializeProject(newProject('Déposé', 'project'), { includePasswords: false });
-      await fireEvent.dragEnter(window);
+      await fireEvent.dragEnter(window, { dataTransfer: { types: ['Files'] } });
       expect(screen.getByText(/Dépose le fichier/)).toBeTruthy();
       await fireEvent.drop(window, { dataTransfer: { files: [new File([text], 'd.json')] } });
       await waitFor(() => expect(app.project?.name).toBe('Déposé'));
       expect(screen.queryByText(/Dépose le fichier/)).toBeNull();
+    });
+
+    it('un texte glissé n’affiche pas le voile et n’est pas intercepté (C6)', async () => {
+      render(App);
+      await fireEvent.click(screen.getByRole('button', { name: 'Nouveau projet' }));
+      const text = { types: ['text/plain'], files: [] };
+      await fireEvent.dragEnter(window, { dataTransfer: text });
+      expect(screen.queryByText(/Dépose le fichier/)).toBeNull();
+      const over = new Event('dragover', { bubbles: true, cancelable: true });
+      Object.defineProperty(over, 'dataTransfer', { value: text });
+      window.dispatchEvent(over);
+      expect(over.defaultPrevented).toBe(false);
+      const drop = new Event('drop', { bubbles: true, cancelable: true });
+      Object.defineProperty(drop, 'dataTransfer', { value: text });
+      window.dispatchEvent(drop);
+      expect(drop.defaultPrevented).toBe(false);
     });
 
     it('un fichier invalide déposé affiche le bandeau sans toucher au projet', async () => {
