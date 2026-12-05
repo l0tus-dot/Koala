@@ -53,6 +53,9 @@ function objects<T extends object>(raw: unknown, defaults: T): T[] {
   return Array.isArray(raw) ? raw.filter(isObject).map((x) => normalize(x, defaults)) : [];
 }
 
+/** Liste lue : absente ou null, vide ; valeur seule, liste d'un élément (rien n'est perdu en silence). */
+const listOrOne = (v: unknown): unknown[] => (v === undefined || v === null ? [] : Array.isArray(v) ? v : [v]);
+
 /** Sans doublon : les listes du formulaire sont indexées par valeur. */
 const unique = <T>(list: T[]): T[] => [...new Set(list)];
 
@@ -115,7 +118,7 @@ function normalizeAclRule(raw: Record<string, unknown>): AclRule {
 
 function normalizeAcls(raw: unknown): Acl[] {
   const seen = new Set<string>();
-  return (Array.isArray(raw) ? raw.filter(isObject) : []).map((a): Acl => ({
+  return listOrOne(raw).filter(isObject).map((a): Acl => ({
     id: uniqueId(a.id, seen),
     // Type illisible ou absent : '' ; lue comme standard, une ACL étendue laisserait passer plus que prévu.
     type: a.type === 'extended' || a.type === 'standard' ? a.type : '',
@@ -123,17 +126,17 @@ function normalizeAcls(raw: unknown): Acl[] {
     number: numberOrNoId(a.number),
     name: typeof a.name === 'string' ? a.name : '',
     // Règle illisible (non objet) gardée : refus à l'adresse vide, signalé sur sa ligne et jamais écrit.
-    rules: Array.isArray(a.rules) ? a.rules.map((x) => normalizeAclRule(isObject(x) ? x : {})) : [],
+    rules: listOrOne(a.rules).map((x) => normalizeAclRule(isObject(x) ? x : {})),
   }));
 }
 
 /**
- * Applications d'ACL : un élément illisible (non objet), ou une valeur qui n'est pas une liste, reste une application
- * vide, signalée (ACL, interface et sens manquants) : jamais une ligne de filtrage perdue en silence.
+ * Applications d'ACL : une application seule compte comme une liste d'un élément ; un élément illisible (non objet)
+ * reste une application vide, signalée (ACL, interface et sens manquants) : jamais une ligne de filtrage perdue en silence.
  */
 function normalizeAclBindings(raw: unknown): AclBinding[] {
-  return (Array.isArray(raw) ? raw : [undefined]).map((x) => {
-    const b = isObject(x) && Array.isArray(raw) ? x : {};
+  return listOrOne(raw).map((x) => {
+    const b = isObject(x) ? x : {};
     return {
       aclId: typeof b.aclId === 'string' ? b.aclId : '',
       iface: typeof b.iface === 'string' ? b.iface : '',
@@ -144,7 +147,7 @@ function normalizeAclBindings(raw: unknown): AclBinding[] {
 
 /** Les champs ACL sont optionnels : absents du fichier (ou null), absents du projet. */
 function completeAcls(raw: Record<string, unknown>, device: Record<string, unknown>): void {
-  if (Array.isArray(raw.acls)) device.acls = normalizeAcls(raw.acls);
+  if (raw.acls !== undefined && raw.acls !== null) device.acls = normalizeAcls(raw.acls);
   if (raw.aclBindings !== undefined && raw.aclBindings !== null) device.aclBindings = normalizeAclBindings(raw.aclBindings);
   // ACL des VTY illisible : un identifiant neuf, qui ne désigne aucune ACL, signalé (acl-binding-missing) et non écrit.
   if (typeof raw.vtyAcl === 'string') device.vtyAcl = raw.vtyAcl;
@@ -189,9 +192,10 @@ function normalizeRip(raw: Record<string, unknown>): RipConfig {
   return {
     // Entrée illisible gardée (réseau vide, interface vide), signalée par rip-entry-invalid : la perdre en silence
     // pourrait faire annoncer un réseau exclu ou émettre sur une interface passive.
-    excluded: Array.isArray(raw.excluded) ? raw.excluded.map((x) => (typeof x === 'string' ? x : '')) : [],
-    passive: (Array.isArray(raw.passive) ? raw.passive : []).map((x) => (isObject(x) && typeof x.iface === 'string' && typeof x.passive === 'boolean'
-      ? { iface: x.iface, passive: x.passive } : { iface: '', passive: true })),
+    // Réseau remis en forme (espaces retirés) : le générateur le compare tel quel. Valeur passive illisible : null, nom gardé.
+    excluded: listOrOne(raw.excluded).map((x) => (typeof x === 'string' ? x.trim() : '')),
+    passive: listOrOne(raw.passive).map((x) => (isObject(x) && typeof x.iface === 'string'
+      ? { iface: x.iface, passive: typeof x.passive === 'boolean' ? x.passive : null } : { iface: '', passive: true })),
     defaultOriginate: raw.defaultOriginate === true,
   };
 }
@@ -200,10 +204,11 @@ function normalizeRip(raw: Record<string, unknown>): RipConfig {
 function completeRouting(raw: Record<string, unknown>, out: Record<string, unknown>): void {
   out.staticRoutes = objects(raw.staticRoutes, { network: '', nextHop: '' });
   out.defaultRoute = typeof raw.defaultRoute === 'string' ? raw.defaultRoute : '';
-  out.dhcp = objects(raw.dhcp, { vlanId: NO_ID, dns: '', domainName: '', excluded: [] as unknown[] })
-    // Exclusion illisible gardée vide (signalée incomplète) : la perdre élargirait ce que le pool distribue.
-    .map((pool) => ({ ...pool, excluded: (Array.isArray(pool.excluded) ? pool.excluded : [])
-      .map((x) => normalize(isObject(x) ? x : {}, { from: '', to: '' })) }));
+  // Exclusion illisible gardée vide (signalée incomplète), exclusion seule gardée : la perdre élargirait le pool.
+  out.dhcp = (Array.isArray(raw.dhcp) ? raw.dhcp.filter(isObject) : []).map((x) => ({
+    ...normalize(x, { vlanId: NO_ID, dns: '', domainName: '' }),
+    excluded: listOrOne(x.excluded).map((e) => normalize(isObject(e) ? e : {}, { from: '', to: '' })),
+  }));
   if (isObject(raw.rip)) out.rip = normalizeRip(raw.rip);
 }
 

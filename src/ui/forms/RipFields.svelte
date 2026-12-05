@@ -1,8 +1,7 @@
 <script lang="ts">
   import HelpTip from '../HelpTip.svelte';
-  import { parseIp } from '../../addressing/ip';
   import Section from './Section.svelte';
-  import { hasDefaultRoute, newRipConfig, ripIfaces, ripNetworks, ripPassives } from '../../generators/cisco-ios/rip';
+  import { hasDefaultRoute, isNormalNetwork, newRipConfig, ripIfaces, ripNetworks, ripPassives } from '../../generators/cisco-ios/rip';
   import type { Device, Project, RipConfig, SwitchL3 } from '../../model/types';
   import type { Alert } from '../../validation/types';
   import { fieldAlerts } from '../state.svelte';
@@ -32,7 +31,7 @@
 
   /** Un clic retire aussi les entrées illisibles d'un fichier (rip-entry-invalid), que l'alerte a fait vérifier. */
   function toggleNetwork(rip: RipConfig, network: string, on: boolean) {
-    const others = rip.excluded.filter((n) => n !== network && parseIp(n) !== null);
+    const others = rip.excluded.filter((n) => n !== network && isNormalNetwork(n));
     rip.excluded = on ? others : [...others, network];
   }
 

@@ -1,6 +1,6 @@
-import { formatIp, isHostAddress, networkOf, parseIp } from '../../addressing/ip';
+import { formatIp, isHostAddress, networkOf } from '../../addressing/ip';
 import { l3Active, l3WrittenSubnets, switchL3, writtenRoute } from '../../generators/cisco-ios/l3';
-import { hasDefaultRoute, ripActive, ripConfig, ripIfaces } from '../../generators/cisco-ios/rip';
+import { hasDefaultRoute, isNormalNetwork, ripActive, ripConfig, ripIfaces } from '../../generators/cisco-ios/rip';
 import type { RipIface } from '../../generators/cisco-ios/rip';
 import { validIface } from '../../generators/cisco-ios/router-ifaces';
 import type { Subnet } from '../../generators/cisco-ios/router-ifaces';
@@ -25,12 +25,18 @@ function entryInvalid(p: Project): Alert[] {
   return p.devices.flatMap((d) => {
     const rip = ripConfig(d);
     if (!rip) return [];
-    const nets = rip.excluded.flatMap((n, k) => parseIp(n) === null ? [error('rip-entry-invalid',
+    // Hors forme normale (espaces, zéros en tête…), le générateur ne reconnaît pas le réseau : illisible aussi.
+    const nets = rip.excluded.flatMap((n, k) => !isNormalNetwork(n) ? [error('rip-entry-invalid',
       `${label(d)} : le réseau non annoncé ${k + 1} est illisible${n.trim() ? ` (« ${n} »)` : ''} ; il est ignoré, un réseau que tu voulais exclure peut être annoncé. Vérifie les réseaux annoncés, puis coche ou décoche l'un d'eux pour retirer l'entrée illisible.`,
       d.id, at(d, 'rip.excluded'))] : []);
-    const passives = rip.passive.flatMap((x, k) => x.iface.trim() ? [] : [error('rip-entry-invalid',
-      `${label(d)} : l'interface passive ${k + 1} est illisible ; elle est ignorée, une interface que tu voulais passive peut émettre. Vérifie les interfaces passives, puis coche ou décoche l'une d'elles pour retirer l'entrée illisible.`,
-      d.id, at(d, 'rip.passive'))]);
+    const passives = rip.passive.flatMap((x, k) => {
+      if (!x.iface.trim()) return [error('rip-entry-invalid',
+        `${label(d)} : l'interface passive ${k + 1} est illisible ; elle est ignorée, une interface que tu voulais passive peut émettre. Vérifie les interfaces passives, puis coche ou décoche l'une d'elles pour retirer l'entrée illisible.`,
+        d.id, at(d, 'rip.passive'))];
+      return x.passive === null ? [error('rip-entry-invalid',
+        `${label(d)} : le choix « passive » de ${x.iface} est illisible ; par sécurité, ${x.iface} est traitée comme passive (elle n'émet pas de mises à jour). Coche ou décoche ${x.iface} pour choisir.`,
+        d.id, at(d, 'rip.passive'))] : [];
+    });
     return [...nets, ...passives];
   });
 }

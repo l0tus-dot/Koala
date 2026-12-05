@@ -104,11 +104,12 @@ describe('formulaire RIPv2', () => {
   });
 
   it('entrées illisibles d’un fichier : alerte sur leur groupe, retirées au premier clic (EL)', async () => {
-    openRouter((r) => { r.rip = { excluded: ['203.0.113.0', ''], passive: [{ iface: '', passive: true }], defaultOriginate: false }; });
+    openRouter((r) => { r.rip = { excluded: ['203.0.113.0', '', ' 10.9.0.0'], passive: [{ iface: '', passive: true }, { iface: 'Gi9/9', passive: false }], defaultOriginate: false }; });
     expect(described(group('Réseaux annoncés'))).toContain('réseau non annoncé 2 est illisible');
     expect(described(group('Interfaces passives'))).toContain('interface passive 1 est illisible');
     await tick('Gi0/1', group('Interfaces passives'));
-    expect(router().rip!.passive).toEqual([{ iface: 'Gi0/1', passive: true }]);
+    // L'entrée valide (Gi9/9) reste (M6).
+    expect(router().rip!.passive).toEqual([{ iface: 'Gi9/9', passive: false }, { iface: 'Gi0/1', passive: true }]);
     await tick('10.0.0.0 (Gi0/1)');
     expect(router().rip!.excluded).toEqual(['203.0.113.0', '10.0.0.0']);
   });

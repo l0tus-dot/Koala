@@ -520,7 +520,8 @@ describe('rip', () => {
     };
     // Entrées illisibles gardées (réseau vide, interface vide), signalées par rip-entry-invalid (EL).
     const kept = { iface: '', passive: true };
-    for (const x of load(bad)) expect(x.rip).toEqual({ excluded: ['10.0.0.0', '', ''], passive: [kept, kept, kept, kept, { iface: 'Gi0/0', passive: false }], defaultOriginate: false });
+    // Nom lisible mais valeur passive illisible : nom gardé, valeur null (M7).
+    for (const x of load(bad)) expect(x.rip).toEqual({ excluded: ['10.0.0.0', '', ''], passive: [kept, kept, kept, { iface: 'Gi0/0', passive: null }, { iface: 'Gi0/0', passive: false }], defaultOriginate: false });
     for (const x of load({})) expect(x.rip).toEqual({ excluded: [], passive: [], defaultOriginate: false });
   });
   it('entrée illisible : signalée sur son champ, aucun réseau ni interface en plus (EL)', () => {
@@ -534,6 +535,37 @@ describe('rip', () => {
     expect(hits).toEqual([['r', 'rip.excluded', 'error'], ['r', 'rip.excluded', 'error'], ['r', 'rip.passive', 'error'], ['s', 'l3.rip.passive', 'error']]);
     const lines = generateDevice(p.project, p.project.devices[0]).flatMap((b) => b.lines);
     expect(lines.filter((l) => /^ (network|passive-interface)/.test(l))).toEqual([' network 10.0.0.0']);
+  });
+  const routerRip = (rip: object) => {
+    const p = parseProjectFile(JSON.stringify({ app: 'koala', schemaVersion: 1, vlans: [], devices: [
+      { kind: 'router', id: 'r', hostname: 'R1', interfaces: [{ iface: 'Gi0/0', ip: '10.0.0.1/24' }, { iface: 'Gi0/1', ip: '192.168.1.1/24' }], rip }] }));
+    if (!p.ok) throw new Error(p.error);
+    const lines = generateDevice(p.project, p.project.devices[0]).flatMap((b) => b.lines).filter((l) => /^ (network|passive-interface)/.test(l));
+    return { rip: (p.project.devices[0] as RouterDevice).rip!, lines, alerts: validateProject(p.project).filter((a) => a.code === 'rip-entry-invalid') };
+  };
+  it('valeur seule au lieu d’une liste : gardée comme liste d’un élément (I2)', () => {
+    const a = routerRip({ excluded: '192.168.1.0', passive: { iface: 'Gi0/0', passive: true } });
+    expect(a.rip.excluded).toEqual(['192.168.1.0']);
+    expect(a.rip.passive).toEqual([{ iface: 'Gi0/0', passive: true }]);
+    expect(a.lines).toEqual([' network 10.0.0.0', ' passive-interface GigabitEthernet0/0']);
+  });
+  it('réseau exclu avec espaces : remis en forme à la lecture ; hors forme normale : illisible (M5)', () => {
+    const a = routerRip({ excluded: [' 192.168.1.0 '] });
+    expect(a.rip.excluded).toEqual(['192.168.1.0']);
+    expect(a.alerts).toEqual([]);
+    expect(a.lines).toEqual([' network 10.0.0.0']);
+    const p = newProject('x', 'project');
+    const r = newRouter();
+    r.rip = { excluded: [' 192.168.1.0', '192.168.001.0'], passive: [], defaultOriginate: false };
+    p.devices.push(r);
+    expect(validateProject(p).filter((x) => x.code === 'rip-entry-invalid')).toHaveLength(2);
+  });
+  it('interface passive à la valeur illisible : nom gardé, cité, interface passive (M7)', () => {
+    const a = routerRip({ passive: [{ iface: 'Gi0/1', passive: 'non' }] });
+    expect(a.rip.passive).toEqual([{ iface: 'Gi0/1', passive: null }]);
+    expect(a.alerts).toHaveLength(1);
+    expect(a.alerts[0].message).toContain('Gi0/1');
+    expect(a.lines).toContain(' passive-interface GigabitEthernet0/1');
   });
   it('absent ou non objet : pas de clé', () => {
     for (const v of [undefined, 'x', null, []]) for (const x of load(v)) expect('rip' in x).toBe(false);
@@ -608,7 +640,7 @@ describe('doublons et valeurs illisibles', () => {
     expect(generateDevice(p, p.devices[0]).flatMap((b) => b.lines).join()).not.toContain('access-group');
   });
 
-  it("application d'ACL illisible (élément non objet, liste qui n'en est pas une) : gardée invalide et signalée (R9)", () => {
+  it("application d'ACL illisible (élément ou valeur seule non objet) : gardée invalide et signalée (R9)", () => {
     const acl = { id: 'a', type: 'standard', naming: 'numbered', number: 10, rules: [{ action: 'permit', src: { kind: 'any' } }] };
     const ok = { aclId: 'a', iface: 'Gi0/0', direction: 'in' };
     const router = (aclBindings: unknown) => parse([{ kind: 'router', id: 'r', interfaces: [{ iface: 'Gi0/0', ip: '10.0.0.1/24' }], acls: [acl], aclBindings }]);
@@ -616,7 +648,9 @@ describe('doublons et valeurs illisibles', () => {
     expect((p.devices[0] as RouterDevice).aclBindings).toEqual([{ aclId: '', iface: '', direction: '' }, ok, { aclId: '', iface: '', direction: '' }]);
     expect(found(p, 'acl-binding-missing')).toEqual(['aclBindings[0].aclId', 'aclBindings[2].aclId']);
     expect(generateDevice(p, p.devices[0]).flatMap((b) => b.lines).filter((l) => l.includes('access-group'))).toEqual([' ip access-group 10 in']);
-    for (const bad of [ok, 'x', 3, true]) {
+    // Application seule (objet, pas une liste) : gardée telle quelle (I2).
+    expect((router(ok).devices[0] as RouterDevice).aclBindings).toEqual([ok]);
+    for (const bad of ['x', 3, true]) {
       const q = router(bad);
       expect((q.devices[0] as RouterDevice).aclBindings).toEqual([{ aclId: '', iface: '', direction: '' }]);
       expect(found(q, 'acl-binding-missing')).toEqual(['aclBindings[0].aclId']);
@@ -636,6 +670,20 @@ describe('doublons et valeurs illisibles', () => {
       [{ id: 10, name: 'A', network: '192.168.10.0/24', gateway: '192.168.10.1' }]);
     expect((p.devices[0] as RouterDevice).dhcp[0].excluded).toEqual([{ from: '', to: '' }, { from: '192.168.10.1', to: '192.168.10.10' }]);
     expect(found(p, 'dhcp-exclusion-outside')).toEqual(['dhcp[0].excluded[0]']);
+  });
+
+  it('exclusion DHCP, règles et liste d’ACL en valeur seule : gardées (I2)', () => {
+    const vlans = [{ id: 10, name: 'A', network: '192.168.10.0/24', gateway: '192.168.10.1' }];
+    const ex = { from: '192.168.10.1', to: '192.168.10.10' };
+    const p = parse([{ kind: 'router', id: 'r', dhcp: [{ vlanId: 10, excluded: ex }] }], vlans);
+    expect((p.devices[0] as RouterDevice).dhcp[0].excluded).toEqual([ex]);
+    const deny = { action: 'deny', protocol: 'ip', src: { kind: 'net', cidr: '10.0.0.0/8' } };
+    const acl = { id: 'a', type: 'standard', naming: 'numbered', number: 10, rules: deny };
+    const q = parse([{ kind: 'router', id: 'r', interfaces: [{ iface: 'Gi0/0', ip: '10.0.0.1/24' }], acls: acl,
+      aclBindings: { aclId: 'a', iface: 'Gi0/0', direction: 'in' } }]);
+    expect(q.devices[0].acls!.map((x) => x.rules.length)).toEqual([1]);
+    expect(generateDevice(q, q.devices[0]).flatMap((b) => b.lines).filter((l) => /access-list 10 |access-group/.test(l)))
+      .toEqual([' ip access-group 10 in', 'access-list 10 deny 10.0.0.0 0.255.255.255']);
   });
 
   it("règle d'ACL qui n'est pas un objet : gardée, signalée sur sa ligne, jamais écrite (I1)", () => {

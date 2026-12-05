@@ -1,5 +1,5 @@
 import { modelPorts } from '../../catalog/ports';
-import { classfulNetwork, formatIp } from '../../addressing/ip';
+import { classfulNetwork, formatIp, parseIp } from '../../addressing/ip';
 import type { Device, LinkRef, Project, RipConfig, RouterDevice, SwitchDevice } from '../../model/types';
 import { l3Active, l3WrittenSubnets, routeLines, routedPorts, routedPortSet, switchL3 } from './l3';
 import { validIface } from './router-ifaces';
@@ -66,6 +66,15 @@ function switchIface(project: Project, sw: SwitchDevice, s: Subnet): Base | null
   return { iface: port.port, name: port.name, outside: false, link, defaultPassive: leadsToSwitchedPort(project, link) };
 }
 
+/** Réseau exclu sous forme normale (« 192.168.1.0 ») : seul cas que le générateur reconnaît. */
+export function isNormalNetwork(n: string): boolean {
+  const ip = parseIp(n);
+  return ip !== null && formatIp(ip) === n;
+}
+
+const passiveChoice = (choice: boolean | null | undefined, byDefault: boolean): boolean =>
+  choice === undefined ? byDefault : choice !== false;
+
 /**
  * Interfaces que RIP peut activer : une par adresse écrite de classe A, B ou C, dans l'ordre d'écriture.
  * Sans configuration RIP, `passive` est la valeur par défaut et aucun réseau n'est annoncé.
@@ -82,7 +91,8 @@ export function ripIfaces(project: Project, d: Device): RipIface[] {
     out.push({
       ...rest, network, subnet,
       ...(link ? { link } : {}),
-      passive: rip?.passive.find((x) => x.iface === base.iface)?.passive ?? base.defaultPassive,
+      // Choix illisible d'un fichier (null) : passive, l'interface n'émet pas (rip-entry-invalid le signale).
+      passive: passiveChoice(rip?.passive.find((x) => x.iface === base.iface)?.passive, base.defaultPassive),
       announced: rip !== null && !rip.excluded.includes(network),
     });
   }

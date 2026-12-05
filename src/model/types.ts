@@ -32,7 +32,7 @@ export type AclBinding = { aclId: string; iface: string; direction: 'in' | 'out'
 export type RoutedPort = { iface: string; ip: string; description: string; link?: LinkRef };
 export type RipConfig = {
   excluded: string[];                                  // réseaux classful décochés, ex. "203.0.113.0"
-  passive: { iface: string; passive: boolean }[];      // choix explicites ; sinon valeur par défaut calculée
+  passive: { iface: string; passive: boolean | null }[]; // null : valeur illisible d'un fichier (traitée passive)      // choix explicites ; sinon valeur par défaut calculée
   defaultOriginate: boolean;
 };
 export type SwitchL3 = {
