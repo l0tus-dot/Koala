@@ -58,3 +58,9 @@ Projet en pause après le lot B, à la demande de l'utilisateur. Branche `fix/re
 - Reste, dans l'ordre : lot C, relecture indépendante de toute la branche, fusion, puis Packet Tracer.
 - À regarder en relecture : `allowed vlan none` / `allowed vlan add` dans Packet Tracer ; ACL au type illisible sur les VTY (refus de tout) ; fichier écrit à la main sans `type` d'ACL désormais illisible ; `dhcp-fixed-not-excluded` sur un pool non écrit ; anciens fichiers où un port d'ACL vide vaut « tous les ports » (indistinguable).
 - Le commit 5eef676 contient un test rouge, corrigé par e578b9c.
+
+## État au 2026-12-05 : lot C fait
+
+- C1 à C9 faits (844 tests). Aucun constat faux dans le lot C.
+- C8 : le contrôle du fichier unique construit à neuf a trouvé un `fetch(` dans le fichier unique : le polyfill `modulepreload` de Vite, sans effet (rien à précharger), retiré du mode `single`.
+- Reste : relecture indépendante de toute la branche, fusion, puis Packet Tracer (PT-CHECK, section 9 comprise).
