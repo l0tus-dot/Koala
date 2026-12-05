@@ -95,3 +95,4 @@ Alertes et fichiers :
 - Références et TP inchangés, toujours sans alerte.
 - Reste : fusion, puis Packet Tracer (PT-CHECK, section 9 comprise).
 - Relecture des corrections : I1 (règle d'ACL non objet gardée, signalée, jamais écrite), M1 (test 2960 numéro 200), M2 (message 2960 : choisir « standard » et 1 à 99), M3 (« ne désigne aucune ACL » / « (aucune ACL) », VTY « introuvable ») faits (859 tests). Les autres listes du fichier filtrées en silence ne portent pas de ligne de filtrage.
+- Listes qui élargiraient en perdant un élément : exclusion DHCP illisible gardée vide (`dhcp-exclusion-outside`, incomplète) ; réseau RIP exclu ou interface passive illisible gardé (réseau ou interface vide) et signalé par `rip-entry-invalid`, retiré au premier clic sur une case RIP (862 tests). Les autres listes perdent un élément sans rien élargir : laissées telles quelles.
