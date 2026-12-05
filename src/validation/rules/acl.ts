@@ -47,10 +47,10 @@ function typeInvalid(p: Project): Alert[] {
     // 2960 : numérotée 100 à 199, elle serait écrite comme une étendue, que ce switch n'écrit pas (comme acl-switch-extended).
     const l2Extended = d.kind === 'switch' && !isLayer3(d.model) && writtenAsExtended(a) && inRange(a, a.number);
     const end = l2Extended
-      ? ` ; elle porte un numéro d'ACL étendue, que ce switch n'écrit pas : ni l'ACL ni son « access-class » ne seront écrits`
-      : deviceAcls(d).some((w) => w.acl === a) ? ', seulement un refus de tout' : '';
+      ? ` ; elle porte un numéro d'ACL étendue, que ce switch n'écrit pas : ni l'ACL ni son « access-class » ne seront écrits. Choisis « standard » et un numéro de 1 à 99 : les lignes VTY ne sont pas filtrées tant que l'ACL n'est pas écrite.`
+      : `${deviceAcls(d).some((w) => w.acl === a) ? ', seulement un refus de tout' : ''}. Choisis son type.`;
     return [error('acl-type-invalid',
-      `${label(d)} : le type de ${aclName(a)} est illisible (ni standard ni étendue) ; par sécurité, Koala n'écrit aucune de ses règles${end}. Choisis son type.`,
+      `${label(d)} : le type de ${aclName(a)} est illisible (ni standard ni étendue) ; par sécurité, Koala n'écrit aucune de ses règles${end}`,
       d.id, `acls[${i}].type`)];
   });
 }

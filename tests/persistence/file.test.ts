@@ -735,6 +735,7 @@ describe("type d'ACL illisible : signalé, jamais élargi", () => {
     expect(msg).not.toContain('refus de tout');
     expect(msg).toContain("numéro d'ACL étendue");
     expect(msg).toContain('access-class');
+    expect(msg).toMatch(/Choisis « standard » et un numéro de 1 à 99 : les lignes VTY ne sont pas filtrées tant que l'ACL n'est pas écrite\.$/);
     // Numéro standard ou ACL nommée : un refus de tout reste écrit sur le 2960.
     expect(acls(load({ type: 'zzz', number: 10 }, 'switch'))).toEqual(['no access-list 10', 'access-list 10 deny any', ' access-class 10 in']);
     expect(alerts(load({ type: 'zzz', number: 10 }, 'switch'))[0].message).toContain('seulement un refus de tout');
