@@ -87,3 +87,10 @@ Alertes et fichiers :
 - R11. Message « pool VLAN NaN » : `vlanNo()`.
 - R12. `acl-traffic.ts` : pools calculés une fois par équipement.
 - R13. Tests : `acl-blocks-rip` (un deny partiel n'alerte pas), `dhcp-all-excluded` (une seule adresse libre : aucune alerte).
+
+## État au 2026-12-05 : remarques R1 à R13 corrigées
+
+- R1 à R13 faits (856 tests), un commit par point. Aucun constat faux.
+- Choix : R9, une application illisible devient une application vide (ACL, interface et sens manquants : trois erreurs existantes), une ACL des VTY illisible un identifiant neuf qui ne désigne aucune ACL (`acl-binding-missing`) ; `null` reste « absent ». R10, `pat` absent vaut aussi faux. R11, `vlanNo()` partout où un numéro du plan ou d'un pool peut être illisible.
+- Références et TP inchangés, toujours sans alerte.
+- Reste : fusion, puis Packet Tracer (PT-CHECK, section 9 comprise).
