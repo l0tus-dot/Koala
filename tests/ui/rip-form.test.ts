@@ -103,6 +103,16 @@ describe('formulaire RIPv2', () => {
     expect(router().rip!.passive).toEqual([]);
   });
 
+  it('entrées illisibles d’un fichier : alerte sur leur groupe, retirées au premier clic (EL)', async () => {
+    openRouter((r) => { r.rip = { excluded: ['203.0.113.0', ''], passive: [{ iface: '', passive: true }], defaultOriginate: false }; });
+    expect(described(group('Réseaux annoncés'))).toContain('réseau non annoncé 2 est illisible');
+    expect(described(group('Interfaces passives'))).toContain('interface passive 1 est illisible');
+    await tick('Gi0/1', group('Interfaces passives'));
+    expect(router().rip!.passive).toEqual([{ iface: 'Gi0/1', passive: true }]);
+    await tick('10.0.0.0 (Gi0/1)');
+    expect(router().rip!.excluded).toEqual(['203.0.113.0', '10.0.0.0']);
+  });
+
   it('interface saisie deux fois : une seule case', async () => {
     openRouter((r) => { r.interfaces.push({ iface: 'Gi0/1', ip: '192.168.1.1/24', description: '' }); });
     await tick(NAME);

@@ -409,7 +409,7 @@ describe('contrôles RIP', () => {
     const before = ripLines(p, r1);
     r1.interfaces.pop();
     r1.rip!.passive = mute('Gi9/9');
-    r1.rip!.excluded = ['zz', '192.168.1.0'];
+    r1.rip!.excluded = ['172.16.0.0', '192.168.1.0'];
     expect(validateProject(p)).toEqual([]);
     expect(ripLines(p, r1)).toEqual(before.filter((l) => l !== ' network 192.168.1.0'));
   });

@@ -187,9 +187,11 @@ function normalizeNat(raw: Record<string, unknown>): NatConfig {
 
 function normalizeRip(raw: Record<string, unknown>): RipConfig {
   return {
-    excluded: Array.isArray(raw.excluded) ? raw.excluded.filter((x): x is string => typeof x === 'string') : [],
-    passive: (Array.isArray(raw.passive) ? raw.passive.filter(isObject) : []).flatMap(({ iface, passive }) =>
-      (typeof iface === 'string' && typeof passive === 'boolean' ? [{ iface, passive }] : [])),
+    // Entrée illisible gardée (réseau vide, interface vide), signalée par rip-entry-invalid : la perdre en silence
+    // pourrait faire annoncer un réseau exclu ou émettre sur une interface passive.
+    excluded: Array.isArray(raw.excluded) ? raw.excluded.map((x) => (typeof x === 'string' ? x : '')) : [],
+    passive: (Array.isArray(raw.passive) ? raw.passive : []).map((x) => (isObject(x) && typeof x.iface === 'string' && typeof x.passive === 'boolean'
+      ? { iface: x.iface, passive: x.passive } : { iface: '', passive: true })),
     defaultOriginate: raw.defaultOriginate === true,
   };
 }
@@ -199,7 +201,9 @@ function completeRouting(raw: Record<string, unknown>, out: Record<string, unkno
   out.staticRoutes = objects(raw.staticRoutes, { network: '', nextHop: '' });
   out.defaultRoute = typeof raw.defaultRoute === 'string' ? raw.defaultRoute : '';
   out.dhcp = objects(raw.dhcp, { vlanId: NO_ID, dns: '', domainName: '', excluded: [] as unknown[] })
-    .map((pool) => ({ ...pool, excluded: objects(pool.excluded, { from: '', to: '' }) }));
+    // Exclusion illisible gardée vide (signalée incomplète) : la perdre élargirait ce que le pool distribue.
+    .map((pool) => ({ ...pool, excluded: (Array.isArray(pool.excluded) ? pool.excluded : [])
+      .map((x) => normalize(isObject(x) ? x : {}, { from: '', to: '' })) }));
   if (isObject(raw.rip)) out.rip = normalizeRip(raw.rip);
 }
 

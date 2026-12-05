@@ -167,7 +167,7 @@ describe('fichier projet', () => {
     ]);
     expect(rt.staticRoutes).toEqual([{ network: '10.0.0.0/8', nextHop: '' }]);
     expect(rt.dhcp[0]).toEqual({ vlanId: 10, dns: '', domainName: '', excluded: [] });
-    expect(rt.dhcp[1].excluded).toEqual([{ from: '192.168.10.1', to: '' }]);
+    expect(rt.dhcp[1].excluded).toEqual([{ from: '', to: '' }, { from: '192.168.10.1', to: '' }]);
     expect(rt.dhcp).toHaveLength(2);
     expect(rt.roas).toEqual({ iface: '', vlanIds: [10, NaN], nativeVlan: NaN, helperAddress: '', link: { deviceId: '', iface: 'Gi0/1' } });
     expect(sw.vlanIds).toEqual([10, NaN]);
@@ -472,7 +472,7 @@ describe('fichier projet : switch de niveau 3', () => {
   });
   it('pool, routes et route par défaut normalisés comme sur un routeur', () => {
     const l3 = load({ dhcp: [{ vlanId: 20, dns: 5, excluded: [{ from: '1.1.1.1' }, 4] }, 7], staticRoutes: [{ network: 'n' }, 1], defaultRoute: 4 }).l3;
-    expect(l3?.dhcp).toEqual([{ vlanId: 20, dns: '', domainName: '', excluded: [{ from: '1.1.1.1', to: '' }] }]);
+    expect(l3?.dhcp).toEqual([{ vlanId: 20, dns: '', domainName: '', excluded: [{ from: '1.1.1.1', to: '' }, { from: '', to: '' }] }]);
     expect(l3?.staticRoutes).toEqual([{ network: 'n', nextHop: '' }]);
     expect(l3?.defaultRoute).toBe('');
   });
@@ -518,8 +518,22 @@ describe('rip', () => {
       excluded: ['10.0.0.0', 3, null], defaultOriginate: 'oui',
       passive: [null, 'x', { iface: 3, passive: true }, { iface: 'Gi0/0' }, { iface: 'Gi0/0', passive: false, extra: 1 }],
     };
-    for (const x of load(bad)) expect(x.rip).toEqual({ excluded: ['10.0.0.0'], passive: [{ iface: 'Gi0/0', passive: false }], defaultOriginate: false });
+    // Entrées illisibles gardées (réseau vide, interface vide), signalées par rip-entry-invalid (EL).
+    const kept = { iface: '', passive: true };
+    for (const x of load(bad)) expect(x.rip).toEqual({ excluded: ['10.0.0.0', '', ''], passive: [kept, kept, kept, kept, { iface: 'Gi0/0', passive: false }], defaultOriginate: false });
     for (const x of load({})) expect(x.rip).toEqual({ excluded: [], passive: [], defaultOriginate: false });
+  });
+  it('entrée illisible : signalée sur son champ, aucun réseau ni interface en plus (EL)', () => {
+    const p = parseProjectFile(JSON.stringify({ app: 'koala', schemaVersion: 1, vlans: [], devices: [
+      { kind: 'router', id: 'r', hostname: 'R1', interfaces: [{ iface: 'Gi0/0', ip: '10.0.0.1/24' }],
+        rip: { excluded: [3, 'zz'], passive: [null], defaultOriginate: false } },
+      { kind: 'switch', id: 's', model: '3560-24PS', l3: { rip: { excluded: [], passive: ['x'] } } },
+    ] }));
+    if (!p.ok) throw new Error(p.error);
+    const hits = validateProject(p.project).filter((a) => a.code === 'rip-entry-invalid').map((a) => [a.deviceId, a.field, a.level]);
+    expect(hits).toEqual([['r', 'rip.excluded', 'error'], ['r', 'rip.excluded', 'error'], ['r', 'rip.passive', 'error'], ['s', 'l3.rip.passive', 'error']]);
+    const lines = generateDevice(p.project, p.project.devices[0]).flatMap((b) => b.lines);
+    expect(lines.filter((l) => /^ (network|passive-interface)/.test(l))).toEqual([' network 10.0.0.0']);
   });
   it('absent ou non objet : pas de clé', () => {
     for (const v of [undefined, 'x', null, []]) for (const x of load(v)) expect('rip' in x).toBe(false);
@@ -615,6 +629,13 @@ describe('doublons et valeurs illisibles', () => {
       expect(a.message).not.toMatch(/sur  |«  »/);
       expect(a.message).toContain('interface non indiquée');
     }
+  });
+
+  it("exclusion DHCP qui n'est pas un objet : gardée, signalée sur son champ (EL)", () => {
+    const p = parse([{ kind: 'router', id: 'r', dhcp: [{ vlanId: 10, excluded: [5, { from: '192.168.10.1', to: '192.168.10.10' }] }] }],
+      [{ id: 10, name: 'A', network: '192.168.10.0/24', gateway: '192.168.10.1' }]);
+    expect((p.devices[0] as RouterDevice).dhcp[0].excluded).toEqual([{ from: '', to: '' }, { from: '192.168.10.1', to: '192.168.10.10' }]);
+    expect(found(p, 'dhcp-exclusion-outside')).toEqual(['dhcp[0].excluded[0]']);
   });
 
   it("règle d'ACL qui n'est pas un objet : gardée, signalée sur sa ligne, jamais écrite (I1)", () => {

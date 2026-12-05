@@ -1,4 +1,4 @@
-import { formatIp, isHostAddress, networkOf } from '../../addressing/ip';
+import { formatIp, isHostAddress, networkOf, parseIp } from '../../addressing/ip';
 import { l3Active, l3WrittenSubnets, switchL3, writtenRoute } from '../../generators/cisco-ios/l3';
 import { hasDefaultRoute, ripActive, ripConfig, ripIfaces } from '../../generators/cisco-ios/rip';
 import type { RipIface } from '../../generators/cisco-ios/rip';
@@ -18,6 +18,21 @@ const active = (p: Project): Device[] => p.devices.filter(ripActive);
 function noNetwork(p: Project): Alert[] {
   return active(p).filter((d) => !ripIfaces(p, d).some((i) => i.announced)).map((d) => error('rip-no-network',
     `${label(d)} : RIP est activé, mais aucun réseau n'est annoncé ; aucune ligne RIP ne sera écrite.`, d.id, at(d, 'rip.excluded')));
+}
+
+/** Entrée illisible d'un fichier (réseau exclu, interface passive) : gardée, ignorée par le générateur, signalée. */
+function entryInvalid(p: Project): Alert[] {
+  return p.devices.flatMap((d) => {
+    const rip = ripConfig(d);
+    if (!rip) return [];
+    const nets = rip.excluded.flatMap((n, k) => parseIp(n) === null ? [error('rip-entry-invalid',
+      `${label(d)} : le réseau non annoncé ${k + 1} est illisible${n.trim() ? ` (« ${n} »)` : ''} ; il est ignoré, un réseau que tu voulais exclure peut être annoncé. Vérifie les réseaux annoncés, puis coche ou décoche l'un d'eux pour retirer l'entrée illisible.`,
+      d.id, at(d, 'rip.excluded'))] : []);
+    const passives = rip.passive.flatMap((x, k) => x.iface.trim() ? [] : [error('rip-entry-invalid',
+      `${label(d)} : l'interface passive ${k + 1} est illisible ; elle est ignorée, une interface que tu voulais passive peut émettre. Vérifie les interfaces passives, puis coche ou décoche l'une d'elles pour retirer l'entrée illisible.`,
+      d.id, at(d, 'rip.passive'))]);
+    return [...nets, ...passives];
+  });
 }
 
 function routingOff(p: Project): Alert[] {
@@ -251,6 +266,7 @@ function outside(p: Project): Alert[] {
 export const ripRules: Rule[] = [
   { name: 'rip-no-network', run: noNetwork },
   { name: 'rip-routing-off', run: routingOff },
+  { name: 'rip-entry-invalid', run: entryInvalid },
   { name: 'rip-neighbor-off', run: neighborOff },
   { name: 'rip-no-exchange', run: noExchange },
   { name: 'rip-static-wins', run: staticWins },

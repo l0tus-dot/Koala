@@ -1,5 +1,6 @@
 <script lang="ts">
   import HelpTip from '../HelpTip.svelte';
+  import { parseIp } from '../../addressing/ip';
   import Section from './Section.svelte';
   import { hasDefaultRoute, newRipConfig, ripIfaces, ripNetworks, ripPassives } from '../../generators/cisco-ios/rip';
   import type { Device, Project, RipConfig, SwitchL3 } from '../../model/types';
@@ -29,14 +30,15 @@
     else delete holder.rip;
   }
 
+  /** Un clic retire aussi les entrées illisibles d'un fichier (rip-entry-invalid), que l'alerte a fait vérifier. */
   function toggleNetwork(rip: RipConfig, network: string, on: boolean) {
-    const others = rip.excluded.filter((n) => n !== network);
+    const others = rip.excluded.filter((n) => n !== network && parseIp(n) !== null);
     rip.excluded = on ? others : [...others, network];
   }
 
   /** Seul un choix différent de la valeur par défaut est enregistré. */
   function togglePassive(rip: RipConfig, iface: string, byDefault: boolean, on: boolean) {
-    const others = rip.passive.filter((x) => x.iface !== iface);
+    const others = rip.passive.filter((x) => x.iface !== iface && x.iface.trim());
     rip.passive = on === byDefault ? others : [...others, { iface, passive: on }];
   }
 
