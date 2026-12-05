@@ -1,0 +1,40 @@
+# Koala
+
+Koala écrit pour toi la configuration Cisco IOS d'un switch ou d'un routeur (VLAN, trunks, router-on-a-stick, DHCP, SSH, NAT, ACL, RIP…). Tu remplis un formulaire, Koala vérifie tes choix et produit des commandes commentées, prêtes à coller dans Packet Tracer ou sur un vrai équipement.
+
+## Utiliser Koala
+
+**Le fichier unique** : ouvre le fichier `index.html` de Koala (donné par ton enseignant) dans Chrome, Edge ou Firefox, par un double-clic. Rien à installer. Tu peux le copier sur une clé USB.
+
+**L'application installée** : si Koala est en ligne (adresse donnée par ton enseignant), ouvre cette adresse puis clique sur l'icône « Installer » de la barre d'adresse. Koala s'ouvre ensuite comme un programme, depuis le menu Démarrer ou le bureau.
+
+Ensuite :
+1. **Nouveau projet** (plusieurs équipements) ou **Un seul équipement** ;
+2. remplis le formulaire ; les alertes indiquent ce qui manque ou ce qui coince ;
+3. **Copier**, puis colle dans la CLI de l'équipement (réponds `no` au dialogue initial d'un routeur neuf) ;
+4. **Enregistrer** garde ton projet dans un fichier `.json`, que tu rouvres avec **Ouvrir** ou en le glissant dans la fenêtre.
+
+Un exemple complet de TP est dans [docs/exemples/tp-lycee-koala.md](docs/exemples/tp-lycee-koala.md).
+
+## Hors ligne, et rien n'est envoyé
+
+- Koala fonctionne **sans Internet** : le fichier unique contient tout ; l'application installée se garde sur ton ordinateur.
+- **Aucune donnée n'est envoyée**, mots de passe compris. Tout reste dans ton navigateur.
+- Ton travail en cours est gardé automatiquement dans le navigateur, **sans les mots de passe**. Pour les garder aussi, coche « Inclure les mots de passe » en enregistrant, et ne partage pas ce fichier.
+
+## Mettre à jour
+
+- **Fichier unique** : remplace l'ancien fichier par le nouveau. Tes projets `.json` restent lisibles.
+- **Application installée** : elle se met à jour toute seule quand tu l'ouvres avec une connexion ; la nouvelle version est utilisée à l'ouverture suivante.
+
+## Pour l'enseignant
+
+Il faut Node.js 22 ou plus récent :
+
+```
+npm install
+npm test
+npm run build
+```
+
+`npm run build` produit `dist/` (application installable, à publier en HTTPS) et `dist-single/index.html` (le fichier unique, à distribuer tel quel).
