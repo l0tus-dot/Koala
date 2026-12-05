@@ -617,6 +617,19 @@ describe('doublons et valeurs illisibles', () => {
     }
   });
 
+  it("règle d'ACL qui n'est pas un objet : gardée, signalée sur sa ligne, jamais écrite (I1)", () => {
+    const acl = { id: 'a', type: 'extended', naming: 'numbered', number: 110,
+      rules: ['deny ip 10.0.0.0 0.0.0.255 any', { action: 'permit', protocol: 'ip', src: { kind: 'any' }, dst: { kind: 'any' } }] };
+    const p = parse([{ kind: 'router', id: 'r', interfaces: [{ iface: 'Gi0/0', ip: '10.0.0.1/24' }], acls: [acl],
+      aclBindings: [{ aclId: 'a', iface: 'Gi0/0', direction: 'in' }] }]);
+    expect(p.devices[0].acls![0].rules).toHaveLength(2);
+    const alerts = validateProject(p).filter((a) => a.field?.startsWith('acls[0].rules[0]'));
+    expect(alerts.length).toBeGreaterThan(0);
+    expect(alerts.some((a) => a.message.includes('plus permissif'))).toBe(true);
+    expect(generateDevice(p, p.devices[0]).flatMap((b) => b.lines).filter((l) => l.startsWith('access-list 110')))
+      .toEqual(['access-list 110 permit ip any any']);
+  });
+
   it("ACL des lignes VTY qui n'est pas du texte : gardée invalide et signalée (R9)", () => {
     const acl = { id: 'a', type: 'standard', naming: 'numbered', number: 10, rules: [{ action: 'permit', src: { kind: 'any' } }] };
     for (const vtyAcl of [5, { id: 'a' }, true, ['a']]) {

@@ -122,7 +122,8 @@ function normalizeAcls(raw: unknown): Acl[] {
     naming: a.naming === 'named' ? 'named' : 'numbered',
     number: numberOrNoId(a.number),
     name: typeof a.name === 'string' ? a.name : '',
-    rules: Array.isArray(a.rules) ? a.rules.filter(isObject).map(normalizeAclRule) : [],
+    // Règle illisible (non objet) gardée : refus à l'adresse vide, signalé sur sa ligne et jamais écrit.
+    rules: Array.isArray(a.rules) ? a.rules.map((x) => normalizeAclRule(isObject(x) ? x : {})) : [],
   }));
 }
 
