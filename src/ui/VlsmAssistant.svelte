@@ -3,25 +3,24 @@
   import Field from './forms/Field.svelte';
   import { computeVlsm, type VlsmError, type VlsmRow } from '../addressing/vlsm';
   import type { Project } from '../model/types';
-  import { applyVlsm } from './state.svelte';
+  import { applyVlsm, vlsmInput, type VlsmNeed } from './state.svelte';
   import VlsmTable from './VlsmTable.svelte';
 
   let { project, onclose, onapplied }: { project: Project; onclose: () => void; onapplied: (count: number) => void } = $props();
 
-  type Need = { label: string; hosts: number | null; kind: 'vlan' | 'link'; vlanId: number | null };
-
-  let base = $state('');
-  let gateway = $state<'first' | 'last'>('last');
+  // Saisie gardée hors du composant : fermer l'assistant ne la perd pas. Sans saisie en cours, besoins repris du plan.
   // svelte-ignore state_referenced_locally
-  let needs = $state<Need[]>(
-    project.vlans.filter((v) => !Number.isNaN(v.id)).map((v) => ({ label: v.name, hosts: v.hostsWanted ?? null, kind: 'vlan', vlanId: v.id })),
-  );
+  if (vlsmInput.needs === null) {
+    vlsmInput.needs = project.vlans.filter((v) => !Number.isNaN(v.id))
+      .map((v) => ({ label: v.name, hosts: v.hostsWanted ?? null, kind: 'vlan', vlanId: v.id }));
+  }
+  const needs = vlsmInput.needs;
   let result = $state<{ rows: VlsmRow[]; errors: VlsmError[]; needErrors: string[]; unlinked: number } | null>(null);
 
   const validId = (id: number | null) => id !== null && Number.isInteger(id) && id >= 1 && id <= 4094;
 
   function compute() {
-    const labelOf = (n: Need, i: number) => n.label.trim() || `besoin ${i + 1}`;
+    const labelOf = (n: VlsmNeed, i: number) => n.label.trim() || `besoin ${i + 1}`;
     const needErrors: string[] = [];
     const seen = new Set<number>();
     const reported = new Set<number>();
@@ -35,27 +34,33 @@
       seen.add(n.vlanId);
     });
     const out = computeVlsm(
-      base.trim(),
+      vlsmInput.base.trim(),
       needs.map((n, i) => ({
         label: labelOf(n, i),
         hosts: n.hosts ?? 0,
         kind: n.kind,
         ...(n.kind === 'vlan' && validId(n.vlanId) ? { vlanId: n.vlanId as number } : {}),
       })),
-      gateway,
+      vlsmInput.gateway,
     );
     const unlinked = out.rows.filter((r) => r.kind === 'vlan' && r.vlanId === undefined).length;
     result = { ...out, needErrors, unlinked: needErrors.length ? 0 : unlinked };
   }
 
   function useSuggestion(s: string) {
-    base = s;
+    vlsmInput.base = s;
     compute();
   }
 
   function apply() {
     if (!result || result.errors.length > 0 || result.needErrors.length > 0) return;
     applyVlsm(project, result.rows);
+    // Nom saisi reporté aussi sur un VLAN déjà au plan ; nom vide : le VLAN garde le sien.
+    for (const n of needs) {
+      const v = n.kind === 'vlan' && n.label.trim() ? project.vlans.find((x) => x.id === n.vlanId) : undefined;
+      if (v) v.name = n.label.trim();
+    }
+    vlsmInput.needs = null;
     onapplied(result.rows.filter((r) => r.kind === 'vlan' && r.vlanId !== undefined).length);
   }
 
@@ -72,13 +77,13 @@
 >
   <h3>Assistant VLSM</h3>
   <Field label="Réseau de départ">
-    {#snippet children(id)}<input {id} type="text" bind:value={base} placeholder="192.168.1.0/24" />{/snippet}
+    {#snippet children(id)}<input {id} type="text" bind:value={vlsmInput.base} placeholder="192.168.1.0/24" />{/snippet}
   </Field>
   <fieldset>
     <legend>Passerelle</legend>
     <HelpTip help="vlsmGateway" label="Passerelle" />
-    <label><input type="radio" name="gw" value="first" bind:group={gateway} /> Première adresse utilisable</label>
-    <label><input type="radio" name="gw" value="last" bind:group={gateway} /> Dernière adresse utilisable</label>
+    <label><input type="radio" name="gw" value="first" bind:group={vlsmInput.gateway} /> Première adresse utilisable</label>
+    <label><input type="radio" name="gw" value="last" bind:group={vlsmInput.gateway} /> Dernière adresse utilisable</label>
   </fieldset>
 
   {#each needs as n, i (i)}

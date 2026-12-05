@@ -128,6 +128,42 @@ describe('assistant VLSM', () => {
     await fireEvent.click(screen.getByRole('button', { name: "Fermer l'assistant" }));
     expect(screen.getByRole('button', { name: '+ VLAN' })).toBeTruthy();
   });
+
+  it('le nom saisi est reporté sur le VLAN existant (C5)', async () => {
+    projectWith([10, 20]);
+    await openAssistant('192.168.1.0/24');
+    await fireEvent.input(screen.getByLabelText('Nom du besoin 1'), { target: { value: 'Admin' } });
+    await fireEvent.input(screen.getByLabelText('Nom du besoin 2'), { target: { value: '  ' } });
+    await fireEvent.click(screen.getByRole('button', { name: 'Calculer' }));
+    await fireEvent.click(screen.getByRole('button', { name: 'Appliquer au plan' }));
+    // Nom vide : le VLAN garde le sien, pas « besoin 2 ».
+    expect(app.project!.vlans.map((v) => v.name)).toEqual(['Admin', 'V2']);
+  });
+
+  it('fermer puis rouvrir l’assistant garde la saisie (C5)', async () => {
+    projectWith([10]);
+    await openAssistant('10.0.0.0/16');
+    await fireEvent.input(screen.getByLabelText('Hôtes du besoin 1'), { target: { value: '42' } });
+    await fireEvent.click(screen.getByLabelText('Première adresse utilisable'));
+    await fireEvent.click(screen.getByRole('button', { name: '+ Besoin' }));
+    await fireEvent.input(screen.getByLabelText('Nom du besoin 2'), { target: { value: 'WAN' } });
+    await fireEvent.click(screen.getByRole('button', { name: "Fermer l'assistant" }));
+    await fireEvent.click(screen.getByRole('button', { name: 'Assistant VLSM' }));
+    expect((screen.getByLabelText('Réseau de départ') as HTMLInputElement).value).toBe('10.0.0.0/16');
+    expect((screen.getByLabelText('Hôtes du besoin 1') as HTMLInputElement).value).toBe('42');
+    expect((screen.getByLabelText('Nom du besoin 2') as HTMLInputElement).value).toBe('WAN');
+    expect((screen.getByLabelText('Première adresse utilisable') as HTMLInputElement).checked).toBe(true);
+  });
+
+  it('un autre projet ouvert repart d’une saisie neuve (C5)', async () => {
+    projectWith([10]);
+    await openAssistant('10.0.0.0/16');
+    await fireEvent.click(screen.getByRole('button', { name: "Fermer l'assistant" }));
+    cleanup();
+    projectWith([10]);
+    await openAssistant('');
+    expect((screen.getByLabelText('Réseau de départ') as HTMLInputElement).value).toBe('');
+  });
 });
 
 describe('assistant VLSM : robustesse', () => {

@@ -16,7 +16,23 @@ export const app: { project: Project | null; selectedDeviceId: string | null; co
 /** Message d'erreur affiché dans le bandeau (ouverture de fichier). */
 export const notice: { error: string } = $state({ error: '' });
 
+/** Un besoin de l'assistant VLSM, tel que saisi. */
+export type VlsmNeed = { label: string; hosts: number | null; kind: 'vlan' | 'link'; vlanId: number | null };
+
+/**
+ * Saisie de l'assistant VLSM, gardée quand on le ferme. needs à null : besoins repris du plan à la prochaine ouverture.
+ * Remise à zéro à l'ouverture d'un autre projet ; mémoire de session seulement.
+ */
+export const vlsmInput: { base: string; gateway: 'first' | 'last'; needs: VlsmNeed[] | null } = $state({
+  base: '',
+  gateway: 'last',
+  needs: null,
+});
+
 export function openProject(p: Project): void {
+  vlsmInput.base = '';
+  vlsmInput.gateway = 'last';
+  vlsmInput.needs = null;
   app.project = p;
   app.selectedDeviceId = p.devices[0]?.id ?? null;
   for (const k of Object.keys(sectionMemory)) delete sectionMemory[k];
