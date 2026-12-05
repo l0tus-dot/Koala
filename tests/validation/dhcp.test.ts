@@ -44,10 +44,15 @@ describe('règles DHCP', () => {
       }))).toContain('dhcp-all-excluded');
     });
 
-    it('une seule adresse libre, pool non écrit : rien', () => {
-      expect(codes(withDefect((p) => {
-        r1(p).dhcp[0].excluded = [{ from: '192.168.10.1', to: '192.168.10.99' }, { from: '192.168.10.101', to: '192.168.10.254' }];
-      }))).toEqual([]);
+    it('une seule adresse libre (au milieu, la première ou la dernière) : pas de dhcp-all-excluded (R13)', () => {
+      for (const excluded of [
+        [{ from: '192.168.10.1', to: '192.168.10.99' }, { from: '192.168.10.101', to: '192.168.10.254' }],
+        [{ from: '192.168.10.2', to: '192.168.10.254' }],
+        [{ from: '192.168.10.1', to: '192.168.10.253' }],
+      ]) {
+        // Seule la première libre : la passerelle .1 n'est plus exclue (dhcp-fixed-not-excluded, attendu).
+        expect(codes(withDefect((p) => { r1(p).dhcp[0].excluded = excluded; }))).not.toContain('dhcp-all-excluded');
+      }
     });
   });
 });

@@ -106,6 +106,16 @@ describe('acl-blocks-rip', () => {
     expect(alone(acl('standard', [rule({ src: { kind: 'host', ip: '10.0.0.3' } })]))).toEqual([]);
     expect(alone(acl('standard', [rule({ src: net('192.168.1.0/24') })]))).toContain('acl-blocks-rip');
   });
+
+  it('un deny partiel n’alerte pas : le reste du réseau ou le voisin passe (R13)', () => {
+    const partial = acl('standard', [rule({ action: 'deny', src: net('10.0.0.0/30') }), rule()]);
+    const alone = (a: Acl) => codes(lab((r, r2) => { r.acls = [a]; r2.interfaces = []; delete r2.rip; delete r.interfaces[0].link; }));
+    expect(alone(partial)).toEqual([]);
+    const other = acl('standard', [rule({ action: 'deny', src: { kind: 'host', ip: '10.0.0.3' } }), rule()]);
+    expect(lab((r) => { r.acls = [other]; })).toEqual([]);
+    // Le même deny couvrant le voisin connu (10.0.0.2) alerte.
+    expect(codes(lab((r) => { r.acls = [partial]; }))).toEqual(['acl-blocks-rip']);
+  });
 });
 
 it('l’explication du bloc ACL cite DHCP et RIP', () => {
