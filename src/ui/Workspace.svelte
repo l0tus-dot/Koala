@@ -37,7 +37,10 @@
   {#if app.project && !single}
     <section aria-labelledby="col-plan">
       <h2 id="col-plan" tabindex="-1">Plan d'adressage</h2>
-      <PlanPanel project={app.project} />
+      <!-- Un autre projet ouvert : panneau neuf, l'assistant VLSM resté ouvert se ferme. -->
+      {#key app.project}
+        <PlanPanel project={app.project} />
+      {/key}
     </section>
   {/if}
   <!-- Raccourci délégué : les touches viennent des cartes et des champs (interactifs) de la colonne. -->

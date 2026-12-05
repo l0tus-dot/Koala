@@ -185,6 +185,17 @@ describe('assistant VLSM', () => {
     expect((screen.getByLabelText('VLAN du besoin 2') as HTMLInputElement).value).toBe('20');
   });
 
+  it('un autre projet ouvert pendant que l’assistant est affiché le ferme (R3)', async () => {
+    projectWith([10]);
+    await openAssistant('10.0.0.0/16');
+    const other = newProject('Autre', 'project');
+    other.vlans.push({ id: 30, name: 'C', network: '' });
+    openProject(other);
+    await waitFor(() => expect(screen.queryByRole('form', { name: 'Assistant VLSM' })).toBeNull());
+    expect(screen.getByRole('button', { name: 'Assistant VLSM' })).toBeTruthy();
+    expect((screen.getByLabelText('ID du VLAN 1') as HTMLInputElement).value).toBe('30');
+  });
+
   it('un autre projet ouvert repart d’une saisie neuve (C5)', async () => {
     projectWith([10]);
     await openAssistant('10.0.0.0/16');
