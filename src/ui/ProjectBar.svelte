@@ -8,12 +8,25 @@
   let includePasswords = $state(false);
   let saveButton = $state<HTMLButtonElement>();
   let passwordBox = $state<HTMLInputElement>();
+  let dialog = $state<HTMLDialogElement>();
 
+  /** En modale (showModal) la boîte passe au-dessus de tout, en-tête collant compris ; sinon simple attribut « open ». */
   $effect(() => {
-    if (saving) passwordBox?.focus();
+    if (!dialog) return;
+    if (saving) {
+      if (!dialog.hasAttribute('open')) {
+        if (typeof dialog.showModal === 'function') dialog.showModal();
+        else dialog.setAttribute('open', '');
+      }
+      passwordBox?.focus();
+    } else if (dialog.hasAttribute('open')) {
+      if (typeof dialog.close === 'function') dialog.close();
+      else dialog.removeAttribute('open');
+    }
   });
 
   function closeSave() {
+    if (!saving) return;
     saving = false;
     includePasswords = false;
     saveButton?.focus();
@@ -59,7 +72,7 @@
     <input bind:this={fileInput} type="file" accept=".json" hidden onchange={onFile} aria-label="Fichier projet" />
   </header>
 
-  <dialog open={saving} aria-label="Enregistrer le projet">
+  <dialog bind:this={dialog} aria-label="Enregistrer le projet" onclose={closeSave}>
     <form onsubmit={(e) => { e.preventDefault(); download(); }}>
       <label><input bind:this={passwordBox} type="checkbox" bind:checked={includePasswords} /> Inclure les mots de passe</label>
       {#if includePasswords}
@@ -75,7 +88,8 @@
 
 <style>
   .bar { display: flex; flex-wrap: wrap; gap: 0.6rem; align-items: center; padding: 0.6rem 1rem; background: var(--surface); border-bottom: 1px solid var(--border); }
-  dialog { position: fixed; top: 20%; margin: 0 auto; padding: 1rem; border: 1px solid var(--border); border-radius: 8px; background: var(--surface); color: var(--text); }
+  dialog { position: fixed; z-index: 5; top: 20%; margin: 0 auto; padding: 1rem; border: 1px solid var(--border); border-radius: 8px; background: var(--surface); color: var(--text); }
+  dialog::backdrop { background: rgb(0 0 0 / 0.3); }
   form { display: grid; gap: 0.8rem; }
   .hint { color: var(--muted); font-size: 0.9rem; }
   .row { display: flex; gap: 0.6rem; }

@@ -232,6 +232,59 @@ describe('barre de projet', () => {
       expect(screen.queryByText(/mots de passe en clair/)).toBeNull();
     });
 
+    describe('boîte modale native (C3)', () => {
+      const proto = HTMLDialogElement.prototype as unknown as Record<string, unknown>;
+      let showModal: ReturnType<typeof vi.fn>;
+      let close: ReturnType<typeof vi.fn>;
+      beforeEach(() => {
+        showModal = vi.fn(function (this: HTMLDialogElement) {
+          if (this.hasAttribute('open')) throw new Error('InvalidStateError');
+          this.setAttribute('open', '');
+        });
+        // Comme le navigateur : close() retire « open » puis émet « close ».
+        close = vi.fn(function (this: HTMLDialogElement) {
+          if (!this.hasAttribute('open')) return;
+          this.removeAttribute('open');
+          this.dispatchEvent(new Event('close'));
+        });
+        proto.showModal = showModal;
+        proto.close = close;
+      });
+      afterEach(() => {
+        delete proto.showModal;
+        delete proto.close;
+      });
+
+      it('Enregistrer ouvre la boîte en modale (au-dessus de l’en-tête collant), Annuler la ferme', async () => {
+        render(App);
+        await fireEvent.click(screen.getByRole('button', { name: 'Nouveau projet' }));
+        const save = screen.getByRole('button', { name: 'Enregistrer' });
+        await fireEvent.click(save);
+        expect(showModal).toHaveBeenCalledTimes(1);
+        const box = screen.getByLabelText('Inclure les mots de passe') as HTMLInputElement;
+        await waitFor(() => expect(document.activeElement).toBe(box));
+        await fireEvent.click(screen.getByRole('button', { name: 'Annuler' }));
+        expect(close).toHaveBeenCalled();
+        expect(document.querySelector('dialog')?.hasAttribute('open')).toBe(false);
+        expect(document.activeElement).toBe(save);
+      });
+
+      it('Échap du navigateur (événement close) remet la case à zéro et rend le focus', async () => {
+        render(App);
+        await fireEvent.click(screen.getByRole('button', { name: 'Nouveau projet' }));
+        const save = screen.getByRole('button', { name: 'Enregistrer' });
+        await fireEvent.click(save);
+        await fireEvent.click(screen.getByLabelText('Inclure les mots de passe'));
+        const dialog = document.querySelector('dialog')!;
+        dialog.removeAttribute('open');
+        await fireEvent(dialog, new Event('close'));
+        expect(document.activeElement).toBe(save);
+        await fireEvent.click(save);
+        expect(showModal).toHaveBeenCalledTimes(2);
+        expect((screen.getByLabelText('Inclure les mots de passe') as HTMLInputElement).checked).toBe(false);
+      });
+    });
+
     it('Échap ferme la boîte et décoche la case', async () => {
       render(App);
       await fireEvent.click(screen.getByRole('button', { name: 'Nouveau projet' }));
