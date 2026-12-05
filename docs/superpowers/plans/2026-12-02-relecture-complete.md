@@ -64,3 +64,26 @@ Projet en pause après le lot B, à la demande de l'utilisateur. Branche `fix/re
 - C1 à C9 faits (844 tests). Aucun constat faux dans le lot C.
 - C8 : le contrôle du fichier unique construit à neuf a trouvé un `fetch(` dans le fichier unique : le polyfill `modulepreload` de Vite, sans effet (rien à précharger), retiré du mode `single`.
 - Reste : relecture indépendante de toute la branche, fusion, puis Packet Tracer (PT-CHECK, section 9 comprise).
+
+## Relecture de la branche (2026-12-05) : remarques à corriger
+
+Trois relecteurs indépendants : aucun Critical. Tout se corrige avant fusion, test qui échoue d'abord.
+
+Interface :
+- R1 (Important). L'assistant VLSM garde des besoins périmés : ouvrir, fermer, supprimer le VLAN 20, rouvrir, Appliquer recrée le VLAN 20 ; un renommage ou un ajout au plan est aussi ignoré. Garder la saisie seulement si le plan n'a pas changé (clé du plan mémorisée), sinon reconstruire les besoins ; base et passerelle gardées.
+- R2. « Nouveau » de la barre : plus de question (le brouillon est gardé et l'accueil confirme déjà).
+- R3. Assistant resté ouvert après Ouvrir ou dépôt d'un autre projet : `{#key app.project}` autour de `PlanPanel`.
+- R4. `RoasFields.svelte` : natif illisible caché si `vlanIds` contient aussi NaN (`includes` sur NaN).
+- R5. README : Node.js 22.22 ou plus récent.
+
+Configs :
+- R6 (Important). 2960, ACL au type illisible numérotée 100 à 199 : traitée comme une étendue sur ce switch (rien d'écrit, ni l'ACL ni `access-class`), comme `acl-switch-extended`, l'erreur `acl-type-invalid` le dit ; texte cohérent ; test `file.test.ts` adapté.
+- R7. Test générateur dédié à `switchport trunk allowed vlan none`.
+- R8. PT-CHECK section 9 : bannière et description de 200 caractères, `NATIF98`/`NATIF99`, ACL nommée au type illisible.
+
+Alertes et fichiers :
+- R9. `aclBindings` d'éléments non objets ou non liste, `vtyAcl` qui n'est pas du texte : garder une application invalide signalée (erreurs existantes), jamais une ligne de filtrage perdue en silence.
+- R10. `nat.pat` : seule la valeur `true` active le PAT ; illisible signalé ou faux.
+- R11. Message « pool VLAN NaN » : `vlanNo()`.
+- R12. `acl-traffic.ts` : pools calculés une fois par équipement.
+- R13. Tests : `acl-blocks-rip` (un deny partiel n'alerte pas), `dhcp-all-excluded` (une seule adresse libre : aucune alerte).
