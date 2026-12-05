@@ -588,6 +588,41 @@ describe('doublons et valeurs illisibles', () => {
     expect(generateDevice(p, p.devices[0]).flatMap((b) => b.lines).join()).not.toContain('access-group');
   });
 
+  it("application d'ACL illisible (élément non objet, liste qui n'en est pas une) : gardée invalide et signalée (R9)", () => {
+    const acl = { id: 'a', type: 'standard', naming: 'numbered', number: 10, rules: [{ action: 'permit', src: { kind: 'any' } }] };
+    const ok = { aclId: 'a', iface: 'Gi0/0', direction: 'in' };
+    const router = (aclBindings: unknown) => parse([{ kind: 'router', id: 'r', interfaces: [{ iface: 'Gi0/0', ip: '10.0.0.1/24' }], acls: [acl], aclBindings }]);
+    const p = router([5, ok, 'x']);
+    expect((p.devices[0] as RouterDevice).aclBindings).toEqual([{ aclId: '', iface: '', direction: '' }, ok, { aclId: '', iface: '', direction: '' }]);
+    expect(found(p, 'acl-binding-missing')).toEqual(['aclBindings[0].aclId', 'aclBindings[2].aclId']);
+    expect(generateDevice(p, p.devices[0]).flatMap((b) => b.lines).filter((l) => l.includes('access-group'))).toEqual([' ip access-group 10 in']);
+    for (const bad of [ok, 'x', 3, true]) {
+      const q = router(bad);
+      expect((q.devices[0] as RouterDevice).aclBindings).toEqual([{ aclId: '', iface: '', direction: '' }]);
+      expect(found(q, 'acl-binding-missing')).toEqual(['aclBindings[0].aclId']);
+    }
+    expect('aclBindings' in router(null).devices[0]).toBe(false);
+    // Interface vide : nommée dans les messages, pas « sur  » ni «  ».
+    const empty = validateProject(router([5])).filter((x) => x.field?.startsWith('aclBindings[0]'));
+    expect(empty.map((a) => a.code)).toEqual(['acl-binding-missing', 'acl-iface-unknown', 'acl-binding-direction']);
+    for (const a of empty) {
+      expect(a.message).not.toMatch(/sur  |«  »/);
+      expect(a.message).toContain('interface non indiquée');
+    }
+  });
+
+  it("ACL des lignes VTY qui n'est pas du texte : gardée invalide et signalée (R9)", () => {
+    const acl = { id: 'a', type: 'standard', naming: 'numbered', number: 10, rules: [{ action: 'permit', src: { kind: 'any' } }] };
+    for (const vtyAcl of [5, { id: 'a' }, true, ['a']]) {
+      const p = parse([{ kind: 'switch', id: 's', acls: [acl], vtyAcl }]);
+      expect(p.devices[0].vtyAcl).toBeTruthy();
+      expect(p.devices[0].vtyAcl).not.toBe('a');
+      expect(found(p, 'acl-binding-missing')).toEqual(['vtyAcl']);
+      expect(generateDevice(p, p.devices[0]).flatMap((b) => b.lines).join()).not.toContain('access-class');
+    }
+    expect('vtyAcl' in parse([{ kind: 'switch', id: 's', acls: [acl], vtyAcl: null }]).devices[0]).toBe(false);
+  });
+
   it('modulus RSA : 1024 ou 2048, sinon 2048', () => {
     for (const [m, out] of [[1024, 1024], [2048, 2048], [512, 2048], [4096, 2048], [1.5, 2048], ['1024', 2048]]) {
       expect(parse([{ kind: 'router', id: 'r', security: { ssh: { modulus: m } } }]).devices[0].security.ssh.modulus).toBe(out);

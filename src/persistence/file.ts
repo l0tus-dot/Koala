@@ -126,19 +126,28 @@ function normalizeAcls(raw: unknown): Acl[] {
   }));
 }
 
+/**
+ * Applications d'ACL : un élément illisible (non objet), ou une valeur qui n'est pas une liste, reste une application
+ * vide, signalée (ACL, interface et sens manquants) : jamais une ligne de filtrage perdue en silence.
+ */
 function normalizeAclBindings(raw: unknown): AclBinding[] {
-  return (Array.isArray(raw) ? raw.filter(isObject) : []).map((b) => ({
-    aclId: typeof b.aclId === 'string' ? b.aclId : '',
-    iface: typeof b.iface === 'string' ? b.iface : '',
-    direction: b.direction === 'in' || b.direction === 'out' ? b.direction : '',
-  }));
+  return (Array.isArray(raw) ? raw : [undefined]).map((x) => {
+    const b = isObject(x) && Array.isArray(raw) ? x : {};
+    return {
+      aclId: typeof b.aclId === 'string' ? b.aclId : '',
+      iface: typeof b.iface === 'string' ? b.iface : '',
+      direction: b.direction === 'in' || b.direction === 'out' ? b.direction : '',
+    };
+  });
 }
 
-/** Les champs ACL sont optionnels : absents du fichier, absents du projet. */
+/** Les champs ACL sont optionnels : absents du fichier (ou null), absents du projet. */
 function completeAcls(raw: Record<string, unknown>, device: Record<string, unknown>): void {
   if (Array.isArray(raw.acls)) device.acls = normalizeAcls(raw.acls);
-  if (Array.isArray(raw.aclBindings)) device.aclBindings = normalizeAclBindings(raw.aclBindings);
+  if (raw.aclBindings !== undefined && raw.aclBindings !== null) device.aclBindings = normalizeAclBindings(raw.aclBindings);
+  // ACL des VTY illisible : un identifiant neuf, qui ne désigne aucune ACL, signalé (acl-binding-missing) et non écrit.
   if (typeof raw.vtyAcl === 'string') device.vtyAcl = raw.vtyAcl;
+  else if (raw.vtyAcl !== undefined && raw.vtyAcl !== null) device.vtyAcl = newId();
 }
 
 function completeSwitch(raw: Record<string, unknown>, device: Record<string, unknown>): void {

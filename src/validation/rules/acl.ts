@@ -20,8 +20,11 @@ export function aclName(a: Acl): string {
 
 /** Règles que le générateur écrit réellement. */
 const written = (a: Acl) => a.rules.filter((r) => ruleText(a, r) !== null);
+/** Interface d'une application, entre guillemets si demandé ; vide (fichier abîmé) : dite non indiquée. */
+const NO_IFACE = 'une interface non indiquée';
+const ifaceText = (iface: string, quoted = false): string => (!iface.trim() ? NO_IFACE : quoted ? `« ${iface} »` : iface);
 const bindingWhere = (iface: string, direction: string): string =>
-  direction === '' ? iface : `${iface} en ${direction === 'out' ? 'sortie' : 'entrée'}`;
+  direction === '' ? ifaceText(iface) : `${ifaceText(iface)} en ${direction === 'out' ? 'sortie' : 'entrée'}`;
 const indexOfAcl = (d: Device, a: Acl): number => aclsOf(d).indexOf(a);
 
 /** Parcourt chaque ACL de chaque équipement. */
@@ -231,15 +234,16 @@ function ifaceUnknown(p: Project): Alert[] {
   return p.devices.flatMap((d) => {
     const targets = new Set(aclTargets(p, d));
     const hint = d.kind === 'router' ? 'sous-interface ROAS décochée ?' : 'SVI de routage ou port routé non écrit ?';
-    return bindingsOf(d).flatMap((b, j) => targets.has(b.iface) ? [] : [error('acl-iface-unknown',
-      `${label(d)} : une ACL est appliquée sur « ${b.iface} », une interface qui n'existe pas ou n'est pas générée (${hint}) ; la ligne ne sera pas écrite.`,
+    return bindingsOf(d).flatMap((b, j) => targets.has(b.iface) ? [] : [error('acl-iface-unknown', b.iface.trim()
+      ? `${label(d)} : une ACL est appliquée sur « ${b.iface} », une interface qui n'existe pas ou n'est pas générée (${hint}) ; la ligne ne sera pas écrite.`
+      : `${label(d)} : une ACL est appliquée sur ${NO_IFACE} ; choisis l'interface. La ligne ne sera pas écrite.`,
       d.id, `aclBindings[${j}].iface`)]);
   });
 }
 
 function bindingDirection(p: Project): Alert[] {
   return p.devices.flatMap((d) => bindingsOf(d).flatMap((b, j) => b.direction === 'in' || b.direction === 'out' ? [] : [error('acl-binding-direction',
-    `${label(d)} : l'application d'ACL sur « ${b.iface} » n'a pas de sens lisible ; choisis in (entrée) ou out (sortie). La ligne « ip access-group » ne sera pas écrite.`,
+    `${label(d)} : l'application d'ACL sur ${ifaceText(b.iface, true)} n'a pas de sens lisible ; choisis in (entrée) ou out (sortie). La ligne « ip access-group » ne sera pas écrite.`,
     d.id, `aclBindings[${j}].direction`)]));
 }
 
