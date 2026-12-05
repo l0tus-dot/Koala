@@ -45,7 +45,7 @@ interface GigabitEthernet0/0.99
  description VLAN 99 natif
  encapsulation dot1Q 99 native
  exit
-ip dhcp excluded-address 172.16.0.193 172.16.0.202
+ip dhcp excluded-address 172.16.0.193 172.16.0.199
 ip dhcp excluded-address 172.16.0.222
 ip dhcp pool VLAN10
  network 172.16.0.192 255.255.255.224

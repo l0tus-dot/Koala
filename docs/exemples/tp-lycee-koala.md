@@ -51,11 +51,11 @@ Câblage Packet Tracer : câble droit routeur ↔ switch et PC ↔ switch, câbl
 |---|---|---|---|---|
 | 30 Eleves (100 hôtes) | 172.16.0.0/25 | 255.255.255.128 | 172.16.0.126 | .11 à .125 |
 | 20 Profs (50 hôtes) | 172.16.0.128/26 | 255.255.255.192 | 172.16.0.190 | .139 à .189 |
-| 10 Admin (20 hôtes) | 172.16.0.192/27 | 255.255.255.224 | 172.16.0.222 | .203 à .221 |
+| 10 Admin (20 hôtes) | 172.16.0.192/27 | 255.255.255.224 | 172.16.0.222 | .200 à .221 (22 adresses) |
 | 99 Natif | — | — | — | — |
 
 Adresses fixes : SW1 = 172.16.0.193/27, SW2 = 172.16.0.194/27 (VLAN 10), lien FAI R1 = 203.0.113.2/30.
-Les 10 premières adresses de chaque réseau et la passerelle sont exclues du DHCP.
+La passerelle et les premières adresses de chaque réseau sont exclues du DHCP (réservées aux équipements à adresse fixe) : 10 adresses au plus, et jamais plus d'un quart du réseau. Pour l'Admin (/27, 30 adresses utilisables), Koala exclut donc .193 à .199 : il reste 22 adresses pour les 20 postes.
 
 Le tableau de calcul VLSM produit par Koala est dans [vlsm.txt](vlsm.txt).
 
