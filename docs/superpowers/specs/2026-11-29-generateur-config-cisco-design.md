@@ -106,6 +106,7 @@ Equipement {
 - Création et nommage des VLANs, en choisissant parmi ceux du plan.
 - Ports access (plages comme `Fa0/1-10`) → VLAN.
 - Ports trunk : VLANs autorisés, VLAN natif.
+- *(Relecture du 05/12/2026)* Chaque port access ou trunk reçoit `no shutdown`, pour qu'un port parqué (éteint) puis réaffecté se rallume. Les VLANs autorisés sont écrits en plages (`10-12,20`) ; une liste trop longue est coupée en lignes `switchport trunk allowed vlan add …`. Un trunk sans aucun VLAN utilisable reçoit `switchport trunk allowed vlan none`, sinon tous les VLANs passeraient.
 - SVI d'administration (IP) + `ip default-gateway`.
 - Option : ports inutilisés éteints et placés dans un VLAN « poubelle ».
 
@@ -113,13 +114,13 @@ Equipement {
 - IP des interfaces physiques, `no shutdown`.
 - Router-on-a-stick : sous-interfaces `encapsulation dot1Q` générées depuis le plan (une par VLAN qui a une passerelle sur ce routeur).
 - Routes statiques et route par défaut.
-- **Serveur DHCP** *(demandé par l'utilisateur)* : un pool par VLAN coché, prérempli depuis le plan (`network`, `default-router` = passerelle), avec DNS et nom de domaine au choix, et adresses exclues (`ip dhcp excluded-address`, par défaut la passerelle et une plage modifiable en début de réseau). Option `ip helper-address` sur une sous-interface quand le serveur DHCP est ailleurs.
+- **Serveur DHCP** *(demandé par l'utilisateur)* : un pool par VLAN coché, prérempli depuis le plan (`network`, `default-router` = passerelle), avec DNS et nom de domaine au choix, et adresses exclues (`ip dhcp excluded-address`, par défaut la passerelle et une plage modifiable en début de réseau). *(Précisé le 05/12/2026)* La plage proposée couvre au plus un quart des adresses utilisables, et 10 au maximum (7 pour un /27, 10 pour un /24), la passerelle étant exclue en plus ; un pool dont toutes les adresses sont exclues est signalé, et un pool sur un réseau inutilisable n'est pas écrit. Option `ip helper-address` sur une sous-interface quand le serveur DHCP est ailleurs.
 - Contrôles associés : plage exclue hors du réseau, pool pour un VLAN sans passerelle, adresse fixe (SVI d'administration, passerelle) non exclue du pool.
 
 **Découpage VLSM** *(demandé par l'utilisateur ; détails choisis par Claude)*
 - Assistant dans le panneau « Plan d'adressage » : on donne un réseau de départ (ex. `192.168.1.0/24`) et, pour chaque VLAN, un **nombre d'hôtes voulus**. On peut aussi ajouter des liaisons point à point entre routeurs (2 hôtes, donc en /30).
 - Calcul classique : tri du plus grand besoin au plus petit, plus petit masque qui couvre hôtes + réseau + broadcast, attribution des sous-réseaux à la suite.
-- Résultat : le plan est **rempli automatiquement** (réseau en CIDR, passerelle). La passerelle prend la **première** adresse utilisable par défaut, ou la dernière au choix. Le plan reste modifiable à la main après le calcul.
+- Résultat : le plan est **rempli automatiquement** (réseau en CIDR, passerelle). La passerelle prend la **dernière** adresse utilisable par défaut, ou la première au choix. *(Choix modifié pendant la construction ; le TP du lycée et les tests suivent ce défaut. Avec la dernière adresse, la passerelle n'empiète pas sur les premières adresses, réservées par les exclusions DHCP.)* Le plan reste modifiable à la main après le calcul.
 - **Mode pédagogique** : un tableau montre le calcul pour chaque sous-réseau (hôtes demandés, puissance de 2 retenue, masque en CIDR et en décimal, pas, adresse réseau, première/dernière utilisable, broadcast, adresses perdues). Il est exportable en texte, utile pour un compte-rendu de TP.
 - Contrôles : besoin total qui dépasse le réseau de départ (erreur, avec le nombre d'adresses manquantes), réseau de départ mal aligné (ex. `192.168.1.5/24` → proposer `192.168.1.0/24`), avertissement si un sous-réseau est plein à plus de 90 % (aucune marge de croissance).
 - Le moteur VLSM est un module pur (`src/addressing/`), testé à part, indépendant de Cisco.

@@ -31,6 +31,8 @@ Mots de passe des projets : enable `Classe2026`, console `Console2026`, VTY `Dis
 - [ ] `domain-name lab.local` dans les pools DHCP du 2911 : accepté ? OK / KO
 - [ ] Trunk avec le VLAN natif par défaut (projet `switch-trunk-defaut`) : `switchport trunk native vlan 1` et `switchport trunk allowed vlan 1,10,20` acceptés, **aucun** bloc `vlan 1` dans la config, et pas de message « Default VLAN 1 may not have its name changed ». OK / KO
 - [ ] Les lignes de commentaire `!` (dont celles avec accents) : ignorées sans erreur, y compris celles collées après `end` (en mode exec, avant `write memory`) ? OK / KO
+- [ ] *(Relecture de décembre 2026)* `no shutdown` dans chaque bloc de ports access et de trunk (`interface range FastEthernet0/1 - 10`, `interface GigabitEthernet0/1`) : accepté sur le 2960 et le 3560 ? OK / KO
+- [ ] *(Relecture de décembre 2026)* `switchport trunk allowed vlan none`, les plages (`10-12,20`) et `switchport trunk allowed vlan add …` : essais de la section 9. OK / KO
 
 ---
 
@@ -589,6 +591,91 @@ Si la table reste incohérente : `reload` de R1, R2 et DSW1, **sans sauvegarder*
 
 ---
 
+## 9. Commandes ajoutées par la relecture complète (lots A et B)
+
+But : essayer à la main, sur un **2960** et sur un **3560-24PS** neufs, les commandes que Koala écrit désormais et qu'aucune config de référence ne contient encore. Mode opératoire : `enable`, `configure terminal`, coller le bloc, puis `end` et les `show` indiqués.
+
+### Port parqué puis réaffecté (`no shutdown`)
+
+```
+interface FastEthernet0/24
+ switchport mode access
+ switchport access vlan 999
+ shutdown
+ exit
+interface FastEthernet0/24
+ switchport mode access
+ switchport access vlan 10
+ no shutdown
+ exit
+```
+
+- [ ] Aucune ligne refusée ; `show interfaces status` : Fa0/24 n'est plus `disabled` (`connected` si un PC est branché, sinon `notconnect`). 2960 OK / KO — 3560 OK / KO
+
+### VLANs autorisés en plages, puis `add`
+
+Créer d'abord les VLANs : `vlan 10`, `vlan 11`, `vlan 12`, `vlan 20`, `vlan 30` (chacun suivi de `exit`). Sur le 3560, ajouter `switchport trunk encapsulation dot1q` juste avant `switchport mode trunk`.
+
+```
+interface GigabitEthernet0/1
+ switchport mode trunk
+ switchport trunk allowed vlan 10-12,20
+ switchport trunk allowed vlan add 30
+ no shutdown
+ exit
+```
+
+- [ ] Aucune ligne refusée. 2960 OK / KO — 3560 OK / KO
+- [ ] `show interfaces trunk` (ou `show running-config interface GigabitEthernet0/1`) : VLANs autorisés `10-12,20,30`. 2960 OK / KO — 3560 OK / KO
+
+### Trunk sans VLAN utilisable (`allowed vlan none`)
+
+```
+interface GigabitEthernet0/2
+ switchport mode trunk
+ switchport trunk allowed vlan none
+ no shutdown
+ exit
+```
+
+- [ ] Aucune ligne refusée. 2960 OK / KO — 3560 OK / KO
+- [ ] `show interfaces trunk` : Gi0/2 avec `none` comme VLANs autorisés (ou absente de la liste des VLANs autorisés et actifs). 2960 OK / KO — 3560 OK / KO
+
+### ACL au type illisible, fermée par un refus de tout
+
+Sur un 2960, puis sur un 2911 :
+
+```
+no access-list 10
+access-list 10 deny any
+line vty 0 15
+ access-class 10 in
+ exit
+```
+
+(Sur le 2911, `line vty 0 4` à la place de `line vty 0 15`.)
+
+- [ ] Aucune ligne refusée ; `show access-lists` : `10` avec `deny any`. 2960 OK / KO — 2911 OK / KO
+
+Sur le 2911 seulement : `no access-list 110`, puis `access-list 110 deny ip any any`.
+
+- [ ] Aucune ligne refusée ; `show access-lists` : `110` avec `deny ip any any`. OK / KO
+
+### Exclusions DHCP d'un petit réseau
+
+Coller [`docs/exemples/R1.txt`](../../docs/exemples/R1.txt) sur un 2911 neuf et [`docs/exemples/SW1.txt`](../../docs/exemples/SW1.txt) sur un 2960 neuf, reliés R1 Gi0/0 ↔ SW1 Gi0/1 (TP du lycée).
+
+- [ ] `ip dhcp excluded-address 172.16.0.193 172.16.0.199` et `ip dhcp excluded-address 172.16.0.222` acceptées. OK / KO
+- [ ] Un PC du VLAN 10 Admin (derrière SW1, ports Fa0/1-4) reçoit une adresse entre 172.16.0.200 et 172.16.0.221, passerelle 172.16.0.222. OK / KO
+
+Lignes refusées :
+
+```
+(aucune / copier ici les lignes et le message exact)
+```
+
+---
+
 ## Bilan
 
 | Fichier | OK / KO | Lignes refusées |
@@ -609,3 +696,4 @@ Si la table reste incohérente : `reload` de R1, R2 et DSW1, **sans sauvegarder*
 | `rip.R1.expected.txt` | | |
 | `rip.R2.expected.txt` | | |
 | `rip.DSW1.expected.txt` | | |
+| Section 9 (essais à la main) | | |

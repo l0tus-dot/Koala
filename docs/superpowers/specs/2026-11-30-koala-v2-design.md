@@ -63,7 +63,7 @@ Le test « chaque clé de help.ts est utilisée » reste en place. Les clés ret
 Le Catalyst 3560 (réel comme dans Packet Tracer) ne connaît pas `ip nat`. Dans une topologie avec switch L3, c'est le routeur de bordure qui fait le NAT.
 
 **Modèle** *(choix de Claude)*
-- Chaque interface du routeur (physique ou sous-interface ROAS) reçoit un rôle NAT : **aucun / inside / outside**.
+- Chaque interface physique du routeur reçoit un rôle NAT : **aucun / inside / outside**. Le router-on-a-stick a un rôle **global** : une seule case « Sous-interfaces côté LAN (NAT inside) » met en `ip nat inside` toutes ses sous-interfaces adressées (pas de choix sous-interface par sous-interface). *(Précisé le 05/12/2026, conforme au code.)*
 - PAT : case « Partager l'adresse de l'interface outside (PAT) ».
 - **Réseaux à traduire** *(choix de Claude)* : une liste à cocher qui propose les réseaux des interfaces inside **et** tous les réseaux du plan d'adressage (y compris ceux joignables derrière un switch L3 ou un autre routeur). Par défaut, tout est coché sauf les réseaux non privés. L'étudiant peut ajouter un réseau CIDR libre. Pas de résumé automatique : une ligne d'ACL par réseau, plus lisible pour un étudiant.
 - NAT statiques (0 à n) : IP locale, IP publique (par défaut l'adresse de l'interface outside) ; optionnellement protocole TCP/UDP et ports locaux/publics (redirection de port vers un serveur). Koala écrit toujours l'**adresse IP** publique, jamais le mot-clé `interface`, pour rester accepté par Packet Tracer.
@@ -134,7 +134,7 @@ interface GigabitEthernet0/1
 - ACL étendue en `access-class` : avertissement.
 - Deux ACL sur la même interface dans le même sens : erreur.
 - ACL appliquée à une interface inconnue : erreur.
-- Réseau CIDR mal aligné : erreur, avec la correction proposée.
+- Réseau CIDR mal aligné : **avertissement**, avec la correction proposée ; Koala écrit le réseau corrigé (le wildcard est calculé depuis l'adresse de réseau), la config reste donc juste. *(Modifié pendant la construction.)*
 - `access-class` qui bloquerait l'administrateur (aucune règle permit) : avertissement.
 
 ## 7. Lot 3 — Switch de niveau 3
@@ -199,7 +199,10 @@ router rip
 - Masques différents aux deux bouts d'un lien décrit (interfaces ou ports routés adressés) : avertissement `link-mask-mismatch`, avec ou sans RIP.
 - **Explications** : chaque nouveau bloc a son explication et son « pourquoi », avec la même exigence d'exactitude que la v1.
 - **Références** : un projet de référence par lot (`nat`, `acl`, `l3`, `rip`), chacun avec son `.expected.txt` et sa section dans PT-CHECK.md. La vérification dans Packet Tracer est faite par l'utilisateur après chaque lot.
-- **Ordre des blocs dans la config générée** *(choix de Claude)* : base, sécurité, SSH, VLANs, ports, trunks, inutilisés, interfaces, ROAS, SVI, ports routés, `ip routing`, DHCP, routes statiques, RIP, ACL (définitions), NAT, VTY (avec `access-class`), sauvegarde. Les `ip access-group` et `ip nat inside/outside` sont émis dans la définition de chaque interface.
+- **Ordre des blocs dans la config générée** *(choix de Claude ; décrit ici tel que le code le produit, 05/12/2026)* :
+  - routeur : base, sécurité, SSH, interfaces, ROAS, DHCP, routes statiques, RIP, ACL (définitions), NAT, VTY (avec `access-class`), sauvegarde ;
+  - switch : base, sécurité, SSH, VLANs, ports d'accès, trunks, ports inutilisés, ACL (définitions), administration (SVI et `ip default-gateway`), puis sur un 3560 : routage (`ip routing`, SVI de routage, ports routés), DHCP, routes statiques, RIP ; enfin VTY et sauvegarde.
+  Les `ip access-group` et `ip nat inside/outside` sont émis dans la définition de chaque interface.
 - **Interface** : une section repliable par nouvelle fonction. Les sections apparaissent seulement si le modèle de l'équipement les permet (routeur ou switch L3).
 - **Fichier** : `schemaVersion` reste à 1, les nouveaux champs sont optionnels. Un fichier v1 s'ouvre sans perte ; un fichier v2 ouvert par une v1 perd silencieusement les nouveautés. Cette limite est acceptée.
 
@@ -208,3 +211,28 @@ router rip
 - Mise en page exacte des nouvelles sections et des listes de règles d'ACL.
 - Wording précis des messages d'alerte et des explications, sous réserve d'exactitude.
 - Choix des projets de référence (topologie), tant qu'ils couvrent les cas principaux du lot.
+
+## 11. Relecture complète (décembre 2026)
+
+Trois relectures indépendantes ont conduit aux lots A, B et C (plan `2026-12-02-relecture-complete.md`). Ce qui change pour l'étudiant :
+
+**Configs générées**
+- Ports access et trunks : `no shutdown` sur chaque port, pour rallumer un port parqué puis réaffecté.
+- VLANs autorisés d'un trunk écrits en plages (`10-12,20`), coupés en `switchport trunk allowed vlan add …` si la ligne est trop longue ; trunk sans VLAN utilisable : `switchport trunk allowed vlan none`.
+- Exclusions DHCP proposées : au plus un quart des adresses utilisables, 10 au maximum, plus la passerelle. Les exclusions déjà saisies ne changent pas. Un pool sur un réseau inutilisable n'est pas écrit.
+- Bannière et descriptions coupées à 200 caractères ; nom de domaine SSH translittéré (sans accents).
+- ACL dont le type est illisible (fichier abîmé) : écrite comme un seul refus de tout, jamais lue comme une ACL standard ; règle `deny` illisible retirée, avec un message qui dit que le filtrage devient plus permissif.
+- Fichiers : une valeur illisible (port ou adresse d'ACL, numéro de VLAN, sens d'application) reste invalide et signalée ; elle ne devient jamais « tous les ports » ni `any`, et aucun enregistrement n'est supprimé en silence.
+
+**Nouvelles alertes principales**
+- Adresses : premier octet 0, 127 ou à partir de 224 refusé ; prochain saut égal à une adresse de l'équipement, non hôte ou injoignable ; destination multicast ; VLAN avec passerelle mais sans réseau.
+- Sécurité : mot de passe hors ASCII imprimable (erreur) ; SSH écrit différemment de la saisie (avertissement).
+- Trunks et liens : trunk sans VLAN coché ; VLAN du ROAS absent du trunk relié ; trunk relié à une interface simple de routeur ou à un port routé.
+- VLANs : noms écrits identiques ; VLAN de parking déjà utilisé ; VLAN hors plan ; hostname en double ; administration sans adresse.
+- DHCP : toutes les adresses d'un pool exclues ; pool en double ; relais (helper) invalide.
+- ACL et NAT : ACL en entrée qui rejette les demandes DHCP ou les mises à jour RIP ; réseau d'ACL ou source NAT privés qui ne correspondent plus à aucun réseau ; réseau inside privé non traduit par le PAT ; « ? » dans une remarque.
+
+**Interface (lot C)**
+- L'accueil demande confirmation avant d'écraser un brouillon non vide.
+- Copie impossible : la configuration complète s'affiche sélectionnée dans une zone de texte.
+- La fenêtre « Enregistrer » est une vraie fenêtre modale ; l'assistant VLSM garde sa saisie quand on le ferme et reporte le nom saisi sur le VLAN existant.
