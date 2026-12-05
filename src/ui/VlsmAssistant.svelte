@@ -164,7 +164,7 @@
   .needs { display: grid; gap: 0.7rem; }
   .need { display: flex; flex-wrap: wrap; gap: 0.5rem; align-items: end; padding-bottom: 0.5rem; border-bottom: 1px solid var(--border); }
   .need > label { flex-direction: column; align-items: start; gap: 0.15rem; font-size: 0.85rem; }
-  input[type='number'], select { padding: 0.4rem 0.6rem; border: 1px solid var(--border); border-radius: 6px; background: var(--surface); width: 7rem; }
+  input[type='number'], select { padding: 0.4rem 0.6rem; border: 1px solid var(--field-border); border-radius: 6px; background: var(--surface); width: 7rem; }
   .row { display: flex; gap: 0.6rem; flex-wrap: wrap; }
   .warn { margin: 0; padding: 0.5rem 0.7rem; background: var(--warn-bg); border-radius: 6px; }
   .err { margin: 0; padding: 0.5rem 0.7rem; background: var(--danger-bg); color: var(--danger); border-radius: 6px; }

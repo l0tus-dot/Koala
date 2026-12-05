@@ -1,6 +1,6 @@
 :root {
   --bg: #f6f7f9; --surface: #ffffff; --text: #1d2330; --muted: #5b6475;
-  --border: #d5d9e0; --accent: #1f5fbf; --accent-text: #ffffff;
+  --border: #d5d9e0; --field-border: #7d8696; --accent: #1f5fbf; --accent-text: #ffffff;
   --danger: #b3261e; --danger-bg: #fdecea; --warn-bg: #fff4d6;
   --warn: #8a4b00; --ok: #1d6b34; --ok-bg: #e6f4ea;
   --switch-tint: #0b7285; --router-tint: #7c3aad;
@@ -10,7 +10,7 @@
 @media (prefers-color-scheme: dark) {
   :root {
     --bg: #14171d; --surface: #1d222b; --text: #e6e9ef; --muted: #9aa3b2;
-    --border: #343b48; --accent: #6ea2f0; --accent-text: #0e1420;
+    --border: #343b48; --field-border: #737c8e; --accent: #6ea2f0; --accent-text: #0e1420;
     --danger: #f2a29b; --danger-bg: #3a1f1d; --warn-bg: #3a3118;
     --warn: #f5c56b; --ok: #8fd6a1; --ok-bg: #1b3324;
     --switch-tint: #5cc8d8; --router-tint: #c9a2ef;
@@ -29,15 +29,16 @@ button:hover { border-color: var(--accent); }
 button.icon-btn { width: 1.9rem; height: 1.9rem; padding: 0; display: inline-grid; place-items: center; line-height: 1; }
 button:disabled { opacity: 0.45; cursor: default; }
 button.primary { background: var(--accent); color: var(--accent-text); border-color: var(--accent); }
+/* Bordure des champs : contraste d'au moins 3:1 sur le fond et la surface, en clair comme en sombre. */
 input[type='text'] {
-  padding: 0.4rem 0.6rem; border: 1px solid var(--border); border-radius: 6px; background: var(--surface);
+  padding: 0.4rem 0.6rem; border: 1px solid var(--field-border); border-radius: 6px; background: var(--surface);
 }
 :focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
 label { display: inline-flex; align-items: center; gap: 0.4rem; }
 .banner { padding: 0.6rem 1rem; background: var(--danger-bg); color: var(--danger); display: flex; gap: 1rem; align-items: center; }
 select, textarea { font: inherit; color: inherit; }
-select, input[type='number'], input[type='password'] {
-  padding: 0.4rem 0.6rem; border: 1px solid var(--border); border-radius: 6px; background: var(--surface);
+select, input[type='number'], input[type='password'], textarea {
+  padding: 0.4rem 0.6rem; border: 1px solid var(--field-border); border-radius: 6px; background: var(--surface);
 }
 input[type='number'] { width: 6rem; }
 fieldset { border: 1px solid var(--border); border-radius: 8px; padding: 0.6rem 0.8rem; margin: 0 0 0.8rem; min-width: 0; }
