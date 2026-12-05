@@ -33,6 +33,7 @@ Mots de passe des projets : enable `Classe2026`, console `Console2026`, VTY `Dis
 - [ ] Les lignes de commentaire `!` (dont celles avec accents) : ignorées sans erreur, y compris celles collées après `end` (en mode exec, avant `write memory`) ? OK / KO
 - [ ] *(Relecture de décembre 2026)* `no shutdown` dans chaque bloc de ports access et de trunk (`interface range FastEthernet0/1 - 10`, `interface GigabitEthernet0/1`) : accepté sur le 2960 et le 3560 ? OK / KO
 - [ ] *(Relecture de décembre 2026)* `switchport trunk allowed vlan none`, les plages (`10-12,20`) et `switchport trunk allowed vlan add …` : essais de la section 9. OK / KO
+- [ ] *(Relecture de décembre 2026)* Bannière et description de 200 caractères, VLANs natifs `NATIF98` / `NATIF99`, ACL nommée au type illisible : essais de la section 9. OK / KO
 
 ---
 
@@ -660,6 +661,75 @@ line vty 0 15
 Sur le 2911 seulement : `no access-list 110`, puis `access-list 110 deny ip any any`.
 
 - [ ] Aucune ligne refusée ; `show access-lists` : `110` avec `deny ip any any`. OK / KO
+
+### Bannière et description de 200 caractères
+
+Koala coupe la bannière et les descriptions à 200 caractères. Le texte ci-dessous en compte exactement 200 (`0123456789` vingt fois), sur une seule ligne.
+
+Sur le 2960 et sur le 3560 :
+
+```
+banner motd #01234567890123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789#
+```
+
+- [ ] Aucune ligne refusée ; `show banner motd` (ou `show running-config | include banner`) : les 200 caractères, sans coupure. 2960 OK / KO — 3560 OK / KO
+
+Sur le 3560 (port routé) puis sur un 2911 :
+
+```
+interface GigabitEthernet0/1
+ description 01234567890123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789
+ exit
+```
+
+(Sur le 3560, ajouter `no switchport` juste après `interface GigabitEthernet0/1`. Sur le 2911, `interface GigabitEthernet0/0`.)
+
+- [ ] Aucune ligne refusée ; `show interfaces description` (ou `show running-config interface …`) : la description entière. Si l'IOS la coupe, noter la longueur gardée. 3560 OK / KO — 2911 OK / KO
+
+### Deux VLANs natifs absents du plan (`NATIF98`, `NATIF99`)
+
+Deux trunks dont les VLANs natifs, 98 et 99, ne sont pas au plan : Koala les crée avec des noms distincts. Sur le 2960 et sur le 3560 (sur le 3560, ajouter `switchport trunk encapsulation dot1q` juste avant `switchport mode trunk`) :
+
+```
+vlan 98
+ name NATIF98
+ exit
+vlan 99
+ name NATIF99
+ exit
+interface GigabitEthernet0/1
+ switchport mode trunk
+ switchport trunk native vlan 98
+ switchport trunk allowed vlan 98
+ no shutdown
+ exit
+interface GigabitEthernet0/2
+ switchport mode trunk
+ switchport trunk native vlan 99
+ switchport trunk allowed vlan 99
+ no shutdown
+ exit
+```
+
+- [ ] Aucune ligne refusée ; `show vlan brief` : `98 NATIF98` et `99 NATIF99`, sans message de nom en double. 2960 OK / KO — 3560 OK / KO
+
+### ACL nommée au type illisible, fermée par un refus de tout
+
+Une ACL nommée dont le type est illisible est écrite comme une ACL standard nommée qui refuse tout. Sur un 2960, puis sur un 2911 :
+
+```
+no ip access-list standard FILTRE
+ip access-list standard FILTRE
+ deny any
+ exit
+line vty 0 15
+ access-class FILTRE in
+ exit
+```
+
+(Sur le 2911, `line vty 0 4` à la place de `line vty 0 15`. Sur un équipement neuf, `no ip access-list standard FILTRE` peut ne rien afficher ou signaler que l'ACL n'existe pas : ce n'est pas un refus.)
+
+- [ ] Aucune ligne refusée ; `show access-lists` : `Standard IP access list FILTRE` avec `deny any` ; `show running-config | section line vty` : `access-class FILTRE in`. 2960 OK / KO — 2911 OK / KO
 
 ### Exclusions DHCP d'un petit réseau
 
