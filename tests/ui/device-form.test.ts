@@ -133,7 +133,12 @@ describe('section Mots de passe', () => {
     expect(screen.queryByLabelText('Mot de passe enable')).toBeNull();
     expect(screen.queryByLabelText('Mot de passe console')).toBeNull();
     expect(screen.queryByLabelText(/^Chiffrer les mots de passe/)).toBeNull();
+    expect(screen.queryByLabelText(/^Mot de passe VTY/)).toBeNull();
+    expect(screen.getByLabelText('Activer SSH (remplace le mot de passe VTY)')).toBeTruthy();
+    expect(toggle.getAttribute('aria-expanded')).toBe('false');
     await fireEvent.click(toggle);
+    expect(toggle.getAttribute('aria-expanded')).toBe('true');
+    expect(document.getElementById(toggle.getAttribute('aria-controls')!)).toBeTruthy();
     expect(screen.getByLabelText('Mot de passe enable')).toBeTruthy();
   });
 });

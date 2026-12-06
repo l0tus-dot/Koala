@@ -238,7 +238,7 @@ describe('génération des ACL', () => {
     expect(vty.lines).toEqual(['line vty 0 4', ' access-class ADMIN_SSH in', ' exit']);
     expect(vty.explanation).toBe(vtyExplanation(false, true, false));
     expect(vty.explanation).toContain('Password required, but none set');
-    expect(vty.explanation).toContain('une fois un mot de passe ou SSH configuré');
+    expect(vty.explanation).toContain('une fois les mots de passe activés (avec un mot de passe VTY) ou SSH configuré');
     r.security.ssh = { enabled: true, domainName: 'lab.local', username: 'admin', userSecret: 's', modulus: 2048 };
     const ssh = generateDevice(project, r).find((b) => b.id === 'vty')!;
     expect(ssh.lines).toEqual(['line vty 0 4', ' login local', ' transport input ssh', ' access-class ADMIN_SSH in', ' exit']);

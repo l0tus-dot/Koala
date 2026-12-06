@@ -66,6 +66,14 @@ const sshChanged = (p: Project): Alert[] => p.devices.flatMap((d) => {
     d.id, 'security.ssh'));
 });
 
+/** Sans enable secret, « enable » répond « % No password set » en SSH : l'équipement ne se configure qu'à la console. */
+const sshNoEnable = (p: Project): Alert[] => p.devices.flatMap((d) =>
+  d.security.ssh.enabled && !d.security.passwordsEnabled
+    ? [warning('ssh-no-enable',
+      `${label(d)} : SSH est activé mais les mots de passe sont désactivés : sans « enable secret », la commande « enable » sera refusée en SSH (« % No password set »). Active les mots de passe pour configurer l'équipement à distance.`,
+      d.id, 'security.passwordsEnabled')]
+    : []);
+
 const sshDefaultHostname = (p: Project): Alert[] => p.devices.flatMap((d) =>
   d.security.ssh.enabled && !isCustomHostname(d.hostname)
     ? [error('ssh-default-hostname',
@@ -80,5 +88,6 @@ export const securityRules: Rule[] = [
   { name: 'password-char', run: passwordChar },
   { name: 'ssh-incomplete', run: sshIncomplete },
   { name: 'ssh-changed', run: sshChanged },
+  { name: 'ssh-no-enable', run: sshNoEnable },
   { name: 'ssh-default-hostname', run: sshDefaultHostname },
 ];

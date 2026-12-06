@@ -18,6 +18,7 @@
   const hostList = $derived(at('hostname'));
   const motdList = $derived(at('motd'));
   const sshList = $derived(at('security.ssh'));
+  const pwList = $derived(at('security.passwordsEnabled'));
 </script>
 
 <Section key="general" title="Général">
@@ -53,8 +54,12 @@
 <fieldset>
   <legend class="visually-hidden">Mots de passe</legend>
   <div class="checks">
-    <span class="check"><label><input type="checkbox" bind:checked={s.passwordsEnabled} /> Activer les mots de passe</label></span>
+    <span class="check"><label><input type="checkbox" bind:checked={s.passwordsEnabled}
+      aria-controls="{uid}-pw" aria-expanded={s.passwordsEnabled}
+      aria-describedby={describedBy(pwList, `${uid}-pwa`)} /> Activer les mots de passe</label></span>
+    <FieldAlerts list={pwList} id="{uid}-pwa" />
   </div>
+  <div id="{uid}-pw">
   {#if s.passwordsEnabled}
   <div class="entry">
     <PasswordField bind:value={s.enableSecret} what="enable" alerts={at('security.enableSecret')} />
@@ -67,6 +72,7 @@
     <span class="check"><label><input type="checkbox" bind:checked={s.encryptPasswords} /> Chiffrer les mots de passe (service password-encryption)</label></span>
   </div>
   {/if}
+  </div>
 </fieldset>
 </Section>
 

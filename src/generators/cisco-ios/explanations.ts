@@ -148,20 +148,29 @@ const VTY_ACL_TEXT =
   "« access-class … in » n'accepte une session distante que si l'adresse de l'hôte qui se connecte est autorisée par l'ACL.";
 
 const VTY_ACL_ONLY_TEXT =
-  "Les lignes VTY reçoivent les connexions distantes. Aucun mot de passe VTY ni SSH n'est défini : « login », actif par défaut, refuse donc toute connexion (« Password required, but none set »). « access-class … in » ne limitera les hôtes autorisés qu'une fois un mot de passe ou SSH configuré.";
+  "Les lignes VTY reçoivent les connexions distantes. Aucun mot de passe VTY ni SSH n'est écrit : « login », actif par défaut, refuse donc toute connexion (« Password required, but none set »). « access-class … in » ne limitera les hôtes autorisés qu'une fois les mots de passe activés (avec un mot de passe VTY) ou SSH configuré.";
 
 /** Explication du bloc ACL d'un switch : ACL standard réservée aux lignes VTY. */
 export const SWITCH_ACL_TEXT =
   "Sur ce switch, une ACL standard sert uniquement à filtrer l'accès aux lignes VTY avec « access-class » : elle ne regarde que l'adresse source de l'hôte qui se connecte. Elle est lue de haut en bas, la première règle qui correspond s'applique, et un refus implicite (deny implicite) termine la liste. Le wildcard est l'inverse du masque (/24 donne 0.0.0.255) ; « host » désigne une seule adresse et « any » toutes. Aucune ACL de filtrage du trafic n'est appliquée ici aux interfaces du 2960. Colle la configuration par la console : en SSH, une ACL qui se reconstruit ligne par ligne peut couper ta session.";
 
 /**
+ * Bloc « Sécurité des accès » quand les mots de passe sont désactivés (seul « logging synchronous » peut y rester).
+ * Les lignes VTY gardent « login » par défaut : sans SSH, elles refusent toute connexion ; avec SSH, « enable » y est refusé.
+ */
+export function securityNoPasswordText(sshEnabled: boolean, loggingSync: boolean): string {
+  const parts = ['Les mots de passe sont désactivés : la console et le mode privilégié ne sont pas protégés. À réserver aux maquettes, jamais sur un vrai réseau.'];
+  parts.push(sshEnabled
+    ? "L'accès à distance reste protégé par le compte SSH, mais sans « enable secret » la commande « enable » y est refusée (« % No password set ») : configure l'équipement par la console."
+    : 'Les lignes VTY gardent « login » par défaut : sans mot de passe, elles refusent toute connexion à distance.');
+  if (loggingSync) parts.push('« logging synchronous » empêche les messages du système de couper ce que tu es en train de taper.');
+  return parts.join(' ');
+}
+
+/**
  * Explication du bloc VTY selon la variante générée : SSH ou mot de passe, avec ou sans access-class.
  * `authenticated` : un mot de passe VTY ou SSH est configuré.
  */
-/** Bloc « Sécurité des accès » quand les mots de passe sont désactivés : seul « logging synchronous » peut y rester. */
-export const SECURITY_NO_PASSWORD_TEXT =
-  "Les mots de passe sont désactivés : le mode privilégié, la console et les lignes VTY ne sont pas protégés. À réserver aux maquettes, jamais sur un vrai réseau. « logging synchronous » empêche les messages du système de couper ce que vous êtes en train de taper.";
-
 export function vtyExplanation(sshEnabled: boolean, withAcl = false, authenticated = true): string {
   if (withAcl && !authenticated) return VTY_ACL_ONLY_TEXT;
   const text = sshEnabled ? EXPLANATIONS.vty.text : VTY_PASSWORD_TEXT;

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { commonBlocks } from '../../src/generators/cisco-ios/common';
-import { EXPLANATIONS, vtyExplanation } from '../../src/generators/cisco-ios/explanations';
+import { EXPLANATIONS, securityNoPasswordText, vtyExplanation } from '../../src/generators/cisco-ios/explanations';
 import { newRouter, newSwitch } from '../../src/model/factories';
 
 describe('commonBlocks', () => {
@@ -46,13 +46,34 @@ describe('commonBlocks', () => {
     const { head, vty } = commonBlocks(sw);
     const sec = head.find((x) => x.id === 'security')!;
     expect(sec.lines).toEqual(['line console 0', ' logging synchronous', ' exit']);
-    expect(sec.explanation).not.toContain('enable secret');
-    expect(sec.explanation).toContain('logging synchronous');
+    expect(sec.explanation).toBe(securityNoPasswordText(false, true));
+    expect(sec.explanation).toContain('refusent toute connexion');
+    expect(sec.explanation).toContain('« logging synchronous »');
+    expect(sec.explanation).toContain(' tu ');
+    expect(sec.explanation).not.toContain('vous');
     expect(vty.lines).toEqual([]);
     sw.security.ssh = { enabled: true, domainName: 'lab.local', username: 'admin', userSecret: 's3', modulus: 2048 };
     const c2 = commonBlocks(sw);
     expect(c2.head.find((x) => x.id === 'ssh')!.lines).toContain('username admin secret s3');
     expect(c2.vty.lines).toEqual(['line vty 0 15', ' login local', ' transport input ssh', ' exit']);
+    const sec2 = c2.head.find((x) => x.id === 'security')!.explanation;
+    expect(sec2).toBe(securityNoPasswordText(true, true));
+    expect(sec2).toContain('% No password set');
+    expect(sec2).not.toContain('refusent toute connexion');
+  });
+  it('mots de passe désactivés sans logging synchronous : le texte passe dans le bloc de base', () => {
+    const sw = newSwitch(); sw.security.passwordsEnabled = false; sw.loggingSync = false;
+    const [base, sec] = commonBlocks(sw).head;
+    expect(sec.lines).toEqual([]);
+    expect(securityNoPasswordText(false, false)).not.toContain('logging synchronous');
+    expect(base.explanation).toBe(`${EXPLANATIONS.base.text} ${securityNoPasswordText(false, false)}`);
+  });
+  it('mots de passe désactivés avec une ACL VTY : access-class et texte « mots de passe activés »', () => {
+    const sw = newSwitch(); sw.security.vtyPassword = 'vty'; sw.security.passwordsEnabled = false;
+    const vty = commonBlocks(sw, '10').vty;
+    expect(vty.lines).toEqual(['line vty 0 15', ' access-class 10 in', ' exit']);
+    expect(vty.explanation).toBe(vtyExplanation(false, true, false));
+    expect(vty.explanation).toContain('une fois les mots de passe activés');
   });
   it('routeur : vty 0 4, save désactivable, bannière multiligne sur une ligne', () => {
     const r = newRouter(); r.save = false; r.motd = 'a\nb'; r.security.vtyPassword = 'v';

@@ -6,7 +6,7 @@ export type AlertCode =
   | 'mgmt-no-ip' | 'mgmt-gateway-outside' | 'link-target-missing' | 'link-not-reciprocal' | 'link-mask-mismatch'
   | 'link-native-mismatch' | 'link-allowed-mismatch' | 'link-roas-vlan-missing' | 'link-trunk-routed' | 'trunk-no-vlan'
   | 'password-empty' | 'password-space' | 'password-type-prefix'
-  | 'password-char' | 'ssh-incomplete' | 'ssh-changed' | 'ssh-default-hostname'
+  | 'password-char' | 'ssh-incomplete' | 'ssh-changed' | 'ssh-default-hostname' | 'ssh-no-enable'
   | 'dhcp-pool-no-gateway' | 'dhcp-exclusion-outside' | 'dhcp-fixed-not-excluded'
   | 'dhcp-all-excluded' | 'dhcp-pool-duplicate' | 'helper-invalid'
   | 'vlan1-rename' | 'ip-not-host' | 'iface-overlap'

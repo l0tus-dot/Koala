@@ -25,7 +25,14 @@ describe('règles de sécurité', () => {
     expect(codes(withDefect((p) => {
       const s = r1(p).security;
       s.passwordsEnabled = false; s.enableSecret = ''; s.ssh.userSecret = '';
-    }))).toEqual(['password-empty']);
+    }))).toEqual(['password-empty', 'ssh-no-enable']);
+  });
+
+  it('ssh-no-enable : SSH avec les mots de passe désactivés, « enable » refusé à distance', () => {
+    const a = withDefect((p) => { r1(p).security.passwordsEnabled = false; });
+    expect(codes(a)).toEqual(['ssh-no-enable']);
+    expect(a[0]).toMatchObject({ level: 'warning', deviceId: r1(validProject()).id, field: 'security.passwordsEnabled' });
+    expect(codes(withDefect((p) => { sw1(p).security.passwordsEnabled = false; }))).toEqual([]);
   });
 
   it('password-empty : un mot de passe fait d’espaces compte comme vide', () => {

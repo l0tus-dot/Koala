@@ -35,6 +35,13 @@ describe('brouillon', () => {
     expect(p?.devices[0].security.vtyPassword).toBe('');
   });
 
+  it('garde le choix « mots de passe désactivés »', () => {
+    const p = sample();
+    p.devices[0].security.passwordsEnabled = false;
+    saveDraft(p);
+    expect(loadDraft()?.devices[0].security.passwordsEnabled).toBe(false);
+  });
+
   it('renvoie null sans brouillon, ou si corrompu ou invalide', () => {
     expect(loadDraft()).toBeNull();
     localStorage.setItem('koala:draft', '{corrompu');

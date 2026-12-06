@@ -45,6 +45,7 @@
         "consolePassword": "Console2026",
         "vtyPassword": "Distant2026",
         "encryptPasswords": true,
+        "passwordsEnabled": true,
         "ssh": {
           "enabled": true,
           "domainName": "lycee.local",
@@ -176,6 +177,7 @@
         "consolePassword": "Console2026",
         "vtyPassword": "Distant2026",
         "encryptPasswords": true,
+        "passwordsEnabled": true,
         "ssh": {
           "enabled": true,
           "domainName": "lycee.local",
@@ -281,6 +283,7 @@
         "consolePassword": "Console2026",
         "vtyPassword": "Distant2026",
         "encryptPasswords": true,
+        "passwordsEnabled": true,
         "ssh": {
           "enabled": true,
           "domainName": "lycee.local",
