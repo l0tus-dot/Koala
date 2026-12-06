@@ -136,6 +136,8 @@
   }
   /* Écran étroit : les zones s'empilent et la page défile d'un bloc. */
   @media (max-width: 900px) {
+    /* La page défile : même marge que .editor, pour qu'un champ ne passe pas sous l'en-tête collant. */
+    :global(html) { scroll-padding-top: 4.5rem; }
     .workspace, .workspace.plan-view { grid-template-columns: 1fr; }
     .pane { overflow: visible; }
     .side { border-right: none; border-bottom: 1px solid var(--border); }

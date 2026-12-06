@@ -42,3 +42,14 @@ describe('bordures des champs (C6)', () => {
     expect(assistant).not.toMatch(/select \{[^}]*var\(--border\)/);
   });
 });
+
+describe('en-tête collant du formulaire', () => {
+  const workspace = readFileSync(join(process.cwd(), 'src', 'ui', 'Workspace.svelte'), 'utf8').replace(/\r\n/g, '\n');
+  it('grand écran : la zone du formulaire garde une marge de défilement', () => {
+    expect(workspace).toMatch(/\.editor \{[^}]*scroll-padding-top/);
+  });
+  it('écran étroit : la page garde la même marge (c’est elle qui défile)', () => {
+    const narrow = workspace.slice(workspace.indexOf('@media (max-width: 900px)'));
+    expect(narrow).toMatch(/:global\(html\) \{[^}]*scroll-padding-top/);
+  });
+});
