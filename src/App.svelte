@@ -40,21 +40,30 @@
   <div class="drop-overlay" aria-hidden="true">Dépose le fichier .json pour l'ouvrir</div>
 {/if}
 
-{#if notice.error}
-  <div class="banner" role="alert">
-    <span>{notice.error}</span>
-    <button onclick={() => (notice.error = '')}>Fermer</button>
-  </div>
-{/if}
+{#snippet error()}
+  {#if notice.error}
+    <div class="banner" role="alert">
+      <span>{notice.error}</span>
+      <button onclick={() => (notice.error = '')}>Fermer</button>
+    </div>
+  {/if}
+{/snippet}
 
 {#if app.project}
-  <ProjectBar />
-  <Workspace />
+  <!-- Écran de travail : barre du projet en haut, puis trois zones qui défilent chacune à part. -->
+  <div class="shell">
+    {@render error()}
+    <ProjectBar />
+    <Workspace />
+  </div>
 {:else}
+  {@render error()}
   <StartScreen />
 {/if}
 
 <style>
+  .shell { display: flex; flex-direction: column; height: 100dvh; }
+  @media (max-width: 900px) { .shell { height: auto; } }
   .drop-overlay {
     position: fixed; inset: 0; z-index: 10; display: grid; place-items: center; pointer-events: none;
     background: color-mix(in srgb, var(--accent) 18%, transparent); border: 4px dashed var(--accent);

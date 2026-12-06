@@ -1,5 +1,4 @@
 <script lang="ts">
-  import Field from './forms/Field.svelte';
   import type { Project } from '../model/types';
   import { tick } from 'svelte';
   import { alerts, planFocus } from './state.svelte';
@@ -48,39 +47,97 @@
   const vlanAlerts = (i: number) => allAlerts.filter((a) => a.field?.startsWith(`vlans[${i}].`));
 </script>
 
-{#if assistant}
-  <VlsmAssistant {project} onclose={closeAssistant}
-    onapplied={(n) => { closeAssistant(); status = `Plan mis à jour : ${n} VLAN.`; }} />
-{:else}
-  <div class="row">
-    <button bind:this={addButton} onclick={() => { status = ''; addVlan(); }}>+ VLAN</button>
-    <button bind:this={assistantButton} onclick={() => { status = ''; assistant = true; }}>Assistant VLSM</button>
-  </div>
-  {#if status}<p class="ok" role="status">{status}</p>{/if}
-  <div bind:this={rows}>
-  {#each project.vlans as v, i (v)}
-    {@const list = vlanAlerts(i)}
-    {@const desc = describedBy(list, `${uid}-${i}`)}
-    <div class="vlan" data-row>
-      <VlanIdInput bind:value={v.id} text="ID du VLAN {i + 1}" describedby={desc} />
-      <Field label="Nom du VLAN {i + 1}">
-        {#snippet children(id)}<input {id} type="text" aria-describedby={desc} bind:value={v.name} />{/snippet}
-      </Field>
-      <Field label="Réseau du VLAN {i + 1}">
-        {#snippet children(id)}<input {id} type="text" aria-describedby={desc} bind:value={v.network} placeholder="192.168.10.0/24" />{/snippet}
-      </Field>
-      <Field label="Passerelle du VLAN {i + 1}">
-        {#snippet children(id)}<input {id} type="text" aria-describedby={desc} value={v.gateway ?? ''} oninput={(e) => (v.gateway = e.currentTarget.value || undefined)} placeholder="192.168.10.1" />{/snippet}
-      </Field>
-      <button onclick={() => removeVlan(i)}>Supprimer le VLAN {i + 1}</button>
-      <FieldAlerts {list} id="{uid}-{i}" />
+<header class="head">
+  <h2 id="col-plan" tabindex="-1">Plan d'adressage</h2>
+  {#if !assistant}
+    <div class="row">
+      <button bind:this={assistantButton} onclick={() => { status = ''; assistant = true; }}>Assistant VLSM</button>
+      <button bind:this={addButton} class="primary" onclick={() => { status = ''; addVlan(); }}>+ VLAN</button>
     </div>
-  {/each}
+  {/if}
+</header>
+
+{#if assistant}
+  <div class="assistant-wrap">
+    <VlsmAssistant {project} onclose={closeAssistant}
+      onapplied={(n) => { closeAssistant(); status = `Plan mis à jour : ${n} VLAN.`; }} />
   </div>
+{:else}
+  {#if status}<p class="ok" role="status">{status}</p>{/if}
+  {#if project.vlans.length === 0}
+    <p class="empty">Aucun VLAN pour l'instant. Ajoute-les un par un avec « + VLAN », ou calcule tout le plan avec l'assistant VLSM.</p>
+  {/if}
+  <table aria-labelledby="col-plan" class:hidden={project.vlans.length === 0}>
+    <thead>
+      <tr>
+        <th scope="col" class="c-id">ID</th>
+        <th scope="col">Nom</th>
+        <th scope="col">Réseau</th>
+        <th scope="col">Passerelle</th>
+        <th scope="col" class="c-act"><span class="visually-hidden">Actions</span></th>
+      </tr>
+    </thead>
+    <tbody bind:this={rows}>
+      {#each project.vlans as v, i (v)}
+        {@const list = vlanAlerts(i)}
+        {@const desc = describedBy(list, `${uid}-${i}`)}
+        <tr class="vlan" class:flagged={list.length > 0} data-row>
+          <td data-label="ID"><VlanIdInput bind:value={v.id} text="ID du VLAN {i + 1}" hideLabel describedby={desc} /></td>
+          <td data-label="Nom"><input type="text" aria-label="Nom du VLAN {i + 1}" aria-describedby={desc} bind:value={v.name} /></td>
+          <td data-label="Réseau"><input type="text" aria-label="Réseau du VLAN {i + 1}" aria-describedby={desc} bind:value={v.network} placeholder="192.168.10.0/24" /></td>
+          <td data-label="Passerelle"><input type="text" aria-label="Passerelle du VLAN {i + 1}" aria-describedby={desc} value={v.gateway ?? ''}
+            oninput={(e) => (v.gateway = e.currentTarget.value || undefined)} placeholder="192.168.10.1" /></td>
+          <td class="c-act">
+            <button type="button" class="icon-btn" aria-label="Supprimer le VLAN {i + 1}" title="Supprimer le VLAN {i + 1}"
+              onclick={() => removeVlan(i)}>
+              <svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true" focusable="false">
+                <path d="M3.5 3.5l9 9M12.5 3.5l-9 9" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" />
+              </svg>
+            </button>
+          </td>
+        </tr>
+        {#if list.length}
+          <tr class="alerts"><td colspan="5"><FieldAlerts {list} id="{uid}-{i}" /></td></tr>
+        {/if}
+      {/each}
+    </tbody>
+  </table>
 {/if}
 
 <style>
-  .row { display: flex; gap: 0.6rem; margin: 0.6rem 0; }
-  .vlan { display: flex; flex-wrap: wrap; gap: 0.5rem; align-items: end; padding: 0.6rem 0; border-bottom: 1px solid var(--border); }
-  .vlan :global(.field) { flex: 1 1 8rem; }
-  .ok { margin: 0; padding: 0.4rem 0.6rem; background: var(--warn-bg); border-radius: 6px; font-size: 0.85rem; }</style>
+  .head { display: flex; flex-wrap: wrap; align-items: center; gap: 0.75rem 1rem; margin-bottom: 1rem; max-width: 60rem; }
+  h2 { font-size: 1.25rem; flex: 1; }
+  .assistant-wrap { max-width: 60rem; }
+  .row { display: flex; gap: 0.5rem; }
+  .ok { margin: 0 0 0.75rem; padding: 0.4rem 0.6rem; background: var(--ok-bg); color: var(--ok); border-radius: 6px; font-size: 0.9rem; max-width: 60rem; }
+  .empty { color: var(--muted); max-width: 40rem; }
+  table { width: 100%; max-width: 60rem; border-collapse: collapse; }
+  table.hidden { display: none; }
+  th {
+    text-align: left; font-size: 0.8rem; font-weight: 600; color: var(--muted);
+    padding: 0 0.5rem 0.4rem; border-bottom: 1px solid var(--border);
+  }
+  td { padding: 0.4rem 0.5rem; border-bottom: 1px solid var(--border); vertical-align: top; }
+  tr.flagged td { border-bottom: none; }
+  tr.alerts td { padding-top: 0; }
+  .c-id { width: 6.5rem; }
+  .c-act { width: 2.5rem; text-align: right; }
+  td input { width: 100%; min-width: 0; }
+  td :global(input[type='number']) { width: 100%; }
+  td :global(.field-err) { margin: 0.3rem 0 0; }
+  .icon-btn { color: var(--muted); }
+  .icon-btn:hover { color: var(--danger); border-color: var(--danger); }
+  /* Écran de téléphone : chaque VLAN devient une petite fiche à deux colonnes, libellés au-dessus des champs. */
+  @media (max-width: 640px) {
+    thead { display: none; }
+    tr.vlan { display: grid; grid-template-columns: 5.5rem 1fr auto; gap: 0.4rem 0.5rem; padding: 0.6rem 0; border-bottom: 1px solid var(--border); }
+    tr.vlan.flagged { border-bottom: none; }
+    tr.vlan td { display: block; padding: 0; border: none; }
+    tr.vlan td[data-label]::before { content: attr(data-label); display: block; font-size: 0.78rem; color: var(--muted); margin-bottom: 0.15rem; }
+    tr.vlan td[data-label='Réseau'] { grid-column: 1 / 3; grid-row: 2; }
+    tr.vlan td[data-label='Passerelle'] { grid-column: 1 / 3; grid-row: 3; }
+    tr.vlan td.c-act { grid-column: 3; grid-row: 1; align-self: end; width: auto; }
+    tr.alerts { display: block; }
+    tr.alerts td { display: block; padding: 0 0 0.6rem; }
+  }
+</style>

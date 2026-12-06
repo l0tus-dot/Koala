@@ -73,7 +73,7 @@ describe('formulaire routeur', () => {
     const msg = screen.getByText(/est illisible/);
     const input = screen.getByLabelText("IP/CIDR de l'interface 1");
     expect(msg.closest('[id]')!.id).toBe(input.getAttribute('aria-describedby'));
-    expect(within(screen.getByRole('region', { name: 'Équipements' })).queryAllByRole('alert')).toEqual([]);
+    expect(within(screen.getByRole('region', { name: /^R1/ })).queryAllByRole('alert')).toEqual([]);
   });
 
   it('relie une interface à un autre équipement via le LinkPicker', async () => {
@@ -180,6 +180,7 @@ describe('mode équipement seul', () => {
 
     await fireEvent.click(screen.getByRole('button', { name: 'Passer en projet complet' }));
     expect(app.project!.mode).toBe('project');
+    await fireEvent.click(screen.getByRole('button', { name: /^Plan d'adressage/ }));
     expect(screen.getByRole('button', { name: '+ VLAN' })).toBeTruthy();
     expect(screen.queryByRole('button', { name: 'Passer en projet complet' })).toBeNull();
   });

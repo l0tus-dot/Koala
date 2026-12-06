@@ -7,11 +7,18 @@ import { validateProject } from '../validation';
 import type { Alert } from '../validation/types';
 import { renderedSections } from './devices';
 
-export const app: { project: Project | null; selectedDeviceId: string | null; comments: boolean } = $state({
+/** Ce que montre la zone centrale : le plan d'adressage, ou le formulaire de l'équipement sélectionné. */
+export type View = 'plan' | 'device';
+
+export const app: { project: Project | null; selectedDeviceId: string | null; comments: boolean; view: View } = $state({
   project: null,
   selectedDeviceId: null,
   comments: false,
+  view: 'device',
 });
+
+/** Liste des alertes dépliée sous la barre du projet. */
+export const alertPanel: { open: boolean } = $state({ open: false });
 
 /** Message d'erreur affiché dans le bandeau (ouverture de fichier). */
 export const notice: { error: string } = $state({ error: '' });
@@ -42,6 +49,9 @@ export function openProject(p: Project): void {
   vlsmInput.needs = null;
   app.project = p;
   app.selectedDeviceId = p.devices[0]?.id ?? null;
+  // Projet sans équipement : on commence par le plan d'adressage.
+  app.view = p.mode === 'project' && p.devices.length === 0 ? 'plan' : 'device';
+  alertPanel.open = false;
   for (const k of Object.keys(sectionMemory)) delete sectionMemory[k];
   notice.error = '';
 }
@@ -68,8 +78,15 @@ export function closeProject(): void {
   app.selectedDeviceId = null;
 }
 
+/** Sélectionne un équipement et affiche son formulaire. */
 export function selectDevice(id: string | null): void {
   app.selectedDeviceId = id;
+  if (id !== null) app.view = 'device';
+}
+
+/** Affiche le plan d'adressage (projet complet seulement). */
+export function showPlan(): void {
+  if (app.project?.mode === 'project') app.view = 'plan';
 }
 
 /** Ligne du plan (index du VLAN) à montrer, consommée par le composant qui affiche le plan. */
@@ -80,6 +97,7 @@ export function goToAlert(a: Alert): void {
   const row = /^vlans\[(\d+)\]/.exec(a.field ?? '');
   if (!row || app.project?.mode === 'single') selectDevice(a.deviceId ?? app.selectedDeviceId);
   if (!row) return;
+  showPlan();
   const device = selectedDevice();
   if (app.project?.mode === 'single') {
     if (!device) return;
@@ -110,7 +128,7 @@ export function neighbourDevice(delta: number): Device | undefined {
 export function stepDevice(delta: number): string | null {
   const next = neighbourDevice(delta);
   if (!next) return null;
-  app.selectedDeviceId = next.id;
+  selectDevice(next.id);
   return next.id;
 }
 
@@ -124,7 +142,7 @@ export function addDevice(kind: 'switch' | 'router'): void {
   while (used.has(`${prefix}${n}`)) n++;
   device.hostname = `${prefix}${n}`;
   project.devices.push(device);
-  app.selectedDeviceId = device.id;
+  selectDevice(device.id);
 }
 
 export function removeDevice(id: string): void {
@@ -133,6 +151,8 @@ export function removeDevice(id: string): void {
   project.devices = project.devices.filter((d) => d.id !== id);
   delete sectionMemory[id];
   if (app.selectedDeviceId === id) app.selectedDeviceId = project.devices[0]?.id ?? null;
+  // Plus aucun équipement : retour au plan (projet complet).
+  if (project.devices.length === 0) showPlan();
 }
 
 /** Alertes du projet, calculées une seule fois par modification et partagées par tous les composants. */

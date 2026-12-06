@@ -1,53 +1,45 @@
 <script lang="ts">
   import { countLevels, plural } from './devices';
-  import { alerts, goToAlert } from './state.svelte';
+  import { alertPanel, alerts } from './state.svelte';
 
+  /** Résumé des alertes, dans la barre du projet ; la liste détaillée (AlertList) s'ouvre sous la barre. */
   const list = $derived(alerts());
   const counts = $derived(countLevels(list));
   const errors = $derived(counts.errors);
   const warnings = $derived(counts.warnings);
-  let open = $state(false);
 
   const summary = $derived(
     [plural(errors, 'erreur'), plural(warnings, 'avertissement')].join(', '),
   );
+  const level = $derived(errors > 0 ? 'error' : warnings > 0 ? 'warning' : 'ok');
+
+  // Plus aucune alerte : la liste se referme d'elle-même.
+  $effect(() => {
+    if (list.length === 0) alertPanel.open = false;
+  });
 </script>
 
-<section class="alert-banner" class:has-error={errors > 0} aria-label="Alertes">
-  <div class="head">
-    {#if list.length === 0}
-      <p role="status">Aucune alerte.</p>
-    {:else}
-      <p role="status">{summary}</p>
-      <button type="button" aria-expanded={open} aria-controls={open ? 'alert-list' : undefined} onclick={() => (open = !open)}>
-        {open ? 'Masquer les alertes' : 'Afficher les alertes'}
-      </button>
-    {/if}
-  </div>
-  {#if open && list.length}
-    <ul id="alert-list">
-      {#each list as a}
-        {@const label = `${a.level === 'error' ? 'Erreur' : 'Attention'} : ${a.message}`}
-        <li class={a.level === 'error' ? 'err' : 'warn'}>
-          {#if a.deviceId || a.field?.startsWith('vlans[')}
-            <button type="button" class="link" onclick={() => goToAlert(a)}>{label}</button>
-          {:else}
-            <span>{label}</span>
-          {/if}
-        </li>
-      {/each}
-    </ul>
+<section class="alert-summary {level}" aria-label="Alertes">
+  <span class="dot" aria-hidden="true"></span>
+  {#if list.length === 0}
+    <p role="status">Aucune alerte.</p>
+  {:else}
+    <p role="status">{summary}</p>
+    <button type="button" id="alert-toggle" class="toggle" aria-expanded={alertPanel.open}
+      aria-controls={alertPanel.open ? 'alert-list' : undefined} onclick={() => (alertPanel.open = !alertPanel.open)}>
+      {alertPanel.open ? 'Masquer les alertes' : 'Afficher les alertes'}
+    </button>
   {/if}
 </section>
 
 <style>
-  .alert-banner { padding: 0.4rem 1rem; background: var(--surface); border-bottom: 1px solid var(--border); }
-  .alert-banner.has-error { border-left: 6px solid var(--danger); }
-  .head { display: flex; flex-wrap: wrap; gap: 0.8rem; align-items: center; }
-  .head p { margin: 0; font-weight: 600; }
-  ul { list-style: none; margin: 0.4rem 0 0; padding: 0; display: grid; gap: 0.25rem; max-height: 14rem; overflow: auto; }
-  li { border-radius: 6px; font-size: 0.9rem; }
-  li > span, li > .link { display: block; width: 100%; text-align: left; padding: 0.35rem 0.6rem; border-radius: 6px; }
-  li.err > span, li.err > .link { background: var(--danger-bg); color: var(--danger); border-color: var(--danger); }
-  li.warn > span, li.warn > .link { background: var(--warn-bg); }
+  .alert-summary { display: flex; align-items: center; gap: 0.5rem; min-width: 0; }
+  p { margin: 0; font-size: 0.9rem; font-weight: 600; white-space: nowrap; }
+  .dot { width: 0.6rem; height: 0.6rem; border-radius: 50%; flex: none; background: var(--ok); }
+  .ok p { color: var(--ok); }
+  .warning .dot { background: var(--warn); }
+  .warning p { color: var(--warn); }
+  .error .dot { background: var(--danger); }
+  .error p { color: var(--danger); }
+  .toggle { padding: 0.25rem 0.6rem; font-size: 0.85rem; }
 </style>

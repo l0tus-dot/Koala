@@ -59,14 +59,14 @@
   }
 </script>
 
-<div class="device-form" bind:this={root}>
+<section class="device-form" aria-labelledby="{uid}-title" bind:this={root}>
   <header class="device-head {device.kind}" tabindex="-1" role="group" aria-labelledby="{uid}-title" bind:this={head}>
     <DeviceIcon kind={device.kind} />
-    <h3 id="{uid}-title">{title}</h3>
+    <h2 id="{uid}-title">{title}</h2>
     <StatusBadge deviceId={device.id} />
     <button type="button" class="remove" onclick={remove}>Supprimer {nameOf(device)}</button>
   </header>
-  <div class="actions">
+  <div class="actions model">
     <Field label="Modèle">
       {#snippet children(id)}
       <select {id} aria-describedby={describedBy(modelList, `${uid}-model`)} bind:this={modelSelect} value={device.model} onchange={(e) => changeModel(device, e.currentTarget.value)}>
@@ -101,19 +101,21 @@
       {/if}
     </nav>
   {/if}
-</div>
+</section>
 
 <style>
-  .device-form { margin-top: 0.8rem; scroll-margin-top: 0.5rem; }
+  .device-form { scroll-margin-top: 0.5rem; max-width: 52rem; }
+  /* En-tête collant en haut de la zone du formulaire : on sait toujours quel équipement on modifie. */
   .device-head {
-    position: sticky; top: 0; z-index: 2; display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem;
-    margin: 0 -0.2rem 0.4rem; padding: 0.5rem 0.6rem; background: var(--surface);
-    border: 1px solid var(--border); border-left: 4px solid; border-radius: 8px;
+    position: sticky; top: -0.75rem; z-index: 2; display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem 0.75rem;
+    margin: -0.75rem -1.25rem 0.75rem; padding: 0.75rem 1.25rem; background: var(--bg);
+    border-bottom: 1px solid var(--border);
   }
-  .device-head.switch { border-left-color: var(--switch-tint); }
-  .device-head.router { border-left-color: var(--router-tint); }
-  h3 { margin: 0; font-size: 1rem; flex: 1; min-width: 8rem; overflow-wrap: anywhere; }
+  h2 { margin: 0; font-size: 1.15rem; flex: 1; min-width: 8rem; overflow-wrap: anywhere; }
   .remove { padding: 0.25rem 0.6rem; font-size: 0.85rem; }
-  .pager { display: flex; gap: 0.5rem; margin-top: 0.8rem; }
+  .remove:hover { color: var(--danger); border-color: var(--danger); }
+  .model { margin: 0 0 0.75rem; }
+  .model :global(.field) { min-width: 14rem; }
+  .pager { display: flex; gap: 0.5rem; margin-top: 1rem; }
   .pager .next { margin-left: auto; }
 </style>

@@ -1,6 +1,8 @@
 <script lang="ts">
   import { projectFileName, serializeProject } from '../persistence/file';
   import type { Project } from '../model/types';
+  import AlertBanner from './AlertBanner.svelte';
+  import AlertList from './AlertList.svelte';
   import { app, closeProject, confirmReplace, openFile } from './state.svelte';
 
   let fileInput = $state<HTMLInputElement>();
@@ -64,13 +66,20 @@
 <svelte:window onkeydown={(e) => { if (saving && e.key === 'Escape') closeSave(); }} />
 
 {#if app.project}
-  <header class="bar">
-    <label>Nom du projet <input type="text" bind:value={app.project.name} /></label>
-    <button onclick={openClick}>Ouvrir</button>
-    <button bind:this={saveButton} onclick={() => (saving = true)}>Enregistrer</button>
-    <button onclick={newProjectClick}>Nouveau</button>
-    <span class="hint">ou glisse un fichier .json dans la fenêtre</span>
-    <input bind:this={fileInput} type="file" accept=".json" hidden onchange={onFile} aria-label="Fichier projet" />
+  <header class="top">
+    <div class="bar">
+      <span class="brand">Koala</span>
+      <label class="name"><span class="visually-hidden">Nom du projet</span>
+        <input type="text" bind:value={app.project.name} /></label>
+      <AlertBanner />
+      <div class="file">
+        <button onclick={openClick} title="Ouvrir un fichier .json (tu peux aussi le glisser dans la fenêtre)">Ouvrir</button>
+        <button bind:this={saveButton} onclick={() => (saving = true)}>Enregistrer</button>
+        <button onclick={newProjectClick}>Nouveau</button>
+      </div>
+      <input bind:this={fileInput} type="file" accept=".json" hidden onchange={onFile} aria-label="Fichier projet" />
+    </div>
+    <AlertList />
   </header>
 
   <dialog bind:this={dialog} aria-label="Enregistrer le projet" onclose={closeSave}>
@@ -88,11 +97,17 @@
 {/if}
 
 <style>
-  .bar { display: flex; flex-wrap: wrap; gap: 0.6rem; align-items: center; padding: 0.6rem 1rem; background: var(--surface); border-bottom: 1px solid var(--border); }
+  .top { flex: none; position: relative; z-index: 3; }
+  .bar {
+    display: flex; flex-wrap: wrap; gap: 0.5rem 1.25rem; align-items: center; padding: 0.5rem 1rem;
+    background: var(--surface); border-bottom: 1px solid var(--border);
+  }
+  .brand { font-weight: 700; font-size: 1.05rem; letter-spacing: -0.01em; }
+  .name input { width: 16rem; max-width: 60vw; font-weight: 600; }
+  .file { display: flex; gap: 0.5rem; margin-left: auto; }
   dialog { position: fixed; z-index: 5; top: 20%; margin: 0 auto; padding: 1rem; border: 1px solid var(--border); border-radius: 8px; background: var(--surface); color: var(--text); }
   dialog::backdrop { background: rgb(0 0 0 / 0.3); }
   form { display: grid; gap: 0.8rem; }
-  .hint { color: var(--muted); font-size: 0.9rem; }
   .row { display: flex; gap: 0.6rem; }
   .warn { margin: 0; padding: 0.5rem 0.7rem; background: var(--warn-bg); border-radius: 6px; }
 </style>

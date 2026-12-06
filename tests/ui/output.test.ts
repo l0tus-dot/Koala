@@ -194,7 +194,8 @@ describe('panneau de configuration', () => {
   });
 
   it("état vide sans équipement", () => {
-    openProject(newProject('Vide', 'project'));
+    // Projet complet vide : il s'ouvre sur le plan ; l'équipement seul sans équipement montre la configuration.
+    openProject(newProject('Vide', 'single'));
     render(App);
     expect(screen.getByText('Ajoute un équipement pour voir sa configuration.')).toBeTruthy();
   });

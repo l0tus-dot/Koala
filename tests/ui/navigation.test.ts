@@ -280,6 +280,7 @@ describe('alerte sur le plan : le clic y mène', () => {
 
   it('assistant VLSM ouvert : il reste ouvert, focus sur le plan', async () => {
     plan('project');
+    await fireEvent.click(screen.getByRole('button', { name: /^Plan d'adressage/ }));
     await fireEvent.click(screen.getByRole('button', { name: 'Assistant VLSM' }));
     await open(/la passerelle 10\.0\.0\.1/);
     expect(screen.queryByLabelText('ID du VLAN 2')).toBeNull();

@@ -122,6 +122,7 @@ describe('textes d’aide', () => {
     p.devices.push(newRouter());
     openProject(p);
     render(App);
+    await fireEvent.click(screen.getByRole('button', { name: /^Plan d'adressage/ }));
     await fireEvent.click(screen.getByRole('button', { name: 'Assistant VLSM' }));
     await fireEvent.click(screen.getByRole('button', { name: '+ Besoin' }));
     collect();

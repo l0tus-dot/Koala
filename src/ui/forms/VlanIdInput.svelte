@@ -8,8 +8,9 @@
    * Saisie d'un numéro de VLAN : n'écrit dans value qu'un entier de 1 à 4094 hors 1002 à 1005 (réservés),
    * sinon affiche une erreur en ligne et garde la dernière valeur correcte.
    */
-  let { value = $bindable(), text, label, describedby, help, helpLabel }:
-    { value: number; text: string; label?: string; describedby?: string; help?: HelpKey; helpLabel?: string } = $props();
+  /** hideLabel : libellé lu par les lecteurs d'écran mais masqué (tableau à en-têtes de colonnes). */
+  let { value = $bindable(), text, label, describedby, help, helpLabel, hideLabel = false }:
+    { value: number; text: string; label?: string; describedby?: string; help?: HelpKey; helpLabel?: string; hideLabel?: boolean } = $props();
   let error = $state(false);
   let input = $state<HTMLInputElement>();
   const errId = $props.id();
@@ -34,7 +35,7 @@
 </script>
 
 <div class="field">
-  <span class="field-label"><label for="{errId}-input">{text}</label>{#if help}<HelpTip {help} label={text} {helpLabel} />{/if}</span>
+  <span class="field-label" class:visually-hidden={hideLabel}><label for="{errId}-input">{text}</label>{#if help}<HelpTip {help} label={text} {helpLabel} />{/if}</span>
   <input id="{errId}-input" type="number" min="1" max="4094" aria-label={label} aria-invalid={error} aria-describedby={ids}
     bind:this={input} value={value} oninput={onInput} />
 </div>

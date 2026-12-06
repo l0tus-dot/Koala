@@ -1,19 +1,20 @@
 <script lang="ts">
-  import AlertBanner from './AlertBanner.svelte';
   import DeviceForm from './DeviceForm.svelte';
   import DeviceList from './DeviceList.svelte';
   import OutputPanel from './OutputPanel.svelte';
   import PlanPanel from './PlanPanel.svelte';
   import { tick } from 'svelte';
-  import { app, formFocus, neighbourDevice, selectedDevice, stepDevice, switchToFullProject } from './state.svelte';
+  import { app, formFocus, neighbourDevice, selectedDevice, showPlan, stepDevice, switchToFullProject } from './state.svelte';
 
   const single = $derived(app.project?.mode === 'single');
   const device = $derived(selectedDevice());
+  /** Vue plan : le plan occupe toute la largeur à droite de la barre latérale. */
+  const planView = $derived(!single && app.view === 'plan');
 
   /**
-   * Alt + ↑/↓ dans la colonne Équipements : équipement précédent / suivant. Depuis la liste, le focus suit la
-   * carte ; depuis le formulaire, il va sur l'en-tête du nouveau formulaire. Une liste déroulante garde son
-   * Alt + ↓ natif (ouverture de la liste).
+   * Alt + ↑/↓ dans la barre latérale ou le formulaire : équipement précédent / suivant. Depuis la liste, le
+   * focus suit la carte ; depuis le formulaire, il va sur l'en-tête du nouveau formulaire. Une liste
+   * déroulante garde son Alt + ↓ natif (ouverture de la liste).
    */
   async function onKeydown(e: KeyboardEvent) {
     if (!e.altKey || (e.key !== 'ArrowUp' && e.key !== 'ArrowDown')) return;
@@ -31,53 +32,100 @@
   }
 </script>
 
-{#if app.project}<AlertBanner />{/if}
-
-<main class="workspace" class:single>
-  {#if app.project && !single}
-    <section aria-labelledby="col-plan">
-      <h2 id="col-plan" tabindex="-1">Plan d'adressage</h2>
-      <!-- Un autre projet ouvert : panneau neuf, l'assistant VLSM resté ouvert se ferme. -->
-      {#key app.project}
-        <PlanPanel project={app.project} />
-      {/key}
-    </section>
-  {/if}
-  <!-- Raccourci délégué : les touches viennent des cartes et des champs (interactifs) de la colonne. -->
-  <!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
-  <section aria-labelledby="col-devices" onkeydown={onKeydown}>
-    <h2 id="col-devices">Équipements</h2>
-    {#if app.project}
+<main class="workspace" class:plan-view={planView}>
+  {#if app.project}
+    <!-- Raccourci délégué : les touches viennent des cartes (interactives) de la barre latérale. -->
+    <!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
+    <nav class="side pane" aria-label="Projet" onkeydown={onKeydown}>
       {#if single}
         <div class="single-note">
           <p>Mode équipement seul : les VLANs se saisissent dans le formulaire.</p>
           <button type="button" onclick={switchToFullProject}>Passer en projet complet</button>
         </div>
+      {:else}
+        <button type="button" class="plan-link" class:current={planView} aria-current={planView ? 'true' : undefined}
+          onclick={showPlan}>
+          <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" focusable="false">
+            <path d="M4 5h16M4 10h16M4 15h16M4 20h10M9 5v15" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" />
+          </svg>
+          <span class="plan-names">
+            <strong>Plan d'adressage</strong>
+            <small>{app.project.vlans.length} VLAN</small>
+          </span>
+        </button>
       {/if}
-      <DeviceList project={app.project} />
-      {#if device}
-        {#key device.id}
-          <DeviceForm {device} project={app.project} />
+      <h2 id="col-devices">Équipements</h2>
+      <DeviceList project={app.project} current={planView ? null : app.selectedDeviceId} />
+    </nav>
+
+    {#if planView}
+      <section class="pane editor plan" aria-labelledby="col-plan">
+        <!-- Un autre projet ouvert : panneau neuf, l'assistant VLSM resté ouvert se ferme. -->
+        {#key app.project}
+          <PlanPanel project={app.project} />
         {/key}
-      {/if}
+      </section>
+    {:else}
+      <!-- svelte-ignore a11y_no_static_element_interactions -->
+      <div class="pane editor" onkeydown={onKeydown}>
+        {#if device}
+          {#key device.id}
+            <DeviceForm {device} project={app.project} />
+          {/key}
+        {:else}
+          <p class="empty">Aucun équipement : ajoute un switch ou un routeur dans la colonne de gauche.</p>
+        {/if}
+      </div>
+      <section class="pane output" aria-labelledby="col-output">
+        <h2 id="col-output">Configuration générée</h2>
+        <OutputPanel />
+      </section>
     {/if}
-  </section>
-  <section aria-labelledby="col-output">
-    <h2 id="col-output">Configuration générée</h2>
-    {#if app.project}<OutputPanel />{/if}
-  </section>
+  {/if}
 </main>
 
 <style>
-  /* Plan | Équipements (plus large : formulaires à deux colonnes) | Configuration générée ; ≈ 430 px pour Équipements à 1024 px. */
+  /*
+   * Barre latérale | formulaire | configuration générée, chacun avec son propre défilement : la configuration
+   * reste visible pendant la saisie. Vue plan : le plan prend la place du formulaire et de la configuration.
+   */
   .workspace {
-    display: grid; grid-template-columns: minmax(200px, 0.8fr) minmax(340px, 1.5fr) minmax(260px, 1fr);
-    gap: 1rem; padding: 1rem; align-items: start;
+    flex: 1; min-height: 0; display: grid;
+    grid-template-columns: minmax(13rem, 16rem) minmax(22rem, 1.35fr) minmax(18rem, 1fr);
   }
-  .workspace.single { grid-template-columns: minmax(340px, 1.5fr) minmax(260px, 1fr); }
-  section { background: var(--surface); border: 1px solid var(--border); border-radius: 8px; padding: 1rem; min-height: 12rem; min-width: 0; }
-  h2 { font-size: 1rem; }
-  .single-note { margin: 0.6rem 0; padding: 0.5rem 0.7rem; background: var(--warn-bg); border-radius: 6px; font-size: 0.9rem; }
-  .single-note p { margin: 0 0 0.4rem; }
-  @media (max-width: 900px) { .workspace, .workspace.single { grid-template-columns: 1fr; } }
+  .workspace.plan-view { grid-template-columns: minmax(13rem, 16rem) 1fr; }
+  .pane { min-width: 0; min-height: 0; overflow: auto; padding: 1rem 1.25rem 2rem; }
+  .side { background: var(--surface); border-right: 1px solid var(--border); padding: 1rem 0.75rem; }
+  .output { background: var(--surface); border-left: 1px solid var(--border); }
+  /* Le défilement d'un formulaire long laisse l'en-tête collant de l'équipement en haut de la zone. */
+  .editor { padding-top: 0.75rem; }
+  .editor.plan { padding: 1.25rem 2rem 2rem; }
+  h2 { font-size: 0.8rem; font-weight: 600; color: var(--muted); text-transform: uppercase; letter-spacing: 0.04em; }
+  .side h2 { margin: 1.25rem 0.25rem 0.5rem; }
+  .output h2 { margin: 0 0 0.75rem; }
+  .plan-link {
+    width: 100%; display: flex; align-items: center; gap: 0.6rem; text-align: left; padding: 0.5rem 0.6rem;
+    border-color: transparent; background: transparent;
+  }
+  .plan-link:hover { border-color: var(--border); background: var(--bg); }
+  .plan-link.current { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 10%, var(--surface)); }
+  .plan-link svg { flex: none; color: var(--accent); }
+  .plan-names { display: flex; flex-direction: column; line-height: 1.2; }
+  .plan-names small { color: var(--muted); font-size: 0.78rem; }
+  .single-note { padding: 0.6rem 0.7rem; background: var(--warn-bg); border-radius: 6px; font-size: 0.85rem; }
+  .single-note p { margin: 0 0 0.5rem; }
+  .empty { color: var(--muted); margin: 1rem 0; }
+  /* Écran moyen (1024 px) : barre latérale plus étroite, pour laisser la place au formulaire. */
+  @media (max-width: 1150px) {
+    .workspace { grid-template-columns: 13.5rem minmax(20rem, 1.35fr) minmax(15rem, 1fr); }
+    .workspace.plan-view { grid-template-columns: 13.5rem 1fr; }
+  }
+  /* Écran étroit : les zones s'empilent et la page défile d'un bloc. */
+  @media (max-width: 900px) {
+    .workspace, .workspace.plan-view { grid-template-columns: 1fr; }
+    .pane { overflow: visible; }
+    .side { border-right: none; border-bottom: 1px solid var(--border); }
+    .output { border-left: none; border-top: 1px solid var(--border); }
+    .editor.plan { padding: 1rem; }
+  }
 </style>

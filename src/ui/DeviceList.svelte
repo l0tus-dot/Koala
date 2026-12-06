@@ -4,9 +4,10 @@
   import DeviceIcon from './DeviceIcon.svelte';
   import { deviceName } from './devices';
   import StatusBadge from './StatusBadge.svelte';
-  import { addDevice, app, selectDevice } from './state.svelte';
+  import { addDevice, selectDevice } from './state.svelte';
 
-  let { project }: { project: Project } = $props();
+  /** current : équipement marqué comme affiché (null en vue plan : aucun). */
+  let { project, current: shown }: { project: Project; current: string | null } = $props();
 
   const modelOf = (key: string) => getModel(key)?.label ?? key;
 
@@ -16,16 +17,15 @@
 
 <ul class="devices">
   {#each project.devices as d (d.id)}
-    {@const current = d.id === app.selectedDeviceId}
+    {@const current = d.id === shown}
     <li>
       <button type="button" class="card {d.kind}" class:current aria-current={current ? 'true' : undefined}
         aria-keyshortcuts="Alt+ArrowUp Alt+ArrowDown" data-device-id={d.id} onclick={() => selectDevice(d.id)}>
         <DeviceIcon kind={d.kind} />
         <span class="names">
-          <strong class="host">{deviceName(d)}</strong>
+          <span class="line"><strong class="host">{deviceName(d)}</strong><StatusBadge deviceId={d.id} /></span>
           <small class="model">{modelOf(d.model)}</small>
         </span>
-        <StatusBadge deviceId={d.id} />
       </button>
     </li>
   {/each}
@@ -39,25 +39,28 @@
 {#if canAdd}
   <div class="actions">
     <button type="button" class="add-switch" onclick={() => addDevice('switch')}>+ Switch</button>
-    <button type="button" onclick={() => addDevice('router')}>+ Routeur</button>
+    <button type="button" class="add-router" onclick={() => addDevice('router')}>+ Routeur</button>
   </div>
 {/if}
 
 <style>
-  .devices { list-style: none; margin: 0.6rem 0 0; padding: 0; display: flex; flex-direction: column; gap: 0.35rem; }
+  .devices { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 0.25rem; }
+  /* Carte : la couleur du type vit dans le pictogramme ; la sélection, dans le fond et la bordure d'accent. */
   .card {
-    width: 100%; display: flex; align-items: center; gap: 0.6rem; text-align: left; padding: 0.45rem 0.7rem;
-    border-left-width: 4px;
+    width: 100%; display: flex; align-items: center; gap: 0.6rem; text-align: left; padding: 0.45rem 0.6rem;
+    border-color: transparent; background: transparent;
   }
-  .card.switch { border-left-color: var(--switch-tint); }
-  .card.router { border-left-color: var(--router-tint); }
-  .card.current {
-    border-color: var(--accent); border-left-width: 4px; box-shadow: 0 0 0 1px var(--accent);
-    background: color-mix(in srgb, var(--accent) 9%, var(--surface));
-  }
-  .card.current.switch { border-left-color: var(--switch-tint); }
-  .card.current.router { border-left-color: var(--router-tint); }
-  .names { flex: 1; min-width: 0; display: flex; flex-direction: column; line-height: 1.2; }
-  .host { overflow-wrap: anywhere; }
+  .card:hover { border-color: var(--border); background: var(--bg); }
+  .card.current { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 10%, var(--surface)); }
+  .names { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 0.15rem; line-height: 1.2; }
+  .line { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.15rem 0.4rem; }
+  .host { overflow-wrap: anywhere; min-width: 3ch; }
   .model { color: var(--muted); font-size: 0.78rem; }
+  .hint { margin: 0.5rem 0.25rem 0; font-size: 0.78rem; }
+  .actions { margin: 0.75rem 0 0; }
+  .actions button { flex: 1; padding: 0.4rem 0.5rem; font-size: 0.9rem; }
+  @media (max-width: 900px) {
+    .devices { display: grid; grid-template-columns: repeat(auto-fill, minmax(12rem, 1fr)); }
+    .actions button { flex: none; }
+  }
 </style>

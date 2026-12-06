@@ -5,6 +5,7 @@
   import { toIosWord } from '../generators/sanitize';
   import type { Device, Project } from '../model/types';
   import { projectFileName } from '../persistence/file';
+  import { deviceName } from './devices';
   import { app, selectedDevice } from './state.svelte';
 
   const FAILED = 'Impossible de générer la configuration : vérifie les champs signalés.';
@@ -112,8 +113,8 @@
   {#if !device}
     <p class="hint">Ajoute un équipement pour voir sa configuration.</p>
   {:else}
-    <div class="actions">
-      <span class="check"><label><input type="checkbox" bind:checked={app.comments} /> Commentaires</label></span>
+    <p class="for"><strong>{deviceName(device)}</strong></p>
+    <div class="toolbar" role="group" aria-label="Actions sur la configuration">
       <button type="button" class="primary" onclick={copy}>Copier</button>
       <button type="button" onclick={downloadOne}>Télécharger .txt</button>
       <button type="button" onclick={downloadAll}>Tout télécharger</button>
@@ -126,11 +127,12 @@
     {#if blocks === null}
       <p class="field-err" role="alert">{FAILED}</p>
     {/if}
-    {#if (blocks ?? []).length > 0}
-      <div class="actions">
-        <button type="button" onclick={toggleAll}>{allOpen ? 'Tout replier' : 'Tout déplier'}</button>
-      </div>
-    {/if}
+    <div class="view">
+      <span class="check"><label><input type="checkbox" bind:checked={app.comments} /> Commentaires</label></span>
+      {#if (blocks ?? []).length > 0}
+        <button type="button" class="small" onclick={toggleAll}>{allOpen ? 'Tout replier' : 'Tout déplier'}</button>
+      {/if}
+    </div>
     {#each blocks ?? [] as b (b.id)}
       <article>
         <h3>{b.title}</h3>
@@ -145,10 +147,18 @@
 </div>
 
 <style>
-  .paste { margin: 0.4rem 0 0; font-size: 0.85rem; }
+  .for { margin: 0 0 0.6rem; font-size: 1rem; overflow-wrap: anywhere; }
+  .toolbar { display: flex; flex-wrap: wrap; gap: 0.5rem; }
+  .paste { margin: 0.6rem 0 0; font-size: 0.8rem; }
+  /* Réglages d'affichage des blocs, juste au-dessus d'eux. */
+  .view {
+    display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.5rem;
+    margin: 0.4rem 0 0.2rem; padding-top: 0.6rem; border-top: 1px solid var(--border); font-size: 0.9rem;
+  }
+  .small { padding: 0.25rem 0.6rem; font-size: 0.85rem; }
   .msg { margin: 0.2rem 0; min-height: 1.2rem; font-size: 0.9rem; }
   .manual { width: 100%; box-sizing: border-box; font-family: ui-monospace, 'Cascadia Mono', Consolas, monospace; font-size: 0.85rem; }
-  article { margin: 0.6rem 0; }
+  article { margin: 0.9rem 0; }
   h3 { font-size: 0.95rem; margin: 0 0 0.2rem; }
   details { font-size: 0.85rem; color: var(--muted); }
   details p { margin: 0.2rem 0; }
