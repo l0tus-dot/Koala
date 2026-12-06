@@ -9,15 +9,15 @@ Les configs à coller sont les fichiers `*.expected.txt` de ce dossier (génér�
 
 ### Résultat du passage du 06/12/2026 (Packet Tracer 9.0.1)
 
-**Aucune ligne refusée, dans aucune des 20 configs.** Premier passage : `roas.R1` (2911), `roas.SW1` (2960), `switch-trunk-defaut.SW1` (2960), `nat.R1` (2911), `acl.R1` (2911), `l3.DSW1` (3560-24PS) et `rip.DSW1` (3560-24PS), collés sur des équipements neufs. S'y ajoutent les essais de la section 9 sur un 2960, un 3560 et un 2911, et le TP du lycée (`docs/exemples/R1.txt` et `SW1.txt`) câblé avec un PC. `roas.R1` a été collé avec ses commentaires, les autres sans les lignes `!`.
+**Aucune ligne refusée, dans aucune des 16 configs de référence ni dans celles du TP du lycée.** Premier passage : `roas.R1` (2911), `roas.SW1` (2960), `switch-trunk-defaut.SW1` (2960), `nat.R1` (2911), `acl.R1` (2911), `l3.DSW1` (3560-24PS) et `rip.DSW1` (3560-24PS), collés sur des équipements neufs. S'y ajoutent les essais de la section 9 sur un 2960, un 3560 et un 2911, et le TP du lycée (`docs/exemples/R1.txt` et `SW1.txt`) câblé avec un PC. `roas.R1` a été collé avec ses commentaires, les autres sans les lignes `!`.
 
-Second passage, le même jour : chaque topologie des sections 1 à 8 a été montée en entier, avec ses PC, et toutes les configs ont été collées **avec leurs commentaires** sur des équipements neufs. Cela comprend les configs déjà essayées au premier passage, sauf `switch-trunk-defaut.SW1`, `acl.R1` et `acl.SW1`. Ont ensuite été faits les tests de bout en bout (DHCP, pings, tracert, navigateur, NAT) et les essais complémentaires des sections 7 (ACL sur SVI, relais DHCP, `no ip routing`) et 8 (`auto-summary`), ainsi que les affichages restants de la section 9. Le détail est coché section par section.
+Second passage, le même jour : chaque topologie des sections 1 à 8 a été montée en entier, avec ses PC, et toutes les configs ont été collées **avec leurs commentaires** sur des équipements neufs. Cela comprend les configs déjà essayées au premier passage. Ensuite, on a fait les tests de bout en bout (DHCP, pings, tracert, navigateur, NAT) et les essais complémentaires des sections 7 (ACL sur SVI, relais DHCP, `no ip routing`) et 8 (`auto-summary`), ainsi que les affichages restants de la section 9. Le détail est coché section par section.
 
 Bout en bout (TP du lycée) : le PC du VLAN 10 reçoit 172.16.0.200 / 255.255.255.224, passerelle 172.16.0.222, DNS 8.8.8.8 ; ping vers 172.16.0.222 (4/4) et vers SW1 172.16.0.193 (3/4, le premier perdu, sans doute à cause d'ARP). La connexion SSH avec mot de passe n'a pas été ouverte : reste à faire à la main.
 
 Pas encore faits :
 
-- **les connexions SSH et Telnet avec mot de passe** (à faire à la main : l'invite `Password:` a été vue partout) ;
+- **les connexions SSH et Telnet avec mot de passe** (à faire à la main ; l'invite `Password:` a été vue, sauf pour SW1 en sections 1 et 6, pas essayé) ;
 - les vérifications par `show running-config`, sauf les `| include` et `| section` cités ;
 - `show ip ssh` ;
 - le ping PC1 → 8.8.8.8 de la section 5 et l'entrée `icmp` de sa table NAT ;
@@ -60,11 +60,11 @@ Mots de passe des projets : enable `Classe2026`, console `Console2026`, VTY `Dis
 À surveiller en particulier :
 
 - [ ] `crypto key generate rsa general-keys modulus 2048` : une invite (confirmation ou taille de clé) apparaît-elle ? La clé est-elle générée (`show ip ssh` indique « SSH Enabled - version 2.0 ») ? **OK** pour l'absence d'invite en 9.0.1 (« SSH 1.99 has been enabled » s'affiche) ; `show ip ssh` à lancer
-- [x] `line vty 0 15` sur le 2960 et le 3560, et `line vty 0 4` sur les routeurs 1941 et 2911 : acceptés ? **OK** (2960, 3560, 2911 ; 1941 pas testé)
+- [x] `line vty 0 15` sur le 2960 et le 3560, et `line vty 0 4` sur les routeurs 1941 et 2911 : acceptés ? **OK** (2960, 3560, 2911 et 1941)
 - [x] `encapsulation dot1Q 99 native` sur la sous-interface `GigabitEthernet0/0.99` du 2911 : acceptée ? **OK**
 - [x] `domain-name lab.local` dans les pools DHCP du 2911 : accepté ? **OK**
 - [x] Trunk avec le VLAN natif par défaut (projet `switch-trunk-defaut`) : `switchport trunk native vlan 1` et `switchport trunk allowed vlan 1,10,20` acceptés, **aucun** bloc `vlan 1` dans la config, et pas de message « Default VLAN 1 may not have its name changed ». **OK**
-- [x] Les lignes de commentaire `!` (dont celles avec accents) : ignorées sans erreur, y compris celles collées après `end` (en mode exec, avant `write memory`) ? **OK** : toutes les configs des sections 1 à 8 ont été collées avec leurs commentaires au second passage (sauf `switch-trunk-defaut.SW1`, `acl.R1` et `acl.SW1`, qui l'ont été au premier ou au second, voir leur section)
+- [x] Les lignes de commentaire `!` (dont celles avec accents) : ignorées sans erreur, y compris celles collées après `end` (en mode exec, avant `write memory`) ? **OK** : toutes les configs des sections 1 à 8 ont été collées avec leurs commentaires au second passage
 - [x] *(Relecture de décembre 2026)* `no shutdown` dans chaque bloc de ports access et de trunk (`interface range FastEthernet0/1 - 10`, `interface GigabitEthernet0/1`) : accepté sur le 2960 et le 3560 ? **OK**
 - [x] *(Relecture de décembre 2026)* `switchport trunk allowed vlan none`, les plages (`10-12,20`) et `switchport trunk allowed vlan add …` : essais de la section 9. **OK**
 - [x] *(Relecture de décembre 2026)* Bannière et description de 200 caractères, VLANs natifs `NATIF98` / `NATIF99`, ACL nommée au type illisible : essais de la section 9. **OK**
@@ -97,7 +97,7 @@ aucune
 
 ### `roas.SW1.expected.txt` (2960)
 
-- [x] Config collée sans erreur. **OK** (PT 9.0.1, collé sans les lignes `!`)
+- [x] Config collée sans erreur. **OK** (PT 9.0.1, collé sans les lignes `!`, puis avec au second passage)
 - [ ] `show running-config` : trunk `Gi0/1` avec natif 99 et `allowed vlan 10,20,99`, `interface vlan 10`, `line vty 0 15`. OK / KO
 - [x] `show vlan brief` : VLAN 10 Eleves (Fa0/1-10), 20 Profs (Fa0/11-20), 99 Natif. **OK**
 - [ ] `show ip interface brief` : `Vlan10` 192.168.1.2 en `up / up`. OK / KO
@@ -115,7 +115,7 @@ aucune
 - [x] PC2 obtient une adresse en DHCP dans 192.168.1.139 à 192.168.1.190, passerelle 192.168.1.129. **OK** (192.168.1.139 /26 ; PC2 branché sur Fa0/12, du VLAN 20 lui aussi)
 - [x] Ping inter-VLAN : PC1 → PC2 réussit (le premier ping peut échouer à cause d'ARP). **OK** (essai fait de PC2 vers PC1 : 3/4, TTL 127)
 - [ ] SSH depuis PC1 vers R1 : `ssh -l admin 192.168.1.1`, mot de passe `Admin2026`. OK / KO (invite `Password:` vue ; connexion à ouvrir à la main)
-- [ ] SSH depuis PC2 vers SW1 : `ssh -l admin 192.168.1.2`, mot de passe `Admin2026`. OK / KO
+- [ ] SSH depuis PC2 vers SW1 : `ssh -l admin 192.168.1.2`, mot de passe `Admin2026`. OK / KO (pas essayé)
 - [x] Telnet refusé : `telnet 192.168.1.1` depuis PC1 est rejeté. **OK** (« Open », puis aussitôt « [Connection to 192.168.1.1 closed by foreign host] »)
 
 ---
@@ -134,7 +134,7 @@ aucune
 - [x] Config collée sans erreur. **OK** (PT 9.0.1, collé avec les commentaires)
 - [ ] `show running-config` : VLANs 10, 20, 99 et 999, ports parqués en `shutdown`, `interface vlan 99`, `line vty 0 15` avec `password` + `login`. OK / KO
 - [x] `show vlan brief` : 10 Eleves (Fa0/1-10), 20 Profs (Fa0/11-20), 99 Admin (Fa0/24), 999 Parking (Fa0/21-23, Gi0/1-2). **OK**
-- [x] `show ip interface brief` : `Vlan99` 192.168.99.2 en `up / up` ; Fa0/21-23 et Gi0/1-2 en `administratively down`. **OK** (`Vlan99` en `up / down` tant que PC-Admin n'est pas branché sur Fa0/24, puis `up / up`)
+- [ ] `show ip interface brief` : `Vlan99` 192.168.99.2 en `up / up` ; Fa0/21-23 et Gi0/1-2 en `administratively down`. OK / KO (ports parqués vus en `administratively down` ; `Vlan99` vu en `up / down` avant le branchement de PC-Admin, `up / up` non relevé ensuite, mais le ping 3/4 de la ligne suivante montre que la SVI fonctionne)
 - [x] Ping PC-Admin → 192.168.99.2 réussit. **OK** (3/4)
 - [ ] Telnet PC-Admin → 192.168.99.2 : demande le mot de passe `Distant2026`, puis `enable` demande `Classe2026`. OK / KO (bannière puis « User Access Verification / Password: » vues ; mot de passe à essayer à la main)
 - [ ] Isolation : PC1 ne peut pas pinguer PC2 (pas de routeur dans ce projet : c'est attendu). OK / KO
@@ -210,7 +210,7 @@ But : vérifier qu'un trunk laissé avec le VLAN natif par défaut (1) ne crée 
 
 ### `switch-trunk-defaut.SW1.expected.txt` (2960)
 
-- [x] Config collée sans erreur (en particulier aucune erreur sur le VLAN 1). **OK** (PT 9.0.1, collé sans les lignes `!`)
+- [x] Config collée sans erreur (en particulier aucune erreur sur le VLAN 1). **OK** (PT 9.0.1, collé sans les lignes `!`, puis avec au second passage)
 - [ ] `show running-config` : trunk `Gi0/1` avec `switchport trunk native vlan 1` (ou natif non affiché, car c'est la valeur par défaut) et `allowed vlan 1,10,20` ; aucune section `vlan 1`. OK / KO
 - [x] `show vlan brief` : VLAN 1 toujours nommé `default`, 10 Eleves (Fa0/1-10), 20 Profs (Fa0/11-20), 999 Parking (Fa0/21-24, Gi0/2). **OK** (VLAN 1 `default` sans aucun port)
 - [x] `show interfaces trunk` : `Gi0/1` en trunking, natif 1, VLANs autorisés 1,10,20. **OK**
@@ -275,12 +275,12 @@ Aucun point de doute connu pour ces commandes dans Packet Tracer 8.x. Signaler q
 
 ### `nat.R1.expected.txt` (2911)
 
-- [x] Config collée sans erreur. **OK** (PT 9.0.1, collé sans les lignes `!`)
+- [x] Config collée sans erreur. **OK** (PT 9.0.1, collé sans les lignes `!`, puis avec au second passage)
 - [ ] `show running-config` : `ip nat outside` sur `Gi0/1`, `ip nat inside` sur `Gi0/0.10` et `Gi0/0.20` (pas sur `Gi0/0.99`), `access-list 1` avec deux lignes `permit`, `ip nat inside source list 1 interface GigabitEthernet0/1 overload`, `ip nat inside source static tcp 192.168.10.200 80 203.0.113.2 80`, `ip route 0.0.0.0 0.0.0.0 203.0.113.1`. OK / KO
 - [ ] `show ip interface brief` : `Gi0/1` (203.0.113.2), `Gi0/0.10` et `Gi0/0.20` en `up / up`. OK / KO
 - [x] `show ip nat translations` **avant** tout trafic : seule l'entrée statique `tcp 203.0.113.2:80 192.168.10.200:80` apparaît. **OK**
 - [ ] `show ip nat translations` **après** le ping de PC1 vers 8.8.8.8 : une entrée `icmp 203.0.113.2:<n> 192.168.10.<x>:<n> 8.8.8.8:<n> 8.8.8.8:<n>`. OK / KO
-- [x] `show ip nat statistics` : `Outside interfaces: GigabitEthernet0/1`, `Inside interfaces: GigabitEthernet0/0.10, GigabitEthernet0/0.20`, compteur `Hits` qui augmente après les pings. **OK** (Hits 11 après les essais)
+- [x] `show ip nat statistics` : `Outside interfaces: GigabitEthernet0/1`, `Inside interfaces: GigabitEthernet0/0.10, GigabitEthernet0/0.20`, compteur `Hits` qui augmente après les pings. **OK** (Hits 11 après les essais, sur un routeur neuf)
 
 Lignes refusées :
 
@@ -331,7 +331,7 @@ ACL 110, en entrée sur `Gi0/0.20` (trafic venant des élèves) : HTTP (80) et H
 ### Points à surveiller
 
 - [x] `no ip access-list standard ADMIN` sur un routeur neuf (l'ACL n'existe pas encore) : acceptée sans message ? **OK**
-- [x] `no access-list 110` et `no access-list 10` sur un équipement neuf : acceptées sans message ? **OK**
+- [x] `no access-list 110` et `no access-list 10` sur un équipement neuf : acceptées sans message ? **OK** (aucune ligne refusée)
 - [ ] `access-list 110 remark …` sur R1, `access-list 10 remark …` sur SW1 (2960), puis ` remark …` dans `ip access-list standard ADMIN` : acceptés ? Les remarques apparaissent-elles dans `show running-config` ? OK / KO (acceptés ; `show running-config` pas relevé)
 - [x] `ip access-group 110 in` sur `Gi0/0.20` collé **avant** la définition de l'ACL 110 (l'ordre de la config) : accepté sans message ? **OK**
 - [x] `access-class ADMIN in` (ACL nommée) sous `line vty 0 4` : accepté ? **OK**
@@ -340,7 +340,7 @@ ACL 110, en entrée sur `Gi0/0.20` (trafic venant des élèves) : HTTP (80) et H
 
 ### `acl.R1.expected.txt` (2911)
 
-- [x] Config collée sans erreur. **OK** (PT 9.0.1, collé sans les lignes `!`)
+- [x] Config collée sans erreur. **OK** (PT 9.0.1, collé sans les lignes `!`, puis avec au second passage)
 - [ ] `show running-config` : `ip access-group 110 in` sous `interface GigabitEthernet0/0.20` (et nulle part ailleurs), `access-list 110` avec ses 4 règles et 2 `remark`, `ip access-list standard ADMIN` avec sa remarque et `permit 192.168.10.0 0.0.0.255`, `access-class ADMIN in` sous `line vty 0 4`. OK / KO
 - [x] `show ip interface GigabitEthernet0/0.20` : « Inbound access list is 110 » et « Outgoing access list is not set ». **OK**
 - [x] `show access-lists` : `Extended IP access list 110` et `Standard IP access list ADMIN`, avec un compteur « (n match(es)) » qui augmente sur les bonnes lignes après les tests de bout en bout (`eq 80` / `eq 443` après le navigateur, `deny ip` après le ping refusé, `ADMIN` après le SSH depuis PC-ADMIN). **OK** (`eq www` 6, `eq 443` 5, `deny ip` 12, `permit ip any any` 2 ; `ADMIN` 2, après la simple invite SSH)
@@ -423,7 +423,7 @@ aucune
 - [x] `show vlan brief` : 10 Admin, 20 Eleves et 99 Natif existent **sans aucun port** ; `Fa0/1` à `Fa0/24`, non configurés, restent listés dans le VLAN 1. `Gi0/2` (trunk) et `Gi0/1` (port routé) n'apparaissent pas. **OK**
 - [x] `show interfaces trunk` : `Gi0/2` en `trunking`, encapsulation `802.1q`, natif 99, VLANs autorisés 10,20,99. `Gi0/1` n'apparaît **pas**. **OK**
 - [x] `show ip interface brief` : `Vlan10` (192.168.10.254), `Vlan20` (192.168.20.254) et `GigabitEthernet0/1` (10.0.0.2) en `up / up`. **OK**
-- [x] `show ip route` : `Gateway of last resort is 10.0.0.1 to network 0.0.0.0` ; `C 10.0.0.0/30 is directly connected, GigabitEthernet0/1`, `C 192.168.10.0/24 is directly connected, Vlan10`, `C 192.168.20.0/24 is directly connected, Vlan20` ; `S* 0.0.0.0/0 [1/0] via 10.0.0.1`. Les lignes `L` (10.0.0.2/32, 192.168.10.254/32, 192.168.20.254/32) n'apparaissent qu'avec un IOS 15 : noter si elles sont présentes (l'IOS 12.2 du 3560 de Packet Tracer peut ne pas les afficher). **OK**, et **aucune ligne `L`** dans Packet Tracer (en-tête « 10.0.0.0/30 is subnetted, 1 subnets »)
+- [x] `show ip route` : `Gateway of last resort is 10.0.0.1 to network 0.0.0.0` ; `C 10.0.0.0/30 is directly connected, GigabitEthernet0/1`, `C 192.168.10.0/24 is directly connected, Vlan10`, `C 192.168.20.0/24 is directly connected, Vlan20` ; `S* 0.0.0.0/0 [1/0] via 10.0.0.1`. Les lignes `L` (10.0.0.2/32, 192.168.10.254/32, 192.168.20.254/32) n'apparaissent qu'avec un IOS 15 : noter si elles sont présentes (l'IOS 12.2 du 3560 de Packet Tracer peut ne pas les afficher). **OK**, et **aucune ligne `L`** dans Packet Tracer (IOS 12.2)
 - [x] `show ip dhcp binding` (après les tests de bout en bout) : une entrée pour PC1 (192.168.10.11) et une pour PC2 (192.168.20.11). **OK**
 
 Lignes refusées :
@@ -451,7 +451,7 @@ aucune
 - [x] PC1 (VLAN 10) obtient de même 192.168.10.11 ou suivante, passerelle 192.168.10.254. **OK** (192.168.10.11, DNS 8.8.8.8)
 - [x] Ping PC2 → PC1 réussit (le premier ping peut échouer à cause d'ARP). **OK** (3/4, TTL 127)
 - [x] `tracert <adresse de PC1>` sur PC2 : un seul saut intermédiaire, **192.168.20.254** (DSW1), puis PC1. Le trafic entre VLANs ne monte pas jusqu'à R1. **OK**
-- [x] Ping PC1 → 8.8.8.8 et PC2 → 8.8.8.8 réussissent (routés par DSW1 vers R1, puis traduits par le PAT de R1). **OK** (PC1 4/4 ; PC2 2/4, les deux premiers perdus ; TTL 253)
+- [x] Ping PC1 → 8.8.8.8 et PC2 → 8.8.8.8 réussissent (routés par DSW1 vers R1, puis traduits par le PAT de R1). **OK** (PC1 4/4 ; PC2 2/4, TTL 253)
 - [x] `tracert 8.8.8.8` sur PC2 : 192.168.20.254 (DSW1), puis 10.0.0.1 (R1), puis 8.8.8.8. **OK**
 - [ ] SSH depuis PC1 : `ssh -l admin 192.168.10.254` (DSW1) puis `ssh -l admin 192.168.10.2` (SW1), mot de passe `Admin2026` : connexion ouverte. OK / KO (invite `Password:` vue sur les deux ; connexions à ouvrir à la main)
 
@@ -498,7 +498,7 @@ ip dhcp pool VLAN20
 
 **Route statique sans routage IP.** En dernier :
 
-- [x] `no ip routing`, puis `ip route 192.168.77.0 255.255.255.0 10.0.0.1` sur DSW1 : la commande est-elle acceptée ? Noter le message exact, si elle apparaît dans `show running-config`, et ce que montre `show ip route`. (Koala n'écrit pas les routes quand « ip routing » est décoché.) **ACCEPTÉE**, sans aucun message. `show running-config | include ip route` montre `ip route 0.0.0.0 0.0.0.0 10.0.0.1` et `ip route 192.168.77.0 255.255.255.0 10.0.0.1`, mais `show ip route` n'affiche plus de table : « Default gateway is not set », puis l'en-tête « Host Gateway Last Use Total Uses Interface » et « ICMP redirect cache is empty ». La route est donc gardée dans la config sans servir : Koala a raison de ne pas l'écrire.
+- [x] `no ip routing`, puis `ip route 192.168.77.0 255.255.255.0 10.0.0.1` sur DSW1 : la commande est-elle acceptée ? Noter le message exact, si elle apparaît dans `show running-config`, et ce que montre `show ip route`. (Koala n'écrit pas les routes quand « ip routing » est décoché.) **ACCEPTÉE**, sans aucun message. `show running-config` garde `ip route 0.0.0.0 0.0.0.0 10.0.0.1` et `ip route 192.168.77.0 255.255.255.0 10.0.0.1`, mais `show ip route` n'affiche plus de table : « Default gateway is not set », puis l'en-tête « Host Gateway Last Use Total Uses Interface » et « ICMP redirect cache is empty ». La route est donc gardée dans la config sans servir : Koala a raison de ne pas l'écrire.
 
 ---
 
@@ -528,7 +528,7 @@ Une fois tout branché et les trois configs collées, attendre au moins **une mi
 - [x] `passive-interface Vlan10` et `passive-interface Vlan20` sur le 3560 : acceptés ? Noter la forme dans `show running-config`. **OK** (`show running-config | include passive` : ` passive-interface Vlan10` et ` passive-interface Vlan20`, sous la même forme)
 - [x] `default-information originate` sous `router rip` sur R1 : accepté ? **OK**
 - [x] À noter : le 3560 de Packet Tracer échange-t-il bien ses routes en RIP sur son port routé `Gi0/1` (routes `R` dans les deux sens, voir ci-dessous) ? **OUI**
-- [x] À noter : si une route `R` manque, attendre encore 30 s, puis relever `show ip protocols` et `show ip interface brief` sur l'équipement concerné : : aucune route `R` ne manquait au premier relevé, environ une minute après les collages.
+- [x] À noter : si une route `R` manque, attendre encore 30 s, puis relever `show ip protocols` et `show ip interface brief` sur l'équipement concerné : aucune route `R` ne manquait au premier relevé, une fois la convergence attendue.
 
 ### `rip.R1.expected.txt` (2911)
 
@@ -603,7 +603,7 @@ router rip
 3. Sur **R1**, `show ip route rip` :
 
 - [x] Les routes 172.16.10.0/24, 172.16.20.0/24 et 172.16.30.0/24 ont disparu ; à la place, **une seule destination, 172.16.0.0/16, avec deux chemins de même coût** : `R 172.16.0.0/16 [120/1] via 10.0.0.2` et `[120/1] via 10.0.0.6` (un de chaque voisin, dans un ordre quelconque). R1 ne sait plus derrière quel voisin se trouve chaque sous-réseau. **OK**
-- [x] À noter : `clear ip route *` est-il accepté sur R1, et combien de temps faut-il pour que les /24 disparaissent ? : accepté sans message ; une minute après, les /24 avaient disparu de R1.
+- [x] À noter : `clear ip route *` est-il accepté sur R1, et combien de temps faut-il pour que les /24 disparaissent ? : accepté ; une minute après, les /24 avaient disparu de R1.
 - [x] À noter : sur R2 et sur DSW1, que montre `show ip route` pour 172.16.0.0 (une route /16 apprise de R1 ? d'anciennes /24 encore présentes ?) ? : les deux. R2 a `R 172.16.0.0/16 [120/2] via 10.0.0.1` (apprise de R1) **et** encore les anciennes `R 172.16.10.0/24` et `172.16.20.0/24 [120/2] via 10.0.0.1`. DSW1 a `R 172.16.0.0/16 [120/2] via 10.0.0.5` et encore l'ancienne `R 172.16.30.0/24`. Ces anciennes routes avaient près de 2 minutes : `clear ip route *` n'avait été lancé que sur R1.
 - [x] À noter : résultat des pings PC3 → PC1, PC3 → PC2 et PC1 → 8.8.8.8, à lancer deux fois chacun (réussis, intermittents ou en échec : R1 peut envoyer le trafic, retours de 8.8.8.8 compris, vers le mauvais voisin, selon sa façon de répartir entre les deux chemins). : tous réussis, 4/4 à chaque fois. Mais pour PC1 → 8.8.8.8, le TTL tombe de 253 à **251** (sauf la toute première réponse). Les réponses font donc deux sauts de plus : R1 les envoie d'abord vers R2, qui les renvoie à R1. Les pings PC3 → PC1 et PC3 → PC2 gardent leur TTL de 125.
 
@@ -707,7 +707,7 @@ banner motd #0123456789012345678901234567890123456789012345678901234567890123456
 ```
 
 - [x] Aucune ligne refusée. **2960 OK — 3560 OK**
-- [x] `show banner motd` (ou `show running-config | include banner`) : les 200 caractères, sans coupure. 2960 OK / KO — 3560 OK / KO (pas encore vérifié) **2960 OK — 3560 OK**. `show banner motd` n'existe pas dans Packet Tracer. Vérifié autrement : `show running-config | include` suivi des 200 caractères affiche la ligne `banner motd`, et le même filtre avec un 201e caractère n'affiche rien.
+- [x] `show banner motd` (ou `show running-config | include banner`) : les 200 caractères, sans coupure. **2960 OK — 3560 OK**. `show banner motd` n'existe pas dans Packet Tracer. Vérifié autrement : `show running-config | include` suivi des 200 caractères affiche la ligne `banner motd`, et le même filtre avec un 201e caractère n'affiche rien.
 
 Sur le 3560 (port routé) puis sur un 2911 :
 
@@ -720,7 +720,7 @@ interface GigabitEthernet0/1
 (Sur le 3560, ajouter `no switchport` juste après `interface GigabitEthernet0/1`. Sur le 2911, `interface GigabitEthernet0/0`.)
 
 - [x] Aucune ligne refusée. **3560 OK — 2911 OK**
-- [x] `show interfaces description` (ou `show running-config | include description`) : la description entière. Si l'IOS la coupe, noter la longueur gardée. 3560 OK / KO — 2911 OK / KO (pas encore vérifié) **3560 OK — 2911 OK**. `show interfaces description` n'existe pas dans Packet Tracer. Vérifié autrement : `show running-config | include` suivi des 200 caractères affiche la ligne ` description`.
+- [x] `show interfaces description` (ou `show running-config | include description`) : la description entière. Si l'IOS la coupe, noter la longueur gardée. **3560 OK — 2911 OK**. `show interfaces description` n'existe pas dans Packet Tracer. Vérifié autrement : `show running-config | include` suivi des 200 caractères affiche la ligne ` description`.
 
 ### Deux VLANs natifs absents du plan (`NATIF98`, `NATIF99`)
 
@@ -747,7 +747,7 @@ interface GigabitEthernet0/2
  exit
 ```
 
-- [x] Aucune ligne refusée ; `show vlan brief` : `98 NATIF98` et `99 NATIF99`, sans message de nom en double. **3560 OK** (essai fait sur Fa0/21 et Fa0/22) **— 2960 OK**
+- [x] Aucune ligne refusée ; `show vlan brief` : `98 NATIF98` et `99 NATIF99`, sans message de nom en double. **3560 OK** (essai fait sur Fa0/21 et Fa0/22) — **2960 OK**
 
 ### ACL nommée au type illisible, fermée par un refus de tout
 
@@ -767,7 +767,7 @@ line vty 0 15
 
 - [x] Aucune ligne refusée. **2960 OK — 2911 OK**
 - [x] `show access-lists` : `Standard IP access list FILTRE` avec `deny any`. **2911 OK — 2960 OK**
-- [x] `show running-config | section line vty` : `access-class FILTRE in`. 2960 OK / KO — 2911 OK / KO (pas encore lancé) **2960 OK — 2911 OK** (sur le 2960, la commande est affichée sous `line vty 0 4` et sous `line vty 5 15`)
+- [x] `show running-config | section line vty` : `access-class FILTRE in`. **2960 OK — 2911 OK** (sur le 2960, la commande est affichée sous `line vty 0 4` et sous `line vty 5 15`)
 
 ### Exclusions DHCP d'un petit réseau
 
@@ -786,7 +786,7 @@ aucune
 
 ## Bilan
 
-Dans tout le tableau, « bout en bout OK » ne comprend pas les connexions SSH et Telnet avec mot de passe : seule l'invite `Password:` a été vue.
+Dans tout le tableau, « bout en bout » ne comprend pas les connexions SSH et Telnet avec mot de passe : seule l'invite `Password:` a été vue.
 
 | Fichier | OK / KO | Lignes refusées |
 |---|---|---|
@@ -801,9 +801,9 @@ Dans tout le tableau, « bout en bout OK » ne comprend pas les connexions SSH e
 | `acl.R1.expected.txt` | OK (PT 9.0.1) : collage et bout en bout, sauf le SSH refusé depuis PC-ELEVE | aucune |
 | `acl.SW1.expected.txt` | OK (PT 9.0.1) : collage et bout en bout, sauf le SSH refusé depuis PC-ELEVE ; `show` non lancés | aucune |
 | `l3.R1.expected.txt` | OK (PT 9.0.1) : collage, `show` et bout en bout | aucune |
-| `l3.DSW1.expected.txt` | OK (PT 9.0.1) : collage, `show`, bout en bout et essais | aucune |
+| `l3.DSW1.expected.txt` | OK (PT 9.0.1) : collage, `show`, bout en bout et essais, sauf l'état des SVI avant le branchement de SW1 | aucune |
 | `l3.SW1.expected.txt` | OK (PT 9.0.1) : collage, `show` et bout en bout | aucune |
-| `rip.R1.expected.txt` | OK (PT 9.0.1) : collage, `show`, bout en bout et essai `auto-summary` | aucune |
-| `rip.R2.expected.txt` | OK (PT 9.0.1) : collage, `show`, `debug` et bout en bout | aucune |
-| `rip.DSW1.expected.txt` | OK (PT 9.0.1) : collage, `show` et bout en bout | aucune |
+| `rip.R1.expected.txt` | OK (PT 9.0.1) : collage, `show`, bout en bout ; table observée pendant l'essai `auto-summary` | aucune |
+| `rip.R2.expected.txt` | OK (PT 9.0.1) : collage, `show`, `debug`, bout en bout et essai `auto-summary` | aucune |
+| `rip.DSW1.expected.txt` | OK (PT 9.0.1) : collage, `show`, bout en bout et essai `auto-summary` | aucune |
 | Section 9 (essais à la main) | OK (PT 9.0.1) : lignes acceptées et affichages vérifiés, sauf le trunk `none` sur le 2960 (ligne acceptée, affichage non relevé) | aucune |
