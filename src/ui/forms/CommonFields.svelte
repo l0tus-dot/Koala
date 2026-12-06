@@ -55,7 +55,7 @@
   <legend class="visually-hidden">Mots de passe</legend>
   <div class="checks">
     <span class="check"><label><input type="checkbox" bind:checked={s.passwordsEnabled}
-      aria-controls="{uid}-pw" aria-expanded={s.passwordsEnabled}
+      aria-controls="{uid}-pw"
       aria-describedby={describedBy(pwList, `${uid}-pwa`)} /> Activer les mots de passe</label></span>
     <FieldAlerts list={pwList} id="{uid}-pwa" />
   </div>

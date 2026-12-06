@@ -135,9 +135,9 @@ describe('section Mots de passe', () => {
     expect(screen.queryByLabelText(/^Chiffrer les mots de passe/)).toBeNull();
     expect(screen.queryByLabelText(/^Mot de passe VTY/)).toBeNull();
     expect(screen.getByLabelText('Activer SSH (remplace le mot de passe VTY)')).toBeTruthy();
-    expect(toggle.getAttribute('aria-expanded')).toBe('false');
     await fireEvent.click(toggle);
-    expect(toggle.getAttribute('aria-expanded')).toBe('true');
+    // Case à cocher : aria-expanded n'y est pas autorisé par ARIA, l'état coché suffit.
+    expect(toggle.hasAttribute('aria-expanded')).toBe(false);
     expect(document.getElementById(toggle.getAttribute('aria-controls')!)).toBeTruthy();
     expect(screen.getByLabelText('Mot de passe enable')).toBeTruthy();
   });
