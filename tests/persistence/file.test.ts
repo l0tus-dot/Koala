@@ -18,6 +18,17 @@ function sample() {
 }
 
 describe('fichier projet', () => {
+  it('pool DHCP seul (objet au lieu d’une liste) : gardé', () => {
+    const p = newProject('Lab', 'project');
+    const r = newRouter('2911');
+    r.dhcp = [{ vlanId: 10, excluded: [], dns: '', domainName: '' }];
+    p.devices = [r];
+    const raw = JSON.parse(serializeProject(p, { includePasswords: false }));
+    raw.devices[0].dhcp = raw.devices[0].dhcp[0];
+    const back = parseProjectFile(JSON.stringify(raw));
+    expect(back.ok && (back.project.devices[0] as RouterDevice).dhcp).toEqual(r.dhcp);
+  });
+
   it('aller-retour avec mots de passe', () => {
     const p = sample();
     const r = parseProjectFile(serializeProject(p, { includePasswords: true }));

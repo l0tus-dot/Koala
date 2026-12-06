@@ -205,7 +205,7 @@ function completeRouting(raw: Record<string, unknown>, out: Record<string, unkno
   out.staticRoutes = objects(raw.staticRoutes, { network: '', nextHop: '' });
   out.defaultRoute = typeof raw.defaultRoute === 'string' ? raw.defaultRoute : '';
   // Exclusion illisible gardée vide (signalée incomplète), exclusion seule gardée : la perdre élargirait le pool.
-  out.dhcp = (Array.isArray(raw.dhcp) ? raw.dhcp.filter(isObject) : []).map((x) => ({
+  out.dhcp = listOrOne(raw.dhcp).filter(isObject).map((x) => ({
     ...normalize(x, { vlanId: NO_ID, dns: '', domainName: '' }),
     excluded: listOrOne(x.excluded).map((e) => normalize(isObject(e) ? e : {}, { from: '', to: '' })),
   }));
