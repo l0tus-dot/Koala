@@ -21,7 +21,7 @@ Pas encore faits :
 - les vérifications par `show running-config`, sauf les `| include` et `| section` cités ;
 - `show ip ssh` ;
 - le ping PC1 → 8.8.8.8 de la section 5 et l'entrée `icmp` de sa table NAT ;
-- les `show` de `nat.SW1` et `acl.SW1`, certains `show ip interface brief` (sections 1, 3, 4 et 5) et le `show ip route` de R1 en section 3 ;
+- les `show` de `nat.SW1` et `acl.SW1`, certains `show ip interface brief` (sections 1 à 5) et le `show ip route` de R1 en section 3 ;
 - l'isolation PC1 / PC2 de la section 2 ;
 - les SSH refusés depuis PC-ELEVE en section 6 ;
 - l'affichage du trunk `none` sur le 2960 (la ligne est acceptée) ;
@@ -39,7 +39,7 @@ Constats :
 - Une commande `show` qui s'arrête sur `--More--` avale la commande collée juste après : coller les `show` un par un (Espace pour la page suivante, `q` pour sortir).
 - Quand on tire un câble, le menu des ports ne liste que les ports **libres** : les positions se décalent après chaque câble, il faut lire le nom du port avant de cliquer.
 - Dans IP Configuration d'un PC, le champ passerelle est déjà rempli (`0.0.0.0`) : le vider avant de taper. Pour une adresse 172.16.x.x, Packet Tracer propose le masque de classe B (`255.255.0.0`) : le remplacer par `255.255.255.0`.
-- Le PC de Packet Tracer perd des caractères quand on tape vite dans Command Prompt ; une commande tapée pendant un ping en cours est perdue.
+- Le PC de Packet Tracer peut perdre des caractères dans Command Prompt : en section 7, le début de `tracert`, tapé juste après la fin d'un ping, a été perdu (`cert` refusé) ; il faut retaper la commande.
 
 ## Mode opératoire commun
 
