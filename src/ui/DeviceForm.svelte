@@ -60,12 +60,12 @@
 </script>
 
 <section class="device-form" aria-labelledby="{uid}-title" bind:this={root}>
-  <header class="device-head {device.kind}" tabindex="-1" role="group" aria-labelledby="{uid}-title" bind:this={head}>
+  <div class="device-head {device.kind}" tabindex="-1" bind:this={head}>
     <DeviceIcon kind={device.kind} />
     <h2 id="{uid}-title">{title}</h2>
     <StatusBadge deviceId={device.id} />
     <button type="button" class="remove" onclick={remove}>Supprimer {nameOf(device)}</button>
-  </header>
+  </div>
   <div class="actions model">
     <Field label="Modèle">
       {#snippet children(id)}
@@ -105,7 +105,10 @@
 
 <style>
   .device-form { scroll-margin-top: 0.5rem; max-width: 52rem; }
-  /* En-tête collant en haut de la zone du formulaire : on sait toujours quel équipement on modifie. */
+  /*
+   * En-tête collant en haut de la zone du formulaire : on sait toujours quel équipement on modifie.
+   * top et marges négatifs : ils annulent la marge intérieure de la zone (.editor de Workspace), bord à bord.
+   */
   .device-head {
     position: sticky; top: -0.75rem; z-index: 2; display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem 0.75rem;
     margin: -0.75rem -1.25rem 0.75rem; padding: 0.75rem 1.25rem; background: var(--bg);
@@ -118,4 +121,6 @@
   .model :global(.field) { min-width: 14rem; }
   .pager { display: flex; gap: 0.5rem; margin-top: 1rem; }
   .pager .next { margin-left: auto; }
+  /* Écran étroit : c'est la page qui défile, sans marge intérieure à compenser. */
+  @media (max-width: 900px) { .device-head { top: 0; } }
 </style>

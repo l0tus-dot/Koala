@@ -6,6 +6,15 @@
   import { tick } from 'svelte';
   import { app, formFocus, neighbourDevice, selectedDevice, showPlan, stepDevice, switchToFullProject } from './state.svelte';
 
+  let planLink = $state<HTMLButtonElement>();
+
+  /** Passe en projet complet : le focus va sur le bouton « Plan d'adressage » qui apparaît. */
+  async function toFullProject() {
+    switchToFullProject();
+    await tick();
+    planLink?.focus();
+  }
+
   const single = $derived(app.project?.mode === 'single');
   const device = $derived(selectedDevice());
   /** Vue plan : le plan occupe toute la largeur à droite de la barre latérale. */
@@ -21,11 +30,14 @@
     const target = e.target as HTMLElement;
     if (target.tagName === 'SELECT') return;
     const delta = e.key === 'ArrowUp' ? -1 : 1;
-    if (!neighbourDevice(delta)) return;
+    // Depuis une carte, on part de cette carte (en vue plan, elle n'est pas forcément l'équipement sélectionné).
+    const card = target.closest<HTMLElement>('.card');
+    const from = card?.dataset.deviceId ?? app.selectedDeviceId;
+    if (!neighbourDevice(delta, from)) return;
     e.preventDefault();
     const fromList = !!target.closest('.devices');
     if (!fromList) formFocus.pending = true;
-    const id = stepDevice(delta);
+    const id = stepDevice(delta, from);
     if (!fromList) return;
     await tick();
     document.querySelector<HTMLElement>(`.card[data-device-id="${id}"]`)?.focus();
@@ -40,10 +52,10 @@
       {#if single}
         <div class="single-note">
           <p>Mode équipement seul : les VLANs se saisissent dans le formulaire.</p>
-          <button type="button" onclick={switchToFullProject}>Passer en projet complet</button>
+          <button type="button" onclick={toFullProject}>Passer en projet complet</button>
         </div>
       {:else}
-        <button type="button" class="plan-link" class:current={planView} aria-current={planView ? 'true' : undefined}
+        <button bind:this={planLink} type="button" class="plan-link" class:current={planView} aria-current={planView ? 'true' : undefined}
           onclick={showPlan}>
           <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" focusable="false">
             <path d="M4 5h16M4 10h16M4 15h16M4 20h10M9 5v15" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" />
@@ -59,12 +71,13 @@
     </nav>
 
     {#if planView}
-      <section class="pane editor plan" aria-labelledby="col-plan">
+      <!-- Le titre et le tableau du plan sont nommés dans PlanPanel : la zone elle-même ne l'est pas, pour ne pas l'annoncer deux fois. -->
+      <div class="pane editor plan">
         <!-- Un autre projet ouvert : panneau neuf, l'assistant VLSM resté ouvert se ferme. -->
         {#key app.project}
           <PlanPanel project={app.project} />
         {/key}
-      </section>
+      </div>
     {:else}
       <!-- svelte-ignore a11y_no_static_element_interactions -->
       <div class="pane editor" onkeydown={onKeydown}>
@@ -73,7 +86,7 @@
             <DeviceForm {device} project={app.project} />
           {/key}
         {:else}
-          <p class="empty">Aucun équipement : ajoute un switch ou un routeur dans la colonne de gauche.</p>
+          <p class="empty">Ajoute un équipement avec « + Switch » ou « + Routeur ».</p>
         {/if}
       </div>
       <section class="pane output" aria-labelledby="col-output">
@@ -98,7 +111,8 @@
   .side { background: var(--surface); border-right: 1px solid var(--border); padding: 1rem 0.75rem; }
   .output { background: var(--surface); border-left: 1px solid var(--border); }
   /* Le défilement d'un formulaire long laisse l'en-tête collant de l'équipement en haut de la zone. */
-  .editor { padding-top: 0.75rem; }
+  /* scroll-padding : un champ qui reçoit le focus ne passe pas sous l'en-tête collant du formulaire. */
+  .editor { padding-top: 0.75rem; scroll-padding-top: 4.5rem; }
   .editor.plan { padding: 1.25rem 2rem 2rem; }
   h2 { font-size: 0.8rem; font-weight: 600; color: var(--muted); text-transform: uppercase; letter-spacing: 0.04em; }
   .side h2 { margin: 1.25rem 0.25rem 0.5rem; }

@@ -68,8 +68,8 @@
 {#if app.project}
   <header class="top">
     <div class="bar">
-      <span class="brand">Koala</span>
-      <label class="name"><span class="visually-hidden">Nom du projet</span>
+      <h1 class="brand">Koala</h1>
+      <label class="name"><span class="name-label">Nom du projet</span>
         <input type="text" bind:value={app.project.name} /></label>
       <AlertBanner />
       <div class="file">
@@ -103,6 +103,7 @@
     background: var(--surface); border-bottom: 1px solid var(--border);
   }
   .brand { font-weight: 700; font-size: 1.05rem; letter-spacing: -0.01em; }
+  .name-label { font-size: 0.8rem; color: var(--muted); }
   .name input { width: 16rem; max-width: 60vw; font-weight: 600; }
   .file { display: flex; gap: 0.5rem; margin-left: auto; }
   dialog { position: fixed; z-index: 5; top: 20%; margin: 0 auto; padding: 1rem; border: 1px solid var(--border); border-radius: 8px; background: var(--surface); color: var(--text); }

@@ -33,8 +33,8 @@
 </section>
 
 <style>
-  .alert-summary { display: flex; align-items: center; gap: 0.5rem; min-width: 0; }
-  p { margin: 0; font-size: 0.9rem; font-weight: 600; white-space: nowrap; }
+  .alert-summary { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; min-width: 0; }
+  p { margin: 0; font-size: 0.9rem; font-weight: 600; }
   .dot { width: 0.6rem; height: 0.6rem; border-radius: 50%; flex: none; background: var(--ok); }
   .ok p { color: var(--ok); }
   .warning .dot { background: var(--warn); }

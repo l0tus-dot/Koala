@@ -1,7 +1,7 @@
 <script lang="ts">
   import type { Project } from '../model/types';
   import { tick } from 'svelte';
-  import { alerts, planFocus } from './state.svelte';
+  import { alerts, planFocus, planUi } from './state.svelte';
   import FieldAlerts from './forms/FieldAlerts.svelte';
   import { describedBy, focusRow } from './forms/helpers';
   import VlanIdInput from './forms/VlanIdInput.svelte';
@@ -9,7 +9,8 @@
 
   let { project }: { project: Project } = $props();
   const uid = $props.id();
-  let assistant = $state(false);
+  // État de l'assistant gardé dans planUi : il survit au passage par un équipement (le message « Plan mis à jour » non).
+  const assistant = $derived(planUi.assistant);
   let status = $state('');
   let rows = $state<HTMLElement>();
   let addButton = $state<HTMLButtonElement>();
@@ -17,7 +18,7 @@
 
   /** Assistant fermé (ou appliqué) : focus rendu au bouton qui l'ouvre. */
   function closeAssistant() {
-    assistant = false;
+    planUi.assistant = false;
     tick().then(() => assistantButton?.focus());
   }
 
@@ -47,15 +48,15 @@
   const vlanAlerts = (i: number) => allAlerts.filter((a) => a.field?.startsWith(`vlans[${i}].`));
 </script>
 
-<header class="head">
+<div class="head">
   <h2 id="col-plan" tabindex="-1">Plan d'adressage</h2>
   {#if !assistant}
     <div class="row">
-      <button bind:this={assistantButton} onclick={() => { status = ''; assistant = true; }}>Assistant VLSM</button>
+      <button bind:this={assistantButton} onclick={() => { status = ''; planUi.assistant = true; }}>Assistant VLSM</button>
       <button bind:this={addButton} class="primary" onclick={() => { status = ''; addVlan(); }}>+ VLAN</button>
     </div>
   {/if}
-</header>
+</div>
 
 {#if assistant}
   <div class="assistant-wrap">
@@ -127,7 +128,11 @@
   td :global(.field-err) { margin: 0.3rem 0 0; }
   .icon-btn { color: var(--muted); }
   .icon-btn:hover { color: var(--danger); border-color: var(--danger); }
-  /* Écran de téléphone : chaque VLAN devient une petite fiche à deux colonnes, libellés au-dessus des champs. */
+  /*
+   * Écran de téléphone : chaque VLAN devient une petite fiche à deux colonnes. Certains navigateurs ne voient
+   * alors plus un tableau ; chaque champ garde son nom complet (« Réseau du VLAN 2 »), rien ne se perd.
+   * Libellés au-dessus des champs.
+   */
   @media (max-width: 640px) {
     thead { display: none; }
     tr.vlan { display: grid; grid-template-columns: 5.5rem 1fr auto; gap: 0.4rem 0.5rem; padding: 0.6rem 0; border-bottom: 1px solid var(--border); }

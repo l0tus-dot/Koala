@@ -20,6 +20,12 @@ export const app: { project: Project | null; selectedDeviceId: string | null; co
 /** Liste des alertes dépliée sous la barre du projet. */
 export const alertPanel: { open: boolean } = $state({ open: false });
 
+/**
+ * Assistant VLSM ouvert dans la vue plan. Gardé ici pour qu'un passage par un équipement ne le referme pas ;
+ * remis à zéro à l'ouverture d'un autre projet.
+ */
+export const planUi: { assistant: boolean } = $state({ assistant: false });
+
 /** Message d'erreur affiché dans le bandeau (ouverture de fichier). */
 export const notice: { error: string } = $state({ error: '' });
 
@@ -52,6 +58,7 @@ export function openProject(p: Project): void {
   // Projet sans équipement : on commence par le plan d'adressage.
   app.view = p.mode === 'project' && p.devices.length === 0 ? 'plan' : 'device';
   alertPanel.open = false;
+  planUi.assistant = false;
   for (const k of Object.keys(sectionMemory)) delete sectionMemory[k];
   notice.error = '';
 }
@@ -117,16 +124,19 @@ export const sectionMemory: Record<string, Record<string, boolean>> = $state({})
 /** Demande de focus sur l'en-tête du formulaire, consommée par le prochain formulaire affiché. */
 export const formFocus: { pending: boolean } = $state({ pending: false });
 
-/** Équipement voisin du sélectionné (delta -1 ou +1), sans boucler ; undefined aux extrémités. */
-export function neighbourDevice(delta: number): Device | undefined {
+/**
+ * Équipement voisin (delta -1 ou +1) de from, par défaut l'équipement sélectionné, sans boucler ;
+ * undefined aux extrémités.
+ */
+export function neighbourDevice(delta: number, from: string | null = app.selectedDeviceId): Device | undefined {
   const list = app.project?.devices ?? [];
-  const i = list.findIndex((d) => d.id === app.selectedDeviceId);
+  const i = list.findIndex((d) => d.id === from);
   return i < 0 ? undefined : list[i + delta];
 }
 
-/** Sélectionne l'équipement voisin ; renvoie son identifiant, ou null s'il n'y en a pas. */
-export function stepDevice(delta: number): string | null {
-  const next = neighbourDevice(delta);
+/** Sélectionne l'équipement voisin de from ; renvoie son identifiant, ou null s'il n'y en a pas. */
+export function stepDevice(delta: number, from: string | null = app.selectedDeviceId): string | null {
+  const next = neighbourDevice(delta, from);
   if (!next) return null;
   selectDevice(next.id);
   return next.id;
@@ -225,7 +235,7 @@ export function upsertVlan(project: Project, v: Vlan): void {
   else delete existing.gateway;
 }
 
-/** Quitte le mode « équipement seul » : le plan d'adressage devient visible. */
+/** Quitte le mode « équipement seul » : le bouton « Plan d'adressage » apparaît dans la barre latérale. */
 export function switchToFullProject(): void {
   if (app.project) app.project.mode = 'project';
 }
