@@ -9,12 +9,13 @@ type Secret = { value: string; what: string; field: string };
 /** Mots de passe réellement utilisés dans la configuration générée. */
 function usedSecrets(d: Device): Secret[] {
   const s = d.security;
+  const ssh: Secret = { value: s.ssh.userSecret, what: "le mot de passe de l'utilisateur SSH", field: 'security.ssh.userSecret' };
+  // Mots de passe désactivés : seul le compte SSH, s'il est activé, reste dans la configuration.
+  if (!s.passwordsEnabled) return s.ssh.enabled ? [ssh] : [];
   return [
     { value: s.enableSecret, what: 'le mot de passe enable', field: 'security.enableSecret' },
     { value: s.consolePassword, what: 'le mot de passe de la console', field: 'security.consolePassword' },
-    s.ssh.enabled
-      ? { value: s.ssh.userSecret, what: "le mot de passe de l'utilisateur SSH", field: 'security.ssh.userSecret' }
-      : { value: s.vtyPassword, what: 'le mot de passe des accès à distance (VTY)', field: 'security.vtyPassword' },
+    s.ssh.enabled ? ssh : { value: s.vtyPassword, what: 'le mot de passe des accès à distance (VTY)', field: 'security.vtyPassword' },
   ];
 }
 

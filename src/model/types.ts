@@ -3,6 +3,7 @@ export type LinkRef = { deviceId: string; iface: string };
 export type Security = {
   enableSecret: string; consolePassword: string; vtyPassword: string;
   encryptPasswords: boolean;
+  passwordsEnabled: boolean;                 // false : ni enable, ni console, ni VTY, ni chiffrement (le compte SSH reste)
   ssh: { enabled: boolean; domainName: string; username: string; userSecret: string; modulus: 1024 | 2048 };
 };
 type DeviceBase = {

@@ -158,6 +158,10 @@ export const SWITCH_ACL_TEXT =
  * Explication du bloc VTY selon la variante générée : SSH ou mot de passe, avec ou sans access-class.
  * `authenticated` : un mot de passe VTY ou SSH est configuré.
  */
+/** Bloc « Sécurité des accès » quand les mots de passe sont désactivés : seul « logging synchronous » peut y rester. */
+export const SECURITY_NO_PASSWORD_TEXT =
+  "Les mots de passe sont désactivés : le mode privilégié, la console et les lignes VTY ne sont pas protégés. À réserver aux maquettes, jamais sur un vrai réseau. « logging synchronous » empêche les messages du système de couper ce que vous êtes en train de taper.";
+
 export function vtyExplanation(sshEnabled: boolean, withAcl = false, authenticated = true): string {
   if (withAcl && !authenticated) return VTY_ACL_ONLY_TEXT;
   const text = sshEnabled ? EXPLANATIONS.vty.text : VTY_PASSWORD_TEXT;

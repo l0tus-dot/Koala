@@ -2,7 +2,7 @@ import { getModel } from '../../catalog/models';
 import type { Device } from '../../model/types';
 import { isCustomHostname, pickBannerDelimiter, toDomainName, toHostname, toSecret, toShortText, toUsername } from '../sanitize';
 import type { Block, BlockId } from '../types';
-import { EXPLANATIONS, vtyExplanation } from './explanations';
+import { EXPLANATIONS, SECURITY_NO_PASSWORD_TEXT, vtyExplanation } from './explanations';
 
 export function block(id: BlockId, lines: string[], mode: 'config' | 'exec' = 'config'): Block {
   const { title, text } = EXPLANATIONS[id];
@@ -27,12 +27,14 @@ function baseLines(d: Device): string[] {
 function securityLines(d: Device): string[] {
   const s = d.security;
   const lines: string[] = [];
-  const enable = toSecret(s.enableSecret);
-  if (enable) lines.push(`enable secret ${enable}`);
-  if (s.encryptPasswords) lines.push('service password-encryption');
   const con: string[] = [];
-  const console_ = toSecret(s.consolePassword);
-  if (console_) con.push(` password ${console_}`, ' login');
+  if (s.passwordsEnabled) {
+    const enable = toSecret(s.enableSecret);
+    if (enable) lines.push(`enable secret ${enable}`);
+    if (s.encryptPasswords) lines.push('service password-encryption');
+    const console_ = toSecret(s.consolePassword);
+    if (console_) con.push(` password ${console_}`, ' login');
+  }
   if (d.loggingSync) con.push(' logging synchronous');
   if (con.length > 0) lines.push('line console 0', ...con, ' exit');
   return lines;
@@ -53,13 +55,17 @@ function sshLines(d: Device): string[] {
   return lines;
 }
 
+/** Mot de passe VTY écrit : vide si SSH le remplace ou si les mots de passe sont désactivés. */
+const vtySecret = (d: Device): string =>
+  !d.security.ssh.enabled && d.security.passwordsEnabled ? toSecret(d.security.vtyPassword) : '';
+
 function vtyLines(d: Device, aclRef: string | null): string[] {
   const range = getModel(d.model)?.vtyRange ?? '0 4';
   const lines = [`line vty ${range}`];
   if (d.security.ssh.enabled) {
     lines.push(' login local', ' transport input ssh');
-  } else if (toSecret(d.security.vtyPassword)) {
-    lines.push(` password ${toSecret(d.security.vtyPassword)}`, ' login');
+  } else if (vtySecret(d)) {
+    lines.push(` password ${vtySecret(d)}`, ' login');
   }
   if (aclRef) lines.push(` access-class ${aclRef} in`);
   if (lines.length === 1) return [];
@@ -69,9 +75,11 @@ function vtyLines(d: Device, aclRef: string | null): string[] {
 
 /** Blocs communs ; `vtyAcl` : référence de l'ACL écrite à appliquer aux lignes VTY. */
 export function commonBlocks(device: Device, vtyAcl: string | null = null): { head: Block[]; vty: Block; save: Block | null } {
-  const head = [block('base', baseLines(device)), block('security', securityLines(device))];
+  const security = block('security', securityLines(device));
+  if (!device.security.passwordsEnabled) security.explanation = SECURITY_NO_PASSWORD_TEXT;
+  const head = [block('base', baseLines(device)), security];
   if (device.security.ssh.enabled) head.push(block('ssh', sshLines(device)));
-  const authenticated = device.security.ssh.enabled || toSecret(device.security.vtyPassword) !== '';
+  const authenticated = device.security.ssh.enabled || vtySecret(device) !== '';
   return {
     head,
     vty: { ...block('vty', vtyLines(device, vtyAcl)), explanation: vtyExplanation(device.security.ssh.enabled, vtyAcl !== null, authenticated) },

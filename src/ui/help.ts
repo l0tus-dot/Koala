@@ -1,9 +1,9 @@
 /**
- * Aides essentielles des infobulles (HelpTip) : 32 « ? » seulement, 2 phrases au plus chacune
+ * Aides essentielles des infobulles (HelpTip) : 30 « ? » seulement, 2 phrases au plus chacune
  * (ce que fait l'option + la commande IOS générée entre « … »). La liste exacte est figée par un test.
  */
 export const ESSENTIAL_HELP_KEYS = [
-  'noDomainLookup', 'loggingSync', 'save', 'enableSecret', 'encryptPasswords',
+  'noDomainLookup', 'loggingSync', 'save',
   'sshEnable', 'sshModulus', 'vtyPassword',
   'accessPortsSpec', 'trunkAllowed', 'trunkNative', 'link', 'parkEnable', 'mgmtGateway',
   'roasEnable', 'roasNative', 'roasHelper', 'dhcpExclusions',
@@ -22,10 +22,6 @@ export const HELP: Record<HelpKey, string> = {
     "Les messages système ne coupent plus la commande en cours de frappe : elle est réaffichée sur une nouvelle ligne. Commande : « logging synchronous » sous « line console 0 ».",
   save:
     "Copie la configuration active dans la startup-config pour qu'elle survive à un redémarrage. Commande : « write memory » (équivaut à « copy running-config startup-config »).",
-  enableSecret:
-    "Protège le passage en mode privilégié et enregistre un hachage, jamais le mot de passe en clair. Commande : « enable secret … ».",
-  encryptPasswords:
-    "Masque les mots de passe console et VTY dans « show running-config » (type 7, réversible : ce n'est qu'un masquage). Commande : « service password-encryption ».",
   sshEnable:
     "Les lignes VTY n'acceptent plus que SSH et vérifient le compte local ; le mot de passe VTY ne sert plus. Commandes : « login local » et « transport input ssh » sous « line vty … ».",
   sshModulus:

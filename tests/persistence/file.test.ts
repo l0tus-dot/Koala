@@ -126,6 +126,13 @@ describe('fichier projet', () => {
     expect(projectFileName(newProject('..a', 'project'))).toBe('a.json');
   });
 
+  it('mots de passe désactivés : gardé à la relecture', () => {
+    const p = newProject('TP', 'project');
+    const sw = newSwitch(); sw.security.passwordsEnabled = false; p.devices.push(sw);
+    const r = parseProjectFile(serializeProject(p, { includePasswords: false }));
+    expect(r.ok && r.project.devices[0].security.passwordsEnabled).toBe(false);
+  });
+
   it('complète les champs manquants (fichier écrit à la main)', () => {
     const text = JSON.stringify({
       app: 'koala', schemaVersion: 1, vlans: [],
@@ -141,7 +148,7 @@ describe('fichier projet', () => {
     expect(r.project.mode).toBe('project');
     const [sw, rt] = r.project.devices;
     expect(sw).toMatchObject({ kind: 'switch', id: 's', hostname: 'SWX', vlanIds: [], access: [], trunks: [], save: true });
-    expect(sw.security).toMatchObject({ enableSecret: 'a', consolePassword: '', encryptPasswords: true });
+    expect(sw.security).toMatchObject({ enableSecret: 'a', consolePassword: '', encryptPasswords: true, passwordsEnabled: true });
     expect(sw.security.ssh).toMatchObject({ enabled: true, domainName: 'lab.local', modulus: 2048 });
     expect(rt).toMatchObject({ kind: 'router', id: 'r', interfaces: [], dhcp: [], defaultRoute: '' });
   });

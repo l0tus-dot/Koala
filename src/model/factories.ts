@@ -17,7 +17,7 @@ export function newProject(name: string, mode: 'project' | 'single'): Project {
 function newSecurity(): Security {
   return {
     enableSecret: '', consolePassword: '', vtyPassword: '',
-    encryptPasswords: true,
+    encryptPasswords: true, passwordsEnabled: true,
     ssh: { enabled: false, domainName: 'lab.local', username: 'admin', userSecret: '', modulus: 2048 },
   };
 }

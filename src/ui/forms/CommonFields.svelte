@@ -52,17 +52,21 @@
 <Section key="passwords" title="Mots de passe">
 <fieldset>
   <legend class="visually-hidden">Mots de passe</legend>
+  <div class="checks">
+    <span class="check"><label><input type="checkbox" bind:checked={s.passwordsEnabled} /> Activer les mots de passe</label></span>
+  </div>
+  {#if s.passwordsEnabled}
   <div class="entry">
-    <PasswordField bind:value={s.enableSecret} what="enable" help="enableSecret" alerts={at('security.enableSecret')} />
+    <PasswordField bind:value={s.enableSecret} what="enable" alerts={at('security.enableSecret')} />
     <PasswordField bind:value={s.consolePassword} what="console" alerts={at('security.consolePassword')} />
     {#if !s.ssh.enabled}
       <PasswordField bind:value={s.vtyPassword} what="VTY (accès à distance)" help="vtyPassword" alerts={at('security.vtyPassword')} />
     {/if}
   </div>
   <div class="checks">
-    <span class="check"><label><input type="checkbox" bind:checked={s.encryptPasswords} /> Chiffrer les mots de passe (service password-encryption)</label>
-      <HelpTip help="encryptPasswords" label="Chiffrer les mots de passe (service password-encryption)" /></span>
+    <span class="check"><label><input type="checkbox" bind:checked={s.encryptPasswords} /> Chiffrer les mots de passe (service password-encryption)</label></span>
   </div>
+  {/if}
 </fieldset>
 </Section>
 

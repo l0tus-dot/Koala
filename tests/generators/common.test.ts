@@ -39,6 +39,21 @@ describe('commonBlocks', () => {
     sw.security.enableSecret = '';
     expect(commonBlocks(sw).head.flatMap((x) => x.lines).some((l) => l.startsWith('enable secret'))).toBe(false);
   });
+  it('mots de passe désactivés : ni enable, ni chiffrement, ni console, ni VTY ; SSH inchangé', () => {
+    const sw = newSwitch();
+    sw.security.enableSecret = 'cisco'; sw.security.consolePassword = 'con'; sw.security.vtyPassword = 'vty';
+    sw.security.passwordsEnabled = false;
+    const { head, vty } = commonBlocks(sw);
+    const sec = head.find((x) => x.id === 'security')!;
+    expect(sec.lines).toEqual(['line console 0', ' logging synchronous', ' exit']);
+    expect(sec.explanation).not.toContain('enable secret');
+    expect(sec.explanation).toContain('logging synchronous');
+    expect(vty.lines).toEqual([]);
+    sw.security.ssh = { enabled: true, domainName: 'lab.local', username: 'admin', userSecret: 's3', modulus: 2048 };
+    const c2 = commonBlocks(sw);
+    expect(c2.head.find((x) => x.id === 'ssh')!.lines).toContain('username admin secret s3');
+    expect(c2.vty.lines).toEqual(['line vty 0 15', ' login local', ' transport input ssh', ' exit']);
+  });
   it('routeur : vty 0 4, save désactivable, bannière multiligne sur une ligne', () => {
     const r = newRouter(); r.save = false; r.motd = 'a\nb'; r.security.vtyPassword = 'v';
     const c = commonBlocks(r);

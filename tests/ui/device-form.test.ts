@@ -118,6 +118,26 @@ describe('formulaire switch', () => {
   });
 });
 
+describe('section Mots de passe', () => {
+  it("sans « ? » sur enable et chiffrement ; l'interrupteur masque les champs", async () => {
+    const p = newProject('TP', 'project');
+    p.devices.push(newSwitch());
+    openProject(p);
+    render(App);
+    expect(screen.queryByRole('button', { name: 'Aide : Mot de passe enable' })).toBeNull();
+    expect(screen.queryByRole('button', { name: /^Aide : Chiffrer les mots de passe/ })).toBeNull();
+    const toggle = screen.getByLabelText('Activer les mots de passe') as HTMLInputElement;
+    expect(toggle.checked).toBe(true);
+    await fireEvent.click(toggle);
+    expect(app.project!.devices[0].security.passwordsEnabled).toBe(false);
+    expect(screen.queryByLabelText('Mot de passe enable')).toBeNull();
+    expect(screen.queryByLabelText('Mot de passe console')).toBeNull();
+    expect(screen.queryByLabelText(/^Chiffrer les mots de passe/)).toBeNull();
+    await fireEvent.click(toggle);
+    expect(screen.getByLabelText('Mot de passe enable')).toBeTruthy();
+  });
+});
+
 describe('liste des équipements', () => {
   it('ajoute un routeur et supprime après confirmation', async () => {
     const p = newProject('TP', 'project');

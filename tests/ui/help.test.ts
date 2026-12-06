@@ -46,7 +46,10 @@ describe('textes d’aide', () => {
 
   it('help.ts ne contient que les aides essentielles', () => {
     expect(Object.keys(HELP).sort()).toEqual([...ESSENTIAL_HELP_KEYS].sort());
-    expect(ESSENTIAL_HELP_KEYS.length).toBe(32);
+    expect(ESSENTIAL_HELP_KEYS.length).toBe(30);
+    // Pas de « ? » sur le mot de passe enable ni sur le chiffrement (demande du 06/12/2026).
+    expect(ESSENTIAL_HELP_KEYS).not.toContain('enableSecret');
+    expect(ESSENTIAL_HELP_KEYS).not.toContain('encryptPasswords');
   });
 
   it('chaque texte d’aide fait 2 phrases au plus, sans URL, avec la commande entre « »', () => {
@@ -57,8 +60,6 @@ describe('textes d’aide', () => {
     expect(HELP.noDomainLookup).toContain('« no ip domain-lookup »');
     expect(HELP.loggingSync).toContain('« logging synchronous »');
     expect(HELP.save).toContain('« write memory »');
-    expect(HELP.encryptPasswords).toContain('« service password-encryption »');
-    expect(HELP.enableSecret).toContain('« enable secret … »');
     expect(HELP.trunkNative).toContain('« switchport trunk native vlan 99 »');
     expect(HELP.roasHelper).toContain('« ip helper-address');
     expect(HELP.defaultRoute).toContain('« ip route 0.0.0.0 0.0.0.0');

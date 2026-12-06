@@ -17,6 +17,17 @@ describe('règles de sécurité', () => {
     expect(codes(withDefect((p) => { r1(p).security.ssh.userSecret = ''; }))).toEqual(['password-empty']);
   });
 
+  it('password-empty : mots de passe désactivés, enable, console et VTY vides tolérés ; pas le compte SSH', () => {
+    expect(codes(withDefect((p) => {
+      const s = sw1(p).security;
+      s.passwordsEnabled = false; s.enableSecret = ''; s.consolePassword = ''; s.vtyPassword = 'a?b';
+    }))).toEqual([]);
+    expect(codes(withDefect((p) => {
+      const s = r1(p).security;
+      s.passwordsEnabled = false; s.enableSecret = ''; s.ssh.userSecret = '';
+    }))).toEqual(['password-empty']);
+  });
+
   it('password-empty : un mot de passe fait d’espaces compte comme vide', () => {
     const a = withDefect((p) => { sw1(p).security.enableSecret = '   '; });
     expect(codes(a)).toEqual(['password-empty']);
