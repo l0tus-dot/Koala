@@ -424,6 +424,22 @@ describe('finitions du plan et des champs VLAN', () => {
     render(App);
   }
 
+  it('plan : le nom du champ ID ne change pas pendant la frappe, seulement à la sortie du champ', async () => {
+    planProject();
+    const input = screen.getByLabelText('ID du VLAN 10') as HTMLInputElement;
+    await fireEvent.focusIn(input);
+    await fireEvent.input(input, { target: { value: '1' } });
+    await fireEvent.input(input, { target: { value: '15' } });
+    expect(app.project!.vlans[0].id).toBe(15);
+    expect(screen.getByLabelText('ID du VLAN 10')).toBe(input);
+    // Les autres champs de la ligne et le bouton suivent le numéro.
+    expect(screen.getByLabelText('Nom du VLAN 15')).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Supprimer le VLAN 15' })).toBeTruthy();
+    await fireEvent.focusOut(input);
+    await tick();
+    expect(screen.getByLabelText('ID du VLAN 15')).toBe(input);
+  });
+
   it("VlanIdInput : une valeur changée de l'extérieur efface l'erreur et s'affiche", async () => {
     planProject();
     const input = screen.getByLabelText('ID du VLAN 10') as HTMLInputElement;

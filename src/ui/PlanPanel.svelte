@@ -35,6 +35,19 @@
     return project.vlans.filter(same).length > 1 ? `${id} (ligne ${i + 1})` : id;
   }
 
+  /**
+   * Nom du champ ID figé pendant qu'on y tape : sinon il changerait à chaque chiffre (« ID du VLAN 1 », puis
+   * « ID du VLAN 15 ») et le lecteur d'écran le relirait. Repris à la sortie du champ ; les autres champs et le
+   * bouton Supprimer suivent le numéro tout de suite.
+   */
+  let idName = $state<{ v: Vlan; name: string } | null>(null);
+  function idFocusOut(v: Vlan) {
+    // Ligne retirée de la page avec le focus : focusout arrive pendant sa destruction, où modifier un état est interdit.
+    queueMicrotask(() => {
+      if (idName?.v === v) idName = null;
+    });
+  }
+
   /** Exemple de passerelle tiré du réseau de la ligne (première adresse) ; « facultatif » sans réseau lisible. */
   function gatewayHint(network: string): string {
     const c = parseCidr(network.trim());
@@ -129,7 +142,8 @@
         {@const desc = describedBy(list, `${uid}-${i}`)}
         {@const n = rowName(v, i)}
         <tr class="vlan" class:flagged={list.length > 0} data-row>
-          <td data-label="ID"><VlanIdInput bind:value={v.id} text="ID du VLAN {n}" hideLabel describedby={desc} /></td>
+          <td data-label="ID" onfocusin={() => (idName = { v, name: `ID du VLAN ${n}` })} onfocusout={() => idFocusOut(v)}>
+            <VlanIdInput bind:value={v.id} text={idName?.v === v ? idName.name : `ID du VLAN ${n}`} hideLabel describedby={desc} /></td>
           <td data-label="Nom"><input type="text" spellcheck="false" autocapitalize="off" aria-label="Nom du VLAN {n}" aria-describedby={desc} bind:value={v.name} /></td>
           <td data-label="Réseau"><input type="text" spellcheck="false" autocapitalize="off" aria-label="Réseau du VLAN {n}" aria-describedby={desc} bind:value={v.network} placeholder="192.168.10.0/24" /></td>
           <td data-label="Passerelle"><input type="text" spellcheck="false" autocapitalize="off" aria-label="Passerelle du VLAN {n}" aria-describedby={desc} value={v.gateway ?? ''}
