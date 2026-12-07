@@ -32,7 +32,7 @@
     e.preventDefault();
     depth = 0;
     const file = e.dataTransfer?.files?.[0];
-    if (file && confirmReplace()) await openFile(file);
+    if (file && (await confirmReplace())) await openFile(file);
   }
 </script>
 

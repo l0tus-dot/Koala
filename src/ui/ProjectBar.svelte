@@ -38,8 +38,12 @@
     closeProject();
   }
 
-  function openClick() {
-    if (confirmReplace()) fileInput?.click();
+  /** Après la confirmation, le focus revient au bouton Ouvrir : c'est là qu'on retombe en quittant le choix du fichier. */
+  async function openClick(e: MouseEvent) {
+    const button = e.currentTarget as HTMLElement;
+    if (!(await confirmReplace())) return;
+    button.focus();
+    fileInput?.click();
   }
 
   function download() {

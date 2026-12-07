@@ -16,16 +16,23 @@
     title?.focus();
   });
 
-  function startProject() {
-    if (confirmReplace()) openProject(newProject('Mon projet', 'project'));
+  async function startProject() {
+    if (await confirmReplace()) openProject(newProject('Mon projet', 'project'));
   }
   let singleChoice = $state(false);
 
-  function startSingle(kind: 'switch' | 'router') {
-    if (!confirmReplace()) return;
+  async function startSingle(kind: 'switch' | 'router') {
+    if (!(await confirmReplace())) return;
     const p = newProject('Équipement seul', 'single');
     p.devices.push(kind === 'switch' ? newSwitch() : newRouter());
     openProject(p);
+  }
+  /** Après la confirmation, le focus revient au bouton Ouvrir : c'est là qu'on retombe en quittant le choix du fichier. */
+  async function openClick(e: MouseEvent) {
+    const button = e.currentTarget as HTMLElement;
+    if (!(await confirmReplace())) return;
+    button.focus();
+    fileInput.click();
   }
   async function onFile(e: Event) {
     const input = e.currentTarget as HTMLInputElement;
@@ -56,7 +63,7 @@
     </div>
   {/if}
   <div class="actions">
-    <button onclick={() => { if (confirmReplace()) fileInput.click(); }}>Ouvrir</button>
+    <button onclick={openClick}>Ouvrir</button>
     {#if draft}
       <button onclick={() => openProject(draft)}>Reprendre « {draft.name} »</button>
     {/if}

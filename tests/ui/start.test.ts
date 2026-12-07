@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/svelte';
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/svelte';
+import { answerDialog } from './dialog-helpers';
 import { tick } from 'svelte';
 import App from '../../src/App.svelte';
 import { addDevice, alerts, app, closeProject, initAutosave, openProject, removeDevice } from '../../src/ui/state.svelte';
@@ -55,53 +56,72 @@ describe('accueil', () => {
 });
 
 describe('accueil : brouillon non vide (C1)', () => {
-  const MSG = 'Le brouillon « TP réseau » sera remplacé. Continuer ?';
+  const TITLE = 'Remplacer le brouillon « TP réseau » ?';
+  const REPLACE = 'Remplacer le brouillon';
   function draftWithSwitch() {
     const p = newProject('TP réseau', 'project');
     p.devices.push(newSwitch());
     saveDraft(p);
   }
+  const heading = () => within(screen.getByRole('dialog')).getByRole('heading').textContent;
 
-  it('Nouveau projet demande confirmation et garde le brouillon si on refuse', async () => {
+  it('Nouveau projet demande confirmation (fenêtre de l’application) et garde le brouillon si on refuse', async () => {
     draftWithSwitch();
     render(App);
-    const confirm = vi.spyOn(window, 'confirm').mockReturnValue(false);
+    const native = vi.spyOn(window, 'confirm');
+    screen.getByRole('button', { name: 'Nouveau projet' }).focus();
     await fireEvent.click(screen.getByRole('button', { name: 'Nouveau projet' }));
-    expect(confirm).toHaveBeenCalledWith(MSG);
+    expect(heading()).toBe(TITLE);
+    await answerDialog('Garder');
     expect(app.project).toBeNull();
-    confirm.mockReturnValue(true);
+    expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Nouveau projet' }));
     await fireEvent.click(screen.getByRole('button', { name: 'Nouveau projet' }));
+    await answerDialog(REPLACE);
+    await tick();
     expect(app.project?.name).toBe('Mon projet');
+    expect(native).not.toHaveBeenCalled();
   });
 
   it('Un switch / Un routeur demandent confirmation', async () => {
     draftWithSwitch();
     render(App);
-    const confirm = vi.spyOn(window, 'confirm').mockReturnValue(false);
     await fireEvent.click(screen.getByRole('button', { name: 'Un seul équipement' }));
     await fireEvent.click(screen.getByRole('button', { name: 'Un switch' }));
+    expect(heading()).toBe(TITLE);
+    await answerDialog('Garder');
     await fireEvent.click(screen.getByRole('button', { name: 'Un routeur' }));
-    expect(confirm).toHaveBeenCalledTimes(2);
+    expect(heading()).toBe(TITLE);
+    await answerDialog('Garder');
     expect(app.project).toBeNull();
+    await fireEvent.click(screen.getByRole('button', { name: 'Un routeur' }));
+    await answerDialog(REPLACE);
+    await tick();
+    expect(app.project?.devices.map((d) => d.kind)).toEqual(['router']);
   });
 
   it('Ouvrir demande confirmation avant le choix du fichier', async () => {
     draftWithSwitch();
     render(App);
     const click = vi.spyOn(HTMLInputElement.prototype, 'click').mockImplementation(() => {});
-    const confirm = vi.spyOn(window, 'confirm').mockReturnValue(false);
     await fireEvent.click(screen.getByRole('button', { name: 'Ouvrir' }));
-    expect(confirm).toHaveBeenCalledWith(MSG);
+    expect(heading()).toBe(TITLE);
     expect(click).not.toHaveBeenCalled();
+    await answerDialog('Garder');
+    expect(click).not.toHaveBeenCalled();
+    await fireEvent.click(screen.getByRole('button', { name: 'Ouvrir' }));
+    await answerDialog(REPLACE);
+    await tick();
+    expect(click).toHaveBeenCalledTimes(1);
+    expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Ouvrir' }));
   });
 
   it('un fichier déposé sur l’accueil demande confirmation', async () => {
     draftWithSwitch();
     render(App);
     const text = serializeProject(newProject('Déposé', 'project'), { includePasswords: false });
-    const confirm = vi.spyOn(window, 'confirm').mockReturnValue(false);
     await fireEvent.drop(window, { dataTransfer: { files: [new File([text], 'd.json')] } });
-    expect(confirm).toHaveBeenCalledWith(MSG);
+    expect(heading()).toBe(TITLE);
+    await answerDialog('Garder');
     await tick();
     expect(app.project).toBeNull();
     expect(loadDraft()?.name).toBe('TP réseau');
@@ -110,9 +130,9 @@ describe('accueil : brouillon non vide (C1)', () => {
   it('brouillon vide : aucune confirmation', async () => {
     saveDraft(newProject('Vide', 'project'));
     render(App);
-    const confirm = vi.spyOn(window, 'confirm');
     await fireEvent.click(screen.getByRole('button', { name: 'Nouveau projet' }));
-    expect(confirm).not.toHaveBeenCalled();
+    await tick();
+    expect(screen.queryByRole('dialog')).toBeNull();
     expect(app.project?.name).toBe('Mon projet');
   });
 });
@@ -124,14 +144,14 @@ describe('barre de projet', () => {
     saveDraft(p);
     render(App);
     await fireEvent.click(screen.getByRole('button', { name: 'Reprendre « A »' }));
-    const confirm = vi.spyOn(window, 'confirm').mockReturnValue(false);
     await fireEvent.click(screen.getByRole('button', { name: 'Accueil' }));
-    expect(confirm).not.toHaveBeenCalled();
+    expect(screen.queryByRole('dialog')).toBeNull();
     expect(app.project).toBeNull();
     expect(loadDraft()?.devices).toHaveLength(1);
     // L'accueil confirme avant d'écraser ce brouillon.
     await fireEvent.click(screen.getByRole('button', { name: 'Nouveau projet' }));
-    expect(confirm).toHaveBeenCalledTimes(1);
+    expect(within(screen.getByRole('dialog')).getByRole('heading').textContent).toBe('Remplacer le brouillon « A » ?');
+    await answerDialog('Garder');
     expect(app.project).toBeNull();
   });
 
@@ -141,22 +161,25 @@ describe('barre de projet', () => {
     openProject(p);
     render(App);
     const click = vi.spyOn(HTMLInputElement.prototype, 'click').mockImplementation(() => {});
-    const confirm = vi.spyOn(window, 'confirm').mockReturnValue(false);
     await fireEvent.click(screen.getByRole('button', { name: 'Ouvrir' }));
-    expect(confirm).toHaveBeenCalledWith('Le projet en cours sera remplacé. Continuer ?');
+    expect(within(screen.getByRole('dialog')).getByRole('heading').textContent).toBe('Remplacer le projet « A » ?');
+    await answerDialog('Garder');
     expect(click).not.toHaveBeenCalled();
-    confirm.mockReturnValue(true);
     await fireEvent.click(screen.getByRole('button', { name: 'Ouvrir' }));
+    await answerDialog('Remplacer le projet');
+    await tick();
     expect(click).toHaveBeenCalledTimes(1);
+    // Fenêtre fermée par une confirmation : le focus revient au bouton Ouvrir (retour du choix de fichier).
+    expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Ouvrir' }));
   });
 
   it('Ouvrir sans confirmation quand le projet est vide', async () => {
     openProject(newProject('Vide', 'project'));
     render(App);
     const click = vi.spyOn(HTMLInputElement.prototype, 'click').mockImplementation(() => {});
-    const confirm = vi.spyOn(window, 'confirm');
     await fireEvent.click(screen.getByRole('button', { name: 'Ouvrir' }));
-    expect(confirm).not.toHaveBeenCalled();
+    await tick();
+    expect(screen.queryByRole('dialog')).toBeNull();
     expect(click).toHaveBeenCalledTimes(1);
   });
 
@@ -340,13 +363,13 @@ describe('barre de projet', () => {
       openProject(p);
       render(App);
       const text = serializeProject(newProject('Déposé', 'project'), { includePasswords: false });
-      const confirm = vi.spyOn(window, 'confirm').mockReturnValue(false);
       await fireEvent.drop(window, { dataTransfer: { files: [new File([text], 'd.json')] } });
-      expect(confirm).toHaveBeenCalledWith('Le projet en cours sera remplacé. Continuer ?');
+      expect(within(screen.getByRole('dialog')).getByRole('heading').textContent).toBe('Remplacer le projet « Actuel » ?');
+      await answerDialog('Garder');
       await tick();
       expect(app.project?.name).toBe('Actuel');
-      confirm.mockReturnValue(true);
       await fireEvent.drop(window, { dataTransfer: { files: [new File([text], 'd.json')] } });
+      await answerDialog('Remplacer le projet');
       await waitFor(() => expect(app.project?.name).toBe('Déposé'));
     });
 

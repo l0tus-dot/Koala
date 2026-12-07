@@ -7,6 +7,7 @@ import { parseProjectFile } from '../persistence/file';
 import { validateProject } from '../validation';
 import type { Alert } from '../validation/types';
 import { label as deviceLabel } from '../validation/util';
+import { askConfirm } from './confirm.svelte';
 import { renderedSections } from './devices';
 
 /** Ce que montre la zone centrale : le plan d'adressage, ou le formulaire de l'équipement sélectionné. */
@@ -79,12 +80,28 @@ function projectHasContent(): boolean {
 /**
  * Avant de remplacer le projet courant (Ouvrir, glisser-déposer) : confirmation s'il n'est pas vide.
  * Depuis l'accueil, c'est le brouillon enregistré qui serait écrasé : même confirmation s'il n'est pas vide.
+ * Fenêtre de l'application (ConfirmDialog), comme pour les suppressions ; résolu tout de suite sans question.
  */
-export function confirmReplace(): boolean {
-  if (app.project) return !projectHasContent() || window.confirm('Le projet en cours sera remplacé. Continuer ?');
+export async function confirmReplace(): Promise<boolean> {
+  if (app.project) {
+    if (!projectHasContent()) return true;
+    return askConfirm({
+      title: `Remplacer le projet « ${app.project.name} » ?`,
+      detail: "Le projet en cours sera remplacé. Enregistre-le d'abord si tu veux le garder.",
+      confirm: 'Remplacer le projet',
+      cancel: 'Garder',
+      danger: true,
+    });
+  }
   const draft = loadDraft();
-  const filled = !!draft && (draft.vlans.length > 0 || draft.devices.length > 0);
-  return !filled || window.confirm(`Le brouillon « ${draft.name} » sera remplacé. Continuer ?`);
+  if (!draft || (draft.vlans.length === 0 && draft.devices.length === 0)) return true;
+  return askConfirm({
+    title: `Remplacer le brouillon « ${draft.name} » ?`,
+    detail: 'Le brouillon enregistré sera remplacé par le nouveau projet.',
+    confirm: 'Remplacer le brouillon',
+    cancel: 'Garder',
+    danger: true,
+  });
 }
 
 export function closeProject(): void {
