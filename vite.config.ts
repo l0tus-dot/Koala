@@ -4,6 +4,9 @@ import { svelte } from '@sveltejs/vite-plugin-svelte';
 import { VitePWA } from 'vite-plugin-pwa';
 import { viteSingleFile } from 'vite-plugin-singlefile';
 
+/** Tests qui ont besoin d'un DOM (composants, localStorage). */
+const TESTS_DOM = ['tests/ui/**/*.test.ts', 'tests/persistence/draft.test.ts'];
+
 // `vite build` → dist/ (PWA installable) ; `vite build --mode single` → dist-single/index.html (fichier unique).
 export default defineConfig(({ mode }) => {
   const single = mode === 'single';
@@ -50,9 +53,12 @@ export default defineConfig(({ mode }) => {
     build: single ? { outDir: 'dist-single', emptyOutDir: true, modulePreload: { polyfill: false } } : undefined,
     publicDir: single ? false : 'public',
     resolve: process.env.VITEST ? { conditions: ['browser'] } : undefined,
+    // Le DOM simulé (jsdom) est lent à créer : on le réserve aux tests qui en ont besoin, les autres tournent sous Node.
     test: {
-      environment: 'jsdom',
-      include: ['tests/**/*.test.ts'],
+      projects: [
+        { extends: true, test: { name: 'dom', environment: 'jsdom', include: TESTS_DOM } },
+        { extends: true, test: { name: 'node', environment: 'node', include: ['tests/**/*.test.ts'], exclude: TESTS_DOM } },
+      ],
     },
   };
 });
