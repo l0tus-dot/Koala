@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, fireEvent, render, screen, within } from '@testing-library/svelte';
+import { answerDialog } from './dialog-helpers';
 import { tick } from 'svelte';
 import App from '../../src/App.svelte';
 import { app, closeProject, openProject } from '../../src/ui/state.svelte';
@@ -137,9 +138,9 @@ describe('en-tête du formulaire', () => {
     expect(head.textContent).toContain('R1 — Routeur Cisco 2911');
     expect(within(head).getByText('3 avertissements')).toBeTruthy();
     expect(head.classList.contains('router')).toBe(true);
-    const confirm = vi.spyOn(window, 'confirm').mockReturnValue(true);
     await fireEvent.click(within(head).getByRole('button', { name: 'Supprimer R1' }));
-    expect(confirm).toHaveBeenCalledWith('Supprimer R1 ?');
+    expect(within(screen.getByRole('dialog')).getByRole('heading').textContent).toBe('Supprimer R1 ?');
+    await answerDialog('Supprimer R1');
     expect(app.project!.devices.map((d) => d.hostname)).toEqual(['SW1', 'SW2']);
   });
 });
@@ -280,16 +281,16 @@ describe('alerte sur le plan : le clic y mène', () => {
   it('projet : focus sur la ligne du VLAN', async () => {
     plan('project');
     await open(/la passerelle 10\.0\.0\.1 n'est pas dans le réseau/);
-    expect(document.activeElement).toBe(screen.getByLabelText('ID du VLAN 2'));
+    expect(document.activeElement).toBe(screen.getByLabelText('ID du VLAN 20'));
   });
 
   it('projet : un second clic y ramène', async () => {
     plan('project');
     await open(/la passerelle 10\.0\.0\.1/);
-    screen.getByLabelText('ID du VLAN 1').focus();
+    screen.getByLabelText('ID du VLAN 10').focus();
     await fireEvent.click(screen.getByRole('button', { name: /la passerelle 10\.0\.0\.1/ }));
     await tick();
-    expect(document.activeElement).toBe(screen.getByLabelText('ID du VLAN 2'));
+    expect(document.activeElement).toBe(screen.getByLabelText('ID du VLAN 20'));
   });
 
   it('équipement seul : section des VLANs ouverte, focus sur le VLAN', async () => {
@@ -304,7 +305,7 @@ describe('alerte sur le plan : le clic y mène', () => {
     await fireEvent.click(screen.getByRole('button', { name: /^Plan d'adressage/ }));
     await fireEvent.click(screen.getByRole('button', { name: 'Assistant VLSM' }));
     await open(/la passerelle 10\.0\.0\.1/);
-    expect(screen.queryByLabelText('ID du VLAN 2')).toBeNull();
+    expect(screen.queryByLabelText('ID du VLAN 20')).toBeNull();
     expect(document.activeElement?.id).toBe('col-plan');
   });
 });

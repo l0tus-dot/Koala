@@ -6,6 +6,7 @@
   import { newAcl } from '../../model/factories';
   import type { Project, RouterDevice, SwitchDevice } from '../../model/types';
   import type { Alert } from '../../validation/types';
+  import { askConfirm } from '../confirm.svelte';
   import { fieldAlerts } from '../state.svelte';
   import AclBindings from './AclBindings.svelte';
   import AclEditor from './AclEditor.svelte';
@@ -34,10 +35,22 @@
     focusRow(editors, d.acls.length - 1, undefined, 'input, select');
   }
 
-  /** Supprime l'ACL, ses applications et le vtyAcl qui la désigne. */
-  function remove(i: number) {
+  /** Après confirmation, supprime l'ACL, ses applications et le vtyAcl qui la désigne. */
+  async function remove(i: number) {
+    const target = d.acls?.[i];
+    if (!target) return;
+    const ref = aclShortRef(target);
+    const ok = await askConfirm({
+      title: `Supprimer l'ACL ${ref} ?`,
+      detail: 'Ses règles, ses applications aux interfaces et son usage sur les lignes VTY seront retirés.',
+      confirm: `Supprimer l'ACL ${ref}`,
+      cancel: 'Garder',
+      danger: true,
+    });
     const acls = d.acls;
-    if (!acls) return;
+    const at = acls?.indexOf(target) ?? -1;
+    if (!ok || !acls || at < 0) return;
+    i = at;
     const [gone] = acls.splice(i, 1);
     if (acls.length === 0) delete d.acls;
     if (d.aclBindings) {

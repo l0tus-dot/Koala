@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, fireEvent, render, screen, within } from '@testing-library/svelte';
+import { answerDialog } from './dialog-helpers';
 import App from '../../src/App.svelte';
 import { app, closeProject, openProject } from '../../src/ui/state.svelte';
 import { newAcl, newNatConfig, newProject, newRouter, newSwitch } from '../../src/model/factories';
@@ -316,7 +317,7 @@ describe('formulaire ACL (routeur)', () => {
       r.vtyAcl = a.id;
     });
     const keep = router().acls![1].id;
-    return click("Supprimer l'ACL 10").then(() => {
+    return click("Supprimer l'ACL 10").then(() => answerDialog("Supprimer l'ACL 10")).then(() => {
       expect(router().acls!.map((x) => x.id)).toEqual([keep]);
       expect(router().aclBindings).toEqual([{ aclId: keep, iface: 'Gi0/1', direction: 'in' }]);
       expect('vtyAcl' in router()).toBe(false);

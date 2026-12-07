@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, fireEvent, render, screen, within } from '@testing-library/svelte';
+import { answerDialog } from './dialog-helpers';
 import { tick } from 'svelte';
 import App from '../../src/App.svelte';
 import { alertPanel, app, closeProject, openProject } from '../../src/ui/state.svelte';
@@ -73,10 +74,10 @@ describe('organisation : barre latérale, éditeur, configuration', () => {
   it('les champs du plan gardent leur nom complet pour les lecteurs d’écran', async () => {
     twoDevices();
     await fireEvent.click(planButton());
-    expect(screen.getByLabelText('Nom du VLAN 2')).toBeTruthy();
-    const del = screen.getByRole('button', { name: 'Supprimer le VLAN 1' });
+    expect(screen.getByLabelText('Nom du VLAN 20')).toBeTruthy();
+    const del = screen.getByRole('button', { name: 'Supprimer le VLAN 10' });
     expect(del.classList.contains('icon-btn')).toBe(true);
-    expect(del.getAttribute('title')).toBe('Supprimer le VLAN 1');
+    expect(del.getAttribute('title')).toBe('Supprimer le VLAN 10');
   });
 
   it('choisir un équipement revient au formulaire', async () => {
@@ -165,7 +166,7 @@ describe('barre du projet', () => {
     await tick();
     await tick();
     expect(app.view).toBe('plan');
-    expect(document.activeElement).toBe(screen.getByLabelText('ID du VLAN 2'));
+    expect(document.activeElement).toBe(screen.getByLabelText('ID du VLAN 20'));
   });
 });
 
@@ -216,12 +217,12 @@ describe('relecture : navigation et cas limites', () => {
   });
 
   it('supprimer le dernier équipement d’un projet complet ramène au plan', async () => {
-    vi.spyOn(window, 'confirm').mockReturnValue(true);
     const p = newProject('TP', 'project');
     p.devices.push(newSwitch());
     openProject(p);
     render(App);
     await fireEvent.click(screen.getByRole('button', { name: 'Supprimer SW1' }));
+    await answerDialog('Supprimer SW1');
     await tick();
     expect(app.view).toBe('plan');
     expect(screen.getByRole('heading', { name: "Plan d'adressage" })).toBeTruthy();

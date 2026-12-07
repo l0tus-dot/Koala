@@ -1,5 +1,6 @@
 <script lang="ts">
   import './ui/theme.css';
+  import ConfirmDialog from './ui/ConfirmDialog.svelte';
   import ProjectBar from './ui/ProjectBar.svelte';
   import StartScreen from './ui/StartScreen.svelte';
   import UpdateBanner from './ui/UpdateBanner.svelte';
@@ -37,6 +38,7 @@
 
 <svelte:window ondragenter={onDragEnter} ondragleave={onDragLeave} ondragover={onDragOver} ondrop={onDrop} />
 <UpdateBanner />
+<ConfirmDialog />
 
 {#if depth > 0}
   <div class="drop-overlay" aria-hidden="true">Dépose le fichier .json pour l'ouvrir</div>

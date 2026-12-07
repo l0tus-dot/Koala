@@ -12,6 +12,7 @@
   import RouterFields from './forms/RouterFields.svelte';
   import SwitchFields from './forms/SwitchFields.svelte';
   import StatusBadge from './StatusBadge.svelte';
+  import { askConfirm } from './confirm.svelte';
   import { alerts, app, fieldAlerts, formFocus, neighbourDevice, removeDevice, selectDevice } from './state.svelte';
 
   /** Formulaire d'un équipement ; recréé à chaque changement d'équipement (bloc {#key} de Workspace). */
@@ -52,8 +53,10 @@
 
   async function remove() {
     const name = nameOf(device);
-    if (!window.confirm(`Supprimer ${name} ?`)) return;
-    removeDevice(device.id);
+    const id = device.id;
+    const ok = await askConfirm({ title: `Supprimer ${name} ?`, confirm: `Supprimer ${name}`, cancel: 'Garder', danger: true });
+    if (!ok) return;
+    removeDevice(id);
     await tick();
     document.querySelector<HTMLElement>('.card[aria-current="true"], .add-switch')?.focus();
   }

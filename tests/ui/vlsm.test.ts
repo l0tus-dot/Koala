@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/svelte';
+import { answerDialog } from './dialog-helpers';
 import App from '../../src/App.svelte';
 import { app, applyVlsm, closeProject, openProject } from '../../src/ui/state.svelte';
 import { newProject } from '../../src/model/factories';
@@ -161,7 +162,8 @@ describe('assistant VLSM', () => {
     await fireEvent.input(screen.getByLabelText('Hôtes du besoin 1'), { target: { value: '42' } });
     await fireEvent.click(screen.getByLabelText('Première adresse utilisable'));
     await fireEvent.click(screen.getByRole('button', { name: "Fermer l'assistant" }));
-    await fireEvent.click(screen.getByRole('button', { name: 'Supprimer le VLAN 2' }));
+    await fireEvent.click(screen.getByRole('button', { name: 'Supprimer le VLAN 20' }));
+    await answerDialog('Supprimer le VLAN 20');
     await fireEvent.click(screen.getByRole('button', { name: 'Assistant VLSM' }));
     expect(screen.queryByLabelText('Nom du besoin 2')).toBeNull();
     expect((screen.getByLabelText('Réseau de départ') as HTMLInputElement).value).toBe('10.0.0.0/16');
@@ -176,7 +178,7 @@ describe('assistant VLSM', () => {
     projectWith([10]);
     await openAssistant('10.0.0.0/16');
     await fireEvent.click(screen.getByRole('button', { name: "Fermer l'assistant" }));
-    await fireEvent.input(screen.getByLabelText('Nom du VLAN 1'), { target: { value: 'Admin' } });
+    await fireEvent.input(screen.getByLabelText('Nom du VLAN 10'), { target: { value: 'Admin' } });
     await fireEvent.click(screen.getByRole('button', { name: 'Assistant VLSM' }));
     expect((screen.getByLabelText('Nom du besoin 1') as HTMLInputElement).value).toBe('Admin');
     await fireEvent.click(screen.getByRole('button', { name: "Fermer l'assistant" }));
@@ -193,7 +195,7 @@ describe('assistant VLSM', () => {
     openProject(other);
     await waitFor(() => expect(screen.queryByRole('form', { name: 'Assistant VLSM' })).toBeNull());
     expect(screen.getByRole('button', { name: 'Assistant VLSM' })).toBeTruthy();
-    expect((screen.getByLabelText('ID du VLAN 1') as HTMLInputElement).value).toBe('30');
+    expect((screen.getByLabelText('ID du VLAN 30') as HTMLInputElement).value).toBe('30');
   });
 
   it('un autre projet ouvert repart d’une saisie neuve (C5)', async () => {
@@ -297,15 +299,16 @@ describe('liste des VLANs', () => {
     render(App);
     await fireEvent.click(screen.getByRole('button', { name: '+ VLAN' }));
     expect(app.project!.vlans).toHaveLength(1);
-    await fireEvent.input(screen.getByLabelText('Nom du VLAN 1'), { target: { value: 'Profs' } });
+    await fireEvent.input(screen.getByLabelText('Nom du VLAN 10'), { target: { value: 'Profs' } });
     expect(app.project!.vlans[0].name).toBe('Profs');
-    await fireEvent.input(screen.getByLabelText('Réseau du VLAN 1'), { target: { value: '300.1.1.1/24' } });
-    await fireEvent.focusOut(screen.getByLabelText('Réseau du VLAN 1'));
-    const describedby = screen.getByLabelText('Réseau du VLAN 1').getAttribute('aria-describedby');
+    await fireEvent.input(screen.getByLabelText('Réseau du VLAN 10'), { target: { value: '300.1.1.1/24' } });
+    await fireEvent.focusOut(screen.getByLabelText('Réseau du VLAN 10'));
+    const describedby = screen.getByLabelText('Réseau du VLAN 10').getAttribute('aria-describedby');
     expect(document.getElementById(describedby!)?.textContent).toContain('300.1.1.1/24');
-    await fireEvent.input(screen.getByLabelText('Passerelle du VLAN 1'), { target: { value: '' } });
+    await fireEvent.input(screen.getByLabelText('Passerelle du VLAN 10'), { target: { value: '' } });
     expect(app.project!.vlans[0].gateway).toBeUndefined();
-    await fireEvent.click(screen.getByRole('button', { name: 'Supprimer le VLAN 1' }));
+    await fireEvent.click(screen.getByRole('button', { name: 'Supprimer le VLAN 10' }));
+    await answerDialog('Supprimer le VLAN 10');
     expect(app.project!.vlans).toHaveLength(0);
   });
 
@@ -336,9 +339,11 @@ describe('focus après suppression ou fermeture (C6)', () => {
   it('supprimer un VLAN du plan : focus sur la ligne suivante, puis sur « + VLAN »', async () => {
     projectWith([10, 20]);
     render(App);
-    await fireEvent.click(screen.getByRole('button', { name: 'Supprimer le VLAN 1' }));
-    await waitFor(() => expect(document.activeElement).toBe(screen.getByLabelText('ID du VLAN 1')));
-    await fireEvent.click(screen.getByRole('button', { name: 'Supprimer le VLAN 1' }));
+    await fireEvent.click(screen.getByRole('button', { name: 'Supprimer le VLAN 10' }));
+    await answerDialog('Supprimer le VLAN 10');
+    await waitFor(() => expect(document.activeElement).toBe(screen.getByLabelText('ID du VLAN 20')));
+    await fireEvent.click(screen.getByRole('button', { name: 'Supprimer le VLAN 20' }));
+    await answerDialog('Supprimer le VLAN 20');
     await waitFor(() => expect(document.activeElement).toBe(screen.getByRole('button', { name: '+ VLAN' })));
   });
 

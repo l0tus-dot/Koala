@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, fireEvent, render, screen } from '@testing-library/svelte';
+import { answerDialog } from './dialog-helpers';
 import { tick } from 'svelte';
 import App from '../../src/App.svelte';
 import * as state from '../../src/ui/state.svelte';
@@ -164,6 +165,25 @@ describe('suppressions qui nettoient les références (point 32)', () => {
     expect((app.project!.devices[0] as SwitchDevice).l3!.routedPorts[0].link).toBeUndefined();
   });
 
+  it('projet : supprimer un VLAN du plan le retire des switchs et du ROAS', async () => {
+    const p = newProject('TP', 'project');
+    p.vlans.push({ id: 10, name: 'A', network: '' }, { id: 20, name: 'ELEVES', network: '' });
+    const sw = newSwitch() as SwitchDevice;
+    sw.vlanIds = [10, 20];
+    const r = newRouter() as RouterDevice;
+    r.roas = { iface: 'Gi0/0', vlanIds: [10, 20], nativeVlan: 20, helperAddress: '' };
+    p.devices.push(sw, r);
+    openProject(p);
+    app.view = 'plan';
+    render(App);
+    await fireEvent.click(screen.getByRole('button', { name: 'Supprimer le VLAN 20' }));
+    await answerDialog('Supprimer le VLAN 20');
+    const [s, rr] = app.project!.devices as [SwitchDevice, RouterDevice];
+    expect(app.project!.vlans.map((v) => v.id)).toEqual([10]);
+    expect(s.vlanIds).toEqual([10]);
+    expect(rr.roas?.vlanIds).toEqual([10]);
+    expect(rr.roas?.nativeVlan).toBeUndefined();
+  });
 });
 
 describe('module d’état (point 34)', () => {

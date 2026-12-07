@@ -267,7 +267,7 @@ describe('barre de projet', () => {
         await waitFor(() => expect(document.activeElement).toBe(box));
         await fireEvent.click(screen.getByRole('button', { name: 'Annuler' }));
         expect(close).toHaveBeenCalled();
-        expect(document.querySelector('dialog')?.hasAttribute('open')).toBe(false);
+        expect(document.querySelector('dialog.save')?.hasAttribute('open')).toBe(false);
         expect(document.activeElement).toBe(save);
       });
 
@@ -277,7 +277,7 @@ describe('barre de projet', () => {
         const save = screen.getByRole('button', { name: 'Enregistrer' });
         await fireEvent.click(save);
         await fireEvent.click(screen.getByLabelText('Inclure les mots de passe'));
-        const dialog = document.querySelector('dialog')!;
+        const dialog = document.querySelector<HTMLDialogElement>('dialog.save')!;
         dialog.removeAttribute('open');
         await fireEvent(dialog, new Event('close'));
         expect(document.activeElement).toBe(save);
@@ -293,7 +293,7 @@ describe('barre de projet', () => {
       await fireEvent.click(screen.getByRole('button', { name: 'Enregistrer' }));
       await fireEvent.click(screen.getByLabelText('Inclure les mots de passe'));
       await fireEvent.keyDown(window, { key: 'Escape' });
-      expect(document.querySelector('dialog')?.hasAttribute('open')).toBe(false);
+      expect(document.querySelector('dialog.save')?.hasAttribute('open')).toBe(false);
       await fireEvent.click(screen.getByRole('button', { name: 'Enregistrer' }));
       expect((screen.getByLabelText('Inclure les mots de passe') as HTMLInputElement).checked).toBe(false);
     });

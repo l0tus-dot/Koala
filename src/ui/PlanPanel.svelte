@@ -1,9 +1,11 @@
 <script lang="ts">
-  import type { Project } from '../model/types';
+  import { formatIp, isHostAddress, networkOf, parseCidr } from '../addressing/ip';
+  import type { Project, Vlan } from '../model/types';
   import { tick } from 'svelte';
-  import { alerts, planFocus, planUi } from './state.svelte';
+  import { askConfirm } from './confirm.svelte';
+  import { alerts, planFocus, planUi, removeVlanUsages } from './state.svelte';
   import FieldAlerts from './forms/FieldAlerts.svelte';
-  import { describedBy, focusRow } from './forms/helpers';
+  import { describedBy, focusRow, vlanLabel } from './forms/helpers';
   import VlanIdInput from './forms/VlanIdInput.svelte';
   import VlsmAssistant from './VlsmAssistant.svelte';
 
@@ -22,9 +24,41 @@
     tick().then(() => assistantButton?.focus());
   }
 
-  function removeVlan(i: number) {
-    project.vlans.splice(i, 1);
-    focusRow(rows, i, addButton);
+  /**
+   * Nom d'une ligne dans les libellés : son numéro de VLAN, et sa position seulement si deux lignes ont le même
+   * (« 10 (ligne 2) »). Un nom tiré de la position changerait de ligne à chaque suppression.
+   */
+  function rowName(v: Vlan, i: number): string {
+    const same = (x: Vlan) => x.id === v.id || (Number.isNaN(x.id) && Number.isNaN(v.id));
+    const id = Number.isNaN(v.id) ? 'sans numéro' : `${v.id}`;
+    return project.vlans.filter(same).length > 1 ? `${id} (ligne ${i + 1})` : id;
+  }
+
+  /** Exemple de passerelle tiré du réseau de la ligne (première adresse) ; « facultatif » sans réseau lisible. */
+  function gatewayHint(network: string): string {
+    const c = parseCidr(network.trim());
+    if (!c || c.prefix > 30) return 'facultatif';
+    const first = networkOf(c.ip, c.prefix) + 1;
+    return isHostAddress(first, c.prefix) ? `ex. ${formatIp(first)}` : 'facultatif';
+  }
+
+  /** Supprime la ligne après confirmation, puis retire le VLAN des switchs et des ROAS qui l'utilisaient. */
+  async function removeVlan(i: number) {
+    const v = project.vlans[i];
+    const name = rowName(v, i);
+    const ok = await askConfirm({
+      title: `Supprimer le VLAN ${vlanLabel(v)} ?`,
+      detail: 'Il sera aussi retiré des switchs et des routeurs qui l’utilisent.',
+      confirm: `Supprimer le VLAN ${name}`,
+      cancel: 'Garder',
+      danger: true,
+    });
+    // La ligne a pu bouger pendant la question : on retire bien celle qui a été nommée.
+    const at = project.vlans.indexOf(v);
+    if (!ok || at < 0) return;
+    project.vlans.splice(at, 1);
+    removeVlanUsages(project, v.id);
+    focusRow(rows, at, addButton);
   }
 
   // Alerte du plan cliquée : focus sur la ligne du VLAN, ou sur le titre si l'assistant est ouvert (sa saisie reste).
@@ -82,14 +116,15 @@
       {#each project.vlans as v, i (v)}
         {@const list = vlanAlerts(i)}
         {@const desc = describedBy(list, `${uid}-${i}`)}
+        {@const n = rowName(v, i)}
         <tr class="vlan" class:flagged={list.length > 0} data-row>
-          <td data-label="ID"><VlanIdInput bind:value={v.id} text="ID du VLAN {i + 1}" hideLabel describedby={desc} /></td>
-          <td data-label="Nom"><input type="text" aria-label="Nom du VLAN {i + 1}" aria-describedby={desc} bind:value={v.name} /></td>
-          <td data-label="Réseau"><input type="text" aria-label="Réseau du VLAN {i + 1}" aria-describedby={desc} bind:value={v.network} placeholder="192.168.10.0/24" /></td>
-          <td data-label="Passerelle"><input type="text" aria-label="Passerelle du VLAN {i + 1}" aria-describedby={desc} value={v.gateway ?? ''}
-            oninput={(e) => (v.gateway = e.currentTarget.value || undefined)} placeholder="192.168.10.1" /></td>
+          <td data-label="ID"><VlanIdInput bind:value={v.id} text="ID du VLAN {n}" hideLabel describedby={desc} /></td>
+          <td data-label="Nom"><input type="text" aria-label="Nom du VLAN {n}" aria-describedby={desc} bind:value={v.name} /></td>
+          <td data-label="Réseau"><input type="text" aria-label="Réseau du VLAN {n}" aria-describedby={desc} bind:value={v.network} placeholder="192.168.10.0/24" /></td>
+          <td data-label="Passerelle"><input type="text" aria-label="Passerelle du VLAN {n}" aria-describedby={desc} value={v.gateway ?? ''}
+            oninput={(e) => (v.gateway = e.currentTarget.value || undefined)} placeholder={gatewayHint(v.network)} /></td>
           <td class="c-act">
-            <button type="button" class="icon-btn" aria-label="Supprimer le VLAN {i + 1}" title="Supprimer le VLAN {i + 1}"
+            <button type="button" class="icon-btn" aria-label="Supprimer le VLAN {n}" title="Supprimer le VLAN {n}"
               onclick={() => removeVlan(i)}>
               <svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true" focusable="false">
                 <path d="M3.5 3.5l9 9M12.5 3.5l-9 9" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" />

@@ -82,7 +82,7 @@
     <AlertList />
   </header>
 
-  <dialog bind:this={dialog} aria-label="Enregistrer le projet" onclose={closeSave}>
+  <dialog bind:this={dialog} class="save" aria-label="Enregistrer le projet" onclose={closeSave}>
     <form onsubmit={(e) => { e.preventDefault(); download(); }}>
       <label><input bind:this={passwordBox} type="checkbox" bind:checked={includePasswords} /> Inclure les mots de passe</label>
       {#if includePasswords}

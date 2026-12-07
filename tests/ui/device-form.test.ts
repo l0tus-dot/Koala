@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, fireEvent, render, screen, within } from '@testing-library/svelte';
+import { answerDialog } from './dialog-helpers';
 import { tick } from 'svelte';
 import App from '../../src/App.svelte';
 import { app, closeProject, openProject, upsertVlan } from '../../src/ui/state.svelte';
@@ -152,9 +153,9 @@ describe('liste des équipements', () => {
     render(App);
     await fireEvent.click(screen.getByRole('button', { name: '+ Routeur' }));
     expect(app.project!.devices.map((d) => d.hostname)).toEqual(['SW1', 'R1']);
-    const confirm = vi.spyOn(window, 'confirm').mockReturnValue(true);
     await fireEvent.click(screen.getByRole('button', { name: 'Supprimer R1' }));
-    expect(confirm).toHaveBeenCalledWith('Supprimer R1 ?');
+    expect(within(screen.getByRole('dialog')).getByRole('heading').textContent).toBe('Supprimer R1 ?');
+    await answerDialog('Supprimer R1');
     expect(app.project!.devices.map((d) => d.hostname)).toEqual(['SW1']);
   });
 });
@@ -324,11 +325,12 @@ describe('corrections de la revue', () => {
   it("après suppression, le focus va sur l'équipement sélectionné, sinon sur « + Switch »", async () => {
     switchProject();
     await fireEvent.click(screen.getByRole('button', { name: '+ Routeur' }));
-    vi.spyOn(window, 'confirm').mockReturnValue(true);
     await fireEvent.click(screen.getByRole('button', { name: 'Supprimer R1' }));
+    await answerDialog('Supprimer R1');
     await tick();
     expect(document.activeElement?.textContent).toContain('SW1');
     await fireEvent.click(screen.getByRole('button', { name: 'Supprimer SW1' }));
+    await answerDialog('Supprimer SW1');
     await tick();
     expect(document.activeElement).toBe(screen.getByRole('button', { name: '+ Switch' }));
   });
@@ -414,7 +416,7 @@ describe('finitions du plan et des champs VLAN', () => {
 
   it("VlanIdInput : une valeur changée de l'extérieur efface l'erreur et s'affiche", async () => {
     planProject();
-    const input = screen.getByLabelText('ID du VLAN 1') as HTMLInputElement;
+    const input = screen.getByLabelText('ID du VLAN 10') as HTMLInputElement;
     await fireEvent.input(input, { target: { value: '9999' } });
     expect(screen.getByText('Numéro de VLAN entre 1 et 4094, hors 1002 à 1005.')).toBeTruthy();
     app.project!.vlans[0].id = 40;
@@ -426,14 +428,16 @@ describe('finitions du plan et des champs VLAN', () => {
 
   it('plan : alertes statiques reliées aux champs, suppression au milieu correcte', async () => {
     planProject();
-    const network = screen.getByLabelText('Réseau du VLAN 2');
+    const network = screen.getByLabelText('Réseau du VLAN 20');
     const msg = screen.getByText(/abc/);
     expect(msg.closest('[id]')!.id).toBe(network.getAttribute('aria-describedby'));
     expect(screen.queryAllByRole('alert')).toEqual([]);
-    await fireEvent.click(screen.getByRole('button', { name: 'Supprimer le VLAN 2' }));
+    await fireEvent.click(screen.getByRole('button', { name: 'Supprimer le VLAN 20' }));
+    await answerDialog('Supprimer le VLAN 20');
     expect(app.project!.vlans.map((v) => v.name)).toEqual(['A', 'C']);
-    expect((screen.getByLabelText('Nom du VLAN 2') as HTMLInputElement).value).toBe('C');
-    expect((screen.getByLabelText('ID du VLAN 2') as HTMLInputElement).value).toBe('30');
+    expect((screen.getByLabelText('Nom du VLAN 30') as HTMLInputElement).value).toBe('C');
+    // L'alerte de l'ancienne ligne 2 (« abc ») ne reste pas sur celle qui prend sa place.
+    expect(screen.queryByText(/abc/)).toBeNull();
   });
 });
 
