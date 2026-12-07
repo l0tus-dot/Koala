@@ -49,7 +49,7 @@
     const name = rowName(v, i);
     const ok = await askConfirm({
       title: `Supprimer le VLAN ${vlanLabel(v)} ?`,
-      detail: 'Il sera aussi retiré des switchs et des routeurs qui l’utilisent.',
+      detail: "Il sera aussi retiré des switchs et des routeurs qui l'utilisent.",
       confirm: `Supprimer le VLAN ${name}`,
       cancel: 'Garder',
       danger: true,
