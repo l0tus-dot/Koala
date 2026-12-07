@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { validateProject } from '../../src/validation';
+import type { Alert } from '../../src/validation';
 import { codes, r1, sw1, validProject, withDefect } from './helpers';
 
 describe('validateProject, projet valide', () => {
@@ -70,6 +71,14 @@ describe('audit M1 et M2 : réseau et nom de VLAN corrigés à l’écriture', (
     // Espaces autour : rien (ils sont ignorés) ; VLAN 1 : vlan1-rename suffit.
     expect(withDefect((p) => { p.vlans[0].name = ' Admin '; })).toEqual([]);
     expect(codes(withDefect((p) => { p.vlans.push({ id: 1, name: 'Défaut', network: '' }); }))).toEqual(['vlan1-rename']);
+  });
+
+  it('vlan-name-changed : seulement si un switch du projet crée ce VLAN', () => {
+    const named = (a: Alert[]) => a.filter((x) => x.code === 'vlan-name-changed');
+    expect(named(withDefect((p) => { p.vlans.push({ id: 30, name: 'Élèves', network: '' }); }))).toEqual([]);
+    expect(named(withDefect((p) => { p.vlans[0].name = 'Élèves'; sw1(p).vlanIds = [20]; }))).toEqual([]);
+    const a = named(withDefect((p) => { p.vlans.push({ id: 30, name: 'Élèves', network: '' }); sw1(p).vlanIds.push(30); }));
+    expect(a.map((x) => x.field)).toEqual(['vlans[2].name']);
   });
 
   it('vlan-name-changed : nom qui ne garde aucun caractère accepté', () => {

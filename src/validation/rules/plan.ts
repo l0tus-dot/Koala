@@ -132,7 +132,11 @@ function networkMisaligned(p: Project): Alert[] {
 
 const NAME_RULES = "l'IOS n'accepte ni espace, ni accent, ni caractère spécial, et coupe le nom à 32 caractères";
 
-/** Nom de VLAN écrit autrement qu'il n'est saisi : plan (sauf VLAN 1 et réservés) et VLAN des ports inutilisés. */
+/**
+ * Nom de VLAN écrit autrement qu'il n'est saisi : plan (sauf VLAN 1 et réservés) et VLAN des ports inutilisés.
+ * Nom du plan : seulement si un switch crée ce VLAN avec ce nom, c'est-à-dire l'a dans sa liste de VLAN (comme le
+ * générateur, vlansPlan) ; sinon le nom n'est écrit nulle part.
+ */
 function vlanNameChanged(p: Project): Alert[] {
   const changed = (typed: string): string | null => {
     const written = vlanName(typed);
@@ -142,7 +146,8 @@ function vlanNameChanged(p: Project): Alert[] {
       : `le nom « ${typed.trim()} » ne garde aucun caractère accepté (${NAME_RULES}) : le VLAN sera créé sans nom.`;
   };
   const plan = p.vlans.flatMap((v, i) => {
-    const text = isBuiltinVlan(v.id) ? null : changed(v.name);
+    const written = p.devices.some((d) => d.kind === 'switch' && d.vlanIds.includes(v.id));
+    const text = isBuiltinVlan(v.id) || !written ? null : changed(v.name);
     return text ? [warning('vlan-name-changed', `VLAN ${vlanNo(v.id)} : ${text}`, undefined, `vlans[${i}].name`)] : [];
   });
   const park = p.devices.flatMap((d) => {
