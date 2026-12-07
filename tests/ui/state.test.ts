@@ -5,7 +5,7 @@ import { tick } from 'svelte';
 import App from '../../src/App.svelte';
 import * as state from '../../src/ui/state.svelte';
 import { alerts, app, closeProject, flushAlerts, initAutosave, openProject, projectSnapshot, removeDevice } from '../../src/ui/state.svelte';
-import { newProject, newRouter, newSwitch } from '../../src/model/factories';
+import { newAcl, newProject, newRouter, newSwitch } from '../../src/model/factories';
 import type { RouterDevice, SwitchDevice } from '../../src/model/types';
 
 beforeEach(() => {
@@ -196,6 +196,9 @@ describe('suppressions qui nettoient les références (point 32)', () => {
     sw.mgmt = { vlanId: 20, ip: '192.168.20.2/24', defaultGateway: '' };
     sw.l3 = { ipRouting: true, svis: [{ vlanId: 10, helperAddress: '' }, { vlanId: 20, helperAddress: '' }], routedPorts: [],
       staticRoutes: [], defaultRoute: '', dhcp: [{ vlanId: 20, dns: '', domainName: '', excluded: [] }] };
+    const acl = newAcl('standard', []);
+    sw.acls = [acl];
+    sw.aclBindings = [{ aclId: acl.id, iface: 'Vlan10', direction: 'in' }, { aclId: acl.id, iface: 'Vlan20', direction: 'out' }];
     const r = newRouter() as RouterDevice;
     r.dhcp = [{ vlanId: 10, dns: '', domainName: '', excluded: [] }, { vlanId: 20, dns: '', domainName: '', excluded: [] }];
     p.devices.push(sw, r);
@@ -206,12 +209,16 @@ describe('suppressions qui nettoient les références (point 32)', () => {
     const dialog = screen.getByRole('dialog');
     expect(dialog.textContent).toContain('trunks');
     expect(dialog.textContent).toContain('pools DHCP');
+    expect(dialog.textContent).toContain('ACL');
     expect(dialog.textContent).toContain('ports d\'accès');
     await answerDialog('Supprimer le VLAN 20');
     const [s, rr] = app.project!.devices as [SwitchDevice, RouterDevice];
     expect(s.trunks[0].allowedVlans).toEqual([10]);
     expect(s.l3!.svis.map((x) => x.vlanId)).toEqual([10]);
     expect(s.l3!.dhcp).toEqual([]);
+    // L'ACL appliquée à la SVI supprimée est retirée avec elle ; l'ACL elle-même reste.
+    expect(s.aclBindings!.map((b) => b.iface)).toEqual(['Vlan10']);
+    expect(s.acls).toHaveLength(1);
     expect(rr.dhcp.map((x) => x.vlanId)).toEqual([10]);
     // Pas de remplacement sûr : les ports d'accès et l'administration gardent le VLAN 20, et sont signalés.
     expect(s.access[0].vlanId).toBe(20);

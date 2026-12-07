@@ -16,7 +16,7 @@ export function vlanLabel(v: Vlan): string {
  * removeVlanUsages : ports d'accès et administration n'ont pas de VLAN de remplacement sûr, ils restent et sont signalés.
  */
 export const VLAN_REMOVE_DETAIL = "Il sera retiré des switchs (VLAN créés et VLAN autorisés des trunks), du router-on-a-stick, "
-  + "des SVI et des pools DHCP. Les ports d'accès et l'administration qui l'utilisent ne changent pas : ils seront signalés en erreur.";
+  + "des SVI (avec les ACL qui leur étaient appliquées) et des pools DHCP. Un trunk qui n'autorisait que lui n'autorisera plus aucun VLAN. Les ports d'accès et l'administration qui l'utilisent ne changent pas : ils seront signalés en erreur.";
 
 /** Ajoute id au tableau (modifié sur place) s'il n'y est pas, puis trie. */
 export function addSorted(arr: number[], id: number): void {

@@ -415,6 +415,8 @@ export function removeVlanUsages(project: Project, id: number): void {
       for (const t of d.trunks) removeWhere(t.allowedVlans, (x) => x === id);
       removeWhere(d.l3?.svis, (s) => s.vlanId === id);
       removeWhere(d.l3?.dhcp, (pool) => pool.vlanId === id);
+      // La SVI disparaît : une ACL qui lui était appliquée ne désignerait plus aucune interface.
+      removeWhere(d.aclBindings, (b) => b.iface.toLowerCase() === `vlan${id}`);
     } else {
       removeWhere(d.roas?.vlanIds, (x) => x === id);
       if (d.roas?.nativeVlan === id) delete d.roas.nativeVlan;
