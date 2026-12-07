@@ -1,7 +1,8 @@
 import { formatIp, parseCidr, parseIp } from '../../addressing/ip';
 import { isLayer3 } from '../../catalog/models';
 import { modelPorts } from '../../catalog/ports';
-import { l3Active, routeLines, routedPorts, routingSviVlans, switchL3, writtenSvis } from '../../generators/cisco-ios/l3';
+import { l3Active, routeLines, routedPortSet, routedPorts, routingSviVlans, switchL3, writtenSvis } from '../../generators/cisco-ios/l3';
+import { configuredTrunks, writtenAllowed } from '../../generators/cisco-ios/switch';
 import { hasDefaultRoute, ripActive } from '../../generators/cisco-ios/rip';
 import { validIface } from '../../generators/cisco-ios/router-ifaces';
 import type { Project, SwitchDevice, SwitchL3 } from '../../model/types';
@@ -143,6 +144,19 @@ function mgmtGatewayIgnored(p: Project): Alert[] {
   });
 }
 
+/** SVI de routage écrite sans port actif dans son VLAN (accès ou trunk qui l'autorise) : elle reste down, le VLAN n'est pas routé. */
+function sviDown(p: Project): Alert[] {
+  return l3Switches(p).flatMap(({ sw, l3 }) => {
+    const routed = routedPortSet(sw);
+    const carried = (id: number) =>
+      sw.access.some((a) => a.vlanId === id && (modelPorts(sw.model, a.ports) ?? []).some((port) => !routed.has(port)))
+      || configuredTrunks(sw).some(({ trunk }) => writtenAllowed(trunk).includes(id));
+    return writtenSvis(p, sw).filter((id) => !carried(id)).map((id) => warning('l3-svi-down',
+      `${label(sw)} : la SVI du VLAN ${id} restera down : aucun port d'accès de ce switch n'est dans le VLAN ${id}, et aucun trunk ne l'autorise. Affecte-lui un port, ou autorise-le sur un trunk.`,
+      sw.id, `l3.svis[${l3.svis.findIndex((s) => s.vlanId === id)}].vlanId`));
+  });
+}
+
 export const l3Rules: Rule[] = [
   { name: 'l3-ignored', run: ignored },
   { name: 'l3-svi', run: svis },
@@ -150,4 +164,5 @@ export const l3Rules: Rule[] = [
   { name: 'l3-port', run: ports },
   { name: 'l3-routing-off', run: routingOff },
   { name: 'l3-mgmt-gateway-ignored', run: mgmtGatewayIgnored },
+  { name: 'l3-svi-down', run: sviDown },
 ];

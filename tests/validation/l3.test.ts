@@ -430,3 +430,22 @@ describe('contrôles du 3560 : adresses en double', () => {
     expect(a).toHaveLength(1);
   });
 });
+
+describe('audit M3 : SVI de routage qui restera down', () => {
+  it('l3-svi-down : ni port d’accès dans le VLAN, ni trunk qui l’autorise', () => {
+    const a = check((p) => { dsw(p).access = [{ ports: 'Fa0/1-10', vlanId: 10 }]; });
+    expect(a.map((x) => [x.level, x.code, x.deviceId, x.field])).toEqual([['warning', 'l3-svi-down', 'dsw1', 'l3.svis[1].vlanId']]);
+    expect(a[0].message).toContain('VLAN 20');
+  });
+
+  it('un trunk qui autorise le VLAN suffit, natif compris ; un port d’accès d’un autre VLAN non', () => {
+    expect(check((p) => {
+      dsw(p).access = [{ ports: 'Fa0/1-10', vlanId: 10 }];
+      dsw(p).trunks = [{ iface: 'Gi0/2', allowedVlans: [20], nativeVlan: 1 }];
+    })).toEqual([]);
+    expect(check((p) => {
+      dsw(p).access = [{ ports: 'Fa0/1-10', vlanId: 10 }];
+      dsw(p).trunks = [{ iface: 'Gi0/2', allowedVlans: [10], nativeVlan: 20 }];
+    }).map((x) => x.code)).toEqual([]);
+  });
+});
