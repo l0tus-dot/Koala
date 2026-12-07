@@ -11,13 +11,18 @@
   }
 </script>
 
-<!-- Le brouillon est enregistré automatiquement : recharger ne fait rien perdre. -->
-{#if recharger}
-  <div class="update" role="status">
-    <span>Nouvelle version disponible.</span>
-    <button type="button" onclick={() => recharger?.()}>Recharger</button>
-  </div>
-{/if}
+<!--
+  Le brouillon est enregistré automatiquement : recharger ne fait rien perdre.
+  Zone d'annonce toujours présente (lue par les lecteurs d'écran quand son texte arrive) ; seuls le texte et le bouton changent.
+-->
+<div role="status">
+  {#if recharger}
+    <div class="update">
+      <span>Nouvelle version disponible.</span>
+      <button type="button" onclick={() => recharger?.()}>Recharger</button>
+    </div>
+  {/if}
+</div>
 
 <style>
   .update {

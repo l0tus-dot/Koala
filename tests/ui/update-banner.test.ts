@@ -17,6 +17,16 @@ describe('bandeau « Nouvelle version disponible »', () => {
     expect(screen.queryByRole('button', { name: 'Recharger' })).toBeNull();
   });
 
+  it('zone d’annonce toujours présente : seuls son texte et le bouton apparaissent', async () => {
+    render(UpdateBanner);
+    const zone = screen.getByRole('status');
+    expect(zone.textContent?.trim()).toBe('');
+    signalerMiseAJour(() => {});
+    await Promise.resolve();
+    expect(screen.getByRole('status')).toBe(zone);
+    expect(zone.textContent).toContain('Nouvelle version disponible');
+  });
+
   it('apparaît quand le service worker signale une nouvelle version, et recharge au clic', async () => {
     render(UpdateBanner);
     const recharger = vi.fn();
