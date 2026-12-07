@@ -35,6 +35,11 @@ describe('icônes de Koala', () => {
     expect(svg).toMatch(/prefers-color-scheme:\s*dark/);
   });
 
+  it('la couleur de thème (manifeste et page) est celle du logo', () => {
+    expect(read('vite.config.ts')).toContain("theme_color: '#2F5D50'");
+    expect(read('index.html')).toContain('<meta name="theme-color" content="#2F5D50" />');
+  });
+
   it('chaque icône du manifeste existe dans public/ et a la taille annoncée', () => {
     const icons = manifestIcons();
     expect(icons.length).toBeGreaterThan(0);

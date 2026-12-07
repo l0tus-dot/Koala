@@ -282,7 +282,8 @@ describe('bandeau d alertes', () => {
     sw2.hostname = 'SW2';
     secure(sw2);
     p.devices.push(sw2);
-    p.devices[0].hostname = 'mauvais nom';
+    // Une vraie erreur (adresse illisible) et un avertissement (mot de passe enable vide).
+    (p.devices[0] as SwitchDevice).mgmt = { vlanId: 10, ip: 'x', defaultGateway: '' };
     (p.devices[0] as SwitchDevice).security.enableSecret = '';
     openProject(p);
     render(App);

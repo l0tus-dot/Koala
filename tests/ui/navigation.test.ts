@@ -7,7 +7,7 @@ import { newProject, newRouter, newSwitch } from '../../src/model/factories';
 import { deviceStatus, renderedSections, sectionAlerts, sectionFor, sectionOf } from '../../src/ui/devices';
 import { validateProject } from '../../src/validation';
 import type { Alert } from '../../src/validation/types';
-import type { Device, SwitchDevice } from '../../src/model/types';
+import type { Device, RouterDevice, SwitchDevice } from '../../src/model/types';
 
 beforeEach(() => {
   closeProject();
@@ -105,7 +105,16 @@ describe('état des équipements', () => {
     expect(sw1.querySelector('svg')).toBeTruthy();
     expect(sw1.textContent).toContain('Switch Cisco 2960-24TT');
     expect(within(sw1).getByText('Prêt')).toBeTruthy();
-    expect(within(card('R1')).getByText('3 erreurs')).toBeTruthy();
+    // Routeur neuf : mots de passe vides, des avertissements mais pas d'erreur.
+    expect(within(card('R1')).getByText('3 avertissements')).toBeTruthy();
+    expect(card('R1').querySelector('.badge')?.classList.contains('warning')).toBe(true);
+  });
+
+  it('un équipement en erreur porte un badge d’erreur', async () => {
+    const p = threeDevices();
+    (app.project!.devices[1] as RouterDevice).defaultRoute = 'x';
+    await tick();
+    expect(within(card('R1')).getByText('1 erreur')).toBeTruthy();
     expect(card('R1').querySelector('.badge')?.classList.contains('error')).toBe(true);
   });
 
@@ -126,7 +135,7 @@ describe('en-tête du formulaire', () => {
     const head = header();
     expect(head.querySelector('svg')).toBeTruthy();
     expect(head.textContent).toContain('R1 — Routeur Cisco 2911');
-    expect(within(head).getByText('3 erreurs')).toBeTruthy();
+    expect(within(head).getByText('3 avertissements')).toBeTruthy();
     expect(head.classList.contains('router')).toBe(true);
     const confirm = vi.spyOn(window, 'confirm').mockReturnValue(true);
     await fireEvent.click(within(head).getByRole('button', { name: 'Supprimer R1' }));
@@ -203,12 +212,23 @@ describe('sections repliables', () => {
     expect(section('Mots de passe').querySelector('summary .count')).toBeNull();
   });
 
-  it('routeur sans mot de passe : Mots de passe ouvert', () => {
+  it('routeur sans mot de passe : de simples avertissements, Mots de passe reste fermé', () => {
     threeDevices();
     app.selectedDeviceId = app.project!.devices[1].id;
     return tick().then(() => {
-      expect(section('Mots de passe').open).toBe(true);
+      expect(section('Mots de passe').open).toBe(false);
+      expect(section('Mots de passe').querySelector('summary')?.textContent).toContain('3 avertissements');
       expect(section('Interfaces').open).toBe(false);
+    });
+  });
+
+  it('routeur en erreur : sa section en erreur est ouverte', () => {
+    const p = threeDevices();
+    (app.project!.devices[1] as RouterDevice).defaultRoute = 'x';
+    app.selectedDeviceId = app.project!.devices[1].id;
+    return tick().then(() => {
+      expect(section('Routage statique').open).toBe(true);
+      expect(section('Mots de passe').open).toBe(false);
       expect(section('Pools DHCP').open).toBe(false);
     });
   });

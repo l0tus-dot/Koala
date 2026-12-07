@@ -4,7 +4,7 @@ import { tick } from 'svelte';
 import App from '../../src/App.svelte';
 import { alertPanel, app, closeProject, openProject } from '../../src/ui/state.svelte';
 import { newProject, newRouter, newSwitch } from '../../src/model/factories';
-import type { SwitchDevice } from '../../src/model/types';
+import type { RouterDevice, SwitchDevice } from '../../src/model/types';
 
 beforeEach(() => {
   closeProject();
@@ -229,7 +229,10 @@ describe('relecture : navigation et cas limites', () => {
   });
 
   it('une alerte d’équipement cliquée depuis le plan rouvre son formulaire', async () => {
-    twoDevices();
+    const p = twoDevices();
+    // Un équipement neuf n'est pas en erreur : on en provoque une vraie (route par défaut illisible).
+    (app.project!.devices[1] as RouterDevice).defaultRoute = 'x';
+    await tick();
     await fireEvent.click(planButton());
     await fireEvent.click(screen.getByRole('button', { name: 'Afficher les alertes' }));
     await fireEvent.click(screen.getAllByRole('button', { name: /^Erreur : R1/ })[0]);
