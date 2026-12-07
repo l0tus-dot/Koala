@@ -143,15 +143,31 @@ export function writtenRoute(route: { network: string; nextHop: string }): { ip:
   return cidr && hop !== null ? { ip: networkOf(cidr.ip, cidr.prefix), prefix: cidr.prefix, hop } : null;
 }
 
-/** Lignes « ip route » : routes statiques lisibles puis route par défaut. */
-export function routeLines(r: { staticRoutes: { network: string; nextHop: string }[]; defaultRoute: string }): string[] {
+/**
+ * Prochain saut que l'IOS refuse (« Invalid next hop address ») : 0.0.0.0, ou une adresse écrite de l'équipement lui-même
+ * (`own`, voir ownAddresses). La route n'est alors pas écrite.
+ */
+export function isRejectedHop(hop: number, own: number[] = []): boolean {
+  return hop === 0 || own.includes(hop);
+}
+
+/** Adresses écrites de l'équipement (interfaces, sous-interfaces, SVI, ports routés) : un prochain saut ne peut pas en être une. */
+export function ownAddresses(project: Project, d: Device): number[] {
+  return l3WrittenSubnets(project, d).map((s) => s.ip);
+}
+
+/**
+ * Lignes « ip route » : routes statiques lisibles puis route par défaut, sauf celles dont le prochain saut est refusé
+ * (0.0.0.0, ou l'une des adresses `own` de l'équipement).
+ */
+export function routeLines(r: { staticRoutes: { network: string; nextHop: string }[]; defaultRoute: string }, own: number[] = []): string[] {
   const lines: string[] = [];
   for (const route of r.staticRoutes) {
     const w = writtenRoute(route);
-    if (w) lines.push(`ip route ${formatIp(w.ip)} ${prefixToMask(w.prefix)} ${formatIp(w.hop)}`);
+    if (w && !isRejectedHop(w.hop, own)) lines.push(`ip route ${formatIp(w.ip)} ${prefixToMask(w.prefix)} ${formatIp(w.hop)}`);
   }
   const def = parseIp(r.defaultRoute);
-  if (def !== null) lines.push(`ip route 0.0.0.0 0.0.0.0 ${formatIp(def)}`);
+  if (def !== null && !isRejectedHop(def, own)) lines.push(`ip route 0.0.0.0 0.0.0.0 ${formatIp(def)}`);
   return lines;
 }
 

@@ -53,3 +53,33 @@ describe('règles du plan', () => {
     expect(dup[0].deviceId).toBe('r1');
   });
 });
+
+describe('audit M1 et M2 : réseau et nom de VLAN corrigés à l’écriture', () => {
+  it('network-misaligned : réseau du plan avec des bits d’hôte', () => {
+    const a = withDefect((p) => { p.vlans[0].network = '192.168.10.7/24'; });
+    expect(a.map((x) => [x.level, x.code, x.field])).toEqual([['warning', 'network-misaligned', 'vlans[0].network']]);
+    expect(a[0].message).toContain('192.168.10.0/24');
+  });
+
+  it('vlan-name-changed : nom écrit différent du nom saisi', () => {
+    for (const [name, written] of [['Élèves', 'Eleves'], ['Salle profs', 'Salle_profs'], ['x'.repeat(40), 'x'.repeat(32)]]) {
+      const a = withDefect((p) => { p.vlans[0].name = name; });
+      expect([name, a.map((x) => [x.level, x.code, x.field])]).toEqual([name, [['warning', 'vlan-name-changed', 'vlans[0].name']]]);
+      expect(a[0].message).toContain(`« ${written} »`);
+    }
+    // Espaces autour : rien (ils sont ignorés) ; VLAN 1 : vlan1-rename suffit.
+    expect(withDefect((p) => { p.vlans[0].name = ' Admin '; })).toEqual([]);
+    expect(codes(withDefect((p) => { p.vlans.push({ id: 1, name: 'Défaut', network: '' }); }))).toEqual(['vlan1-rename']);
+  });
+
+  it('vlan-name-changed : nom qui ne garde aucun caractère accepté', () => {
+    const a = withDefect((p) => { p.vlans[0].name = '???'; });
+    expect(codes(a)).toEqual(['vlan-name-changed']);
+    expect(a[0].message).toContain('sans nom');
+  });
+
+  it('vlan-name-changed : VLAN des ports inutilisés', () => {
+    const a = withDefect((p) => { sw1(p).parkUnused = { vlanId: 999, name: 'Poubelle à ports' }; });
+    expect(a.map((x) => [x.code, x.deviceId, x.field])).toEqual([['vlan-name-changed', 'sw1', 'parkUnused.name']]);
+  });
+});

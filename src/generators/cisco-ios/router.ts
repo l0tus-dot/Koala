@@ -5,7 +5,7 @@ import type { Block } from '../types';
 import { accessGroupWriter, deviceAclLines, vtyAclRef } from './acl';
 import { block, commonBlocks } from './common';
 import { natExplanation } from './explanations';
-import { ipLine, poolLines, routeLines } from './l3';
+import { ipLine, ownAddresses, poolLines, routeLines } from './l3';
 import { ripConfig, ripLines } from './rip';
 import { generatedRoasIds, natAclWritten, roasIds, routerSubnets, validIface, validPort, writtenSubnets } from './router-ifaces';
 import type { Subnet } from './router-ifaces';
@@ -142,7 +142,7 @@ export function generateRouter(project: Project, r: RouterDevice): Block[] {
     block('interfaces', interfaceLines(r, written, groups)),
     block('roas', roasLines(r, written, groups)),
     block('dhcp', r.dhcp.flatMap((p) => poolLines(project, p))),
-    block('routes', routeLines(r)),
+    block('routes', routeLines(r, ownAddresses(project, r))),
     ...(ripConfig(r) ? [block('rip', ripLines(project, r))] : []),
     block('acl', deviceAclLines(r)),
     { ...block('nat', natLines(r)), explanation: natExplanation(staticLines(r).length > 0) },

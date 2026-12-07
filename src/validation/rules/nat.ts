@@ -196,7 +196,7 @@ function staticStealsPat(p: Project): Alert[] {
 
 function noDefaultRoute(p: Project): Alert[] {
   // Une saisie non vide mais illisible est déjà signalée par ip-invalid.
-  return natRouters(p).filter(({ r, nat }) => nat.pat && !r.defaultRoute.trim() && !hasDefaultRoute(r)).map(({ r }) => warning('nat-no-default-route',
+  return natRouters(p).filter(({ r, nat }) => nat.pat && !r.defaultRoute.trim() && !hasDefaultRoute(r, p)).map(({ r }) => warning('nat-no-default-route',
     `${label(r)} : le PAT n'a pas de route par défaut ; le trafic traduit ne saura pas sortir vers Internet.`, r.id, 'defaultRoute'));
 }
 

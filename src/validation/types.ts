@@ -27,6 +27,7 @@ export type AlertCode =
   | 'rip-no-network' | 'rip-routing-off' | 'rip-neighbor-off' | 'rip-no-exchange'
   | 'rip-static-wins' | 'rip-default-missing' | 'rip-outside' | 'rip-entry-invalid'
   | 'next-hop-self' | 'next-hop-invalid' | 'next-hop-unreachable' | 'route-multicast'
+  | 'network-misaligned' | 'vlan-name-changed' | 'l3-svi-down'
   | 'model-unknown'
   | 'validation-internal';
 

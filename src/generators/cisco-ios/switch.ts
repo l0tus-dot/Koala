@@ -8,11 +8,11 @@ import type { Block } from '../types';
 import { accessGroupWriter, deviceAclLines, vtyAclRef } from './acl';
 import { block, commonBlocks } from './common';
 import { EXTENDED_VLANS_TEXT, L3_ROUTES_TEXT, L3_SWITCH_ACL_TEXT, L3_TRUNK_TEXT, SWITCH_ACL_TEXT, l3MgmtExplanation, routingExplanation } from './explanations';
-import { l3Active, poolLines, routeLines, routedPortSet, routingLines, routingSviVlans, switchL3 } from './l3';
+import { l3Active, ownAddresses, poolLines, routeLines, routedPortSet, routingLines, routingSviVlans, switchL3 } from './l3';
 import { ripActive, ripConfig, ripLines } from './rip';
 
 /** Nom de VLAN tel qu'il est écrit. */
-const vlanName = (name: string): string => toIosWord(name, 32);
+export const vlanName = (name: string): string => toIosWord(name, 32);
 
 /** Bloc « vlan N » ; aucun pour le VLAN 1 et les réservés 1002 à 1005, qui existent toujours. */
 function vlanLines(id: number, name: string): string[] {
@@ -135,6 +135,12 @@ export function createdVlans(project: Project, sw: SwitchDevice): number[] {
   return [...created].filter((id) => !isBuiltinVlan(id)).sort((a, b) => a - b);
 }
 
+/** Le VLAN des ports inutilisés est créé avec son propre nom (ni VLAN du plan ou natif déjà créé, ni VLAN 1 ou réservé). */
+export function parkNameWritten(project: Project, sw: SwitchDevice): boolean {
+  const park = parkVlan(sw);
+  return park !== null && !isBuiltinVlan(park) && !vlansPlan(project, sw).created.has(park);
+}
+
 /** VLAN créés avec un nom, tel qu'il est écrit (parking compris). */
 export function namedVlans(project: Project, sw: SwitchDevice): NamedVlan[] {
   const { vlans, created } = vlansPlan(project, sw);
@@ -186,7 +192,7 @@ function l3Blocks(project: Project, sw: SwitchDevice): Block[] {
   return [
     { ...block('routing', routingLines(project, sw, accessGroupWriter(project, sw))), explanation: routingExplanation(l3Active(sw), ripActive(sw)) },
     block('dhcp', l3 ? l3.dhcp.flatMap((p) => poolLines(project, p)) : []),
-    { ...block('routes', l3 && l3Active(sw) ? routeLines(l3) : []), explanation: L3_ROUTES_TEXT },
+    { ...block('routes', l3 && l3Active(sw) ? routeLines(l3, ownAddresses(project, sw)) : []), explanation: L3_ROUTES_TEXT },
     ...(ripConfig(sw) ? [block('rip', ripLines(project, sw))] : []),
   ];
 }

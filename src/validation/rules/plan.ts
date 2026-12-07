@@ -1,6 +1,8 @@
 import { formatIp, inNetwork, networkOf, overlaps, parseCidr, parseIp } from '../../addressing/ip';
 import { routedPorts } from '../../generators/cisco-ios/l3';
+import { parkNameWritten, vlanName } from '../../generators/cisco-ios/switch';
 import type { Project } from '../../model/types';
+import { isBuiltinVlan, isUsableVlanId } from '../../model/vlan';
 import type { Alert } from '../types';
 import { checkIp, error, label, vlanNo, warning, writtenMgmtCidr } from '../util';
 import type { Rule } from '../util';
@@ -17,8 +19,7 @@ function ipInvalid(p: Project): Alert[] {
 
 function vlanIdInvalid(p: Project): Alert[] {
   return p.vlans.flatMap((v, i) => {
-    const bad = !Number.isInteger(v.id) || v.id < 1 || v.id > 4094 || (v.id >= 1002 && v.id <= 1005);
-    return bad
+    return !isUsableVlanId(v.id)
       ? [error('vlan-id-invalid',
         `Le numéro de VLAN ${Number.isNaN(v.id) ? 'illisible' : `« ${v.id} »`} n'est pas utilisable : il doit être compris entre 1 et 4094, hors 1002 à 1005 (réservés).`,
         undefined, `vlans[${i}].id`)]
@@ -118,6 +119,39 @@ function ipDuplicate(p: Project): Alert[] {
   return out;
 }
 
+/** Réseau du plan saisi avec des bits d'hôte (192.168.10.7/24) : il est écrit avec l'adresse du réseau (pool DHCP, RIP…). */
+function networkMisaligned(p: Project): Alert[] {
+  return p.vlans.flatMap((v, i) => {
+    const c = parseCidr(v.network);
+    if (!c || networkOf(c.ip, c.prefix) === c.ip) return [];
+    return [warning('network-misaligned',
+      `VLAN ${vlanNo(v.id)} : le réseau ${v.network.trim()} n'est pas une adresse de réseau (bits d'hôte) : il sera écrit ${formatIp(networkOf(c.ip, c.prefix))}/${c.prefix}. Saisis l'adresse du réseau.`,
+      undefined, `vlans[${i}].network`)];
+  });
+}
+
+const NAME_RULES = "l'IOS n'accepte ni espace, ni accent, ni caractère spécial, et coupe le nom à 32 caractères";
+
+/** Nom de VLAN écrit autrement qu'il n'est saisi : plan (sauf VLAN 1 et réservés) et VLAN des ports inutilisés. */
+function vlanNameChanged(p: Project): Alert[] {
+  const changed = (typed: string): string | null => {
+    const written = vlanName(typed);
+    if (!typed.trim() || written === typed.trim()) return null;
+    return written
+      ? `le nom « ${typed.trim()} » sera écrit « ${written} » (${NAME_RULES}).`
+      : `le nom « ${typed.trim()} » ne garde aucun caractère accepté (${NAME_RULES}) : le VLAN sera créé sans nom.`;
+  };
+  const plan = p.vlans.flatMap((v, i) => {
+    const text = isBuiltinVlan(v.id) ? null : changed(v.name);
+    return text ? [warning('vlan-name-changed', `VLAN ${vlanNo(v.id)} : ${text}`, undefined, `vlans[${i}].name`)] : [];
+  });
+  const park = p.devices.flatMap((d) => {
+    const text = d.kind === 'switch' && d.parkUnused && parkNameWritten(p, d) ? changed(d.parkUnused.name) : null;
+    return text ? [warning('vlan-name-changed', `${label(d)} : VLAN des ports inutilisés, ${text}`, d.id, 'parkUnused.name')] : [];
+  });
+  return [...plan, ...park];
+}
+
 export const planRules: Rule[] = [
   { name: 'ip-invalid (plan)', run: ipInvalid },
   { name: 'vlan-id-invalid', run: vlanIdInvalid },
@@ -126,4 +160,6 @@ export const planRules: Rule[] = [
   { name: 'network-overlap', run: networkOverlap },
   { name: 'gateway-outside-network', run: gatewayOutsideNetwork },
   { name: 'ip-duplicate', run: ipDuplicate },
+  { name: 'network-misaligned (plan)', run: networkMisaligned },
+  { name: 'vlan-name-changed', run: vlanNameChanged },
 ];

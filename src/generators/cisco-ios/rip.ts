@@ -1,7 +1,7 @@
 import { modelPorts } from '../../catalog/ports';
 import { classfulNetwork, formatIp, parseIp } from '../../addressing/ip';
 import type { Device, LinkRef, Project, RipConfig, RouterDevice, SwitchDevice } from '../../model/types';
-import { l3Active, l3WrittenSubnets, routeLines, routedPorts, routedPortSet, switchL3 } from './l3';
+import { l3Active, l3WrittenSubnets, ownAddresses, routeLines, routedPorts, routedPortSet, switchL3 } from './l3';
 import { validIface } from './router-ifaces';
 import type { Subnet } from './router-ifaces';
 
@@ -136,10 +136,14 @@ export function newRipConfig(project: Project, d: Device): RipConfig {
   };
 }
 
-/** Une route par défaut est écrite : champ dédié ou route statique vers 0.0.0.0/0. */
-export function hasDefaultRoute(d: Device): boolean {
+/**
+ * Une route par défaut est écrite : champ dédié ou route statique vers 0.0.0.0/0. Avec le projet, une route dont le
+ * prochain saut est une adresse de l'équipement ne compte pas (elle n'est pas écrite) ; sans lui, seul 0.0.0.0 est écarté.
+ */
+export function hasDefaultRoute(d: Device, project?: Project): boolean {
   const routes = d.kind === 'router' ? d : switchL3(d);
-  return routes !== null && routeLines(routes).some((l) => l.startsWith('ip route 0.0.0.0 0.0.0.0 '));
+  const own = project ? ownAddresses(project, d) : [];
+  return routes !== null && routeLines(routes, own).some((l) => l.startsWith('ip route 0.0.0.0 0.0.0.0 '));
 }
 
 /** Lignes « router rip » ; aucune si RIP n'est pas en vigueur ou si aucun réseau n'est annoncé. */
@@ -152,7 +156,7 @@ export function ripLines(project: Project, d: Device): string[] {
     'router rip', ' version 2', ' no auto-summary',
     ...networks.map((n) => ` network ${n.network}`),
     ...ripPassives(project, d).filter((i) => i.passive).map((i) => ` passive-interface ${i.name}`),
-    ...(rip.defaultOriginate && hasDefaultRoute(d) ? [' default-information originate'] : []),
+    ...(rip.defaultOriginate && hasDefaultRoute(d, project) ? [' default-information originate'] : []),
     ' exit',
   ];
 }

@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { newRouter, newSwitchL3 } from '../../src/model/factories';
 import type { Project } from '../../src/model/types';
-import { r1, sw1, withDefect } from './helpers';
+import { generateDevice } from '../../src/generators/cisco-ios';
+import { r1, sw1, validProject, withDefect } from './helpers';
 
 /** R1 : Gi0/1 en 10.0.0.1/30, sous-interfaces 192.168.10.1/24 et 192.168.20.1/24. */
 const check = (mutate: (p: Project) => void) => withDefect(mutate).map((a) => [a.level, a.code, a.field]);
@@ -80,5 +81,50 @@ describe('destination', () => {
       expect(hop('10.0.0.2', net)).toEqual([['warning', 'route-multicast', 'staticRoutes[0].network']]);
     }
     expect(hop('10.0.0.2', '0.0.0.0/0')).toEqual([]);
+  });
+});
+
+describe('audit I3 : route refusée par l’IOS, non écrite', () => {
+  const lines = (mutate: (p: Project) => void) => {
+    const p = validProject();
+    mutate(p);
+    return generateDevice(p, r1(p)).find((b) => b.id === 'routes')!.lines;
+  };
+
+  it('prochain saut sur l’équipement lui-même ou 0.0.0.0 : la route n’est pas écrite', () => {
+    expect(lines((p) => { r1(p).staticRoutes = [{ network: '172.30.0.0/16', nextHop: '10.0.0.1' }]; })).toEqual([]);
+    expect(lines((p) => { r1(p).staticRoutes = [{ network: '172.30.0.0/16', nextHop: '0.0.0.0' }]; })).toEqual([]);
+    expect(lines((p) => { r1(p).defaultRoute = '192.168.20.1'; })).toEqual([]);
+    expect(lines((p) => { r1(p).defaultRoute = '0.0.0.0'; })).toEqual([]);
+    expect(lines((p) => { r1(p).defaultRoute = '10.0.0.2'; })).toEqual(['ip route 0.0.0.0 0.0.0.0 10.0.0.2']);
+  });
+
+  it('3560 : l’adresse d’une SVI de routage compte comme la sienne', () => {
+    const p = validProject();
+    const sw = sw1(p);
+    sw.model = '3560-24PS';
+    sw.l3 = { ...newSwitchL3(), svis: [{ vlanId: 20, helperAddress: '' }], defaultRoute: '192.168.20.1' };
+    expect(generateDevice(p, sw).find((b) => b.id === 'routes')!.lines).toEqual([]);
+  });
+
+  it('le message dit que la route ne sera pas écrite', () => {
+    const msg = (mutate: (p: Project) => void) => withDefect(mutate).map((a) => a.message);
+    expect(msg((p) => { r1(p).defaultRoute = '10.0.0.1'; })[0]).toContain('ne sera pas écrite');
+    expect(msg((p) => { r1(p).staticRoutes = [{ network: '172.30.0.0/16', nextHop: '0.0.0.0' }]; })[0]).toContain('ne sera pas écrite');
+  });
+
+  it('une route non écrite ne rend pas une autre route joignable', () => {
+    expect(check((p) => {
+      r1(p).staticRoutes = [{ network: '172.30.0.0/16', nextHop: '10.0.0.1' }, { network: '172.31.0.0/16', nextHop: '172.30.0.9' }];
+    }).map((x) => x[1])).toEqual(['next-hop-self', 'next-hop-unreachable']);
+  });
+});
+
+describe('audit M1 : réseau de route avec des bits d’hôte', () => {
+  it('network-misaligned : avertissement, la route est écrite avec l’adresse du réseau', () => {
+    const a = withDefect((p) => { r1(p).staticRoutes = [{ network: '172.30.0.7/16', nextHop: '10.0.0.2' }]; });
+    expect(a.map((x) => [x.level, x.code, x.field])).toEqual([['warning', 'network-misaligned', 'staticRoutes[0].network']]);
+    expect(a[0].message).toContain('172.30.0.0/16');
+    expect(hop('10.0.0.2', '172.30.0.0/16')).toEqual([]);
   });
 });

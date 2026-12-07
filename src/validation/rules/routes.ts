@@ -1,5 +1,5 @@
-import { formatIp, inNetwork, parseCidr, parseIp } from '../../addressing/ip';
-import { l3Active, l3Subnets, l3WrittenSubnets, switchL3, writtenRoute } from '../../generators/cisco-ios/l3';
+import { formatIp, inNetwork, networkOf, parseCidr, parseIp } from '../../addressing/ip';
+import { isRejectedHop, l3Active, l3Subnets, l3WrittenSubnets, ownAddresses, switchL3, writtenRoute } from '../../generators/cisco-ios/l3';
 import { ripActive, ripIfaces } from '../../generators/cisco-ios/rip';
 import { subnetConflicts } from '../../generators/cisco-ios/router-ifaces';
 import type { Device, Project } from '../../model/types';
@@ -61,14 +61,19 @@ function nextHops(p: Project): Alert[] {
     const entered = enteredNets(p, d);
     // RIP peut apprendre le réseau du prochain saut.
     const rip = ripActive(d) && ripIfaces(p, d).some((i) => i.announced);
-    const ok = reachable(routes, [...written, ...(entered ?? [])]);
+    // Une route non écrite (prochain saut refusé) ne mène nulle part.
+    const own = ownAddresses(p, d);
+    const ok = reachable(routes.filter((r) => !isRejectedHop(r.hop, own)), [...written, ...(entered ?? [])]);
     return routes.flatMap((r) => {
       const who = `${label(d)} : le prochain saut ${formatIp(r.hop)} de ${r.what}`;
-      const own = written.find((s) => s.ip === r.hop);
-      if (own) {
+      if (r.hop === 0) {
+        return [error('next-hop-invalid', `${who} n'est l'adresse d'aucun voisin : l'IOS la refuse, la route ne sera pas écrite. Mets l'adresse du voisin.`, d.id, r.hopField)];
+      }
+      const self = written.find((s) => s.ip === r.hop);
+      if (self) {
         // Adresse aussi portée par le voisin : ip-duplicate le dit déjà.
         if (p.devices.some((o) => o !== d && l3WrittenSubnets(p, o).some((s) => s.ip === r.hop))) return [];
-        return [error('next-hop-self', `${who} est une adresse de cet équipement (${own.what}) : l'IOS refuse la route. Mets l'adresse du voisin.`, d.id, r.hopField)];
+        return [error('next-hop-self', `${who} est une adresse de cet équipement (${self.what}) : l'IOS la refuse, la route ne sera pas écrite. Mets l'adresse du voisin.`, d.id, r.hopField)];
       }
       const net = written.find((s) => within(r.hop, s));
       const why = net ? whyNotHost(r.hop, net.prefix) : whyNotUnicast(r.hop);
@@ -85,7 +90,23 @@ function multicast(p: Project): Alert[] {
     d.id, r.field)));
 }
 
+/** Réseau de route statique saisi avec des bits d'hôte (172.30.0.7/16) : il est écrit avec l'adresse du réseau. */
+function misaligned(p: Project): Alert[] {
+  return p.devices.flatMap((d) => {
+    const r = d.kind === 'router' ? d : l3Active(d) ? switchL3(d) : null;
+    const base = d.kind === 'router' ? '' : 'l3.';
+    return (r?.staticRoutes ?? []).flatMap((route, i) => {
+      const c = parseCidr(route.network);
+      if (!c || networkOf(c.ip, c.prefix) === c.ip) return [];
+      return [warning('network-misaligned',
+        `${label(d)} : le réseau ${route.network.trim()} de la route statique ${i + 1} n'est pas une adresse de réseau (bits d'hôte) : la route sera écrite pour ${formatIp(networkOf(c.ip, c.prefix))}/${c.prefix}. Saisis l'adresse du réseau.`,
+        d.id, `${base}staticRoutes[${i}].network`)];
+    });
+  });
+}
+
 export const routeRules: Rule[] = [
   { name: 'next-hop', run: nextHops },
   { name: 'route-multicast', run: multicast },
+  { name: 'network-misaligned (routes)', run: misaligned },
 ];

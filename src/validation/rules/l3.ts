@@ -134,7 +134,7 @@ function mgmtGatewayIgnored(p: Project): Alert[] {
     const gw = sw.mgmt ? parseIp(sw.mgmt.defaultGateway) : null;
     if (!l3Active(sw) || gw === null) return [];
     // RIP actif : la route par défaut peut être apprise d'un voisin.
-    const noRoute = !hasDefaultRoute(sw) && !ripActive(sw)
+    const noRoute = !hasDefaultRoute(sw, p) && !ripActive(sw)
       ? " Or aucune route par défaut valide n'est saisie : le switch ne joindra pas les réseaux distants."
       : '';
     return [warning('l3-mgmt-gateway-ignored',

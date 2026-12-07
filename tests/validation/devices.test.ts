@@ -168,13 +168,16 @@ describe('VLAN 1 toujours valide (derniers ajustements)', () => {
 
 describe('vlan-name-duplicate', () => {
   it('noms écrits identiques après nettoyage et coupe, une seule alerte', () => {
-    const a = withDefect((p) => { p.vlans[0].name = 'Élèves'; p.vlans[1].name = 'Eleves'; });
-    expect(codes(a)).toEqual(['vlan-name-duplicate']);
+    // Les noms changés à l'écriture sont aussi signalés (vlan-name-changed, audit M2).
+    const all = withDefect((p) => { p.vlans[0].name = 'Élèves'; p.vlans[1].name = 'Eleves'; });
+    expect(codes(all)).toEqual(['vlan-name-changed', 'vlan-name-duplicate']);
+    const a = all.filter((x) => x.code === 'vlan-name-duplicate');
     expect(a[0]).toMatchObject({ level: 'warning', field: 'vlans[1].name' });
     expect(a[0].deviceId).toBeUndefined();
     expect(a[0].message).toBe('Les VLAN 10 et 20 seront écrits avec le même nom (« Eleves ») : l\'IOS refuse deux VLAN du même nom sur un switch. Donne un nom différent à chacun.');
     const long = 'a'.repeat(32);
-    expect(codes(withDefect((p) => { p.vlans[0].name = `${long}1`; p.vlans[1].name = `${long}2`; }))).toEqual(['vlan-name-duplicate']);
+    expect(codes(withDefect((p) => { p.vlans[0].name = `${long}1`; p.vlans[1].name = `${long}2`; })))
+      .toEqual(['vlan-name-changed', 'vlan-name-changed', 'vlan-name-duplicate']);
   });
 
   it('parking et natif hors plan compris, sur le switch', () => {

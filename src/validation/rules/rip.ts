@@ -244,7 +244,7 @@ function staticWins(p: Project): Alert[] {
 }
 
 function defaultMissing(p: Project): Alert[] {
-  return active(p).filter((d) => ripConfig(d)?.defaultOriginate && !hasDefaultRoute(d)).map((d) => warning('rip-default-missing',
+  return active(p).filter((d) => ripConfig(d)?.defaultOriginate && !hasDefaultRoute(d, p)).map((d) => warning('rip-default-missing',
     `${label(d)} : la route par défaut doit être diffusée en RIP, mais aucune route par défaut n'est écrite ; « default-information originate » ne sera pas écrit.`,
     d.id, at(d, 'rip.defaultOriginate')));
 }
