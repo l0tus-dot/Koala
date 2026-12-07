@@ -1,4 +1,5 @@
-import { readFileSync } from 'node:fs';
+import { createHash } from 'node:crypto';
+import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
@@ -31,7 +32,40 @@ describe.each(PROJECTS)('projet de référence %s', (name) => {
 
   it.each(project.devices.map((d) => [d.hostname, d] as const))('%s correspond à la config de référence', async (hostname, device) => {
     const config = renderConfig(generateDevice(project, device), { comments: true });
-    await expect(config).toMatchFileSnapshot(`./${name}.${hostname}.expected.txt`);
+    const fichier = `${name}.${hostname}.expected.txt`;
+    // Une référence absente fait échouer le test : sinon elle serait recréée à partir du code, sans vérification.
+    if (!existsSync(join(HERE, fichier)) && process.env.KOALA_NOUVELLE_REFERENCE !== '1') {
+      throw new Error(`référence absente : ${fichier}. Pour créer une nouvelle référence, relance avec KOALA_NOUVELLE_REFERENCE=1, `
+        + 'puis vérifie-la dans Packet Tracer.');
+    }
+    await expect(config).toMatchFileSnapshot(`./${fichier}`);
+  });
+});
+
+/**
+ * Empreintes des références collées dans Packet Tracer (voir PT-CHECK.md) : une référence qui change
+ * doit être revérifiée avant de mettre à jour son empreinte dans pt-checked.json.
+ */
+describe('références vérifiées dans Packet Tracer (pt-checked.json)', () => {
+  const verifiees = JSON.parse(readFileSync(join(HERE, 'pt-checked.json'), 'utf8')) as { note: string; empreintes: Record<string, string> };
+  const references = readdirSync(HERE).filter((f) => f.endsWith('.expected.txt')).map((f) => f.slice(0, -'.expected.txt'.length));
+  /** sha256 tronqué à 16 caractères, fins de ligne ramenées à LF (le dépôt peut extraire en CRLF). */
+  const empreinte = (ref: string) =>
+    createHash('sha256').update(readFileSync(join(HERE, `${ref}.expected.txt`), 'utf8').replace(/\r\n/g, '\n')).digest('hex').slice(0, 16);
+
+  for (const ref of references) {
+    if (ref in verifiees.empreintes) {
+      it(`${ref} n'a pas changé depuis sa vérification`, () => {
+        expect(empreinte(ref), 'référence modifiée : à revérifier dans Packet Tracer, puis mettre à jour pt-checked.json').toBe(verifiees.empreintes[ref]);
+      });
+    } else {
+      // Pas d'échec : de nouvelles références peuvent arriver avant leur passage dans Packet Tracer.
+      it.todo(`${ref} : pas encore vérifiée dans Packet Tracer (empreinte ${empreinte(ref)} à ajouter dans pt-checked.json après vérification)`);
+    }
+  }
+
+  it('chaque empreinte correspond à une référence existante', () => {
+    expect(Object.keys(verifiees.empreintes).filter((ref) => !references.includes(ref))).toEqual([]);
   });
 });
 

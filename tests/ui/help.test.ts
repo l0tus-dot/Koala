@@ -219,9 +219,14 @@ describe('infobulle HelpTip', () => {
     await vi.waitFor(() => expect(tip.hidden).toBe(true));
     await fireEvent.click(button);
     expect(tip.hidden).toBe(false);
-    await fireEvent.mouseLeave(button.parentElement!);
-    await new Promise((r) => setTimeout(r, 200));
-    expect(tip.hidden).toBe(false);
+    vi.useFakeTimers();
+    try {
+      await fireEvent.mouseLeave(button.parentElement!);
+      await vi.advanceTimersByTimeAsync(200);
+      expect(tip.hidden).toBe(false);
+    } finally {
+      vi.useRealTimers();
+    }
     await fireEvent.click(button);
     expect(tip.hidden).toBe(true);
   });

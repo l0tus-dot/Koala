@@ -1,0 +1,22 @@
+{
+  "note": "Empreintes (sha256 des 16 premiers caractères hexadécimaux, fins de ligne en LF) des fichiers .expected.txt collés dans Packet Tracer 9.0.1 le 06/12/2026 (voir PT-CHECK.md). Si une référence change, le test échoue : revérifie-la dans Packet Tracer, puis remplace son empreinte ici. Une référence absente de cette liste est signalée « pas encore vérifiée » sans faire échouer les tests.",
+  "verifie_le": "2026-12-06",
+  "empreintes": {
+    "acl.R1": "e971d92f7949c6d7",
+    "acl.SW1": "30ce07433f7a00b7",
+    "l3.DSW1": "61d1e237939bde12",
+    "l3.R1": "407915b2fff4f7d7",
+    "l3.SW1": "9c6a512fb6c9fc24",
+    "nat.R1": "8f67ab9ec897a08f",
+    "nat.SW1": "69fd0fa64bf5a76a",
+    "rip.DSW1": "50502313bb193e2d",
+    "rip.R1": "0815cf10379f8033",
+    "rip.R2": "007f69cc2cca9ebe",
+    "roas.R1": "86a06c661f02ced1",
+    "roas.SW1": "efe78f38952df5d2",
+    "routeur-routes.R1": "3e3654b240ec5c2a",
+    "routeur-routes.R2": "be8c74b80c61507c",
+    "switch-seul.SW1": "5cf79b241d27087e",
+    "switch-trunk-defaut.SW1": "9c404a8b3246873d"
+  }
+}

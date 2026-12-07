@@ -2,6 +2,7 @@
   import './ui/theme.css';
   import ProjectBar from './ui/ProjectBar.svelte';
   import StartScreen from './ui/StartScreen.svelte';
+  import UpdateBanner from './ui/UpdateBanner.svelte';
   import Workspace from './ui/Workspace.svelte';
   import { app, confirmReplace, initAutosave, notice, openFile } from './ui/state.svelte';
 
@@ -35,6 +36,7 @@
 </script>
 
 <svelte:window ondragenter={onDragEnter} ondragleave={onDragLeave} ondragover={onDragOver} ondrop={onDrop} />
+<UpdateBanner />
 
 {#if depth > 0}
   <div class="drop-overlay" aria-hidden="true">Dépose le fichier .json pour l'ouvrir</div>
