@@ -4,7 +4,7 @@
   import { getModel, MODELS } from '../catalog/models';
   import type { Device, Project } from '../model/types';
   import DeviceIcon from './DeviceIcon.svelte';
-  import { changeModel, defaultOpenSections, deviceName as nameOf, type SectionContext } from './devices';
+  import { alertsBySection, changeModel, defaultOpenSections, deviceName as nameOf, type SectionContext } from './devices';
   import CommonFields from './forms/CommonFields.svelte';
   import FieldAlerts from './forms/FieldAlerts.svelte';
   import { describedBy } from './forms/helpers';
@@ -24,10 +24,14 @@
   const uid = $props.id();
   const modelList = $derived(fieldAlerts(all, device.id, 'model'));
 
+  /** Alertes de l'équipement par section, regroupées une seule fois pour toutes les sections. */
+  const bySection = $derived(alertsBySection(all, device, project));
+
   // Sections ouvertes par défaut, décidées à l'affichage : elles ne se referment pas pendant la saisie.
   setContext<SectionContext>('device-sections', {
     device: () => device,
     project: () => project,
+    alerts: () => bySection,
     defaults: untrack(() => defaultOpenSections(alerts(), device, project)),
   });
 

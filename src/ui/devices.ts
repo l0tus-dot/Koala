@@ -29,7 +29,11 @@ export type SectionKey =
   | 'interfaces' | 'roas' | 'routing' | 'routes' | 'rip' | 'dhcp' | 'acl' | 'nat';
 
 /** Contexte fourni par DeviceForm aux sections : équipement et projet affichés, sections ouvertes par défaut. */
-export type SectionContext = { device: () => Device; project: () => Project; defaults: Set<SectionKey> };
+export type SectionContext = {
+  device: () => Device; project: () => Project; defaults: Set<SectionKey>;
+  /** Alertes de l'équipement par section, regroupées une fois par DeviceForm. */
+  alerts: () => Map<SectionKey, Alert[]>;
+};
 
 /** Ordre d'affichage des sections du formulaire, par type d'équipement (switch : routing, routes, rip et dhcp sur un 3560 seulement). */
 export const SECTION_ORDER: Record<Device['kind'], SectionKey[]> = {
@@ -96,6 +100,37 @@ export function removeL3(d: Device): void {
 export function sectionFor(a: Alert, shown: readonly SectionKey[]): SectionKey {
   const key = sectionOf(a.field);
   return key && shown.includes(key) ? key : 'general';
+}
+
+/**
+ * Alertes d'un équipement rangées par section, en un seul passage (au lieu d'un filtre par section).
+ * Mêmes résultats que sectionAlerts, section par section.
+ */
+export function alertsBySection(list: Alert[], device: Device, project: Project): Map<SectionKey, Alert[]> {
+  const shown = renderedSections(device, project);
+  const map = new Map<SectionKey, Alert[]>();
+  for (const a of list) {
+    if (a.deviceId !== device.id) continue;
+    const key = sectionFor(a, shown);
+    const group = map.get(key);
+    if (group) group.push(a);
+    else map.set(key, [a]);
+  }
+  return map;
+}
+
+/** Alertes des champs des lignes du plan (« vlans[2].network »), rangées par index de ligne, en un seul passage. */
+export function alertsByVlanRow(list: Alert[]): Map<number, Alert[]> {
+  const map = new Map<number, Alert[]>();
+  for (const a of list) {
+    const m = /^vlans\[(\d+)\]\./.exec(a.field ?? '');
+    if (!m) continue;
+    const i = Number(m[1]);
+    const group = map.get(i);
+    if (group) group.push(a);
+    else map.set(i, [a]);
+  }
+  return map;
 }
 
 /** Alertes d'un équipement rangées dans une section. */

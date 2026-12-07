@@ -8,8 +8,10 @@
   const errors = $derived(counts.errors);
   const warnings = $derived(counts.warnings);
 
+  /** Seuls les comptes non nuls : « 1 erreur », « 2 avertissements », « 1 erreur, 2 avertissements ». */
   const summary = $derived(
-    [plural(errors, 'erreur'), plural(warnings, 'avertissement')].join(', '),
+    [errors ? plural(errors, 'erreur') : '', warnings ? plural(warnings, 'avertissement') : ''].filter(Boolean).join(', ')
+      || 'Aucune alerte.',
   );
   const level = $derived(errors > 0 ? 'error' : warnings > 0 ? 'warning' : 'ok');
 
@@ -21,10 +23,9 @@
 
 <section class="alert-summary {level}" aria-label="Alertes">
   <span class="dot" aria-hidden="true"></span>
-  {#if list.length === 0}
-    <p role="status">Aucune alerte.</p>
-  {:else}
-    <p role="status">{summary}</p>
+  <!-- Une seule zone d'annonce, toujours présente : seul son texte change. -->
+  <p role="status">{summary}</p>
+  {#if list.length > 0}
     <button type="button" id="alert-toggle" class="toggle" aria-expanded={alertPanel.open}
       aria-controls={alertPanel.open ? 'alert-list' : undefined} onclick={() => (alertPanel.open = !alertPanel.open)}>
       {alertPanel.open ? 'Masquer les alertes' : 'Afficher les alertes'}

@@ -5,8 +5,9 @@
   import { toIosWord } from '../generators/sanitize';
   import type { Device, Project } from '../model/types';
   import { projectFileName } from '../persistence/file';
-  import { deviceName } from './devices';
-  import { app, projectSnapshot, selectedDevice } from './state.svelte';
+  import { askConfirm } from './confirm.svelte';
+  import { countLevels, deviceName, deviceStatus, plural } from './devices';
+  import { alerts, app, flushAlerts, projectSnapshot, selectedDevice } from './state.svelte';
 
   const FAILED = 'Impossible de générer la configuration : vérifie les champs signalés.';
 
@@ -21,6 +22,26 @@
   }
 
   const device = $derived(selectedDevice());
+  /** Erreurs de l'équipement affiché : rappelées à côté des boutons, confirmées avant de copier ou télécharger. */
+  const errorCount = $derived(device ? deviceStatus(alerts(), device.id).errors : 0);
+
+  /**
+   * Avec des erreurs (sur l'équipement, ou dans le projet pour « Tout télécharger ») : confirmation avant d'agir.
+   * Les alertes en attente (frappe en cours) sont calculées d'abord.
+   */
+  async function confirmDespiteErrors(verb: 'Copier' | 'Télécharger', all = false): Promise<boolean> {
+    flushAlerts();
+    const list = alerts();
+    const n = all ? countLevels(list).errors : device ? deviceStatus(list, device.id).errors : 0;
+    if (n === 0) return true;
+    const who = all ? 'Le projet' : deviceName(device!);
+    return askConfirm({
+      title: `${who} a ${plural(n, 'erreur')}. ${verb} quand même ?`,
+      detail: "Packet Tracer ou l'équipement risquent de refuser une partie des commandes : corrige d'abord les champs signalés si tu peux.",
+      confirm: `${verb} quand même`,
+      cancel: 'Annuler',
+    });
+  }
   const blocks = $derived.by((): Block[] | null => {
     const project = projectSnapshot();
     if (!project || !device) return [];
@@ -80,6 +101,7 @@
   }
 
   async function copy() {
+    if (!(await confirmDespiteErrors('Copier'))) return;
     const cur = currentConfig();
     if (!cur) return;
     try {
@@ -93,12 +115,14 @@
     }
   }
 
-  function downloadOne() {
+  async function downloadOne() {
+    if (!(await confirmDespiteErrors('Télécharger'))) return;
     const cur = currentConfig();
     if (cur) save(cur.text, `${cur.name}.txt`);
   }
 
-  function downloadAll() {
+  async function downloadAll() {
+    if (!(await confirmDespiteErrors('Télécharger', true))) return;
     const project = projectSnapshot();
     if (!project) return;
     const text = project.devices
@@ -118,7 +142,9 @@
       <button type="button" class="primary" onclick={copy}>Copier</button>
       <button type="button" onclick={downloadOne}>Télécharger .txt</button>
       <button type="button" onclick={downloadAll}>Tout télécharger</button>
+      {#if errorCount}<span class="errors">{plural(errorCount, 'erreur')} sur cet équipement</span>{/if}
     </div>
+    <p class="hint secret">Le fichier .txt contient les mots de passe en clair : ne le partage pas.</p>
     <p class="hint paste">À coller sur un équipement vierge (réponds « no » au dialogue initial). Sur un équipement déjà configuré, retire les lignes enable / crypto key.</p>
     <p class="msg" role="status">{message}</p>
     {#if manual !== null}
@@ -149,7 +175,9 @@
 <style>
   .for { margin: 0 0 0.6rem; font-size: 1rem; overflow-wrap: anywhere; }
   .toolbar { display: flex; flex-wrap: wrap; gap: 0.5rem; }
-  .paste { margin: 0.6rem 0 0; font-size: 0.8rem; }
+  .errors { align-self: center; font-size: 0.85rem; font-weight: 600; color: var(--danger); }
+  .secret { margin: 0.5rem 0 0; font-size: 0.8rem; }
+  .paste { margin: 0.3rem 0 0; font-size: 0.8rem; }
   /* Réglages d'affichage des blocs, juste au-dessus d'eux. */
   .view {
     display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.5rem;

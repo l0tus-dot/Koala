@@ -1,6 +1,7 @@
 <script lang="ts">
   import type { Project } from '../../model/types';
   import { tick } from 'svelte';
+  import { alertsByVlanRow } from '../devices';
   import { alerts, planFocus } from '../state.svelte';
   import FieldAlerts from './FieldAlerts.svelte';
   import { describedBy, vlanLabel } from './helpers';
@@ -20,7 +21,9 @@
     planFocus.index = null;
     tick().then(() => list?.querySelectorAll('li')[i]?.querySelector('button')?.focus());
   });
-  const vlanAlerts = (i: number) => alerts().filter((a) => a.field?.startsWith(`vlans[${i}].`));
+  /** Alertes des lignes du plan, regroupées une seule fois par calcul des alertes. */
+  const byRow = $derived(alertsByVlanRow(alerts()));
+  const vlanAlerts = (i: number) => byRow.get(i) ?? [];
 
   function remove(i: number) {
     const [v] = project.vlans.splice(i, 1);

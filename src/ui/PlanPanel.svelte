@@ -3,6 +3,7 @@
   import type { Project, Vlan } from '../model/types';
   import { tick } from 'svelte';
   import { askConfirm } from './confirm.svelte';
+  import { alertsByVlanRow } from './devices';
   import { alerts, planFocus, planUi, removeVlanUsages } from './state.svelte';
   import FieldAlerts from './forms/FieldAlerts.svelte';
   import { describedBy, focusRow, vlanLabel } from './forms/helpers';
@@ -78,8 +79,9 @@
     project.vlans.push({ id, name: '', network: '' });
   }
 
-  const allAlerts = $derived(alerts());
-  const vlanAlerts = (i: number) => allAlerts.filter((a) => a.field?.startsWith(`vlans[${i}].`));
+  /** Alertes des lignes du plan, regroupées une seule fois par calcul des alertes. */
+  const byRow = $derived(alertsByVlanRow(alerts()));
+  const vlanAlerts = (i: number) => byRow.get(i) ?? [];
 </script>
 
 <div class="head">
@@ -92,13 +94,15 @@
   {/if}
 </div>
 
+<!-- Zone d'annonce toujours présente (assistant ouvert ou non) : seul son texte change. -->
+<p class="plan-status" class:ok={!!status} role="status">{status}</p>
+
 {#if assistant}
   <div class="assistant-wrap">
     <VlsmAssistant {project} onclose={closeAssistant}
       onapplied={(n) => { closeAssistant(); status = `Plan mis à jour : ${n} VLAN.`; }} />
   </div>
 {:else}
-  {#if status}<p class="ok" role="status">{status}</p>{/if}
   {#if project.vlans.length === 0}
     <p class="empty">Aucun VLAN pour l'instant. Ajoute-les un par un avec « + VLAN », ou calcule tout le plan avec l'assistant VLSM.</p>
   {/if}
@@ -145,6 +149,7 @@
   h2 { font-size: 1.25rem; flex: 1; }
   .assistant-wrap { max-width: 60rem; }
   .row { display: flex; gap: 0.5rem; }
+  .plan-status { margin: 0; max-width: 60rem; }
   .ok { margin: 0 0 0.75rem; padding: 0.4rem 0.6rem; background: var(--ok-bg); color: var(--ok); border-radius: 6px; font-size: 0.9rem; max-width: 60rem; }
   .empty { color: var(--muted); max-width: 40rem; }
   table { width: 100%; max-width: 60rem; border-collapse: collapse; }

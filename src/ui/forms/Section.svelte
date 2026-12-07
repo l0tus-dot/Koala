@@ -2,8 +2,8 @@
   import { getContext, type Snippet } from 'svelte';
   import type { HelpKey } from '../help';
   import HelpTip from '../HelpTip.svelte';
-  import { countLevels, plural, sectionAlerts, type SectionContext, type SectionKey } from '../devices';
-  import { alerts, sectionMemory } from '../state.svelte';
+  import { countLevels, plural, type SectionContext, type SectionKey } from '../devices';
+  import { sectionMemory } from '../state.svelte';
 
   /**
    * Section repliable du formulaire (un fieldset principal). Ouverte par défaut si DeviceForm l'a décidé
@@ -14,7 +14,7 @@
 
   const deviceId = $derived(ctx.device().id);
   const open = $derived(sectionMemory[deviceId]?.[key] ?? ctx.defaults.has(key));
-  const counts = $derived(countLevels(sectionAlerts(alerts(), ctx.device(), ctx.project(), key)));
+  const counts = $derived(countLevels(ctx.alerts().get(key) ?? []));
 
   function ontoggle(e: Event & { currentTarget: HTMLDetailsElement }) {
     const now = e.currentTarget.open;

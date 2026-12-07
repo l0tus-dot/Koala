@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, fireEvent, render, screen, within } from '@testing-library/svelte';
+import { answerDialog } from './dialog-helpers';
 import { tick } from 'svelte';
 import App from '../../src/App.svelte';
 import { app, closeProject, openProject } from '../../src/ui/state.svelte';
@@ -240,6 +241,8 @@ describe('panneau de configuration', () => {
       openProject(p);
       render(App);
       await fireEvent.click(screen.getByRole('button', { name: 'Télécharger .txt' }));
+      // Ce hostname est une erreur : le téléchargement est confirmé.
+      await answerDialog('Télécharger quand même');
       expect(names).toEqual(['equipement.txt']);
     });
 

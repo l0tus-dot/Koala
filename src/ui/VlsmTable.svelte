@@ -41,10 +41,10 @@
     </tbody>
   </table>
 </div>
-<div class="actions">
+<div class="actions vlsm-actions">
   <button type="button" onclick={copy}>Copier le tableau</button>
-  {#if copied}<span role="status">Tableau copié.</span>{/if}
-  {#if failed}<span role="alert">Copie impossible : sélectionne le tableau et copie-le à la main.</span>{/if}
+  <!-- Zone d'annonce toujours présente : seul son texte change. -->
+  <span role="status" class:failed>{copied ? 'Tableau copié.' : failed ? 'Copie impossible : sélectionne le tableau et copie-le à la main.' : ''}</span>
 </div>
 
 <style>
@@ -52,5 +52,6 @@
   table { border-collapse: collapse; font-size: 0.85rem; white-space: nowrap; }
   th, td { padding: 0.3rem 0.5rem; border-bottom: 1px solid var(--border); text-align: left; }
   tr.full td { background: var(--warn-bg); }
+  .failed { color: var(--danger); }
   .actions { display: flex; gap: 0.6rem; align-items: center; margin-top: 0.6rem; }
 </style>

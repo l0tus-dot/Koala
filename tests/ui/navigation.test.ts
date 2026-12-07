@@ -288,6 +288,8 @@ describe('alerte sur le plan : le clic y mène', () => {
     plan('project');
     await open(/la passerelle 10\.0\.0\.1/);
     screen.getByLabelText('ID du VLAN 10').focus();
+    // La liste s'est refermée au premier clic : on la rouvre.
+    await fireEvent.click(screen.getByRole('button', { name: 'Afficher les alertes' }));
     await fireEvent.click(screen.getByRole('button', { name: /la passerelle 10\.0\.0\.1/ }));
     await tick();
     expect(document.activeElement).toBe(screen.getByLabelText('ID du VLAN 20'));
