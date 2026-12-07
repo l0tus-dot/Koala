@@ -210,6 +210,10 @@ describe('mode équipement seul : plan dans l’éditeur de VLAN (M8)', () => {
     const del = within(editor).getByRole('button', { name: 'Supprimer le VLAN 30' });
     expect(msg.closest('[id]')!.id).toBe(del.getAttribute('aria-describedby'));
     await fireEvent.click(del);
+    // Même confirmation qu'au plan d'adressage : rien n'est supprimé avant la réponse.
+    expect(within(screen.getByRole('dialog')).getByRole('heading').textContent).toMatch(/^Supprimer le VLAN 30/);
+    expect(app.project!.vlans.map((v) => v.id)).toEqual([10, 20, 30]);
+    await answerDialog('Supprimer le VLAN 30');
     expect(app.project!.vlans.map((v) => v.id)).toEqual([10, 20]);
     expect(within(editor).queryByText(/« abc » est illisible/)).toBeNull();
   });
@@ -220,6 +224,7 @@ describe('mode équipement seul : plan dans l’éditeur de VLAN (M8)', () => {
     const editor = screen.getByRole('group', { name: 'Ajouter un VLAN au ROAS' });
     expect(within(editor).getByText(/se chevauchent/)).toBeTruthy();
     await fireEvent.click(within(editor).getByRole('button', { name: 'Supprimer le VLAN 20' }));
+    await answerDialog('Supprimer le VLAN 20');
     expect(app.project!.vlans.map((v) => v.id)).toEqual([10, 30]);
   });
 
@@ -229,6 +234,7 @@ describe('mode équipement seul : plan dans l’éditeur de VLAN (M8)', () => {
     await tick();
     const editor = screen.getByRole('group', { name: 'VLANs' });
     await fireEvent.click(within(editor).getByRole('button', { name: 'Supprimer le VLAN 20' }));
+    await answerDialog('Supprimer le VLAN 20');
     expect((app.project!.devices[0] as SwitchDevice).vlanIds).toEqual([10]);
   });
 
@@ -239,6 +245,7 @@ describe('mode équipement seul : plan dans l’éditeur de VLAN (M8)', () => {
     await tick();
     const editor = screen.getByRole('group', { name: 'Ajouter un VLAN au ROAS' });
     await fireEvent.click(within(editor).getByRole('button', { name: 'Supprimer le VLAN 20' }));
+    await answerDialog('Supprimer le VLAN 20');
     expect(r.roas.vlanIds).toEqual([10]);
     expect('nativeVlan' in r.roas).toBe(false);
   });
@@ -248,6 +255,7 @@ describe('mode équipement seul : plan dans l’éditeur de VLAN (M8)', () => {
     const plan = screen.getByRole('group', { name: 'VLANs du plan' });
     expect(within(plan).getByText(/se chevauchent/)).toBeTruthy();
     await fireEvent.click(within(plan).getByRole('button', { name: 'Supprimer le VLAN 30' }));
+    await answerDialog('Supprimer le VLAN 30');
     expect(app.project!.vlans.map((v) => v.id)).toEqual([10, 20]);
     await fireEvent.click(screen.getByLabelText('Activer le router-on-a-stick'));
     expect(screen.queryByRole('group', { name: 'VLANs du plan' })).toBeNull();

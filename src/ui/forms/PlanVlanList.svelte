@@ -1,6 +1,7 @@
 <script lang="ts">
   import type { Project } from '../../model/types';
   import { tick } from 'svelte';
+  import { askConfirm } from '../confirm.svelte';
   import { alertsByVlanRow } from '../devices';
   import { alerts, planFocus } from '../state.svelte';
   import FieldAlerts from './FieldAlerts.svelte';
@@ -25,9 +26,23 @@
   const byRow = $derived(alertsByVlanRow(alerts()));
   const vlanAlerts = (i: number) => byRow.get(i) ?? [];
 
-  function remove(i: number) {
-    const [v] = project.vlans.splice(i, 1);
-    if (v) onremove?.(v.id);
+  /** Même confirmation qu'au plan d'adressage (PlanPanel) : la suppression retire aussi le VLAN des équipements. */
+  async function remove(i: number) {
+    const v = project.vlans[i];
+    if (!v) return;
+    const num = Number.isNaN(v.id) ? 'sans numéro' : String(v.id);
+    const ok = await askConfirm({
+      title: `Supprimer le VLAN ${vlanLabel(v)} ?`,
+      detail: "Il sera aussi retiré des switchs et des routeurs qui l'utilisent.",
+      confirm: `Supprimer le VLAN ${num}`,
+      cancel: 'Garder',
+      danger: true,
+    });
+    // La ligne a pu bouger pendant la question : on retire bien celle qui a été nommée.
+    const at = project.vlans.indexOf(v);
+    if (!ok || at < 0) return;
+    project.vlans.splice(at, 1);
+    onremove?.(v.id);
   }
 </script>
 
