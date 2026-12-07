@@ -1,0 +1,42 @@
+{
+  "brand": "Koala",
+  "tagline": "Ta config Cisco, écrite pendant que tu te reposes",
+  "brief": "Koala écrit pour les lycéens la configuration Cisco IOS d'un switch ou d'un routeur, hors ligne et sans rien envoyer. Le logo doit rassurer des débutants : calme, simple, fiable, sympathique.",
+  "adjectives": ["calme", "simple", "fiable", "sympathique"],
+  "criteria": "Réussite : reconnaissable à 16 px, fonctionne en une couleur, se distingue des logos réseau bleus, évoque le koala qui dort.",
+  "industry": "education",
+  "mockups": ["website", "app-icon", "favicon-tab", "sticker", "tshirt", "badge"],
+  "nav": ["Nouveau projet", "Ouvrir", "Aide"],
+  "brand_color": "#2F5D50",
+  "tile_color": "#E3EFE7",
+  "greyscale": false,
+  "final": true,
+  "deck_title": "identité finale",
+  "designer": "Koala",
+  "concepts": [
+    {
+      "name": "Koala endormi",
+      "symbol": "masters/koala-symbol.svg",
+      "lockup": "masters/koala-horizontal.svg",
+      "stacked": "masters/koala-stacked.svg",
+      "symbol_on_tile": "masters/koala-symbol.svg",
+      "stacked_on_tile": "masters/koala-stacked.svg",
+      "symbol_on_dark": "symbole/koala-symbol-white.svg",
+      "lockup_on_dark": "horizontal/koala-horizontal-white.svg",
+      "stacked_on_dark": "stacked/koala-stacked-white.svg",
+      "idea": "Le koala dort, les yeux fermés : Koala écrit la configuration pour toi.",
+      "rationale": [
+        "Oreilles latérales et gros nez : on reconnaît le koala, pas une souris",
+        "Un seul détail porte le sens du nom : les yeux fermés",
+        "Vert eucalyptus : à l'écart du bleu des logos réseau",
+        "Une version simplifiée pour 16-32 px"
+      ]
+    }
+  ],
+  "recommendation": "Koala endormi, en vert eucalyptus #2F5D50.",
+  "next_steps": [
+    "Valider le logo et la couleur",
+    "Remplacer l'icône actuelle de l'application (onglet, icône installée)",
+    "Faire vérifier la marque avant un usage public"
+  ]
+}
