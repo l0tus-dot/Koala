@@ -43,7 +43,7 @@
           {#snippet children(id)}<IfaceSelect {id} bind:value={x.iface} model={sw.model} label="Interface du port routé {n}" describedby={desc} />{/snippet}
         </Field>
         <Field label="IP/CIDR">
-          {#snippet children(id)}<input {id} type="text" aria-label="IP/CIDR du port routé {n}" aria-describedby={desc} bind:value={x.ip} placeholder="10.0.0.2/30" />{/snippet}
+          {#snippet children(id)}<input {id} type="text" spellcheck="false" autocapitalize="off" aria-label="IP/CIDR du port routé {n}" aria-describedby={desc} bind:value={x.ip} placeholder="10.0.0.2/30" />{/snippet}
         </Field>
         <Field label="Description">
           {#snippet children(id)}<input {id} type="text" aria-label="Description du port routé {n}" aria-describedby={desc} bind:value={x.description} />{/snippet}

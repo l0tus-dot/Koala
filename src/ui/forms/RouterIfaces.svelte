@@ -44,7 +44,7 @@
           {#snippet children(id)}<IfaceSelect {id} bind:value={x.iface} model={r.model} label="Interface {i + 1}" describedby={desc} />{/snippet}
         </Field>
         <Field label="IP/CIDR">
-          {#snippet children(id)}<input {id} type="text" aria-label="IP/CIDR de l'interface {i + 1}" aria-describedby={desc} bind:value={x.ip} placeholder="10.0.0.1/30" />{/snippet}
+          {#snippet children(id)}<input {id} type="text" spellcheck="false" autocapitalize="off" aria-label="IP/CIDR de l'interface {i + 1}" aria-describedby={desc} bind:value={x.ip} placeholder="10.0.0.1/30" />{/snippet}
         </Field>
         <Field label="Description">
           {#snippet children(id)}<input {id} type="text" aria-label="Description de l'interface {i + 1}" bind:value={x.description} />{/snippet}

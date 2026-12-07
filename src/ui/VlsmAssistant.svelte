@@ -3,6 +3,7 @@
   import Field from './forms/Field.svelte';
   import { computeVlsm, type VlsmError, type VlsmRow } from '../addressing/vlsm';
   import type { Project } from '../model/types';
+  import { isUsableVlanId } from '../model/vlan';
   import { applyVlsm, vlsmInput, vlsmPlanKey, type VlsmNeed } from './state.svelte';
   import VlsmTable from './VlsmTable.svelte';
   import { focusRow } from './forms/helpers';
@@ -31,7 +32,8 @@
     focusRow(needRows, i, addNeedButton);
   }
 
-  const validId = (id: number | null) => id !== null && Number.isInteger(id) && id >= 1 && id <= 4094;
+  /** Même règle que partout ailleurs : 1 à 4094, hors 1002 à 1005 (réservés). */
+  const validId = (id: number | null): boolean => isUsableVlanId(id);
 
   function compute() {
     const labelOf = (n: VlsmNeed, i: number) => n.label.trim() || `besoin ${i + 1}`;
@@ -91,7 +93,7 @@
 >
   <h3>Assistant VLSM</h3>
   <Field label="Réseau de départ">
-    {#snippet children(id)}<input {id} type="text" bind:value={vlsmInput.base} placeholder="192.168.1.0/24" />{/snippet}
+    {#snippet children(id)}<input {id} type="text" spellcheck="false" autocapitalize="off" bind:value={vlsmInput.base} placeholder="192.168.1.0/24" />{/snippet}
   </Field>
   <fieldset>
     <legend>Passerelle</legend>
@@ -103,7 +105,7 @@
   <div class="needs" bind:this={needRows}>
   {#each needs as n, i (i)}
     <div class="need" data-row>
-      <label>Nom du besoin {i + 1} <input type="text" bind:value={n.label} /></label>
+      <label>Nom du besoin {i + 1} <input type="text" spellcheck="false" autocapitalize="off" bind:value={n.label} /></label>
       <Field label="Hôtes du besoin {i + 1}" help="vlsmHosts">
         {#snippet children(id)}<input {id} type="number" min="1" bind:value={n.hosts} />{/snippet}
       </Field>

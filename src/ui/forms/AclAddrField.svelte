@@ -49,7 +49,7 @@
 </Field>
 {#if addr.kind === 'host'}
   <Field label="IP {text}">
-    {#snippet children(id)}<input {id} type="text" aria-label="IP {text} de la règle {n}" aria-describedby={desc}
+    {#snippet children(id)}<input {id} type="text" spellcheck="false" autocapitalize="off" aria-label="IP {text} de la règle {n}" aria-describedby={desc}
       bind:value={addr.ip} placeholder="192.168.10.5" />{/snippet}
   </Field>
 {:else if addr.kind === 'net'}
@@ -66,7 +66,7 @@
   {/if}
   {#if choice === 'other'}
     <Field label="CIDR {text}">
-      {#snippet children(id)}<input {id} type="text" aria-label="CIDR {text} de la règle {n}" aria-describedby={desc}
+      {#snippet children(id)}<input {id} type="text" spellcheck="false" autocapitalize="off" aria-label="CIDR {text} de la règle {n}" aria-describedby={desc}
         bind:value={addr.cidr} placeholder="192.168.30.0/24" />{/snippet}
     </Field>
   {/if}

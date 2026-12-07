@@ -36,7 +36,7 @@
       {@const desc = [bad ? `${uid}-p${i}` : undefined, describedBy(list, `${uid}-${i}`)].filter(Boolean).join(' ') || undefined}
       <div class="entry">
         <Field label="Ports" help="accessPortsSpec" helpLabel="Ports (ligne {i + 1})">
-          {#snippet children(id)}<input {id} type="text" aria-label="Ports d'accès {i + 1}" aria-describedby={desc} aria-invalid={bad}
+          {#snippet children(id)}<input {id} type="text" spellcheck="false" autocapitalize="off" aria-label="Ports d'accès {i + 1}" aria-describedby={desc} aria-invalid={bad}
             bind:value={a.ports} placeholder="Fa0/1-10" />{/snippet}
         </Field>
         <Field label="VLAN">

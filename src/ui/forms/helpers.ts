@@ -26,6 +26,11 @@ export function firstFreeIface(modelKey: string, used: Iterable<string | undefin
   return (prefer ? free.find((n) => n.startsWith(prefer)) : undefined) ?? free[0] ?? '';
 }
 
+/** Plusieurs identifiants pour aria-describedby (aide visible, bloc d'alertes) ; undefined s'il n'y en a aucun. */
+export function joinIds(...ids: (string | undefined)[]): string | undefined {
+  return ids.filter(Boolean).join(' ') || undefined;
+}
+
 /** Valeur d'aria-describedby : l'id du bloc d'alertes s'il en contient. */
 export function describedBy(list: Alert[], id: string): string | undefined {
   return list.length ? id : undefined;

@@ -157,7 +157,7 @@ describe('formulaire NAT / PAT', () => {
   it('rôles NAT sans NAT : avertissement dans la section NAT', async () => {
     lycee();
     await fireEvent.change(screen.getByLabelText("Rôle NAT de l'interface 1"), { target: { value: 'outside' } });
-    expect(within(natSection()).getByText(/des interfaces ont un rôle NAT, mais le NAT n'est pas activé/)).toBeTruthy();
+    expect(within(natSection()).getByText(/des interfaces ont un rôle NAT, mais le NAT n'est pas activé/i)).toBeTruthy();
     expect(within(natSection()).getByText('1 avertissement', { selector: 'summary .count' })).toBeTruthy();
     await enable();
     expect(within(natSection()).queryByText(/mais le NAT n'est pas activé/)).toBeNull();

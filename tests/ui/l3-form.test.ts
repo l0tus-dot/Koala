@@ -143,7 +143,7 @@ describe('formulaire du 3560', () => {
       s.acls = [newAcl('standard', [])];
       s.aclBindings = [{ aclId: s.acls[0].id, iface: 'Vlan10', direction: 'in' }];
     });
-    expect(screen.getByText(/les applications d'ACL sur interface sont ignorées/)).toBeTruthy();
+    expect(screen.getByText(/les applications d'ACL sur interface sont ignorées/i)).toBeTruthy();
     await click("Retirer les applications d'ACL");
     expect(sw().aclBindings).toBeUndefined();
     await vi.waitFor(() => expect(document.activeElement).toBe(screen.getByRole('button', { name: '+ ACL standard (administration)' })));

@@ -79,7 +79,7 @@
     </Field>
     {#if acl.naming === 'named'}
       <Field label="Nom">
-        {#snippet children(id)}<input {id} type="text" aria-describedby={desc} bind:value={acl.name} placeholder="ADMIN" />{/snippet}
+        {#snippet children(id)}<input {id} type="text" spellcheck="false" autocapitalize="off" aria-describedby={desc} bind:value={acl.name} placeholder="ADMIN" />{/snippet}
       </Field>
     {:else}
       <Field label="Numéro">

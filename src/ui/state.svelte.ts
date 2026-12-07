@@ -6,6 +6,7 @@ import { loadDraft, saveDraft } from '../persistence/draft';
 import { parseProjectFile } from '../persistence/file';
 import { validateProject } from '../validation';
 import type { Alert } from '../validation/types';
+import { label as deviceLabel } from '../validation/util';
 import { renderedSections } from './devices';
 
 /** Ce que montre la zone centrale : le plan d'adressage, ou le formulaire de l'équipement sélectionné. */
@@ -63,6 +64,7 @@ export function openProject(p: Project): void {
   for (const k of Object.keys(sectionMemory)) delete sectionMemory[k];
   notice.error = '';
   // Alertes du nouveau projet calculées tout de suite : le premier affichage n'en montre pas de périmées.
+  fieldEdit.known = null;
   validateNow(snapshot);
 }
 
@@ -249,6 +251,19 @@ export const fieldEdit: { known: Set<string> | null } = $state({ known: null });
 
 /** Clé stable d'une alerte (le message change avec la valeur tapée). */
 export const alertKey = (a: Alert): string => `${a.deviceId ?? ''}|${a.field ?? ''}|${a.code}|${a.level}`;
+
+/**
+ * Message d'une alerte affichée sous un champ : sans « SW1 : » en tête, puisqu'on est déjà dans le formulaire
+ * de l'équipement (la liste globale, elle, garde le nom). Le nom est lu dans la copie validée : il correspond
+ * au message même si le hostname vient de changer.
+ */
+export function localMessage(a: Alert): string {
+  const d = a.deviceId ? checked.of?.devices.find((x) => x.id === a.deviceId) : undefined;
+  const prefix = d ? `${deviceLabel(d)} : ` : '';
+  if (!prefix || !a.message.startsWith(prefix)) return a.message;
+  const rest = a.message.slice(prefix.length);
+  return rest.charAt(0).toUpperCase() + rest.slice(1);
+}
 
 /** Alertes d'un champ à afficher : pendant la frappe, seulement celles qui étaient déjà là. */
 export function visibleAlerts(list: Alert[]): Alert[] {

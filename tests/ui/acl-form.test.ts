@@ -388,7 +388,7 @@ it('type illisible : le formulaire fait choisir le type', async () => {
   render(App);
   const select = within(acl('110')).getByLabelText('Type') as HTMLSelectElement;
   expect(select.value).toBe('');
-  expect(within(acl('110')).getByText(/le type de l'ACL 110 est illisible/)).toBeTruthy();
+  expect(within(acl('110')).getByText(/le type de l'ACL 110 est illisible/i)).toBeTruthy();
   await fireEvent.change(select, { target: { value: 'extended' } });
   expect((app.project!.devices[0] as RouterDevice).acls![0]).toMatchObject({ type: 'extended', number: 110 });
   expect([...select.options].map((o) => o.value)).toEqual(['standard', 'extended']);

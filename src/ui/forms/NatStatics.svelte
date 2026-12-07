@@ -54,7 +54,7 @@
           {/snippet}
         </Field>
         <Field label="IP locale">
-          {#snippet children(id)}<input {id} type="text" aria-label="IP locale du NAT statique {n}" aria-describedby={desc}
+          {#snippet children(id)}<input {id} type="text" spellcheck="false" autocapitalize="off" aria-label="IP locale du NAT statique {n}" aria-describedby={desc}
             bind:value={s.localIp} placeholder="172.16.0.200" />{/snippet}
         </Field>
         {#if s.protocol !== 'ip'}
@@ -64,7 +64,7 @@
           </Field>
         {/if}
         <Field label="IP publique">
-          {#snippet children(id)}<input {id} type="text" aria-label="IP publique du NAT statique {n}" aria-describedby={desc}
+          {#snippet children(id)}<input {id} type="text" spellcheck="false" autocapitalize="off" aria-label="IP publique du NAT statique {n}" aria-describedby={desc}
             bind:value={s.publicIp} placeholder="203.0.113.2" />{/snippet}
         </Field>
         {#if s.protocol !== 'ip'}

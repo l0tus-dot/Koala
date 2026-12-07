@@ -64,7 +64,7 @@ describe('formulaire routeur', () => {
     await fireEvent.change(screen.getByLabelText('Interface 1'), { target: { value: 'Gi0/2' } });
     await fireEvent.change(screen.getByLabelText('Modèle'), { target: { value: '4321' } });
     expect(router().interfaces[0].iface).toBe('Gi0/2');
-    expect(screen.getByText(/l'interface « Gi0\/2 » n'existe pas sur ce modèle/)).toBeTruthy();
+    expect(screen.getByText(/l'interface « Gi0\/2 » n'existe pas sur ce modèle/i)).toBeTruthy();
   });
 
   it('affiche une alerte de validation sous le champ en erreur', async () => {
@@ -114,8 +114,8 @@ describe('formulaire switch', () => {
     const toggle = screen.getByRole('button', { name: 'Afficher le mot de passe enable' });
     await fireEvent.click(toggle);
     expect(input.type).toBe('text');
-    expect(toggle.getAttribute('aria-pressed')).toBe('true');
-    expect(toggle.getAttribute('aria-label')).toBe('Afficher le mot de passe enable');
+    // Le nom suit le texte affiché (WCAG 2.5.3).
+    expect(toggle.getAttribute('aria-label')).toBe('Masquer le mot de passe enable');
     expect(toggle.textContent).toBe('Masquer');
   });
 });

@@ -119,9 +119,9 @@
         {@const n = rowName(v, i)}
         <tr class="vlan" class:flagged={list.length > 0} data-row>
           <td data-label="ID"><VlanIdInput bind:value={v.id} text="ID du VLAN {n}" hideLabel describedby={desc} /></td>
-          <td data-label="Nom"><input type="text" aria-label="Nom du VLAN {n}" aria-describedby={desc} bind:value={v.name} /></td>
-          <td data-label="Réseau"><input type="text" aria-label="Réseau du VLAN {n}" aria-describedby={desc} bind:value={v.network} placeholder="192.168.10.0/24" /></td>
-          <td data-label="Passerelle"><input type="text" aria-label="Passerelle du VLAN {n}" aria-describedby={desc} value={v.gateway ?? ''}
+          <td data-label="Nom"><input type="text" spellcheck="false" autocapitalize="off" aria-label="Nom du VLAN {n}" aria-describedby={desc} bind:value={v.name} /></td>
+          <td data-label="Réseau"><input type="text" spellcheck="false" autocapitalize="off" aria-label="Réseau du VLAN {n}" aria-describedby={desc} bind:value={v.network} placeholder="192.168.10.0/24" /></td>
+          <td data-label="Passerelle"><input type="text" spellcheck="false" autocapitalize="off" aria-label="Passerelle du VLAN {n}" aria-describedby={desc} value={v.gateway ?? ''}
             oninput={(e) => (v.gateway = e.currentTarget.value || undefined)} placeholder={gatewayHint(v.network)} /></td>
           <td class="c-act">
             <button type="button" class="icon-btn" aria-label="Supprimer le VLAN {n}" title="Supprimer le VLAN {n}"

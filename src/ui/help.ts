@@ -27,7 +27,7 @@ export const HELP: Record<HelpKey, string> = {
   sshModulus:
     "Taille de la clé RSA : SSH version 2 exige au moins 768 bits, et 2048 est plus sûr. Commande : « crypto key generate rsa general-keys modulus 2048 ».",
   vtyPassword:
-    "Mot de passe de Telnet sur les lignes VTY ; avec SSH activé, c'est le compte utilisateur qui le remplace. Commandes : « line vty 0 4 » (routeur) ou « line vty 0 15 » (switch 2960 ou 3560), puis « password … » et « login ».",
+    "Mot de passe des accès à distance (Telnet) sur les lignes VTY ; avec SSH activé, c'est le compte utilisateur qui le remplace. Commandes : « line vty 0 4 » (routeur) ou « line vty 0 15 » (switch 2960 ou 3560), puis « password … » et « login ».",
   accessPortsSpec:
     "Plage « Fa0/1-10 » ou port seul « Fa0/5 », placés dans le VLAN choisi. Commande : « interface range FastEthernet0/1 - 10 » puis « switchport access vlan 10 ».",
   trunkAllowed:

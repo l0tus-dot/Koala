@@ -73,10 +73,10 @@
         {#snippet children(id)}<VlanSelect {id} bind:value={mgmt.vlanId} vlans={project.vlans} describedby={desc} />{/snippet}
       </Field>
       <Field label="Adresse IP/CIDR">
-        {#snippet children(id)}<input {id} type="text" aria-describedby={desc} bind:value={mgmt.ip} placeholder="192.168.10.2/24" />{/snippet}
+        {#snippet children(id)}<input {id} type="text" spellcheck="false" autocapitalize="off" aria-describedby={desc} bind:value={mgmt.ip} placeholder="192.168.10.2/24" />{/snippet}
       </Field>
       <Field label="Passerelle par défaut" help="mgmtGateway">
-        {#snippet children(id)}<input {id} type="text" aria-describedby={desc} bind:value={mgmt.defaultGateway} placeholder="192.168.10.1" />{/snippet}
+        {#snippet children(id)}<input {id} type="text" spellcheck="false" autocapitalize="off" aria-describedby={desc} bind:value={mgmt.defaultGateway} placeholder="192.168.10.1" />{/snippet}
       </Field>
       <FieldAlerts list={mgmtList} id="{uid}-mgmt" />
     </div>
@@ -98,7 +98,7 @@
     <div class="entry">
       <VlanIdInput bind:value={park.vlanId} text="VLAN des ports inutilisés" describedby={desc} />
       <Field label="Nom de ce VLAN">
-        {#snippet children(id)}<input {id} type="text" aria-describedby={desc} bind:value={park.name} />{/snippet}
+        {#snippet children(id)}<input {id} type="text" spellcheck="false" autocapitalize="off" aria-describedby={desc} bind:value={park.name} />{/snippet}
       </Field>
       <FieldAlerts list={parkList} id="{uid}-park" />
     </div>

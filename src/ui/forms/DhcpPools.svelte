@@ -69,10 +69,10 @@
       <div class="entry pool">
         <p class="pool-title">Pool {i + 1} : VLAN {poolVlan(pool.vlanId)}</p>
         <Field label="DNS">
-          {#snippet children(id)}<input {id} type="text" aria-label="DNS du pool {i + 1}" aria-describedby={desc} bind:value={pool.dns} placeholder="8.8.8.8" />{/snippet}
+          {#snippet children(id)}<input {id} type="text" spellcheck="false" autocapitalize="off" aria-label="DNS du pool {i + 1}" aria-describedby={desc} bind:value={pool.dns} placeholder="8.8.8.8" />{/snippet}
         </Field>
         <Field label="Domaine">
-          {#snippet children(id)}<input {id} type="text" aria-label="Domaine du pool {i + 1}" bind:value={pool.domainName} placeholder="lab.local" />{/snippet}
+          {#snippet children(id)}<input {id} type="text" spellcheck="false" autocapitalize="off" aria-label="Domaine du pool {i + 1}" bind:value={pool.domainName} placeholder="lab.local" />{/snippet}
         </Field>
         <button type="button" onclick={() => removePool(i)}>Retirer le pool {i + 1}</button>
         <FieldAlerts {list} id="{uid}-{i}" />
@@ -83,8 +83,8 @@
               {@const elist = at(`dhcp[${i}].excluded[${j}]`, true)}
               {@const edesc = describedBy(elist, `${uid}-${i}-${j}`)}
               <div class="entry">
-                <label>Début <input type="text" aria-label="Début de l'exclusion {j + 1} du pool {i + 1}" aria-describedby={edesc} bind:value={e.from} /></label>
-                <label>Fin <input type="text" aria-label="Fin de l'exclusion {j + 1} du pool {i + 1}" aria-describedby={edesc} bind:value={e.to} /></label>
+                <label>Début <input type="text" spellcheck="false" autocapitalize="off" aria-label="Début de l'exclusion {j + 1} du pool {i + 1}" aria-describedby={edesc} bind:value={e.from} /></label>
+                <label>Fin <input type="text" spellcheck="false" autocapitalize="off" aria-label="Fin de l'exclusion {j + 1} du pool {i + 1}" aria-describedby={edesc} bind:value={e.to} /></label>
                 <button type="button" onclick={() => removeExclusion(pool, i, j)}>Retirer l'exclusion {j + 1} du pool {i + 1}</button>
                 <FieldAlerts list={elist} id="{uid}-{i}-{j}" />
               </div>

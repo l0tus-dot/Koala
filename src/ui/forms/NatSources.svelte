@@ -56,7 +56,7 @@
   {/each}
   <div class="actions">
     <Field label="Réseau à traduire">
-      {#snippet children(id)}<input {id} type="text" bind:this={input} bind:value={draft} placeholder="192.168.50.0/24"
+      {#snippet children(id)}<input {id} type="text" spellcheck="false" autocapitalize="off" bind:this={input} bind:value={draft} placeholder="192.168.50.0/24"
         aria-describedby={duplicate ? `${uid}-dup` : undefined} oninput={() => (duplicate = false)}
         onkeydown={(e) => { if (e.key === 'Enter') { e.preventDefault(); add(); } }} />{/snippet}
     </Field>

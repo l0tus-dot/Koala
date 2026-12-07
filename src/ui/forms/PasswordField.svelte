@@ -14,8 +14,10 @@
 <div class="stack">
   <span class="field-label"><label for={id}>Mot de passe {what}</label>{#if help}<HelpTip {help} label="Mot de passe {what}" />{/if}</span>
   <span class="pw-row">
-    <input {id} type={shown ? 'text' : 'password'} autocomplete="off" aria-describedby={describedBy(alerts, `${id}-alerts`)} bind:value />
-    <button type="button" aria-pressed={shown} aria-label="Afficher le mot de passe {what}"
+    <input {id} type={shown ? 'text' : 'password'} autocomplete="off" spellcheck="false" autocapitalize="off"
+      aria-describedby={describedBy(alerts, `${id}-alerts`)} bind:value />
+    <!-- Nom accessible = texte affiché + précision (WCAG 2.5.3) : il change avec lui, sans aria-pressed. -->
+    <button type="button" aria-label="{shown ? 'Masquer' : 'Afficher'} le mot de passe {what}"
       onclick={() => (shown = !shown)}>{shown ? 'Masquer' : 'Afficher'}</button>
   </span>
   <FieldAlerts list={alerts} id="{id}-alerts" />

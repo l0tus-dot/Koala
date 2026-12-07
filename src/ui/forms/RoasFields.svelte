@@ -6,7 +6,7 @@
   import type { Alert } from '../../validation/types';
   import { fieldAlerts, removeVlanUsages } from '../state.svelte';
   import FieldAlerts from './FieldAlerts.svelte';
-  import { addSorted, describedBy, firstFreeIface } from './helpers';
+  import { addSorted, describedBy, firstFreeIface, joinIds } from './helpers';
   import IfaceSelect from './IfaceSelect.svelte';
   import LinkPicker from './LinkPicker.svelte';
   import VlanChecks from './VlanChecks.svelte';
@@ -75,8 +75,9 @@
         {/snippet}
       </Field>
       <Field label="Serveur DHCP (helper)" help="roasHelper">
-        {#snippet children(id)}<input {id} type="text" aria-label="Serveur DHCP (helper) du ROAS" aria-describedby={desc}
-          bind:value={roas.helperAddress} placeholder="laisser vide si le routeur distribue" />{/snippet}
+        {#snippet children(id)}<input {id} type="text" spellcheck="false" autocapitalize="off" aria-label="Serveur DHCP (helper) du ROAS" aria-describedby={joinIds(`${uid}-helperhint`, desc)}
+          bind:value={roas.helperAddress} placeholder="192.168.99.10" />
+          <p class="hint" id="{uid}-helperhint">Laisse vide si le routeur distribue lui-même les adresses.</p>{/snippet}
       </Field>
       <LinkPicker owner={roas} {project} selfId={r.id} what="au ROAS" />
       <div class="checks">
