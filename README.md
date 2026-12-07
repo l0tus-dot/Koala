@@ -42,13 +42,14 @@ npm run build
 
 `npm run build` produit `dist/` (application installable, à publier en HTTPS) et `dist-single/index.html` (le fichier unique, à renommer `koala-<version>.html` et à distribuer tel quel).
 
-Pour livrer l'application installable sous forme d'archive, compresse le contenu de `dist/` avec `tar`, qui écrit des chemins valables partout (Windows, Linux, macOS) :
+Pour livrer l'application installable sous forme d'archive, compresse le contenu de `dist/` avec le `tar` de Windows, qui écrit des chemins valables partout (Windows, Linux, macOS). Dans PowerShell, depuis le dossier du projet :
 
 ```
+New-Item -ItemType Directory -Force release
 cd dist
-tar -a -cf ../release/koala-<version>-pwa.zip *
+C:\Windows\System32	ar.exe -a -cf ..elease\koala-<version>-pwa.zip *
 ```
 
-N'utilise pas `Compress-Archive` de PowerShell : ses chemins avec `\` cassent l'archive sur un serveur Linux.
+N'utilise ni `Compress-Archive` de PowerShell (ses chemins avec `\` cassent l'archive sur un serveur Linux), ni le `tar` de Git Bash (il produit une archive tar, pas un zip, même avec `-a`).
 
 Les nouveautés de chaque version sont dans [CHANGELOG.md](CHANGELOG.md). Les vérifications faites dans Packet Tracer, et celles qui restent à faire, sont dans [tests/reference/PT-CHECK.md](tests/reference/PT-CHECK.md).
