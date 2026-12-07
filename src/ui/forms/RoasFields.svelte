@@ -4,7 +4,7 @@
   import Section from './Section.svelte';
   import type { Project, RouterDevice } from '../../model/types';
   import type { Alert } from '../../validation/types';
-  import { fieldAlerts } from '../state.svelte';
+  import { fieldAlerts, removeVlanUsages } from '../state.svelte';
   import FieldAlerts from './FieldAlerts.svelte';
   import { addSorted, describedBy, firstFreeIface } from './helpers';
   import IfaceSelect from './IfaceSelect.svelte';
@@ -26,12 +26,9 @@
     if (r.roas?.nativeVlan === id) delete r.roas.nativeVlan;
   }
 
-  /** VLAN supprimé du plan : retiré du ROAS, et comme natif. */
+  /** VLAN supprimé du plan : retiré du ROAS, et comme natif (même nettoyage que le plan du projet). */
   function removeVlan(id: number) {
-    if (!r.roas) return;
-    const i = r.roas.vlanIds.indexOf(id);
-    if (i >= 0) r.roas.vlanIds.splice(i, 1);
-    unchecked(id);
+    removeVlanUsages(project, id);
   }
 
   function setNatInside(on: boolean) {

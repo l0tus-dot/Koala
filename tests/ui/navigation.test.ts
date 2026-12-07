@@ -111,7 +111,7 @@ describe('état des équipements', () => {
   });
 
   it('un équipement en erreur porte un badge d’erreur', async () => {
-    const p = threeDevices();
+    threeDevices();
     (app.project!.devices[1] as RouterDevice).defaultRoute = 'x';
     await tick();
     expect(within(card('R1')).getByText('1 erreur')).toBeTruthy();
@@ -222,9 +222,10 @@ describe('sections repliables', () => {
     });
   });
 
-  it('routeur en erreur : sa section en erreur est ouverte', () => {
-    const p = threeDevices();
+  it('routeur en erreur : sa section en erreur est ouverte', async () => {
+    threeDevices();
     (app.project!.devices[1] as RouterDevice).defaultRoute = 'x';
+    await tick();
     app.selectedDeviceId = app.project!.devices[1].id;
     return tick().then(() => {
       expect(section('Routage statique').open).toBe(true);

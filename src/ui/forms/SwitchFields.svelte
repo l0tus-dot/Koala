@@ -4,7 +4,7 @@
   import Section from './Section.svelte';
   import type { Project, SwitchDevice } from '../../model/types';
   import type { Alert } from '../../validation/types';
-  import { fieldAlerts } from '../state.svelte';
+  import { fieldAlerts, removeVlanUsages } from '../state.svelte';
   import AccessPorts from './AccessPorts.svelte';
   import AclFields from './AclFields.svelte';
   import { isLayer3 } from '../../catalog/models';
@@ -28,9 +28,9 @@
   const parkList = $derived(fieldAlerts(all, sw.id, 'parkUnused', true));
 
   /** VLAN supprimé du plan : il n'est plus créé sur ce switch. */
+  /** VLAN supprimé du plan : retiré de ses usages (même nettoyage que le plan du projet). */
   function removeVlan(id: number) {
-    const i = sw.vlanIds.indexOf(id);
-    if (i >= 0) sw.vlanIds.splice(i, 1);
+    removeVlanUsages(project, id);
   }
 
   function toggleMgmt(on: boolean) {

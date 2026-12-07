@@ -70,6 +70,7 @@ describe('formulaire routeur', () => {
     routerProject();
     await fireEvent.click(screen.getByRole('button', { name: '+ Interface' }));
     await fireEvent.input(screen.getByLabelText("IP/CIDR de l'interface 1"), { target: { value: '300.1.1.1/24' } });
+    await fireEvent.focusOut(screen.getByLabelText("IP/CIDR de l'interface 1"));
     const msg = screen.getByText(/est illisible/);
     const input = screen.getByLabelText("IP/CIDR de l'interface 1");
     expect(msg.closest('[id]')!.id).toBe(input.getAttribute('aria-describedby'));

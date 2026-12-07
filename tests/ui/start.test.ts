@@ -428,6 +428,7 @@ describe('alertes calculées une seule fois (M11)', () => {
     const first = alerts();
     expect(alerts()).toBe(first);
     app.project!.devices[0].hostname = '1SW';
+    await tick();
     const next = alerts();
     expect(next).not.toBe(first);
     expect(next.some((a) => a.code === 'hostname-invalid')).toBe(true);

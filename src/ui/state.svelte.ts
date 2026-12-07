@@ -1,6 +1,7 @@
 import type { VlsmRow } from '../addressing/vlsm';
 import { newRouter, newSwitch } from '../model/factories';
-import type { Device, Project, Vlan } from '../model/types';
+import { untrack } from 'svelte';
+import type { Device, LinkRef, Project, Vlan } from '../model/types';
 import { loadDraft, saveDraft } from '../persistence/draft';
 import { parseProjectFile } from '../persistence/file';
 import { validateProject } from '../validation';
@@ -61,10 +62,12 @@ export function openProject(p: Project): void {
   planUi.assistant = false;
   for (const k of Object.keys(sectionMemory)) delete sectionMemory[k];
   notice.error = '';
+  // Alertes du nouveau projet calculées tout de suite : le premier affichage n'en montre pas de périmées.
+  validateNow(snapshot);
 }
 
 /** Le projet courant contient des VLAN ou des équipements. */
-export function projectHasContent(): boolean {
+function projectHasContent(): boolean {
   return !!app.project && (app.project.vlans.length > 0 || app.project.devices.length > 0);
 }
 
@@ -80,7 +83,8 @@ export function confirmReplace(): boolean {
 }
 
 export function closeProject(): void {
-  if (app.project) saveDraft($state.snapshot(app.project) as Project);
+  const snap = projectSnapshot();
+  if (snap) saveDraft(snap);
   app.project = null;
   app.selectedDeviceId = null;
 }
@@ -155,21 +159,115 @@ export function addDevice(kind: 'switch' | 'router'): void {
   selectDevice(device.id);
 }
 
+/** Liens (trunks, interfaces, ROAS, ports routés) d'un équipement, pour les parcourir tous. */
+function linkHolders(d: Device): { link?: LinkRef }[] {
+  if (d.kind === 'switch') return [...d.trunks, ...(d.l3?.routedPorts ?? [])];
+  return [...d.interfaces, ...(d.roas ? [d.roas] : [])];
+}
+
 export function removeDevice(id: string): void {
   const project = app.project;
   if (!project) return;
   project.devices = project.devices.filter((d) => d.id !== id);
+  // Les liens des autres équipements vers celui-ci ne mènent plus nulle part : retirés.
+  for (const d of project.devices) {
+    for (const h of linkHolders(d)) if (h.link?.deviceId === id) delete h.link;
+  }
   delete sectionMemory[id];
   if (app.selectedDeviceId === id) app.selectedDeviceId = project.devices[0]?.id ?? null;
   // Plus aucun équipement : retour au plan (projet complet).
   if (project.devices.length === 0) showPlan();
 }
 
-/** Alertes du projet, calculées une seule fois par modification et partagées par tous les composants. */
-const projectAlerts: Alert[] = $derived(app.project ? validateProject($state.snapshot(app.project) as Project) : []);
+/**
+ * Copie du projet, faite une seule fois par modification et partagée par la validation, la configuration
+ * générée et le brouillon.
+ */
+const snapshot: Project | null = $derived(app.project ? ($state.snapshot(app.project) as Project) : null);
 
+export function projectSnapshot(): Project | null {
+  return snapshot;
+}
+
+/** Délai de la validation pendant la frappe dans un champ texte. */
+export const VALIDATION_DELAY = 150;
+
+/** Alertes affichées, et la copie du projet dont elles viennent. */
+let checked = $state.raw<{ list: Alert[]; of: Project | null }>({ list: [], of: null });
+let pending: ReturnType<typeof setTimeout> | undefined;
+/** Vrai entre une frappe dans un champ texte et la mise à jour du projet qui la suit. */
+let typing = false;
+
+function validateNow(snap: Project | null): void {
+  clearTimeout(pending);
+  pending = undefined;
+  if (checked.of !== snap) checked = { list: snap ? validateProject(snap) : [], of: snap };
+}
+
+/**
+ * Validation du projet. Pendant la frappe dans un champ texte, elle attend VALIDATION_DELAY ms après la dernière
+ * touche (la configuration, elle, suit chaque touche). Tout autre changement (bouton, case, liste, ajout ou
+ * suppression de ligne, autre projet) est validé tout de suite : une alerte ne reste pas accrochée à une ligne
+ * qui a changé de place.
+ */
+$effect.root(() => {
+  $effect(() => {
+    const snap = snapshot;
+    const debounce = typing;
+    typing = false;
+    untrack(() => {
+      if (!debounce || !checked.of) validateNow(snap);
+      else {
+        clearTimeout(pending);
+        pending = setTimeout(() => validateNow(snap), VALIDATION_DELAY);
+      }
+    });
+  });
+});
+
+/** Calcule tout de suite les alertes en attente (champ quitté, copie ou téléchargement de la configuration). */
+export function flushAlerts(): void {
+  if (pending !== undefined) validateNow(snapshot);
+}
+
+/** Alertes du projet, calculées une seule fois par modification et partagées par tous les composants. */
 export function alerts(): Alert[] {
-  return projectAlerts;
+  return checked.list;
+}
+
+/** Champ où l'on tape : texte, nombre, mot de passe… (pas les cases, boutons radio ni listes). */
+function isTextField(el: EventTarget | null): boolean {
+  if (el instanceof HTMLTextAreaElement) return true;
+  return el instanceof HTMLInputElement && !['checkbox', 'radio', 'file', 'range', 'color', 'button', 'submit'].includes(el.type);
+}
+
+/**
+ * Alertes déjà connues quand la frappe a commencé dans un champ ; null hors frappe. Une alerte apparue
+ * pendant la frappe attend que l'on quitte le champ ; une alerte qui disparaît s'efface tout de suite.
+ */
+export const fieldEdit: { known: Set<string> | null } = $state({ known: null });
+
+/** Clé stable d'une alerte (le message change avec la valeur tapée). */
+export const alertKey = (a: Alert): string => `${a.deviceId ?? ''}|${a.field ?? ''}|${a.code}|${a.level}`;
+
+/** Alertes d'un champ à afficher : pendant la frappe, seulement celles qui étaient déjà là. */
+export function visibleAlerts(list: Alert[]): Alert[] {
+  const known = fieldEdit.known;
+  return known ? list.filter((a) => known.has(alertKey(a))) : list;
+}
+
+if (typeof document !== 'undefined') {
+  // Phase de bouillonnement : la mise à jour du projet par le champ a déjà eu lieu, l'effet de validation pas encore.
+  document.addEventListener('input', (e) => {
+    if (!isTextField(e.target)) return;
+    typing = true;
+    queueMicrotask(() => (typing = false));
+    if (!fieldEdit.known) fieldEdit.known = new Set(checked.list.map(alertKey));
+  });
+  document.addEventListener('focusout', () => {
+    flushAlerts();
+    fieldEdit.known = null;
+  });
 }
 
 export function selectedDevice(): Device | undefined {
@@ -198,11 +296,19 @@ export function initAutosave(): void {
   started = true;
   $effect.root(() => {
     $effect(() => {
-      if (!app.project) return;
-      const snapshot = $state.snapshot(app.project) as Project;
-      const timer = setTimeout(() => saveDraft(snapshot), 500);
+      const snap = snapshot;
+      if (!snap) return;
+      const timer = setTimeout(() => saveDraft(snap), 500);
       return () => clearTimeout(timer);
     });
+  });
+  // Page fermée, rechargée ou passée en arrière-plan : la dernière frappe est enregistrée sans attendre.
+  const saveNow = () => {
+    if (snapshot) saveDraft(snapshot);
+  };
+  window.addEventListener('pagehide', saveNow);
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'hidden') saveNow();
   });
 }
 
@@ -233,6 +339,20 @@ export function upsertVlan(project: Project, v: Vlan): void {
   existing.network = v.network;
   if (v.gateway) existing.gateway = v.gateway;
   else delete existing.gateway;
+}
+
+/**
+ * VLAN retiré du plan : s'il n'y en a plus aucun avec ce numéro, il est retiré des VLAN créés par les switchs
+ * et du router-on-a-stick des routeurs (VLAN natif compris).
+ */
+export function removeVlanUsages(project: Project, id: number): void {
+  if (project.vlans.some((v) => v.id === id)) return;
+  for (const d of project.devices) {
+    const ids = d.kind === 'switch' ? d.vlanIds : d.roas?.vlanIds;
+    const i = ids?.indexOf(id) ?? -1;
+    if (ids && i >= 0) ids.splice(i, 1);
+    if (d.kind === 'router' && d.roas?.nativeVlan === id) delete d.roas.nativeVlan;
+  }
 }
 
 /** Quitte le mode « équipement seul » : le bouton « Plan d'adressage » apparaît dans la barre latérale. */

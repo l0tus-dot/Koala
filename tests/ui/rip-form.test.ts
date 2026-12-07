@@ -168,6 +168,7 @@ describe('formulaire RIPv2', () => {
     await tick(name);
     expect(router().rip!.defaultOriginate).toBe(true);
     await fireEvent.input(route, { target: { value: '' } });
+    await fireEvent.focusOut(route);
     expect(described(box(name))).toMatch(/default-information originate/);
     await tick(name);
     expect(screen.queryByRole('checkbox', { name })).toBeNull();

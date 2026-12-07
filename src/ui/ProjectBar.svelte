@@ -1,9 +1,8 @@
 <script lang="ts">
   import { projectFileName, serializeProject } from '../persistence/file';
-  import type { Project } from '../model/types';
   import AlertBanner from './AlertBanner.svelte';
   import AlertList from './AlertList.svelte';
-  import { app, closeProject, confirmReplace, openFile } from './state.svelte';
+  import { app, closeProject, confirmReplace, openFile, projectSnapshot } from './state.svelte';
 
   let fileInput = $state<HTMLInputElement>();
   let saving = $state(false);
@@ -44,7 +43,8 @@
   }
 
   function download() {
-    const project = $state.snapshot(app.project) as Project;
+    const project = projectSnapshot();
+    if (!project) return;
     const blob = new Blob([serializeProject(project, { includePasswords })], { type: 'application/json' });
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');

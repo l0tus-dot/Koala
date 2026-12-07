@@ -300,6 +300,7 @@ describe('liste des VLANs', () => {
     await fireEvent.input(screen.getByLabelText('Nom du VLAN 1'), { target: { value: 'Profs' } });
     expect(app.project!.vlans[0].name).toBe('Profs');
     await fireEvent.input(screen.getByLabelText('Réseau du VLAN 1'), { target: { value: '300.1.1.1/24' } });
+    await fireEvent.focusOut(screen.getByLabelText('Réseau du VLAN 1'));
     const describedby = screen.getByLabelText('Réseau du VLAN 1').getAttribute('aria-describedby');
     expect(document.getElementById(describedby!)?.textContent).toContain('300.1.1.1/24');
     await fireEvent.input(screen.getByLabelText('Passerelle du VLAN 1'), { target: { value: '' } });

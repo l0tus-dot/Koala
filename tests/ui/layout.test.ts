@@ -229,7 +229,7 @@ describe('relecture : navigation et cas limites', () => {
   });
 
   it('une alerte d’équipement cliquée depuis le plan rouvre son formulaire', async () => {
-    const p = twoDevices();
+    twoDevices();
     // Un équipement neuf n'est pas en erreur : on en provoque une vraie (route par défaut illisible).
     (app.project!.devices[1] as RouterDevice).defaultRoute = 'x';
     await tick();

@@ -6,7 +6,7 @@
   import type { Device, Project } from '../model/types';
   import { projectFileName } from '../persistence/file';
   import { deviceName } from './devices';
-  import { app, selectedDevice } from './state.svelte';
+  import { app, projectSnapshot, selectedDevice } from './state.svelte';
 
   const FAILED = 'Impossible de générer la configuration : vérifie les champs signalés.';
 
@@ -22,8 +22,8 @@
 
   const device = $derived(selectedDevice());
   const blocks = $derived.by((): Block[] | null => {
-    if (!app.project || !device) return [];
-    const project = $state.snapshot(app.project) as Project;
+    const project = projectSnapshot();
+    if (!project || !device) return [];
     const snap = project.devices.find((d) => d.id === device.id);
     return snap ? (safeGenerate(project, snap)?.filter((b) => b.lines.length > 0) ?? null) : [];
   });
@@ -69,10 +69,10 @@
     setTimeout(() => URL.revokeObjectURL(url), 1000);
   }
 
-  /** Configuration de l'équipement sélectionné, générée depuis un instantané du projet. */
+  /** Configuration de l'équipement sélectionné, générée depuis la copie partagée du projet. */
   function currentConfig(): { text: string; name: string } | null {
-    if (!app.project || !device) return null;
-    const project = $state.snapshot(app.project) as Project;
+    const project = projectSnapshot();
+    if (!project || !device) return null;
     const d = project.devices.find((x) => x.id === device.id);
     const text = d ? configOf(project, d) : null;
     if (d && text === null) message = FAILED;
@@ -99,8 +99,8 @@
   }
 
   function downloadAll() {
-    if (!app.project) return;
-    const project = $state.snapshot(app.project) as Project;
+    const project = projectSnapshot();
+    if (!project) return;
     const text = project.devices
       .map((d) => `! ==================== ${word(d)} ====================\n${configOf(project, d) ?? `! ${FAILED}
 `}`)
