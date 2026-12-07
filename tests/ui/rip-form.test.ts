@@ -175,6 +175,12 @@ describe('formulaire RIPv2', () => {
     expect(document.activeElement).toBe(box(NAME));
   });
 
+  it('route par défaut vers une adresse du routeur lui-même (non écrite) : pas de case', async () => {
+    openRouter((r) => { r.defaultRoute = '10.0.0.1'; });
+    await tick(NAME);
+    expect(screen.queryByRole('checkbox', { name: 'Annoncer la route par défaut' })).toBeNull();
+  });
+
   it('les alertes sont liées à leur groupe, sans role=alert', async () => {
     openRouter();
     await tick(NAME);

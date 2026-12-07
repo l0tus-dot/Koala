@@ -22,7 +22,7 @@
   const netList = $derived(fieldAlerts(all, d.id, `${prefix}rip.excluded`));
   const passiveList = $derived(fieldAlerts(all, d.id, `${prefix}rip.passive`));
   const defList = $derived(fieldAlerts(all, d.id, `${prefix}rip.defaultOriginate`));
-  const showDefault = $derived(hasDefaultRoute(d) || holder.rip?.defaultOriginate === true);
+  const showDefault = $derived(hasDefaultRoute(d, project) || holder.rip?.defaultOriginate === true);
 
   function toggle(on: boolean) {
     if (on) holder.rip = newRipConfig(project, d);
@@ -44,7 +44,7 @@
   /** Décochée sans route par défaut, la case disparaît : focus sur la case d'activation. */
   function toggleDefault(rip: RipConfig, on: boolean) {
     rip.defaultOriginate = on;
-    if (!on && !hasDefaultRoute(d)) enable?.focus();
+    if (!on && !hasDefaultRoute(d, project)) enable?.focus();
   }
 </script>
 

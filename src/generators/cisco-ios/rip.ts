@@ -137,12 +137,12 @@ export function newRipConfig(project: Project, d: Device): RipConfig {
 }
 
 /**
- * Une route par défaut est écrite : champ dédié ou route statique vers 0.0.0.0/0. Avec le projet, une route dont le
- * prochain saut est une adresse de l'équipement ne compte pas (elle n'est pas écrite) ; sans lui, seul 0.0.0.0 est écarté.
+ * Une route par défaut est écrite : champ dédié ou route statique vers 0.0.0.0/0. Une route dont le prochain saut
+ * est une adresse de l'équipement ne compte pas (elle n'est pas écrite) : d'où le projet, obligatoire.
  */
-export function hasDefaultRoute(d: Device, project?: Project): boolean {
+export function hasDefaultRoute(d: Device, project: Project): boolean {
   const routes = d.kind === 'router' ? d : switchL3(d);
-  const own = project ? ownAddresses(project, d) : [];
+  const own = ownAddresses(project, d);
   return routes !== null && routeLines(routes, own).some((l) => l.startsWith('ip route 0.0.0.0 0.0.0.0 '));
 }
 
