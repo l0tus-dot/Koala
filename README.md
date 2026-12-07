@@ -6,14 +6,14 @@ Koala écrit pour toi la configuration Cisco IOS d'un switch ou d'un routeur (VL
 
 **Le fichier unique** : ouvre le fichier `koala-1.0.0.html` (donné par ton enseignant) dans Chrome, Edge ou Firefox, par un double-clic. Rien à installer. Tu peux le copier sur une clé USB.
 
-**L'application installée** : si Koala est en ligne (adresse donnée par ton enseignant), ouvre cette adresse puis clique sur l'icône « Installer » de la barre d'adresse. Koala s'ouvre ensuite comme un programme, depuis le menu Démarrer ou le bureau.
+**L'application installée** : si Koala est en ligne (adresse donnée par ton enseignant), ouvre cette adresse puis clique sur l'icône « Installer » de la barre d'adresse de Chrome ou d'Edge. Koala s'ouvre ensuite comme un programme, depuis le menu Démarrer ou le bureau.
 
 Ensuite :
 1. **Nouveau projet** (plusieurs équipements) ou **Un seul équipement** ;
 2. remplis le formulaire ; les alertes indiquent ce qui manque ou ce qui coince ;
 3. **Copier**, puis colle dans la CLI de l'équipement (réponds `no` au dialogue initial d'un routeur neuf) ;
 4. **Enregistrer** garde ton projet dans un fichier `.json`, que tu rouvres avec **Ouvrir** ou en le glissant dans la fenêtre ;
-5. **Accueil** ramène à l'écran de départ ; ton travail en cours est gardé et se reprend avec **Reprendre**.
+5. **Accueil** ramène à l'écran de départ ; ton travail en cours est gardé, **sauf les mots de passe**, et se reprend avec **Reprendre**.
 
 La version de Koala est écrite en bas de l'écran d'accueil.
 
@@ -28,7 +28,7 @@ Un exemple complet de TP est dans [docs/exemples/tp-lycee-koala.md](docs/exemple
 ## Mettre à jour
 
 - **Fichier unique** : remplace l'ancien fichier par le nouveau. Tes projets `.json` restent lisibles.
-- **Application installée** : quand une nouvelle version est prête, un bandeau « Nouvelle version disponible » s'affiche ; clique sur **Recharger**. Ton travail en cours est gardé.
+- **Application installée** : quand une nouvelle version est prête, un bandeau « Nouvelle version disponible » s'affiche ; clique sur **Recharger**, puis sur **Reprendre** : ton travail est gardé, sauf les mots de passe. Enregistre d'abord ton projet avec ses mots de passe si tu veux les garder.
 
 ## Pour l'enseignant
 
@@ -40,6 +40,15 @@ npm test
 npm run build
 ```
 
-`npm run build` produit `dist/` (application installable, à publier en HTTPS) et `dist-single/index.html` (le fichier unique, à renommer `koala-1.0.0.html` et à distribuer tel quel).
+`npm run build` produit `dist/` (application installable, à publier en HTTPS) et `dist-single/index.html` (le fichier unique, à renommer `koala-<version>.html` et à distribuer tel quel).
+
+Pour livrer l'application installable sous forme d'archive, compresse le contenu de `dist/` avec `tar`, qui écrit des chemins valables partout (Windows, Linux, macOS) :
+
+```
+cd dist
+tar -a -cf ../release/koala-<version>-pwa.zip *
+```
+
+N'utilise pas `Compress-Archive` de PowerShell : ses chemins avec `\` cassent l'archive sur un serveur Linux.
 
 Les nouveautés de chaque version sont dans [CHANGELOG.md](CHANGELOG.md). Les vérifications faites dans Packet Tracer, et celles qui restent à faire, sont dans [tests/reference/PT-CHECK.md](tests/reference/PT-CHECK.md).
