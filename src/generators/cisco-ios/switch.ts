@@ -1,7 +1,7 @@
 import { getModel, isLayer3 } from '../../catalog/models';
 import { expandPortSpec, groupContiguous, modelPorts, rangeCommand } from '../../catalog/ports';
 import { formatIp, isHostAddress, parseCidr, parseIp, prefixToMask } from '../../addressing/ip';
-import type { Project, SwitchDevice } from '../../model/types';
+import type { Project, SwitchDevice, TrunkPort } from '../../model/types';
 import { isBuiltinVlan, isUsableVlanId, isVlanId } from '../../model/vlan';
 import { toIosWord } from '../sanitize';
 import type { Block } from '../types';
@@ -100,13 +100,19 @@ function allowedLines(ids: number[]): string[] {
   return lines;
 }
 
+/** VLAN autorisés tels qu'ils sont écrits sur le trunk : cochés plus le natif (s'il est utilisable), triés, sans doublon. */
+export function writtenAllowed(t: TrunkPort): number[] {
+  const native = isUsableVlanId(t.nativeVlan) ? [t.nativeVlan] : [];
+  return [...new Set([...t.allowedVlans, ...native])].filter(isVlanId).sort((a, b) => a - b);
+}
+
 function trunkLines(sw: SwitchDevice): string[] {
   const lines: string[] = [];
   // Un switch de niveau 3 connaît aussi l'ISL : l'encapsulation se choisit avant le mode trunk.
   const encapsulation = isLayer3(sw.model) ? [' switchport trunk encapsulation dot1q'] : [];
   for (const { iface, trunk: t } of configuredTrunks(sw)) {
     const native = isUsableVlanId(t.nativeVlan) ? t.nativeVlan : null;
-    const allowed = [...new Set([...t.allowedVlans, ...(native === null ? [] : [native])])].filter(isVlanId).sort((a, b) => a - b);
+    const allowed = writtenAllowed(t);
     lines.push(rangeCommand(iface), ...encapsulation, ' switchport mode trunk');
     if (native !== null) lines.push(` switchport trunk native vlan ${native}`);
     // Sans « allowed vlan », tous les VLAN passeraient.

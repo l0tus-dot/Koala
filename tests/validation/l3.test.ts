@@ -140,7 +140,8 @@ describe('contrôles du 3560', () => {
       p.devices.pop();
       const sw2 = structuredClone(dsw(p));
       Object.assign(sw2, { id: 'sw2', hostname: 'SW2', model: '2960-24TT', acls: [], aclBindings: [], mgmt: undefined, l3: undefined });
-      sw2.trunks = [{ iface: 'Gi0/1', allowedVlans: [20], nativeVlan: 20, link: { deviceId: 'dsw1', iface: 'Gi0/2' } }];
+      // VLAN 30 en plus : les natifs différents seuls ne font plus signaler link-allowed-mismatch (link-native-mismatch suffit).
+      sw2.trunks = [{ iface: 'Gi0/1', allowedVlans: [20, 30], nativeVlan: 20, link: { deviceId: 'dsw1', iface: 'Gi0/2' } }];
       dsw(p).trunks = [{ iface: 'Gi0/2', allowedVlans: [10], nativeVlan: 10, link: { deviceId: 'sw2', iface: 'Gi0/1' } }];
       l3(p).routedPorts = routed ? [{ iface: 'Gi0/2', ip: '10.0.0.2/30', description: '' }] : [];
       p.devices.push(sw2);

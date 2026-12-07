@@ -1,7 +1,7 @@
 import { modelPorts } from '../../catalog/ports';
-import { formatIp } from '../../addressing/ip';
+import { formatIp, networkOf } from '../../addressing/ip';
 import { l3WrittenSubnets, routedPorts, switchL3 } from '../../generators/cisco-ios/l3';
-import { configuredTrunks } from '../../generators/cisco-ios/switch';
+import { configuredTrunks, writtenAllowed } from '../../generators/cisco-ios/switch';
 import { roasIds, validIface } from '../../generators/cisco-ios/router-ifaces';
 import type { Device, LinkRef, Project } from '../../model/types';
 import { isUsableVlanId } from '../../model/vlan';
@@ -10,7 +10,8 @@ import { error, label, planIds, warning } from '../util';
 import type { Rule } from '../util';
 
 type Link = { iface: string; link: LinkRef; field: string };
-type Endpoint = { native: number; allowed: number[]; kind: 'trunk' | 'roas' };
+/** `allowed` : VLAN cochés ; `written` : VLAN autorisés réellement écrits (natif compris pour un trunk). */
+type Endpoint = { native: number; allowed: number[]; written: number[]; kind: 'trunk' | 'roas' };
 type Pair = { a: Device; b: Device; l: Link; ea: Endpoint; eb: Endpoint };
 
 function linksOf(d: Device): Link[] {
@@ -29,10 +30,10 @@ function linksOf(d: Device): Link[] {
 function endpoint(d: Device, iface: string): Endpoint | null {
   if (d.kind === 'switch') {
     const t = configuredTrunks(d).find((x) => x.trunk.iface === iface)?.trunk;
-    return t ? { native: t.nativeVlan, allowed: t.allowedVlans, kind: 'trunk' } : null;
+    return t ? { native: t.nativeVlan, allowed: t.allowedVlans, written: writtenAllowed(t), kind: 'trunk' } : null;
   }
   return d.roas && d.roas.iface === iface
-    ? { native: d.roas.nativeVlan ?? 1, allowed: d.roas.vlanIds, kind: 'roas' }
+    ? { native: d.roas.nativeVlan ?? 1, allowed: d.roas.vlanIds, written: d.roas.vlanIds, kind: 'roas' }
     : null;
 }
 
@@ -155,22 +156,27 @@ const sameSet = (a: number[], b: number[]): boolean => {
   return x.length === y.length && x.every((v, i) => v === y[i]);
 };
 
+/**
+ * Listes de VLAN autorisés écrites (natif compris) différentes. Natifs différents : link-native-mismatch le dit déjà,
+ * chaque natif est donc compté des deux côtés pour ne pas signaler deux fois la même cause.
+ */
 function linkAllowedMismatch(p: Project): Alert[] {
+  const both = (e: Endpoint, other: Endpoint) => [...e.written, ...(isUsableVlanId(other.native) ? [other.native] : [])];
   return trunkPairs(p)
     // Trunk vide : trunk-no-vlan le dit.
     .filter(({ ea, eb }) => ea.kind === 'trunk' && eb.kind === 'trunk' && ea.allowed.length > 0 && eb.allowed.length > 0
-      && !unreadable(ea) && !unreadable(eb) && !sameSet(ea.allowed, eb.allowed))
+      && !unreadable(ea) && !unreadable(eb) && !sameSet(both(ea, eb), both(eb, ea)))
     .map(({ a, b, l }) => warning('link-allowed-mismatch', `${names(a, b, l)} : les VLAN autorisés diffèrent entre les deux trunks.`, a.id, l.field));
 }
 
 /** Adresse écrite sur une interface physique ou un port routé, avec son champ ; null sinon, ou si l'interface est saisie deux fois (iface-used-twice). */
-function written(p: Project, d: Device, iface: string): { cidr: string; prefix: number; field: string } | null {
+function written(p: Project, d: Device, iface: string): { cidr: string; ip: number; prefix: number; field: string } | null {
   const name = validIface(d, iface);
   const on = (entered: string | undefined) => name !== null && entered !== undefined && validIface(d, entered) === name;
   const entries = d.kind === 'router' ? d.interfaces : d.l3?.routedPorts ?? [];
   if (entries.filter((x) => on(x.iface)).length > 1) return null;
   for (const { ip, prefix, source } of l3WrittenSubnets(p, d)) {
-    const found = { cidr: `${formatIp(ip)}/${prefix}`, prefix };
+    const found = { cidr: `${formatIp(ip)}/${prefix}`, ip, prefix };
     if (source.kind === 'iface' && d.kind === 'router' && on(d.interfaces[source.index]?.iface)) {
       return { ...found, field: `interfaces[${source.index}].ip` };
     }
@@ -181,8 +187,11 @@ function written(p: Project, d: Device, iface: string): { cidr: string; prefix: 
   return null;
 }
 
-/** Les deux bouts d'un lien n'ont pas le même masque ; une alerte par lien, sur le premier équipement du projet. */
-function linkMaskMismatch(p: Project): Alert[] {
+/**
+ * Les deux bouts d'un lien n'ont pas le même masque (link-mask-mismatch), ou ont le même masque mais pas le même réseau
+ * (link-network-mismatch) ; une alerte par lien, sur le premier équipement du projet.
+ */
+function linkAddressMismatch(p: Project): Alert[] {
   const done = new Set<string>();
   return resolved(p).flatMap(({ a, b, l }) => {
     const ends = [{ d: a, iface: l.iface }, { d: b, iface: l.link.iface }]
@@ -191,9 +200,14 @@ function linkMaskMismatch(p: Project): Alert[] {
     if (a === b || done.has(key)) return [];
     done.add(key);
     const [x, y] = ends.map(({ d, iface }) => written(p, d, iface));
-    if (!x || !y || x.prefix === y.prefix) return [];
-    return [warning('link-mask-mismatch',
-      `${ends.map(({ d, iface }) => `${label(d)} ${iface}`).join(' et ')} : les masques diffèrent (${x.cidr} et ${y.cidr}). Vérifie l'adresse et le masque des deux côtés.`,
+    if (!x || !y) return [];
+    const who = ends.map(({ d, iface }) => `${label(d)} ${iface}`).join(' et ');
+    if (x.prefix !== y.prefix) {
+      return [warning('link-mask-mismatch',
+        `${who} : les masques diffèrent (${x.cidr} et ${y.cidr}). Vérifie l'adresse et le masque des deux côtés.`, ends[0].d.id, x.field)];
+    }
+    return networkOf(x.ip, x.prefix) === networkOf(y.ip, y.prefix) ? [] : [warning('link-network-mismatch',
+      `${who} : les deux bouts ne sont pas dans le même réseau (${x.cidr} et ${y.cidr}) : ils ne pourront pas se joindre. Vérifie les adresses des deux côtés.`,
       ends[0].d.id, x.field)];
   });
 }
@@ -201,7 +215,7 @@ function linkMaskMismatch(p: Project): Alert[] {
 export const linkRules: Rule[] = [
   { name: 'link-target-missing', run: linkTargetMissing },
   { name: 'link-not-reciprocal', run: linkNotReciprocal },
-  { name: 'link-mask-mismatch', run: linkMaskMismatch },
+  { name: 'link-mask-mismatch', run: linkAddressMismatch },
   { name: 'trunk-no-vlan', run: trunkNoVlan },
   { name: 'link-roas-vlan-missing', run: linkRoasVlanMissing },
   { name: 'link-trunk-routed', run: linkTrunkRouted },

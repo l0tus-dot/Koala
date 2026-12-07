@@ -39,8 +39,8 @@ function ripProject() {
 }
 type Lab = ReturnType<typeof ripProject>;
 
-/** Alertes du projet, sans « masques différents » (link-mask-mismatch, indépendante de RIP : links.test.ts). */
-const alerts = (p: Project) => validateProject(p).filter((a) => a.code !== 'link-mask-mismatch');
+/** Alertes du projet, sans « masques ou réseaux différents » (link-mask-mismatch, link-network-mismatch, indépendantes de RIP : links.test.ts). */
+const alerts = (p: Project) => validateProject(p).filter((a) => a.code !== 'link-mask-mismatch' && a.code !== 'link-network-mismatch');
 /** Alertes sous la forme [code, niveau, équipement, champ] après une modification. */
 function check(mutate: (lab: Lab) => void): unknown[][] {
   const lab = ripProject();

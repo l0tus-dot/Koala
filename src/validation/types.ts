@@ -3,7 +3,7 @@ export type AlertCode =
   | 'gateway-outside-network' | 'ip-duplicate' | 'hostname-invalid' | 'hostname-duplicate'
   | 'iface-unknown' | 'iface-used-twice' | 'vlan-not-in-plan' | 'vlan-not-on-switch'
   | 'roas-vlan-no-gateway' | 'vlan-no-network' | 'gateway-unserved' | 'gateway-served-twice'
-  | 'mgmt-no-ip' | 'mgmt-gateway-outside' | 'link-target-missing' | 'link-not-reciprocal' | 'link-mask-mismatch'
+  | 'mgmt-no-ip' | 'mgmt-gateway-outside' | 'link-target-missing' | 'link-not-reciprocal' | 'link-mask-mismatch' | 'link-network-mismatch'
   | 'link-native-mismatch' | 'link-allowed-mismatch' | 'link-roas-vlan-missing' | 'link-trunk-routed' | 'trunk-no-vlan'
   | 'password-empty' | 'password-space' | 'password-type-prefix' | 'password-too-long'
   | 'password-char' | 'ssh-incomplete' | 'ssh-changed' | 'ssh-default-hostname' | 'ssh-no-enable'

@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { generateDevice } from '../../src/generators/cisco-ios';
+import { writtenAllowed } from '../../src/generators/cisco-ios/switch';
 import { validateProject } from '../../src/validation';
 import { newProject, newRouter, newSwitch, newSwitchL3 } from '../../src/model/factories';
 import { codes, r1, sw1, validProject, withDefect } from './helpers';
@@ -201,5 +202,52 @@ describe('règles des liens', () => {
       p.devices.push(sw2);
     });
     expect(codes(a)).toEqual(['vlan-id-invalid', 'vlan-id-invalid']);
+  });
+});
+
+describe('audit : liens', () => {
+  /** SW1 Gi0/2 relié à SW2 Gi0/1 ; trunks réglés par l'appelant. */
+  const twoTrunks = (a: { allowed: number[]; native: number }, b: { allowed: number[]; native: number }) => withDefect((p) => {
+    p.vlans.push({ id: 99, name: 'Natif', network: '' });
+    const sw2 = structuredClone(sw1(p));
+    Object.assign(sw2, { id: 'sw2', hostname: 'SW2', mgmt: undefined, access: [], vlanIds: [10, 20, 99] });
+    sw2.trunks = [{ iface: 'Gi0/1', allowedVlans: b.allowed, nativeVlan: b.native, link: { deviceId: 'sw1', iface: 'Gi0/2' } }];
+    sw1(p).vlanIds.push(99);
+    sw1(p).trunks.push({ iface: 'Gi0/2', allowedVlans: a.allowed, nativeVlan: a.native, link: { deviceId: 'sw2', iface: 'Gi0/1' } });
+    p.devices.push(sw2);
+  });
+
+  it('B1 : link-allowed-mismatch compare les listes écrites, VLAN natif compris', () => {
+    expect(codes(twoTrunks({ allowed: [10, 20], native: 99 }, { allowed: [10, 20, 99], native: 99 }))).toEqual([]);
+    expect(codes(twoTrunks({ allowed: [10, 20], native: 1 }, { allowed: [1, 10, 20], native: 1 }))).toEqual([]);
+    expect(codes(twoTrunks({ allowed: [10], native: 99 }, { allowed: [10, 20], native: 99 }))).toEqual(['link-allowed-mismatch']);
+  });
+
+  it('writtenAllowed : VLAN autorisés écrits (natif ajouté, triés, sans doublon ni numéro inutilisable)', () => {
+    expect(writtenAllowed({ iface: 'Gi0/1', allowedVlans: [20, 10, 20, NaN], nativeVlan: 99 })).toEqual([10, 20, 99]);
+    expect(writtenAllowed({ iface: 'Gi0/1', allowedVlans: [10], nativeVlan: 1003 })).toEqual([10]);
+  });
+
+  /** R1 Gi0/0 relié au port routé Gi0/1 de DSW1 (3560). */
+  function routed(router: string, sw: string) {
+    const p = newProject('Lab', 'project');
+    const r = newRouter('2911');
+    Object.assign(r, { id: 'r1', hostname: 'R1' });
+    r.interfaces = [{ iface: 'Gi0/0', ip: router, description: '', link: { deviceId: 'dsw1', iface: 'Gi0/1' } }];
+    const s = newSwitch('3560-24PS');
+    Object.assign(s, { id: 'dsw1', hostname: 'DSW1' });
+    s.l3 = { ...newSwitchL3(), routedPorts: [{ iface: 'Gi0/1', ip: sw, description: '', link: { deviceId: 'r1', iface: 'Gi0/0' } }] };
+    p.devices = [r, s];
+    return validateProject(p).filter((a) => a.code.startsWith('link-'));
+  }
+
+  it('I1 : link-network-mismatch, même masque mais pas le même réseau', () => {
+    expect(routed('10.0.0.1/30', '10.0.1.2/30')).toEqual([{
+      level: 'warning', code: 'link-network-mismatch', deviceId: 'r1', field: 'interfaces[0].ip',
+      message: "R1 Gi0/0 et DSW1 Gi0/1 : les deux bouts ne sont pas dans le même réseau (10.0.0.1/30 et 10.0.1.2/30) : ils ne pourront pas se joindre. Vérifie les adresses des deux côtés.",
+    }]);
+    expect(routed('10.0.0.1/30', '10.0.0.2/30')).toEqual([]);
+    // Masques différents : link-mask-mismatch seulement.
+    expect(routed('10.0.0.1/30', '10.0.1.2/29').map((a) => a.code)).toEqual(['link-mask-mismatch']);
   });
 });
