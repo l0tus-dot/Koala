@@ -14,7 +14,18 @@ import { validateProject } from '../../src/validation/index';
 // Vite réécrit « new URL(..., import.meta.url) » en adresse http : on passe par une variable.
 const SELF = import.meta.url;
 const HERE = fileURLToPath(new URL('.', SELF));
-const PROJECTS = ['roas', 'switch-seul', 'routeur-routes', 'switch-trunk-defaut', 'nat', 'acl', 'l3', 'rip'];
+/** Tous les *.project.json du dossier : un nouveau projet de référence est toujours contrôlé. */
+const PROJECTS = readdirSync(HERE).filter((f) => f.endsWith('.project.json')).map((f) => f.slice(0, -'.project.json'.length)).sort();
+
+/** Alertes attendues (codes, dans l'ordre) ; un projet absent d'ici ne doit en avoir aucune. */
+const EXPECTED_ALERTS: Record<string, string[]> = {
+  // SSH sans mot de passe enable : « enable » est refusé à distance, c'est voulu dans cette maquette.
+  'sans-mots-de-passe': ['ssh-no-enable'],
+};
+
+it('découvre les projets de référence, nouveaux compris', () => {
+  expect(PROJECTS).toEqual(expect.arrayContaining(['acl', 'l3', 'nat', 'options', 'rip', 'roas', 'sans-mots-de-passe']));
+});
 
 function load(name: string): Project {
   const text = readFileSync(join(HERE, `${name}.project.json`), 'utf8');
@@ -26,8 +37,8 @@ function load(name: string): Project {
 describe.each(PROJECTS)('projet de référence %s', (name) => {
   const project = load(name);
 
-  it('est valide (ni erreur ni avertissement)', () => {
-    expect(validateProject(project)).toEqual([]);
+  it('a exactement les alertes attendues', () => {
+    expect(validateProject(project).map((a) => a.code)).toEqual(EXPECTED_ALERTS[name] ?? []);
   });
 
   it.each(project.devices.map((d) => [d.hostname, d] as const))('%s correspond à la config de référence', async (hostname, device) => {
@@ -49,9 +60,15 @@ describe.each(PROJECTS)('projet de référence %s', (name) => {
 describe('références vérifiées dans Packet Tracer (pt-checked.json)', () => {
   const verifiees = JSON.parse(readFileSync(join(HERE, 'pt-checked.json'), 'utf8')) as { note: string; empreintes: Record<string, string> };
   const references = readdirSync(HERE).filter((f) => f.endsWith('.expected.txt')).map((f) => f.slice(0, -'.expected.txt'.length));
-  /** sha256 tronqué à 16 caractères, fins de ligne ramenées à LF (le dépôt peut extraire en CRLF). */
-  const empreinte = (ref: string) =>
-    createHash('sha256').update(readFileSync(join(HERE, `${ref}.expected.txt`), 'utf8').replace(/\r\n/g, '\n')).digest('hex').slice(0, 16);
+  /**
+   * sha256 tronqué à 16 caractères des seules lignes de commandes : l'IOS ignore les commentaires « ! »,
+   * les reformuler ne demande pas de revérification. Fins de ligne ramenées à LF (le dépôt peut extraire en CRLF).
+   */
+  const empreinte = (ref: string) => {
+    const commandes = readFileSync(join(HERE, `${ref}.expected.txt`), 'utf8').replace(/\r\n/g, '\n')
+      .split('\n').filter((l) => !l.trimStart().startsWith('!')).join('\n');
+    return createHash('sha256').update(commandes).digest('hex').slice(0, 16);
+  };
 
   for (const ref of references) {
     if (ref in verifiees.empreintes) {
