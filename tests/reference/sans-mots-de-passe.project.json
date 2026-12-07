@@ -1,0 +1,77 @@
+{
+  "app": "koala",
+  "schemaVersion": 1,
+  "name": "sans-mots-de-passe",
+  "mode": "project",
+  "vlans": [
+    { "id": 10, "name": "Postes", "network": "192.168.10.0/24", "gateway": "192.168.10.1" }
+  ],
+  "devices": [
+    {
+      "id": "smp-sw1",
+      "kind": "switch",
+      "model": "2960-24TT",
+      "hostname": "SW1",
+      "motd": "Maquette sans mot de passe",
+      "noDomainLookup": true,
+      "loggingSync": true,
+      "save": true,
+      "security": {
+        "enableSecret": "",
+        "consolePassword": "",
+        "vtyPassword": "",
+        "encryptPasswords": true,
+        "passwordsEnabled": false,
+        "ssh": { "enabled": false, "domainName": "lab.local", "username": "admin", "userSecret": "", "modulus": 2048 }
+      },
+      "vlanIds": [10],
+      "access": [
+        { "ports": "Fa0/1-10", "vlanId": 10 }
+      ],
+      "trunks": [
+        {
+          "iface": "Gi0/1",
+          "allowedVlans": [10],
+          "nativeVlan": 1,
+          "link": { "deviceId": "smp-r1", "iface": "Gi0/0" }
+        }
+      ],
+      "mgmt": { "vlanId": 10, "ip": "192.168.10.2/24", "defaultGateway": "192.168.10.1" }
+    },
+    {
+      "id": "smp-r1",
+      "kind": "router",
+      "model": "1941",
+      "hostname": "R1",
+      "motd": "Maquette sans mot de passe",
+      "noDomainLookup": true,
+      "loggingSync": true,
+      "save": true,
+      "security": {
+        "enableSecret": "",
+        "consolePassword": "",
+        "vtyPassword": "",
+        "encryptPasswords": true,
+        "passwordsEnabled": false,
+        "ssh": { "enabled": true, "domainName": "lab.local", "username": "admin", "userSecret": "Admin2026", "modulus": 2048 }
+      },
+      "interfaces": [],
+      "roas": {
+        "iface": "Gi0/0",
+        "vlanIds": [10],
+        "helperAddress": "",
+        "link": { "deviceId": "smp-sw1", "iface": "Gi0/1" }
+      },
+      "staticRoutes": [],
+      "defaultRoute": "",
+      "dhcp": [
+        {
+          "vlanId": 10,
+          "dns": "8.8.8.8",
+          "domainName": "lab.local",
+          "excluded": [{ "from": "192.168.10.1", "to": "192.168.10.10" }]
+        }
+      ]
+    }
+  ]
+}

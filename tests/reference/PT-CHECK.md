@@ -784,6 +784,127 @@ aucune
 
 ---
 
+## 10. Projet `sans-mots-de-passe` — `sans-mots-de-passe.SW1.expected.txt` et `sans-mots-de-passe.R1.expected.txt`
+
+But : vérifier une maquette dont les mots de passe sont désactivés. Aucune ligne `enable secret`, `password` ni `service password-encryption` n'est écrite. Le switch n'a pas SSH ; le routeur garde SSH, avec son seul compte local.
+
+### Topologie
+
+- **R1** : routeur **1941**. **SW1** : switch **2960** (2960-24TT).
+- Câble droit : **R1 Gi0/0 ↔ SW1 Gi0/1** (trunk, VLAN natif 1).
+- **PC1** sur **SW1 Fa0/1** (VLAN 10, Postes), en **DHCP**.
+- SW1 est administré en 192.168.10.2/24, passerelle 192.168.10.1.
+
+Mots de passe : aucun, sauf le compte SSH de R1 (`admin` / `Admin2026`).
+
+### Points à surveiller
+
+- [ ] Sur les équipements neufs, `enable` passe en mode privilégié sans demander de mot de passe, et le collage va jusqu'au bout. OK / KO
+- [ ] Après le collage : `exit`, puis Entrée sur la console. L'invite `SW1>` (puis `R1>`) revient **sans** demander de mot de passe : la console n'a pas de `login`. OK / KO
+
+### `sans-mots-de-passe.SW1.expected.txt` (2960)
+
+- [ ] Config collée sans erreur. OK / KO
+- [ ] `show running-config` : ni `enable secret`, ni `service password-encryption`, ni `password` ; `line console 0` ne contient que `logging synchronous` ; `line vty 0 15` n'a ni `password` ni `transport input`. OK / KO
+- [ ] `show vlan brief` : 10 Postes (Fa0/1-10). OK / KO
+
+Lignes refusées :
+
+```
+```
+
+### `sans-mots-de-passe.R1.expected.txt` (1941)
+
+- [ ] Config collée sans erreur ; `crypto key generate rsa general-keys modulus 2048` ne pose aucune question. OK / KO
+- [ ] `show running-config` : ni `enable secret` ni `service password-encryption` ; `username admin secret …` et `ip ssh version 2` présents ; `login local` et `transport input ssh` sous `line vty 0 4`. OK / KO
+- [ ] `show ip ssh` : « SSH Enabled - version 2.0 ». OK / KO
+
+Lignes refusées :
+
+```
+```
+
+### Tests de bout en bout
+
+- [ ] PC1 obtient une adresse en DHCP (192.168.10.11 et suivantes, passerelle 192.168.10.1). OK / KO
+- [ ] Ping PC1 → 192.168.10.1 (R1) et → 192.168.10.2 (SW1). OK / KO
+- [ ] Depuis PC1 : `telnet 192.168.10.2` (SW1) est **refusé** : « Password required, but none set », puis la connexion se ferme. OK / KO
+- [ ] Depuis PC1 : `ssh -l admin 192.168.10.1`, mot de passe `Admin2026` : la session s'ouvre, mais `enable` y est **refusé** (« % No password set »). OK / KO
+
+---
+
+## 11. Projet `options` — `options.R1.expected.txt`, `options.R2.expected.txt` et `options.SW1.expected.txt`
+
+But : essayer les options qu'aucune autre référence n'utilise : un routeur **4321**, le chiffrement des mots de passe désactivé (`encryptPasswords: false`), une clé RSA de **1024** bits, un **NAT statique sans PAT**, une ACL étendue avec des règles `icmp` et `udp` appliquée **en sortie**, un **relais DHCP** (`ip helper-address`) vers un autre routeur, et un **3560 sans `ip routing`**.
+
+### Topologie
+
+- **R1** : routeur **2911**. **R2** : routeur **4321** (ISR4321). **SW1** : switch **3560-24PS**.
+- Câble droit : **R1 Gi0/0 ↔ SW1 Gi0/1** (trunk, VLAN natif 1).
+- Câble droit : **R1 Gi0/1 ↔ R2 Gi0/0/0** (10.0.0.0/30). R2 est le serveur DHCP des deux VLAN, joint par le relais de R1.
+- **FAI** : routeur 2911 ou 1941 relié à **R1 Gi0/2**, à configurer à la main : `interface GigabitEthernet0/0`, `ip address 203.0.113.1 255.255.255.248`, `no shutdown`.
+- **SRV** (Server-PT) sur **SW1 Fa0/10** (VLAN 10, Serveurs) : adresse fixe 192.168.10.200/24, passerelle 192.168.10.1.
+- **PC1** sur **SW1 Fa0/1** (VLAN 10) et **PC2** sur **SW1 Fa0/11** (VLAN 20, Postes), en **DHCP**.
+- SW1 est administré en 192.168.10.2/24, passerelle 192.168.10.1 (il ne route pas).
+
+NAT statique : 192.168.10.200 (SRV) ↔ 203.0.113.3, sans `overload`. ACL 120, en sortie sur `Gi0/0.20` (trafic qui va vers les postes) : ICMP autorisé depuis 192.168.10.0/24, tout autre ICMP refusé, TFTP (UDP 69) refusé, le reste autorisé.
+
+### Points à surveiller
+
+- [ ] **4321** neuf : après la question de configuration initiale, les interfaces s'appellent bien `GigabitEthernet0/0/0` et `GigabitEthernet0/0/1` ; `interface GigabitEthernet0/0/0` est accepté. OK / KO
+- [ ] R2 : `crypto key generate rsa general-keys modulus 1024` ne pose aucune question, et `show ip ssh` indique « SSH Enabled - version 2.0 » (1024 bits suffisent pour SSH 2). OK / KO
+- [ ] R2 : sans `service password-encryption`, `show running-config` montre `password Console2026` **en clair** sous `line console 0` (c'est attendu). OK / KO
+- [ ] R1 : `ip nat inside source static 192.168.10.200 203.0.113.3` (sans PAT, sans liste d'accès) est accepté. OK / KO
+- [ ] R1 : `access-list 120 permit icmp …`, `access-list 120 deny udp any 192.168.20.0 0.0.0.255 eq 69` (Packet Tracer peut l'afficher `eq tftp`) et `ip access-group 120 out` sur une sous-interface sont acceptés. OK / KO
+- [ ] SW1 (3560) : aucune ligne `ip routing` ; `ip default-gateway 192.168.10.1` est accepté. OK / KO
+
+### `options.R1.expected.txt` (2911)
+
+- [ ] Config collée sans erreur. OK / KO
+- [ ] `show ip interface GigabitEthernet0/0.20` : « Outgoing access list is 120 » et « Inbound access list is not set ». OK / KO
+- [ ] `show ip interface GigabitEthernet0/0.10` : « Helper address is 10.0.0.2 ». OK / KO
+- [ ] `show ip nat translations` : une ligne statique `--- 203.0.113.3 192.168.10.200 --- ---`. OK / KO
+- [ ] `show access-lists` : `Extended IP access list 120` avec ses 4 règles. OK / KO
+
+Lignes refusées :
+
+```
+```
+
+### `options.R2.expected.txt` (4321)
+
+- [ ] Config collée sans erreur. OK / KO
+- [ ] `show running-config` : ni `service password-encryption`, ni `ip nat` ; deux pools `VLAN10` et `VLAN20`, et `ip route 0.0.0.0 0.0.0.0 10.0.0.1`. OK / KO
+- [ ] `show ip dhcp pool` : les pools `VLAN10` et `VLAN20`. OK / KO
+
+Lignes refusées :
+
+```
+```
+
+### `options.SW1.expected.txt` (3560-24PS)
+
+- [ ] Config collée sans erreur. OK / KO
+- [ ] `show ip route` : « Default gateway is 192.168.10.1 » (le routage IP n'est pas actif). OK / KO
+- [ ] `show interfaces trunk` : Gi0/1 en trunk 802.1q, VLANs autorisés 1,10,20. OK / KO
+- [ ] `show vlan brief` : 10 Serveurs (Fa0/1-10), 20 Postes (Fa0/11-20). OK / KO
+
+Lignes refusées :
+
+```
+```
+
+### Tests de bout en bout
+
+- [ ] PC1 et PC2 obtiennent une adresse en DHCP **par le relais** (192.168.10.11 et 192.168.20.11, passerelle .1, DNS 8.8.8.8). Sur R2, `show ip dhcp binding` liste les deux baux. OK / KO
+- [ ] Ping PC1 → PC2 **réussit** : l'ICMP venant de 192.168.10.0/24 est autorisé par l'ACL 120. OK / KO
+- [ ] Sur R2, `ping 192.168.20.11` (PC2) **échoue**, alors que `ping 192.168.10.11` (PC1) réussit : l'ICMP venant de 10.0.0.2 tombe sur le `deny icmp` de l'ACL 120. OK / KO
+- [ ] Depuis FAI : `ping 203.0.113.3` **réussit** (NAT statique vers SRV) ; `show ip nat translations` sur R1 montre alors aussi une entrée `icmp`. OK / KO
+- [ ] Depuis PC1 : `ssh -l admin 10.0.0.2` (R2), mot de passe `Admin2026` : la session s'ouvre ; `enable` demande le mot de passe `Classe2026`. OK / KO
+- [ ] Facultatif : le compteur de la ligne `deny udp … eq 69` de `show access-lists` reste à 0 (un PC de Packet Tracer n'a pas de client TFTP). OK / KO
+
+---
+
 ## Bilan
 
 Dans tout le tableau, « bout en bout » ne comprend pas les connexions SSH et Telnet avec mot de passe : seule l'invite `Password:` a été vue.
@@ -807,3 +928,8 @@ Dans tout le tableau, « bout en bout » ne comprend pas les connexions SSH et T
 | `rip.R2.expected.txt` | OK (PT 9.0.1) : collage, `show`, `debug`, bout en bout et essai `auto-summary` | aucune |
 | `rip.DSW1.expected.txt` | OK (PT 9.0.1) : collage, `show`, bout en bout et essai `auto-summary` | aucune |
 | Section 9 (essais à la main) | OK (PT 9.0.1) : lignes acceptées et affichages vérifiés, sauf le trunk `none` sur le 2960 (ligne acceptée, affichage non relevé) | aucune |
+| `sans-mots-de-passe.SW1.expected.txt` | à faire | à relever |
+| `sans-mots-de-passe.R1.expected.txt` | à faire | à relever |
+| `options.R1.expected.txt` | à faire | à relever |
+| `options.R2.expected.txt` | à faire | à relever |
+| `options.SW1.expected.txt` | à faire | à relever |

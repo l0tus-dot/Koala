@@ -1,0 +1,90 @@
+enable
+configure terminal
+! === Configuration de base ===
+! Le nom d'équipement (hostname) permet de reconnaître la machine dans
+! l'invite de commandes et dans les journaux. « no ip domain-lookup » évite
+! que l'IOS tente une résolution DNS (et reste bloqué un long moment) quand on
+! tape une commande avec une faute. La bannière s'affiche à la connexion et
+! sert d'avertissement légal.
+hostname R2
+no ip domain-lookup
+banner motd #Acces reserve aux personnes autorisees#
+!
+! === Sécurité des accès ===
+! « enable secret » protège le mode privilégié avec un vrai hachage,
+! contrairement à « enable password » qui est stocké en clair. Sur la console
+! (line console 0), « password » et « login » protègent l'accès physique.
+! « logging synchronous » empêche les messages du système de couper ce que tu
+! es en train de taper.
+enable secret Classe2026
+line console 0
+ password Console2026
+ login
+ logging synchronous
+ exit
+!
+! === Accès distant SSH ===
+! Telnet fait circuler les mots de passe en clair sur le réseau ; SSH chiffre
+! toute la session. Il faut un nom de domaine, un utilisateur local et une clé
+! RSA d'au moins 768 bits pour pouvoir utiliser SSH version 2. La génération
+! de la clé exige aussi un nom d'équipement (hostname) autre que celui par
+! défaut.
+ip domain-name lab.local
+username admin secret Admin2026
+crypto key generate rsa general-keys modulus 1024
+ip ssh version 2
+!
+! === Interfaces du routeur ===
+! Chaque interface du routeur reçoit une adresse IP dans le réseau qu'elle
+! dessert, et devient la passerelle de ce réseau. Une interface est éteinte
+! par défaut : « no shutdown » est indispensable pour l'activer.
+interface GigabitEthernet0/0/0
+ description Vers R1
+ ip address 10.0.0.2 255.255.255.252
+ no shutdown
+ exit
+!
+! === Serveur DHCP ===
+! Le DHCP distribue automatiquement adresse, passerelle et DNS aux postes. Les
+! adresses exclues sont réservées aux équipements fixes (passerelle, serveurs)
+! pour éviter qu'elles soient attribuées par erreur.
+ip dhcp excluded-address 192.168.10.1 192.168.10.10
+ip dhcp excluded-address 192.168.10.200
+ip dhcp pool VLAN10
+ network 192.168.10.0 255.255.255.0
+ default-router 192.168.10.1
+ dns-server 8.8.8.8
+ domain-name lab.local
+ exit
+ip dhcp excluded-address 192.168.20.1 192.168.20.10
+ip dhcp pool VLAN20
+ network 192.168.20.0 255.255.255.0
+ default-router 192.168.20.1
+ dns-server 8.8.8.8
+ domain-name lab.local
+ exit
+!
+! === Routage statique ===
+! Un routeur ne connaît que les réseaux directement connectés. Les routes
+! statiques lui indiquent par quel voisin (prochain saut) joindre les autres
+! réseaux, et la route par défaut sert pour toute destination inconnue.
+ip route 0.0.0.0 0.0.0.0 10.0.0.1
+!
+! === Lignes VTY (accès distant) ===
+! Les lignes VTY reçoivent les connexions distantes (Telnet ou SSH). « login »
+! impose une authentification : sans mot de passe défini, la connexion est
+! refusée ; avec « no login », elle serait acceptée sans aucun contrôle.
+! « login local » utilise les comptes créés par « username », et
+! « transport input ssh » interdit Telnet.
+line vty 0 4
+ login local
+ transport input ssh
+ exit
+!
+end
+! === Sauvegarde ===
+! La configuration en cours (running-config) est en mémoire vive et disparaît
+! au redémarrage. « write memory » la copie dans la mémoire permanente
+! (startup-config).
+write memory
+!
