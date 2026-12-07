@@ -1,5 +1,5 @@
 import { broadcastOf, formatIp, inNetwork, networkOf, parseCidr, parseIp } from '../../addressing/ip';
-import { l3WrittenSubnets, poolExclusions, poolLines, switchL3 } from '../../generators/cisco-ios/l3';
+import { l3WrittenSubnets, poolExclusions, poolLines, switchL3, writtenSvis } from '../../generators/cisco-ios/l3';
 import type { Device, DhcpPool, Project, Vlan } from '../../model/types';
 import { isVlanId } from '../../model/vlan';
 import type { Alert } from '../types';
@@ -128,6 +128,68 @@ function allExcluded(p: Project): Alert[] {
   });
 }
 
+/** Relais DHCP écrit : équipement passerelle, adresse visée, VLAN dont il relaie les demandes, champ saisi. */
+type Relay = { d: Device; helper: number; vlans: number[]; field: string };
+
+/** Relais réellement écrits : sous-interfaces ROAS avec adresse, SVI de routage écrites d'un 3560. */
+function relays(p: Project): Relay[] {
+  return p.devices.flatMap((d): Relay[] => {
+    if (d.kind === 'router') {
+      const helper = d.roas ? parseIp(d.roas.helperAddress) : null;
+      const vlans = l3WrittenSubnets(p, d).flatMap((s) => (s.source.kind === 'roas' ? [s.source.vlanId] : []));
+      return helper !== null && vlans.length ? [{ d, helper, vlans, field: 'roas.helperAddress' }] : [];
+    }
+    const l3 = switchL3(d);
+    return l3 ? writtenSvis(p, d).flatMap((id) => {
+      const i = l3.svis.findIndex((s) => s.vlanId === id);
+      const helper = parseIp(l3.svis[i].helperAddress);
+      return helper === null ? [] : [{ d, helper, vlans: [id], field: `l3.svis[${i}].helperAddress` }];
+    }) : [];
+  });
+}
+
+/** Adresses écrites d'un équipement : interfaces, sous-interfaces, SVI, ports routés, administration. */
+function addressesOf(p: Project, d: Device): number[] {
+  const mgmt = d.kind === 'switch' ? writtenMgmtCidr(p, d) : null;
+  return [...l3WrittenSubnets(p, d).map((s) => s.ip), ...(mgmt ? [mgmt.ip] : [])];
+}
+
+/** Pools réellement écrits. */
+const writtenPools = (p: Project): Entry[] => pools(p).filter(({ pool }) => poolLines(p, pool).length > 0);
+
+/**
+ * Pool écrit qu'aucun poste n'atteint : l'équipement n'a aucune interface écrite dans le réseau du VLAN,
+ * et la passerelle du VLAN (portée par un équipement) n'a pas de relais (ip helper-address) vers l'une de ses adresses.
+ */
+function poolUnreachable(p: Project): Alert[] {
+  const all = relays(p);
+  return writtenPools(p).flatMap(({ r, at, pool, vlan }) => {
+    const net = vlan ? parseCidr(vlan.network) : null;
+    const gw = vlan?.gateway ? parseIp(vlan.gateway) : null;
+    // Passerelle portée par aucun équipement : gateway-unserved le dit déjà.
+    if (!vlan || !net || !p.devices.some((d) => l3WrittenSubnets(p, d).some((s) => s.ip === gw))) return [];
+    const local = l3WrittenSubnets(p, r).some((s) => inNetwork(s.ip, net.ip, net.prefix));
+    const own = addressesOf(p, r);
+    const relayed = all.some((x) => x.vlans.includes(pool.vlanId) && own.includes(x.helper));
+    return local || relayed ? [] : [warning('dhcp-pool-unreachable',
+      `${label(r)} : le pool DHCP du VLAN ${vlanNo(vlan.id)} ne sera atteint par aucun poste : ${label(r)} n'a pas d'interface dans le réseau ${vlan.network.trim()}, et la passerelle du VLAN n'a pas de relais DHCP (ip helper-address) vers l'une de ses adresses. Ajoute ce relais sur la passerelle, ou place le pool sur l'équipement qui la porte.`,
+      r.id, `${at}.vlanId`)];
+  });
+}
+
+/** Relais vers un équipement du projet qui n'a de pool écrit pour aucun des VLAN relayés (un serveur hors projet n'est pas contrôlé). */
+function helperNoPool(p: Project): Alert[] {
+  const written = writtenPools(p);
+  return relays(p).flatMap(({ d, helper, vlans, field }) => {
+    const target = p.devices.find((x) => addressesOf(p, x).includes(helper));
+    if (!target || written.some((e) => e.r === target && vlans.includes(e.pool.vlanId))) return [];
+    const list = `${vlans.length > 1 ? 'les VLAN' : 'le VLAN'} ${vlans.join(', ')}`;
+    return [warning('helper-no-pool',
+      `${label(d)} : le relais DHCP ${formatIp(helper)} (${list}) vise ${label(target)}, qui n'a aucun pool DHCP pour ${vlans.length > 1 ? 'ces VLAN' : 'ce VLAN'} : les postes ne recevront pas d'adresse. Crée le pool sur ${label(target)}, ou corrige l'adresse de relais.`,
+      d.id, field)];
+  });
+}
+
 export const dhcpRules: Rule[] = [
   { name: 'vlan-not-in-plan (DHCP)', run: vlanNotInPlan },
   { name: 'dhcp-pool-no-gateway', run: poolNoGateway },
@@ -136,4 +198,6 @@ export const dhcpRules: Rule[] = [
   { name: 'dhcp-pool-duplicate', run: poolDuplicate },
   { name: 'helper-invalid', run: helperInvalid },
   { name: 'dhcp-all-excluded', run: allExcluded },
+  { name: 'dhcp-pool-unreachable', run: poolUnreachable },
+  { name: 'helper-no-pool', run: helperNoPool },
 ];

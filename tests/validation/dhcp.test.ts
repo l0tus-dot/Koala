@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest';
-import { newSwitch, newSwitchL3 } from '../../src/model/factories';
-import { codes, r1, withDefect } from './helpers';
+import { newRouter, newSwitch, newSwitchL3 } from '../../src/model/factories';
+import type { Project } from '../../src/model/types';
+import type { Alert } from '../../src/validation';
+import { codes, r1, sw1, withDefect } from './helpers';
 
 describe('règles DHCP', () => {
   it('dhcp-pool-no-gateway : pool pour un VLAN sans passerelle', () => {
@@ -83,5 +85,59 @@ describe('pools et relais DHCP (lot B)', () => {
       p.devices.push(d);
     });
     expect(a.filter((x) => x.code === 'helper-invalid').map((x) => [x.deviceId, x.field])).toEqual([['d1', 'l3.svis[0].helperAddress']]);
+  });
+});
+
+describe('audit I2 : pools DHCP atteignables et relais', () => {
+  /** R2 relié à R1 Gi0/1 (10.0.0.2/30), route de retour vers les VLAN ; le pool du VLAN 10 passe de R1 à R2. */
+  const withR2 = (p: Project, helper: string, r2Pools: number[] = [10]) => {
+    const r2 = newRouter();
+    Object.assign(r2, { id: 'r2', hostname: 'R2', security: structuredClone(r1(p).security) });
+    r2.interfaces = [{ iface: 'Gi0/0', ip: '10.0.0.2/30', description: '', link: { deviceId: 'r1', iface: 'Gi0/1' } }];
+    r2.defaultRoute = '10.0.0.1';
+    r2.dhcp = r2Pools.map((vlanId) => ({ ...structuredClone(r1(p).dhcp[0]), vlanId, excluded: [{ from: `192.168.${vlanId}.1`, to: `192.168.${vlanId}.10` }] }));
+    r1(p).interfaces[0].link = { deviceId: 'r2', iface: 'Gi0/0' };
+    r1(p).dhcp = [];
+    r1(p).roas!.helperAddress = helper;
+    p.devices.push(r2);
+  };
+  const dhcpCodes = (a: Alert[]) => a.filter((x) => x.code === 'dhcp-pool-unreachable' || x.code === 'helper-no-pool');
+
+  it('dhcp-pool-unreachable : pool sans interface dans le réseau du VLAN ni relais vers l’équipement', () => {
+    const a = dhcpCodes(withDefect((p) => withR2(p, '')));
+    expect(a.map((x) => [x.level, x.code, x.deviceId, x.field])).toEqual([['warning', 'dhcp-pool-unreachable', 'r2', 'dhcp[0].vlanId']]);
+    expect(a[0].message).toContain('VLAN 10');
+  });
+
+  it('relais de la passerelle vers une adresse de l’équipement : atteignable, sans alerte', () => {
+    expect(withDefect((p) => withR2(p, '10.0.0.2', [10, 20]))).toEqual([]);
+  });
+
+  it('pool local (interface dans le réseau du VLAN) : rien', () => {
+    expect(dhcpCodes(withDefect(() => {}))).toEqual([]);
+  });
+
+  it('helper-no-pool : le relais vise un équipement sans aucun pool pour les VLAN relayés', () => {
+    const a = dhcpCodes(withDefect((p) => withR2(p, '10.0.0.2', [])));
+    expect(a.map((x) => [x.level, x.code, x.deviceId, x.field])).toEqual([['warning', 'helper-no-pool', 'r1', 'roas.helperAddress']]);
+    expect(a[0].message).toContain('R2');
+  });
+
+  it('relais vers une adresse inconnue du projet (serveur) : rien', () => {
+    expect(dhcpCodes(withDefect((p) => { r1(p).roas!.helperAddress = '192.168.10.250'; }))).toEqual([]);
+  });
+
+  it('SVI de routage d’un 3560 avec relais vers un routeur qui porte le pool', () => {
+    const lab = (helper: string) => withDefect((p) => {
+      withR2(p, '', [10, 20]);
+      // Le 3560 remplace le ROAS de R1 comme passerelle des VLAN 10 et 20.
+      const d = sw1(p);
+      d.model = '3560-24PS';
+      d.l3 = { ...newSwitchL3(), svis: [{ vlanId: 10, helperAddress: helper }, { vlanId: 20, helperAddress: helper }] };
+      d.mgmt = undefined;
+      delete r1(p).roas;
+    });
+    expect(dhcpCodes(lab('')).map((x) => x.code)).toEqual(['dhcp-pool-unreachable', 'dhcp-pool-unreachable']);
+    expect(dhcpCodes(lab('10.0.0.2'))).toEqual([]);
   });
 });
