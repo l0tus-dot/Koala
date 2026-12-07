@@ -4,7 +4,7 @@ import { readFileSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { tick } from 'svelte';
 import App from '../../src/App.svelte';
-import { alerts, app, closeProject, openProject } from '../../src/ui/state.svelte';
+import { alerts, app, closeProject, fieldEdit, openProject } from '../../src/ui/state.svelte';
 import { HELP } from '../../src/ui/help';
 import { newProject, newRouter, newSwitch, newSwitchL3 } from '../../src/model/factories';
 import type { RouterDevice, SwitchDevice } from '../../src/model/types';
@@ -44,7 +44,19 @@ describe('erreur d’un champ affichée à sa sortie (point 1)', () => {
     expect(alerts().some((a) => a.field === 'mgmt.ip' && a.code === 'ip-invalid')).toBe(true);
     expect(illisible()).toBeNull();
     await fireEvent.focusOut(input);
+    await tick();
     expect(illisible()).toBeTruthy();
+  });
+
+  it('quitter le champ ne modifie aucun état pendant l’événement (champ retiré de la page par Svelte)', async () => {
+    const input = mgmtSwitch();
+    input.focus();
+    await fireEvent.input(input, { target: { value: '192.168.10' } });
+    // focusout survient aussi pendant la destruction d'un champ : l'état ne doit changer qu'après.
+    input.dispatchEvent(new FocusEvent('focusout', { bubbles: true }));
+    expect(fieldEdit.known).not.toBeNull();
+    await Promise.resolve();
+    expect(fieldEdit.known).toBeNull();
   });
 
   it('l’erreur déjà affichée disparaît dès que la saisie redevient valide, sans quitter le champ', async () => {

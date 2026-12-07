@@ -283,17 +283,28 @@ export function visibleAlerts(list: Alert[]): Alert[] {
   return known ? list.filter((a) => known.has(alertKey(a))) : list;
 }
 
+/** Nombre de frappes dans un champ texte (hors état réactif) : sert à ignorer un focusout dépassé. */
+let inputs = 0;
+
 if (typeof document !== 'undefined') {
   // Phase de bouillonnement : la mise à jour du projet par le champ a déjà eu lieu, l'effet de validation pas encore.
   document.addEventListener('input', (e) => {
     if (!isTextField(e.target)) return;
+    inputs++;
     typing = true;
     queueMicrotask(() => (typing = false));
     if (!fieldEdit.known) fieldEdit.known = new Set(checked.list.map(alertKey));
   });
+  // Un champ qui a le focus et que Svelte retire de la page (changement d'écran) déclenche focusout pendant
+  // la destruction de son effet : y modifier un état est interdit (state_unsafe_mutation). On attend la fin.
+  // Une frappe arrivée entre-temps (focus passé à un autre champ) garde sa propre liste d'alertes connues.
   document.addEventListener('focusout', () => {
-    flushAlerts();
-    fieldEdit.known = null;
+    const at = inputs;
+    queueMicrotask(() => {
+      if (inputs !== at) return;
+      flushAlerts();
+      fieldEdit.known = null;
+    });
   });
 }
 
