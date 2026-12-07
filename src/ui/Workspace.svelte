@@ -4,6 +4,7 @@
   import OutputPanel from './OutputPanel.svelte';
   import PlanPanel from './PlanPanel.svelte';
   import { tick } from 'svelte';
+  import { plural } from './devices';
   import { app, formFocus, neighbourDevice, selectedDevice, showPlan, stepDevice, switchToFullProject } from './state.svelte';
 
   let planLink = $state<HTMLButtonElement>();
@@ -62,7 +63,7 @@
           </svg>
           <span class="plan-names">
             <strong>Plan d'adressage</strong>
-            <small>{app.project.vlans.length} VLAN</small>
+            <small>{plural(app.project.vlans.length, 'VLAN')}</small>
           </span>
         </button>
       {/if}
@@ -90,7 +91,9 @@
         {/if}
       </div>
       <section class="pane output" aria-labelledby="col-output">
-        <h2 id="col-output">Configuration générée</h2>
+        <!-- tabindex=-1 : cible du lien « Voir la configuration » de l'en-tête (écran étroit). -->
+        <h2 id="col-output" tabindex="-1">Configuration générée</h2>
+        {#if device}<a class="back" href="#device-title">Revenir au formulaire</a>{/if}
         <OutputPanel />
       </section>
     {/if}
@@ -112,16 +115,23 @@
   .output { background: var(--surface); border-left: 1px solid var(--border); }
   /* Le défilement d'un formulaire long laisse l'en-tête collant de l'équipement en haut de la zone. */
   /* scroll-padding : un champ qui reçoit le focus ne passe pas sous l'en-tête collant du formulaire. */
-  .editor { padding-top: 0.75rem; scroll-padding-top: 4.5rem; }
+  .editor { padding-top: 0.75rem; }
+  /* Seulement quand l'en-tête est collant (écran assez haut, voir DeviceForm) ; --device-head-h : sa hauteur mesurée. */
+  @media (min-height: 700px) {
+    .editor { scroll-padding-top: calc(var(--device-head-h, 4rem) + 0.5rem); }
+  }
   .editor.plan { padding: 1.25rem 2rem 2rem; }
   h2 { font-size: 0.8rem; font-weight: 600; color: var(--muted); text-transform: uppercase; letter-spacing: 0.04em; }
   .side h2 { margin: 1.25rem 0.25rem 0.5rem; }
   .output h2 { margin: 0 0 0.75rem; }
+  /* Retour au formulaire : seulement quand la configuration est sous lui (écran étroit). */
+  .back { display: none; margin: -0.4rem 0 0.75rem; font-size: 0.85rem; color: var(--accent); }
   .plan-link {
     width: 100%; display: flex; align-items: center; gap: 0.6rem; text-align: left; padding: 0.5rem 0.6rem;
-    border-color: transparent; background: transparent;
+    /* Léger fond au repos : on le reconnaît comme un bouton. */
+    border-color: var(--border); background: var(--bg);
   }
-  .plan-link:hover { border-color: var(--border); background: var(--bg); }
+  .plan-link:hover { border-color: var(--accent); }
   .plan-link.current { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 10%, var(--surface)); }
   .plan-link svg { flex: none; color: var(--accent); }
   .plan-names { display: flex; flex-direction: column; line-height: 1.2; }
@@ -136,12 +146,15 @@
   }
   /* Écran étroit : les zones s'empilent et la page défile d'un bloc. */
   @media (max-width: 900px) {
-    /* La page défile : même marge que .editor, pour qu'un champ ne passe pas sous l'en-tête collant. */
-    :global(html) { scroll-padding-top: 4.5rem; }
+    .back { display: inline-block; }
     .workspace, .workspace.plan-view { grid-template-columns: 1fr; }
     .pane { overflow: visible; }
     .side { border-right: none; border-bottom: 1px solid var(--border); }
     .output { border-left: none; border-top: 1px solid var(--border); }
     .editor.plan { padding: 1rem; }
+  }
+  /* Écran étroit et assez haut (en-tête collant) : la page défile, même marge que .editor. */
+  @media (max-width: 900px) and (min-height: 700px) {
+    :global(html) { scroll-padding-top: calc(var(--device-head-h, 4rem) + 0.5rem); }
   }
 </style>

@@ -21,8 +21,11 @@
   }
 </script>
 
-<div class="scroll">
+<!-- Zone de défilement atteignable au clavier (flèches) et nommée : le tableau peut être plus large que l'écran. -->
+<!-- svelte-ignore a11y_no_noninteractive_tabindex -->
+<div class="scroll" tabindex="0" role="region" aria-label="Résultat VLSM">
   <table>
+    <caption class="visually-hidden">Sous-réseaux calculés par l'assistant VLSM</caption>
     <thead>
       <tr>
         <th scope="col">Nom</th><th scope="col">Hôtes demandés</th><th scope="col">Taille</th><th scope="col">Réseau/CIDR</th><th scope="col">Masque</th>

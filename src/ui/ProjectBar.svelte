@@ -33,8 +33,8 @@
     saveButton?.focus();
   }
 
-  /** Nouveau : retour à l'accueil sans question ; le brouillon est gardé et l'accueil confirme avant de l'écraser. */
-  function newProjectClick() {
+  /** Accueil : retour à l'écran d'accueil sans question ; le brouillon est gardé et l'accueil confirme avant de l'écraser. */
+  function homeClick() {
     closeProject();
   }
 
@@ -75,21 +75,23 @@
       <div class="file">
         <button onclick={openClick} title="Ouvrir un fichier .json (tu peux aussi le glisser dans la fenêtre)">Ouvrir</button>
         <button bind:this={saveButton} onclick={() => (saving = true)}>Enregistrer</button>
-        <button onclick={newProjectClick}>Nouveau</button>
+        <button onclick={homeClick} title="Revenir à l'accueil : le projet reste enregistré comme brouillon">Accueil</button>
       </div>
       <input bind:this={fileInput} type="file" accept=".json" hidden onchange={onFile} aria-label="Fichier projet" />
     </div>
     <AlertList />
   </header>
 
-  <dialog bind:this={dialog} class="save" aria-label="Enregistrer le projet" onclose={closeSave}>
+  <dialog bind:this={dialog} class="save" aria-labelledby="save-title" aria-describedby="save-desc" onclose={closeSave}>
     <form onsubmit={(e) => { e.preventDefault(); download(); }}>
+      <h2 id="save-title">Enregistrer le projet</h2>
+      <p id="save-desc" class="desc">Le projet est téléchargé dans un fichier .json, à rouvrir plus tard avec « Ouvrir » (ou en le glissant dans la fenêtre).</p>
       <label><input bind:this={passwordBox} type="checkbox" bind:checked={includePasswords} /> Inclure les mots de passe</label>
       {#if includePasswords}
         <p class="warn" role="alert">Le fichier contiendra les mots de passe en clair. Ne le partage pas.</p>
       {/if}
       <div class="row">
-        <button type="submit" class="primary">Télécharger</button>
+        <button type="submit" class="primary">Télécharger le projet (.json)</button>
         <button type="button" onclick={closeSave}>Annuler</button>
       </div>
     </form>
@@ -105,9 +107,17 @@
   .brand { font-weight: 700; font-size: 1.05rem; letter-spacing: -0.01em; }
   .name-label { font-size: 0.8rem; color: var(--muted); }
   .name input { width: 16rem; max-width: 60vw; font-weight: 600; }
-  .file { display: flex; gap: 0.5rem; margin-left: auto; }
+  /* flex-wrap : texte agrandi (espacement WCAG 1.4.12) à 320 px, les boutons passent à la ligne. */
+  .file { display: flex; flex-wrap: wrap; gap: 0.5rem; margin-left: auto; }
+  /* 1024 px : la barre tient sur une ligne. */
+  @media (max-width: 1150px) {
+    .name input { width: 11rem; }
+  }
   dialog { position: fixed; z-index: 5; top: 20%; margin: 0 auto; padding: 1rem; border: 1px solid var(--border); border-radius: 8px; background: var(--surface); color: var(--text); }
   dialog::backdrop { background: rgb(0 0 0 / 0.3); }
+  dialog { max-width: min(30rem, calc(100vw - 2rem)); }
+  dialog h2 { font-size: 1.05rem; }
+  .desc { margin: 0; font-size: 0.9rem; color: var(--muted); }
   form { display: grid; gap: 0.8rem; }
   .row { display: flex; gap: 0.6rem; }
   .warn { margin: 0; padding: 0.5rem 0.7rem; background: var(--warn-bg); border-radius: 6px; }

@@ -118,14 +118,14 @@ describe('accueil : brouillon non vide (C1)', () => {
 });
 
 describe('barre de projet', () => {
-  it('Nouveau revient à l’accueil sans question, brouillon gardé (R2)', async () => {
+  it('Accueil revient à l’accueil sans question, brouillon gardé (R2)', async () => {
     const p = newProject('A', 'project');
     p.devices.push(newSwitch());
     saveDraft(p);
     render(App);
     await fireEvent.click(screen.getByRole('button', { name: 'Reprendre « A »' }));
     const confirm = vi.spyOn(window, 'confirm').mockReturnValue(false);
-    await fireEvent.click(screen.getByRole('button', { name: 'Nouveau' }));
+    await fireEvent.click(screen.getByRole('button', { name: 'Accueil' }));
     expect(confirm).not.toHaveBeenCalled();
     expect(app.project).toBeNull();
     expect(loadDraft()?.devices).toHaveLength(1);
@@ -203,7 +203,7 @@ describe('barre de projet', () => {
       vi.useFakeTimers();
       await openWithSecret();
       await fireEvent.click(screen.getByRole('button', { name: 'Enregistrer' }));
-      await fireEvent.click(screen.getByRole('button', { name: 'Télécharger' }));
+      await fireEvent.click(screen.getByRole('button', { name: 'Télécharger le projet (.json)' }));
       expect(names).toEqual([projectFileName(app.project!)]);
       expect(await blobs[0].text()).not.toContain('topsecret');
       expect(URL.revokeObjectURL).not.toHaveBeenCalled();
@@ -215,7 +215,7 @@ describe('barre de projet', () => {
       await openWithSecret();
       await fireEvent.click(screen.getByRole('button', { name: 'Enregistrer' }));
       await fireEvent.click(screen.getByLabelText('Inclure les mots de passe'));
-      await fireEvent.click(screen.getByRole('button', { name: 'Télécharger' }));
+      await fireEvent.click(screen.getByRole('button', { name: 'Télécharger le projet (.json)' }));
       expect(await blobs[0].text()).toContain('topsecret');
     });
 

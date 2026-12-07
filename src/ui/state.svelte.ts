@@ -63,6 +63,9 @@ export function openProject(p: Project): void {
   planUi.assistant = false;
   for (const k of Object.keys(sectionMemory)) delete sectionMemory[k];
   notice.error = '';
+  // Changement d'écran : le focus ira sur le titre du plan ou de l'équipement affiché.
+  formFocus.pending = true;
+  startFocus.pending = false;
   // Alertes du nouveau projet calculées tout de suite : le premier affichage n'en montre pas de périmées.
   fieldEdit.known = null;
   validateNow(snapshot);
@@ -87,6 +90,9 @@ export function confirmReplace(): boolean {
 export function closeProject(): void {
   const snap = projectSnapshot();
   if (snap) saveDraft(snap);
+  // Retour à l'accueil depuis un projet : le focus ira sur son titre.
+  startFocus.pending = !!app.project;
+  formFocus.pending = false;
   app.project = null;
   app.selectedDeviceId = null;
 }
@@ -127,8 +133,14 @@ export function goToAlert(a: Alert): void {
  */
 export const sectionMemory: Record<string, Record<string, boolean>> = $state({});
 
-/** Demande de focus sur l'en-tête du formulaire, consommée par le prochain formulaire affiché. */
+/**
+ * Demande de focus sur le titre du formulaire, consommée par le prochain formulaire affiché (ou par le plan,
+ * après l'ouverture d'un projet sans équipement).
+ */
 export const formFocus: { pending: boolean } = $state({ pending: false });
+
+/** Demande de focus sur le titre de l'accueil, consommée par l'écran d'accueil (retour par « Accueil »). */
+export const startFocus: { pending: boolean } = $state({ pending: false });
 
 /**
  * Équipement voisin (delta -1 ou +1) de from, par défaut l'équipement sélectionné, sans boucler ;

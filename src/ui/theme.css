@@ -41,6 +41,10 @@ select, input[type='number'], input[type='password'], textarea {
   padding: 0.4rem 0.6rem; border: 1px solid var(--field-border); border-radius: 6px; background: var(--surface);
 }
 input[type='number'] { width: 6rem; }
+/* Cases à cocher plus grandes (cible plus facile à toucher), à la couleur d'accent. */
+input[type='checkbox'] { width: 18px; height: 18px; margin: 0; flex: none; accent-color: var(--accent); }
+/* Texte d'exemple : même gris que les aides, assez contrasté aussi en thème sombre. */
+::placeholder { color: var(--muted); opacity: 1; }
 fieldset { border: 1px solid var(--border); border-radius: 8px; padding: 0.6rem 0.8rem; margin: 0 0 0.8rem; min-width: 0; }
 legend { font-weight: 600; padding: 0 0.3rem; }
 .field-err, .field-warn { flex-basis: 100%; grid-column: 1 / -1; margin: 0.2rem 0; padding: 0.4rem 0.6rem; border-radius: 6px; font-size: 0.85rem; }

@@ -104,7 +104,7 @@
   /* Zone cliquable de 24 × 24 px (WCAG 2.5.8) autour d'une pastille discrète d'environ 0,85 em. */
   .help-btn {
     width: 24px; height: 24px; padding: 0; border: none; border-radius: 50%; background: transparent;
-    display: inline-grid; place-items: center; margin: -4px 0 -4px 0.25em; vertical-align: middle;
+    display: inline-grid; place-items: center; margin: -4px 0 0 0.25em; vertical-align: middle;
   }
   .dot {
     width: 0.85em; height: 0.85em; box-sizing: border-box; border-radius: 50%; border: 1px solid currentColor;

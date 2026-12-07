@@ -152,7 +152,7 @@ describe('navigation entre équipements', () => {
     await fireEvent.click(screen.getByRole('button', { name: 'Suivant : R1' }));
     expect(app.selectedDeviceId).toBe(app.project!.devices[1].id);
     await tick();
-    expect(document.activeElement).toBe(header());
+    expect(document.activeElement).toBe(header().querySelector('h2'));
     expect(header().textContent).toContain('R1');
     await fireEvent.click(screen.getByRole('button', { name: 'Suivant : SW2' }));
     expect(screen.queryByRole('button', { name: /^Suivant/ })).toBeNull();
@@ -171,7 +171,7 @@ describe('navigation entre équipements', () => {
     await fireEvent.keyDown(screen.getByLabelText('Nom (hostname)'), { key: 'ArrowDown', altKey: true });
     expect(app.selectedDeviceId).toBe(app.project!.devices[2].id);
     await tick();
-    expect(document.activeElement).toBe(header());
+    expect(document.activeElement).toBe(header().querySelector('h2'));
     await fireEvent.keyDown(header(), { key: 'ArrowDown', altKey: true });
     expect(app.selectedDeviceId).toBe(app.project!.devices[2].id); // pas de boucle
     await fireEvent.keyDown(header(), { key: 'ArrowUp', altKey: true });

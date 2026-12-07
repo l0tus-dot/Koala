@@ -43,7 +43,7 @@ describe('assistant VLSM', () => {
     expect(screen.getByText('192.168.1.0/25')).toBeTruthy();
     expect(screen.getByText('192.168.1.128/26')).toBeTruthy();
     await fireEvent.click(screen.getByRole('button', { name: 'Appliquer au plan' }));
-    expect(screen.getByText('Plan mis à jour : 2 VLAN.')).toBeTruthy();
+    expect(screen.getByText('Plan mis à jour : 2 VLANs.')).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Assistant VLSM' })).toBeTruthy();
     expect(app.project!.vlans.map((v) => [v.network, v.gateway])).toEqual([
       ['192.168.1.0/25', '192.168.1.126'],

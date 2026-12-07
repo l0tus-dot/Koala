@@ -20,7 +20,7 @@
 
   const all = $derived(alerts());
   const models = $derived(MODELS.filter((m) => m.kind === device.kind));
-  const title = $derived(`${nameOf(device)} — ${getModel(device.model)?.label ?? device.model}`);
+  const modelLabel = $derived(getModel(device.model)?.label ?? device.model);
   const uid = $props.id();
   const modelList = $derived(fieldAlerts(all, device.id, 'model'));
 
@@ -40,13 +40,26 @@
 
   let root = $state<HTMLElement>();
   let head = $state<HTMLElement>();
+  let titleEl = $state<HTMLElement>();
   let modelSelect = $state<HTMLSelectElement>();
 
   onMount(() => {
     if (!formFocus.pending) return;
     formFocus.pending = false;
     root?.scrollIntoView?.({ block: 'start' });
-    head?.focus({ preventScroll: true });
+    titleEl?.focus({ preventScroll: true });
+  });
+
+  // Hauteur réelle de l'en-tête collant, pour la marge de défilement (scroll-padding de Workspace) :
+  // un champ qui reçoit le focus ne passe pas dessous, même quand l'en-tête tient sur deux lignes.
+  $effect(() => {
+    if (!head || typeof ResizeObserver === 'undefined') return;
+    const el = head;
+    const set = () => document.documentElement.style.setProperty('--device-head-h', `${el.offsetHeight}px`);
+    const observer = new ResizeObserver(set);
+    observer.observe(el);
+    set();
+    return () => observer.disconnect();
   });
 
   /** Passe à un autre équipement : défilement en haut de son formulaire et focus sur son en-tête. */
@@ -67,11 +80,23 @@
 </script>
 
 <section class="device-form" aria-labelledby="{uid}-title" bind:this={root}>
-  <div class="device-head {device.kind}" tabindex="-1" bind:this={head}>
+  <div class="device-head {device.kind}" bind:this={head}>
     <DeviceIcon kind={device.kind} />
-    <h2 id="{uid}-title">{title}</h2>
+    <h2 id="device-title" tabindex="-1" bind:this={titleEl}><span id="{uid}-title">{nameOf(device)}<span class="model-part">{` — ${modelLabel}`}</span></span></h2>
     <StatusBadge deviceId={device.id} />
-    <button type="button" class="remove" onclick={remove}>Supprimer {nameOf(device)}</button>
+    <!-- Écran étroit : la configuration est tout en bas de la page ; ce lien y mène directement. -->
+    <a class="to-config" href="#col-output" title="Voir la configuration">
+      <svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true" focusable="false">
+        <path d="M5 4L1.5 8 5 12M11 4l3.5 4-3.5 4" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" />
+      </svg>
+      <span class="link-text">Voir la configuration</span>
+    </a>
+    <button type="button" class="remove" title="Supprimer {nameOf(device)}" onclick={remove}>
+      <svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true" focusable="false">
+        <path d="M2.5 4h11M6 4V2.5h4V4M4 4l.7 9.5h6.6L12 4" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round" />
+      </svg>
+      <span class="remove-text">Supprimer {nameOf(device)}</span>
+    </button>
   </div>
   <div class="actions model">
     <Field label="Modèle">
@@ -117,17 +142,45 @@
    * top et marges négatifs : ils annulent la marge intérieure de la zone (.editor de Workspace), bord à bord.
    */
   .device-head {
-    position: sticky; top: -0.75rem; z-index: 2; display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem 0.75rem;
+    position: static; top: -0.75rem; z-index: 2; display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem 0.75rem;
     margin: -0.75rem -1.25rem 0.75rem; padding: 0.75rem 1.25rem; background: var(--bg);
     border-bottom: 1px solid var(--border);
   }
-  h2 { margin: 0; font-size: 1.15rem; flex: 1; min-width: 8rem; overflow-wrap: anywhere; }
-  .remove { padding: 0.25rem 0.6rem; font-size: 0.85rem; }
+  /*
+   * Collant seulement si l'écran est assez haut : sur un écran bas (ou un zoom fort), il masquerait le champ
+   * qui a le focus (WCAG 2.4.11). La marge de défilement suit sa hauteur réelle (--device-head-h, Workspace).
+   */
+  @media (min-height: 700px) {
+    .device-head { position: sticky; }
+  }
+  /* Base de 8 rem : le titre se replie sur lui-même plutôt que de renvoyer les boutons à la ligne. */
+  h2 { margin: 0; font-size: 1.15rem; flex: 1 1 8rem; min-width: 0; overflow-wrap: anywhere; }
+  .remove { display: inline-flex; align-items: center; gap: 0.35rem; padding: 0.25rem 0.6rem; font-size: 0.85rem; }
   .remove:hover { color: var(--danger); border-color: var(--danger); }
+  /* Lien vers la configuration : seulement quand elle est sous le formulaire (écran étroit). */
+  .to-config { display: none; align-items: center; gap: 0.35rem; font-size: 0.85rem; color: var(--accent); }
   .model { margin: 0 0 0.75rem; }
   .model :global(.field) { min-width: 14rem; }
   .pager { display: flex; gap: 0.5rem; margin-top: 1rem; }
   .pager .next { margin-left: auto; }
+  /*
+   * Jusqu'à 1150 px (colonne du formulaire étroite) : Supprimer et le lien deviennent des icônes de 32 px sur
+   * la ligne du titre, l'en-tête reste bas. Leur texte reste lu (masqué visuellement seulement) : le nom
+   * accessible ne change pas.
+   */
+  @media (max-width: 1150px) {
+    .remove { justify-content: center; width: 2rem; height: 2rem; padding: 0; }
+    .remove-text, .link-text {
+      position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap;
+    }
+  }
   /* Écran étroit : c'est la page qui défile, sans marge intérieure à compenser. */
-  @media (max-width: 900px) { .device-head { top: 0; } }
+  @media (max-width: 900px) {
+    .device-head { top: 0; gap: 0.4rem 0.5rem; padding: 0.5rem 1rem; }
+    h2 { font-size: 1.05rem; flex-basis: 3rem; }
+    /* Le modèle reste lu avec le titre ; il est déjà affiché juste dessous (liste « Modèle »). */
+    .model-part { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+    /* La configuration est sous le formulaire : lien direct, en icône. */
+    .to-config { display: inline-grid; place-items: center; width: 2rem; height: 2rem; border: 1px solid var(--border); border-radius: 6px; }
+  }
 </style>

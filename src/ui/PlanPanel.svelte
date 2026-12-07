@@ -1,10 +1,10 @@
 <script lang="ts">
   import { formatIp, isHostAddress, networkOf, parseCidr } from '../addressing/ip';
   import type { Project, Vlan } from '../model/types';
-  import { tick } from 'svelte';
+  import { onMount, tick } from 'svelte';
   import { askConfirm } from './confirm.svelte';
-  import { alertsByVlanRow } from './devices';
-  import { alerts, planFocus, planUi, removeVlanUsages } from './state.svelte';
+  import { alertsByVlanRow, plural } from './devices';
+  import { alerts, formFocus, planFocus, planUi, removeVlanUsages } from './state.svelte';
   import FieldAlerts from './forms/FieldAlerts.svelte';
   import { describedBy, focusRow, vlanLabel } from './forms/helpers';
   import VlanIdInput from './forms/VlanIdInput.svelte';
@@ -62,6 +62,13 @@
     focusRow(rows, at, addButton);
   }
 
+  // Projet ouvert sur le plan (« Nouveau projet », fichier sans équipement) : focus sur son titre.
+  onMount(() => {
+    if (!formFocus.pending) return;
+    formFocus.pending = false;
+    document.getElementById('col-plan')?.focus();
+  });
+
   // Alerte du plan cliquée : focus sur la ligne du VLAN, ou sur le titre si l'assistant est ouvert (sa saisie reste).
   $effect(() => {
     const i = planFocus.index;
@@ -100,7 +107,7 @@
 {#if assistant}
   <div class="assistant-wrap">
     <VlsmAssistant {project} onclose={closeAssistant}
-      onapplied={(n) => { closeAssistant(); status = `Plan mis à jour : ${n} VLAN.`; }} />
+      onapplied={(n) => { closeAssistant(); status = `Plan mis à jour : ${plural(n, 'VLAN')}.`; }} />
   </div>
 {:else}
   {#if project.vlans.length === 0}
