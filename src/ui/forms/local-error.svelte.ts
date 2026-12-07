@@ -6,10 +6,15 @@
  */
 export function localError() {
   let editing = $state<{ key: unknown; wasBad: boolean } | null>(null);
+  /** Ce champ est en cours de saisie, sans erreur affichée à l'entrée : une nouvelle erreur attend la sortie. */
+  const hiddenWhileTyping = (key: unknown): boolean => {
+    const e = editing;
+    return !!e && e.key === key && !e.wasBad;
+  };
   return {
     /** Entrée dans le champ : retient si son erreur était déjà affichée. */
     focusin(bad: boolean, key: unknown = null): void {
-      editing = { key, wasBad: bad && !(editing?.key === key && !editing.wasBad) };
+      editing = { key, wasBad: bad && !hiddenWhileTyping(key) };
     },
     /**
      * Sortie du champ. Attend la fin de la mise à jour en cours : un champ retiré de la page (changement d'écran)
@@ -22,7 +27,7 @@ export function localError() {
     },
     /** L'erreur est-elle à afficher ? */
     visible(bad: boolean, key: unknown = null): boolean {
-      return bad && !(editing?.key === key && !editing.wasBad);
+      return bad && !hiddenWhileTyping(key);
     },
   };
 }
