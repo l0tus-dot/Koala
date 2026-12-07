@@ -109,6 +109,22 @@ describe('audit I2 : pools DHCP atteignables et relais', () => {
     expect(a[0].message).toContain('VLAN 10');
   });
 
+  it('dhcp-pool-unreachable : passerelle en ROAS ou SVI, conseil du relais sur cette passerelle', () => {
+    const a = dhcpCodes(withDefect((p) => withR2(p, '')));
+    expect(a[0].message).toContain('Ajoute un relais DHCP (ip helper-address) vers R2 sur la passerelle du VLAN (R1)');
+  });
+
+  it('dhcp-pool-unreachable : passerelle sur une interface physique (sans relais possible), conseil de déplacer le pool', () => {
+    const a = dhcpCodes(withDefect((p) => {
+      withR2(p, '');
+      delete r1(p).roas;
+      r1(p).interfaces.push({ iface: 'Gi0/0', ip: '192.168.10.1/24', description: '' });
+    }));
+    expect(a.map((x) => [x.code, x.deviceId])).toEqual([['dhcp-pool-unreachable', 'r2']]);
+    expect(a[0].message).not.toContain('Ajoute');
+    expect(a[0].message).toContain('place plutôt ce pool sur R1');
+  });
+
   it('relais de la passerelle vers une adresse de l’équipement : atteignable, sans alerte', () => {
     expect(withDefect((p) => withR2(p, '10.0.0.2', [10, 20]))).toEqual([]);
   });

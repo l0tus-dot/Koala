@@ -160,19 +160,27 @@ const writtenPools = (p: Project): Entry[] => pools(p).filter(({ pool }) => pool
 /**
  * Pool écrit qu'aucun poste n'atteint : l'équipement n'a aucune interface écrite dans le réseau du VLAN,
  * et la passerelle du VLAN (portée par un équipement) n'a pas de relais (ip helper-address) vers l'une de ses adresses.
+ * Conseil selon la passerelle : sous-interface ROAS ou SVI de routage, un relais peut y être ajouté ; interface
+ * physique, port routé ou SVI d'administration n'ont pas de champ de relais : le pool doit aller sur la passerelle.
  */
 function poolUnreachable(p: Project): Alert[] {
   const all = relays(p);
   return writtenPools(p).flatMap(({ r, at, pool, vlan }) => {
     const net = vlan ? parseCidr(vlan.network) : null;
     const gw = vlan?.gateway ? parseIp(vlan.gateway) : null;
+    const carrier = p.devices.map((d) => ({ d, s: l3WrittenSubnets(p, d).find((x) => x.ip === gw) })).find((x) => x.s);
     // Passerelle portée par aucun équipement : gateway-unserved le dit déjà.
-    if (!vlan || !net || !p.devices.some((d) => l3WrittenSubnets(p, d).some((s) => s.ip === gw))) return [];
+    if (!vlan || !net || !carrier?.s) return [];
     const local = l3WrittenSubnets(p, r).some((s) => inNetwork(s.ip, net.ip, net.prefix));
     const own = addressesOf(p, r);
     const relayed = all.some((x) => x.vlans.includes(pool.vlanId) && own.includes(x.helper));
-    return local || relayed ? [] : [warning('dhcp-pool-unreachable',
-      `${label(r)} : le pool DHCP du VLAN ${vlanNo(vlan.id)} ne sera atteint par aucun poste : ${label(r)} n'a pas d'interface dans le réseau ${vlan.network.trim()}, et la passerelle du VLAN n'a pas de relais DHCP (ip helper-address) vers l'une de ses adresses. Ajoute ce relais sur la passerelle, ou place le pool sur l'équipement qui la porte.`,
+    if (local || relayed) return [];
+    const relayable = carrier.s.source.kind === 'roas' || carrier.s.source.kind === 'svi';
+    const advice = relayable
+      ? `Ajoute un relais DHCP (ip helper-address) vers ${label(r)} sur la passerelle du VLAN (${label(carrier.d)}), ou place le pool sur ${label(carrier.d)}.`
+      : `La passerelle (${carrier.s.what} de ${label(carrier.d)}) ne peut pas recevoir de relais ici : place plutôt ce pool sur ${label(carrier.d)}.`;
+    return [warning('dhcp-pool-unreachable',
+      `${label(r)} : le pool DHCP du VLAN ${vlanNo(vlan.id)} ne sera atteint par aucun poste : ${label(r)} n'a pas d'interface dans le réseau ${vlan.network.trim()}, et la passerelle du VLAN n'a pas de relais DHCP vers l'une de ses adresses. ${advice}`,
       r.id, `${at}.vlanId`)];
   });
 }
