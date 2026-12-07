@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { answerConfirm, confirmation } from './confirm.svelte';
+  import { answerConfirm, confirmation, restoreFocus } from './confirm.svelte';
 
   /**
    * Petite fenêtre de confirmation de l'application (à la place de window.confirm) : un titre qui nomme
@@ -19,9 +19,13 @@
         else dialog.setAttribute('open', '');
       }
       cancelButton?.focus();
-    } else if (dialog.hasAttribute('open')) {
-      if (typeof dialog.close === 'function') dialog.close();
-      else dialog.removeAttribute('open');
+    } else {
+      if (dialog.hasAttribute('open')) {
+        if (typeof dialog.close === 'function') dialog.close();
+        else dialog.removeAttribute('open');
+      }
+      // Fenêtre fermée : le reste de la page n'est plus inerte, le focus peut y revenir.
+      restoreFocus();
     }
   });
 

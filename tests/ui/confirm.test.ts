@@ -53,6 +53,24 @@ describe('fenêtre de confirmation (point 2)', () => {
     expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Supprimer le VLAN 10' }));
   });
 
+  it('le focus revient au bouton de la ligne après la fermeture de la fenêtre modale, pas pendant', async () => {
+    plan();
+    const del = screen.getByRole('button', { name: 'Supprimer le VLAN 10' });
+    del.focus();
+    await fireEvent.click(del);
+    const box = dialog();
+    let openAtFocus: boolean | null = null;
+    const focus = HTMLElement.prototype.focus;
+    vi.spyOn(del, 'focus').mockImplementation(function (this: HTMLElement) {
+      openAtFocus = box.hasAttribute('open');
+      focus.call(this);
+    });
+    await fireEvent.click(within(box).getByRole('button', { name: 'Garder' }));
+    await tick();
+    expect(openAtFocus).toBe(false);
+    expect(document.activeElement).toBe(del);
+  });
+
   it('Échap referme la fenêtre sans rien supprimer', async () => {
     plan();
     await fireEvent.click(screen.getByRole('button', { name: 'Supprimer le VLAN 10' }));
