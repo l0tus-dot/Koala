@@ -46,3 +46,13 @@ describe('toIosText (I4, M3)', () => {
     expect(toIosWord(' Profs ', 32)).toBe('Profs');
   });
 });
+
+describe('toSecret (audit)', () => {
+  it('retire les espaces de tête et de fin', () => {
+    expect(toSecret('  abc d  ')).toBe('abc d');
+  });
+  it('retire les caractères de format, séparateurs de ligne et de paragraphe', () => {
+    expect(toSecret('a​b‎c﻿d e f­g')).toBe('abcdefg');
+    expect(toSecret('​  ')).toBe('');
+  });
+});

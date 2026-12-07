@@ -1,10 +1,11 @@
-import { isCustomHostname, toDomainName, toSecret, toUsername } from '../../generators/sanitize';
+import { LINE_PASSWORD_MAX, hasTypePrefix, isCustomHostname, toDomainName, toSecret, toUsername, writtenSecret } from '../../generators/sanitize';
 import type { Device, Project } from '../../model/types';
 import type { Alert } from '../types';
 import { error, label, warning } from '../util';
 import type { Rule } from '../util';
 
-type Secret = { value: string; what: string; field: string };
+/** `line` : mot de passe de ligne (console, VTY), limité à 25 caractères par l'IOS. */
+type Secret = { value: string; what: string; field: string; line?: boolean };
 
 /** Mots de passe réellement utilisés dans la configuration générée. */
 function usedSecrets(d: Device): Secret[] {
@@ -14,8 +15,8 @@ function usedSecrets(d: Device): Secret[] {
   if (!s.passwordsEnabled) return s.ssh.enabled ? [ssh] : [];
   return [
     { value: s.enableSecret, what: 'le mot de passe enable', field: 'security.enableSecret' },
-    { value: s.consolePassword, what: 'le mot de passe de la console', field: 'security.consolePassword' },
-    s.ssh.enabled ? ssh : { value: s.vtyPassword, what: 'le mot de passe des accès à distance (VTY)', field: 'security.vtyPassword' },
+    { value: s.consolePassword, what: 'le mot de passe de la console', field: 'security.consolePassword', line: true },
+    s.ssh.enabled ? ssh : { value: s.vtyPassword, what: 'le mot de passe des accès à distance (VTY)', field: 'security.vtyPassword', line: true },
   ];
 }
 
@@ -25,14 +26,20 @@ function each(p: Project, f: (d: Device, s: Secret) => Alert[]): Alert[] {
 
 const passwordEmpty = (p: Project): Alert[] => each(p, (d, s) => toSecret(s.value)
   ? []
-  : [error('password-empty', `${label(d)} : ${s.what} est vide, la commande correspondante sera omise.`, d.id, s.field)]);
+  : [warning('password-empty', `${label(d)} : ${s.what} est vide : la commande sera omise.`, d.id, s.field)]);
 
-const passwordTypePrefix = (p: Project): Alert[] => each(p, (d, s) => /^\d /.test(toSecret(s.value))
-  ? [warning('password-type-prefix',
-    `${label(d)} : ${s.what} commence par un chiffre suivi d'un espace ; l'IOS le lirait comme un type de chiffrement.`, d.id, s.field)]
+const passwordTypePrefix = (p: Project): Alert[] => each(p, (d, s) => hasTypePrefix(s.value)
+  ? [error('password-type-prefix',
+    `${label(d)} : ${s.what} commence par un chiffre seul (suivi d'un espace, ou rien d'autre) : la ligne ne sera pas écrite, car l'IOS lirait ce chiffre comme un type de chiffrement. Change le début du mot de passe.`, d.id, s.field)]
   : []);
 
-const passwordSpace = (p: Project): Alert[] => each(p, (d, s) => toSecret(s.value) && !/^\d /.test(toSecret(s.value)) && s.value.includes(' ')
+/** Mot de passe de ligne (console, VTY) trop long : l'IOS le coupe (« Overly long Password truncated »). */
+const passwordTooLong = (p: Project): Alert[] => each(p, (d, s) => s.line && writtenSecret(s.value).length > LINE_PASSWORD_MAX
+  ? [warning('password-too-long',
+    `${label(d)} : ${s.what} dépasse ${LINE_PASSWORD_MAX} caractères : l'IOS le tronque (« Overly long Password truncated ») et seuls les ${LINE_PASSWORD_MAX} premiers compteront. Raccourcis-le.`, d.id, s.field)]
+  : []);
+
+const passwordSpace = (p: Project): Alert[] => each(p, (d, s) => writtenSecret(s.value).includes(' ')
   ? [warning('password-space',
     `${label(d)} : ${s.what} contient un espace : évite-les, ils posent souvent problème à la saisie et dans Packet Tracer.`, d.id, s.field)]
   : []);
@@ -42,7 +49,7 @@ const passwordQuestionMark = (p: Project): Alert[] => each(p, (d, s) => s.value.
     `${label(d)} : ${s.what} contient « ? » : en le collant, l'IOS afficherait l'aide au lieu de l'enregistrer. Choisis un autre caractère.`, d.id, s.field)]
   : []);
 
-const passwordChar = (p: Project): Alert[] => each(p, (d, s) => toSecret(s.value) && /[^\x20-\x7e]/.test(s.value)
+const passwordChar = (p: Project): Alert[] => each(p, (d, s) => writtenSecret(s.value) && /[^\x20-\x7e]/.test(s.value)
   ? [error('password-char',
     `${label(d)} : ${s.what} contient un accent, un symbole ou un caractère invisible que l'IOS n'accepte pas toujours : le mot de passe enregistré pourrait être différent. Garde les lettres sans accent, les chiffres et la ponctuation simple.`, d.id, s.field)]
   : []);
@@ -83,6 +90,7 @@ const sshDefaultHostname = (p: Project): Alert[] => p.devices.flatMap((d) =>
 export const securityRules: Rule[] = [
   { name: 'password-empty', run: passwordEmpty },
   { name: 'password-type-prefix', run: passwordTypePrefix },
+  { name: 'password-too-long', run: passwordTooLong },
   { name: 'password-space', run: passwordSpace },
   { name: 'password-question-mark', run: passwordQuestionMark },
   { name: 'password-char', run: passwordChar },

@@ -162,3 +162,58 @@ describe('hostname et SSH (M1, M2)', () => {
     }
   });
 });
+
+describe('audit : lignes de mot de passe', () => {
+  const secured = () => {
+    const sw = newSwitch();
+    sw.security.enableSecret = 'cisco'; sw.security.consolePassword = 'con'; sw.security.vtyPassword = 'vty';
+    return sw;
+  };
+  const all = (sw: ReturnType<typeof newSwitch>) => {
+    const c = commonBlocks(sw);
+    return [...c.head.flatMap((x) => x.lines), ...c.vty.lines];
+  };
+
+  it('un mot de passe qui commence par un chiffre seul (type de chiffrement) n’est pas écrit', () => {
+    for (const value of ['5 abc', ' 5 abc', '7', '0 x']) {
+      const sw = secured();
+      sw.security.enableSecret = value; sw.security.consolePassword = value; sw.security.vtyPassword = value;
+      const lines = all(sw);
+      expect([value, lines.filter((l) => l.startsWith('enable secret') || l.startsWith(' password'))]).toEqual([value, []]);
+      expect(lines).not.toContain(' login');
+    }
+  });
+
+  it('compte SSH : pas de ligne « username … secret » avec un tel mot de passe', () => {
+    const sw = secured();
+    sw.security.ssh = { enabled: true, domainName: 'lab.local', username: 'admin', userSecret: '7 abc', modulus: 2048 };
+    expect(commonBlocks(sw).head.find((x) => x.id === 'ssh')!.lines.some((l) => l.startsWith('username'))).toBe(false);
+  });
+
+  it('espaces de tête et de fin retirés à l’écriture', () => {
+    const sw = secured();
+    sw.security.enableSecret = '  cisco '; sw.security.consolePassword = ' con';
+    const lines = all(sw);
+    expect(lines).toContain('enable secret cisco');
+    expect(lines).toContain(' password con');
+  });
+
+  it('l’explication du bloc sécurité suit les lignes écrites et tutoie', () => {
+    const sw = secured();
+    const text = () => commonBlocks(sw).head.find((x) => x.id === 'security')!.explanation;
+    expect(text()).toContain('enable secret');
+    expect(text()).toContain('service password-encryption');
+    expect(text()).toContain('line console 0');
+    expect(text()).toContain('tu es en train de taper');
+    expect(text()).not.toContain('vous');
+    sw.security.encryptPasswords = false;
+    expect(commonBlocks(sw).head.flatMap((x) => x.lines)).not.toContain('service password-encryption');
+    expect(text()).not.toContain('service password-encryption');
+    expect(text()).not.toContain('type 7');
+    sw.security.enableSecret = '';
+    expect(text()).not.toContain('enable secret');
+    sw.security.consolePassword = '';
+    expect(text()).not.toContain('line console 0');
+    expect(text()).toContain('logging synchronous');
+  });
+});

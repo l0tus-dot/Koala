@@ -1,8 +1,8 @@
 import { getModel } from '../../catalog/models';
 import type { Device } from '../../model/types';
-import { isCustomHostname, pickBannerDelimiter, toDomainName, toHostname, toSecret, toShortText, toUsername } from '../sanitize';
+import { isCustomHostname, pickBannerDelimiter, toDomainName, toHostname, toShortText, toUsername, writtenSecret } from '../sanitize';
 import type { Block, BlockId } from '../types';
-import { EXPLANATIONS, securityNoPasswordText, vtyExplanation } from './explanations';
+import { EXPLANATIONS, securityExplanation, securityNoPasswordText, vtyExplanation } from './explanations';
 
 export function block(id: BlockId, lines: string[], mode: 'config' | 'exec' = 'config'): Block {
   const { title, text } = EXPLANATIONS[id];
@@ -29,10 +29,10 @@ function securityLines(d: Device): string[] {
   const lines: string[] = [];
   const con: string[] = [];
   if (s.passwordsEnabled) {
-    const enable = toSecret(s.enableSecret);
+    const enable = writtenSecret(s.enableSecret);
     if (enable) lines.push(`enable secret ${enable}`);
     if (s.encryptPasswords) lines.push('service password-encryption');
-    const console_ = toSecret(s.consolePassword);
+    const console_ = writtenSecret(s.consolePassword);
     if (console_) con.push(` password ${console_}`, ' login');
   }
   if (d.loggingSync) con.push(' logging synchronous');
@@ -44,7 +44,7 @@ function sshLines(d: Device): string[] {
   const { username, userSecret, modulus } = d.security.ssh;
   const domain = toDomainName(d.security.ssh.domainName);
   const user = toUsername(username);
-  const secret = toSecret(userSecret);
+  const secret = writtenSecret(userSecret);
   const lines: string[] = [];
   if (domain) lines.push(`ip domain-name ${domain}`);
   if (user && secret) lines.push(`username ${user} secret ${secret}`);
@@ -57,7 +57,7 @@ function sshLines(d: Device): string[] {
 
 /** Mot de passe VTY écrit : vide si SSH le remplace ou si les mots de passe sont désactivés. */
 const vtySecret = (d: Device): string =>
-  !d.security.ssh.enabled && d.security.passwordsEnabled ? toSecret(d.security.vtyPassword) : '';
+  !d.security.ssh.enabled && d.security.passwordsEnabled ? writtenSecret(d.security.vtyPassword) : '';
 
 function vtyLines(d: Device, aclRef: string | null): string[] {
   const range = getModel(d.model)?.vtyRange ?? '0 4';
@@ -77,7 +77,9 @@ function vtyLines(d: Device, aclRef: string | null): string[] {
 export function commonBlocks(device: Device, vtyAcl: string | null = null): { head: Block[]; vty: Block; save: Block | null } {
   const base = block('base', baseLines(device));
   const security = block('security', securityLines(device));
-  if (!device.security.passwordsEnabled) {
+  if (device.security.passwordsEnabled) {
+    security.explanation = securityExplanation(security.lines);
+  } else {
     const text = securityNoPasswordText(device.security.ssh.enabled, device.loggingSync);
     // Bloc sécurité vide (non affiché) : l'avertissement passe dans le bloc de base pour rester visible.
     if (security.lines.length > 0) security.explanation = text;

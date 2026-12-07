@@ -32,6 +32,24 @@ const NAT_TEXT =
 const NAT_STATIC_TEXT =
   "Un NAT statique associe de façon fixe une adresse (et éventuellement un port) privée à une adresse publique : il sert à rendre un serveur joignable depuis l'extérieur.";
 
+/** Phrases du bloc « Sécurité des accès », une par ligne qu'il peut contenir. */
+const SECURITY_TEXT = {
+  enable: "« enable secret » protège le mode privilégié avec un vrai hachage, contrairement à « enable password » qui est stocké en clair.",
+  encryption: "« service password-encryption » chiffre les autres mots de passe en type 7, mais ce chiffrement est réversible : il ne protège que d'un regard par-dessus l'épaule.",
+  console: "Sur la console (line console 0), « password » et « login » protègent l'accès physique.",
+  logging: "« logging synchronous » empêche les messages du système de couper ce que tu es en train de taper.",
+};
+
+/** Explication du bloc « Sécurité des accès » (mots de passe actifs) : ne parle que des lignes écrites. */
+export function securityExplanation(lines: string[]): string {
+  const parts: string[] = [];
+  if (lines.some((l) => l.startsWith('enable secret '))) parts.push(SECURITY_TEXT.enable);
+  if (lines.includes('service password-encryption')) parts.push(SECURITY_TEXT.encryption);
+  if (lines.includes(' login')) parts.push(SECURITY_TEXT.console);
+  if (lines.includes(' logging synchronous')) parts.push(SECURITY_TEXT.logging);
+  return parts.join(' ');
+}
+
 export const EXPLANATIONS: Record<BlockId, { title: string; text: string }> = {
   base: {
     title: 'Configuration de base',
@@ -39,7 +57,7 @@ export const EXPLANATIONS: Record<BlockId, { title: string; text: string }> = {
   },
   security: {
     title: 'Sécurité des accès',
-    text: "« enable secret » protège le mode privilégié avec un vrai hachage, contrairement à « enable password » qui est stocké en clair. « service password-encryption » chiffre les autres mots de passe en type 7, mais ce chiffrement est réversible : il ne protège que d'un regard par-dessus l'épaule. Sur la console (line console 0), « password » et « login » protègent l'accès physique. « logging synchronous » empêche les messages du système de couper ce que vous êtes en train de taper.",
+    text: `${SECURITY_TEXT.enable} ${SECURITY_TEXT.encryption} ${SECURITY_TEXT.console} ${SECURITY_TEXT.logging}`,
   },
   ssh: {
     title: 'Accès distant SSH',

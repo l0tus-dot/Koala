@@ -17,7 +17,7 @@ banner motd #Acces reserve aux personnes autorisees#
 ! mais ce chiffrement est réversible : il ne protège que d'un regard
 ! par-dessus l'épaule. Sur la console (line console 0), « password » et
 ! « login » protègent l'accès physique. « logging synchronous » empêche les
-! messages du système de couper ce que vous êtes en train de taper.
+! messages du système de couper ce que tu es en train de taper.
 enable secret Classe2026
 service password-encryption
 line console 0

@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { generateDevice } from '../../src/generators/cisco-ios';
-import { newSwitchL3 } from '../../src/model/factories';
+import { newProject, newRouter, newSwitchL3 } from '../../src/model/factories';
+import { validateProject } from '../../src/validation';
 import { codes, r1, sw1, validProject, withDefect } from './helpers';
 
 describe('règles de sécurité', () => {
@@ -8,7 +9,7 @@ describe('règles de sécurité', () => {
     for (const field of ['enableSecret', 'consolePassword', 'vtyPassword'] as const) {
       const a = withDefect((p) => { sw1(p).security[field] = ''; });
       expect(codes(a)).toEqual(['password-empty']);
-      expect(a[0]).toMatchObject({ level: 'error', deviceId: 'sw1' });
+      expect(a[0]).toMatchObject({ level: 'warning', deviceId: 'sw1' });
     }
   });
 
@@ -68,7 +69,7 @@ describe('règles de sécurité', () => {
   it('password-type-prefix : chiffre puis espace en tête', () => {
     const a = withDefect((p) => { sw1(p).security.consolePassword = '7 abc'; });
     expect(codes(a)).toEqual(['password-type-prefix']);
-    expect(a[0].level).toBe('warning');
+    expect(a[0].level).toBe('error');
   });
 });
 
@@ -114,7 +115,7 @@ describe('password-char : hors ASCII imprimable', () => {
   const pw = (value: string) => withDefect((p) => { sw1(p).security.consolePassword = value; });
 
   it('erreur, sans doubler password-space ni montrer le mot de passe', () => {
-    for (const value of ['motdepassé', 'a\tb', 'a\u00a0b', 'a\u0007b', '\u20acuro', 'a\u200bb', '\ud83d\ude00x', '7\tabc', '7\u00a0abc']) {
+    for (const value of ['motdepassé', 'a\tb', 'a\u00a0b', 'a\u0007b', '\u20acuro', 'a\u200bb', '\ud83d\ude00x', '7\tabc']) {
       const a = pw(value);
       expect([value, a.map((x) => [x.level, x.code, x.field])]).toEqual([value, [['error', 'password-char', 'security.consolePassword']]]);
       expect(a[0].message).not.toContain(value);
@@ -123,7 +124,8 @@ describe('password-char : hors ASCII imprimable', () => {
 
   it('tout ASCII imprimable est accepté', () => {
     const all = Array.from({ length: 94 }, (_, i) => String.fromCharCode(33 + i)).filter((c) => c !== '?').join('');
-    expect(pw(all)).toEqual([]);
+    // 93 caractères : seule la longueur d'un mot de passe de ligne est signalée.
+    expect(codes(pw(all))).toEqual(['password-too-long']);
   });
 
   it('fait de caractères de contrôle seulement : vide, une seule alerte', () => {
@@ -159,5 +161,50 @@ describe('text-too-long : bannière et descriptions', () => {
     const p = validProject();
     set(p);
     expect(generateDevice(p, sw1(p)).flatMap((b) => b.lines)).toContain(` description ${'x'.repeat(200)}`);
+  });
+});
+
+describe('audit : mots de passe et sécurité', () => {
+  it('password-empty : avertissement court, un équipement neuf n’a plus « 3 erreurs »', () => {
+    const a = withDefect((p) => { sw1(p).security.enableSecret = ''; });
+    expect(a[0]).toMatchObject({ level: 'warning', code: 'password-empty' });
+    expect(a[0].message).toBe('SW1 : le mot de passe enable est vide : la commande sera omise.');
+    const p = newProject('Neuf', 'project');
+    p.devices = [newRouter()];
+    expect(validateProject(p).filter((x) => x.level === 'error')).toEqual([]);
+  });
+
+  it('password-type-prefix : erreur pour « 5 abc », « ␣5 abc », « 7 », « 0 x », et le message dit que la ligne ne sera pas écrite', () => {
+    for (const value of ['5 abc', ' 5 abc', '7', '0 x', '​5 abc', '7 abc']) {
+      const a = withDefect((p) => { sw1(p).security.enableSecret = value; });
+      expect([value, a.map((x) => [x.level, x.code, x.field])]).toEqual([value, [['error', 'password-type-prefix', 'security.enableSecret']]]);
+      expect(a[0].message).toContain('ne sera pas écrite');
+    }
+    for (const value of ['5abc', '55abc', 'a5']) {
+      expect([value, codes(withDefect((p) => { sw1(p).security.enableSecret = value; }))]).toEqual([value, []]);
+    }
+  });
+
+  it('password-type-prefix : aussi pour le compte SSH', () => {
+    const a = withDefect((p) => { r1(p).security.ssh.userSecret = '5 abc'; });
+    expect(a.map((x) => [x.level, x.code, x.field])).toEqual([['error', 'password-type-prefix', 'security.ssh.userSecret']]);
+  });
+
+  it('password-too-long : mot de passe de ligne (console, VTY) de plus de 25 caractères', () => {
+    const a = withDefect((p) => { sw1(p).security.consolePassword = 'a'.repeat(26); sw1(p).security.vtyPassword = 'b'.repeat(30); });
+    expect(a.map((x) => [x.level, x.code, x.field])).toEqual([
+      ['warning', 'password-too-long', 'security.consolePassword'],
+      ['warning', 'password-too-long', 'security.vtyPassword'],
+    ]);
+    expect(a[0].message).toContain('Overly long Password truncated');
+    expect(withDefect((p) => { sw1(p).security.consolePassword = 'a'.repeat(25); sw1(p).security.enableSecret = 'e'.repeat(40); })).toEqual([]);
+    // Espaces de tête et de fin retirés avant de compter.
+    expect(withDefect((p) => { sw1(p).security.consolePassword = ` ${'a'.repeat(25)}  `; })).toEqual([]);
+    // VTY inutilisé avec SSH : rien.
+    expect(withDefect((p) => { r1(p).security.vtyPassword = 'v'.repeat(30); })).toEqual([]);
+  });
+
+  it('password-space : les espaces de tête et de fin, retirés à l’écriture, ne comptent pas', () => {
+    expect(withDefect((p) => { sw1(p).security.enableSecret = ' secret '; })).toEqual([]);
   });
 });

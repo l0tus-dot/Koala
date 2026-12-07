@@ -57,11 +57,22 @@ export const TEXT_MAX = 200;
 /** Bannière ou description telle qu'elle est écrite : toIosText coupé à TEXT_MAX caractères. */
 export const toShortText = (s: string): string => toIosText(s).slice(0, TEXT_MAX).trim();
 
-/** Mot de passe tel qu'il est écrit : sans caractère de contrôle (saut de ligne, tabulation…) ; vide s'il ne reste que des espaces. */
+/**
+ * Mot de passe nettoyé : sans caractère de contrôle (saut de ligne, tabulation…), de format (invisible, comme l'espace
+ * de largeur nulle) ni séparateur de ligne ou de paragraphe, et sans espace au début ni à la fin.
+ */
 export function toSecret(s: string): string {
-  const v = s.replace(/\p{Cc}/gu, '');
-  return v.trim() ? v : '';
+  return s.replace(/[\p{Cc}\p{Cf}\p{Zl}\p{Zp}]/gu, '').trim();
 }
+
+/** Mot de passe qu'un chiffre seul ouvre (« 5 abc », « 7 », « 0 x ») : l'IOS lirait ce chiffre comme un type de chiffrement. */
+export const hasTypePrefix = (s: string): boolean => /^\s*\d(\s|$)/.test(toSecret(s));
+
+/** Mot de passe tel qu'il est écrit : vide (ligne omise) s'il ne reste rien ou s'il commence par un type de chiffrement. */
+export const writtenSecret = (s: string): string => (hasTypePrefix(s) ? '' : toSecret(s));
+
+/** Longueur maximale d'un mot de passe de ligne (console, VTY) : au-delà, l'IOS le tronque. */
+export const LINE_PASSWORD_MAX = 25;
 
 /** Nom de domaine IOS : accents retirés, ne garde que [A-Za-z0-9.-]. */
 export const toDomainName = (s: string): string => transliterate(s).replace(/[^A-Za-z0-9.-]/g, '');
