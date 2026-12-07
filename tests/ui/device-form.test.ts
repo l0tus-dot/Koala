@@ -100,6 +100,8 @@ describe('formulaire switch', () => {
     render(App);
     await fireEvent.click(screen.getByRole('button', { name: "+ Ports d'accès" }));
     await fireEvent.input(screen.getByLabelText("Ports d'accès 1"), { target: { value: 'Fa0/abc' } });
+    await fireEvent.focusOut(screen.getByLabelText("Ports d'accès 1"));
+    await tick();
     expect(screen.getByText('Saisie illisible : écris par exemple Fa0/1-10 ou Fa0/5.')).toBeTruthy();
     expect((app.project!.devices[0] as SwitchDevice).access[0].vlanId).toBe(10);
   });
@@ -459,5 +461,49 @@ describe('upsertVlan', () => {
       { id: 10, name: 'B', network: '10.0.1.0/24', gateway: '10.0.1.1' },
       { id: 20, name: 'C', network: '' },
     ]);
+  });
+});
+
+describe('relecture : erreurs locales à la sortie du champ', () => {
+  const PORTS_ERR = 'Saisie illisible : écris par exemple Fa0/1-10 ou Fa0/5.';
+  const VLAN_ERR = 'Numéro de VLAN entre 1 et 4094, hors 1002 à 1005.';
+
+  it("ports d'accès : rien pendant la frappe, erreur à la sortie du champ, retirée dès que la saisie est valide", async () => {
+    switchProject();
+    await fireEvent.click(screen.getByRole('button', { name: "+ Ports d'accès" }));
+    const input = screen.getByLabelText("Ports d'accès 1");
+    await fireEvent.focusIn(input);
+    await fireEvent.input(input, { target: { value: 'Fa0/abc' } });
+    expect(screen.queryByText(PORTS_ERR)).toBeNull();
+    expect(input.getAttribute('aria-invalid')).toBe('false');
+    await fireEvent.focusOut(input);
+    await tick();
+    expect(screen.getByText(PORTS_ERR)).toBeTruthy();
+    expect(input.getAttribute('aria-invalid')).toBe('true');
+    // Erreur déjà affichée : elle reste pendant la frappe tant que la saisie est fausse, puis disparaît tout de suite.
+    await fireEvent.focusIn(input);
+    await fireEvent.input(input, { target: { value: 'Fa0/ab' } });
+    expect(screen.getByText(PORTS_ERR)).toBeTruthy();
+    await fireEvent.input(input, { target: { value: 'Fa0/1' } });
+    expect(screen.queryByText(PORTS_ERR)).toBeNull();
+  });
+
+  it('numéro de VLAN : rien pendant la frappe, erreur à la sortie du champ, retirée dès que la saisie est valide', async () => {
+    switchProject();
+    await fireEvent.click(screen.getByRole('button', { name: '+ Trunk' }));
+    const native = screen.getByLabelText('VLAN natif du trunk 1');
+    await fireEvent.focusIn(native);
+    await fireEvent.input(native, { target: { value: '5000' } });
+    expect(screen.queryByText(VLAN_ERR)).toBeNull();
+    expect(native.getAttribute('aria-invalid')).toBe('false');
+    expect(sw().trunks[0].nativeVlan).toBe(1);
+    await fireEvent.focusOut(native);
+    await tick();
+    expect(screen.getByText(VLAN_ERR)).toBeTruthy();
+    expect(native.getAttribute('aria-invalid')).toBe('true');
+    await fireEvent.focusIn(native);
+    await fireEvent.input(native, { target: { value: '500' } });
+    expect(screen.queryByText(VLAN_ERR)).toBeNull();
+    expect(sw().trunks[0].nativeVlan).toBe(500);
   });
 });

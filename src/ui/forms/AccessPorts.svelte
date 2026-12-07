@@ -7,6 +7,7 @@
   import { fieldAlerts } from '../state.svelte';
   import FieldAlerts from './FieldAlerts.svelte';
   import { describedBy, focusRow } from './helpers';
+  import { localError } from './local-error.svelte';
   import { isVlanId } from '../../model/vlan';
   import VlanSelect from './VlanSelect.svelte';
 
@@ -14,6 +15,8 @@
   const uid = $props.id();
   let rows = $state<HTMLElement>();
   let addButton = $state<HTMLButtonElement>();
+  /** Saisie de ports illisible : signalée à la sortie du champ, comme les alertes. */
+  const portsError = localError();
 
   function add() {
     sw.access.push({ ports: '', vlanId: sw.vlanIds.find(isVlanId) ?? project.vlans[0]?.id ?? 1 });
@@ -32,11 +35,13 @@
   <div bind:this={rows}>
     {#each sw.access as a, i (a)}
       {@const list = fieldAlerts(all, sw.id, `access[${i}]`, true)}
-      {@const bad = !!a.ports && !expandPortSpec(a.ports)}
+      {@const unreadable = !!a.ports && !expandPortSpec(a.ports)}
+      {@const bad = portsError.visible(unreadable, a)}
       {@const desc = [bad ? `${uid}-p${i}` : undefined, describedBy(list, `${uid}-${i}`)].filter(Boolean).join(' ') || undefined}
       <div class="entry">
         <Field label="Ports" help="accessPortsSpec" helpLabel="Ports (ligne {i + 1})">
           {#snippet children(id)}<input {id} type="text" spellcheck="false" autocapitalize="off" aria-label="Ports d'accès {i + 1}" aria-describedby={desc} aria-invalid={bad}
+            onfocusin={() => portsError.focusin(unreadable, a)} onfocusout={() => portsError.focusout(a)}
             bind:value={a.ports} placeholder="Fa0/1-10" />{/snippet}
         </Field>
         <Field label="VLAN">
