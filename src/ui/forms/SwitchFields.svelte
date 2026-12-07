@@ -27,7 +27,6 @@
   const mgmtList = $derived(fieldAlerts(all, sw.id, 'mgmt', true));
   const parkList = $derived(fieldAlerts(all, sw.id, 'parkUnused', true));
 
-  /** VLAN supprimé du plan : il n'est plus créé sur ce switch. */
   /** VLAN supprimé du plan : retiré de ses usages (même nettoyage que le plan du projet). */
   function removeVlan(id: number) {
     removeVlanUsages(project, id);
