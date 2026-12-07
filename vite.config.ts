@@ -4,6 +4,8 @@ import { svelte } from '@sveltejs/vite-plugin-svelte';
 import { VitePWA } from 'vite-plugin-pwa';
 import { viteSingleFile } from 'vite-plugin-singlefile';
 
+const VERSION = (JSON.parse(readFileSync(new URL('./package.json', import.meta.url), 'utf8')) as { version: string }).version;
+
 /** Tests qui ont besoin d'un DOM (composants, localStorage). */
 const TESTS_DOM = ['tests/ui/**/*.test.ts', 'tests/persistence/draft.test.ts'];
 
@@ -12,6 +14,11 @@ export default defineConfig(({ mode }) => {
   const single = mode === 'single';
   return {
     base: './',
+    // Version et date de construction, exportées par src/version.ts.
+    define: {
+      __APP_VERSION__: JSON.stringify(VERSION),
+      __BUILD_DATE__: JSON.stringify(new Date().toISOString().slice(0, 10)),
+    },
     plugins: [
       svelte(),
       ...(single
