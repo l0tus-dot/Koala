@@ -47,7 +47,7 @@ Pour livrer l'application installable sous forme d'archive, compresse le contenu
 ```
 New-Item -ItemType Directory -Force release
 cd dist
-C:\Windows\System32	ar.exe -a -cf ..elease\koala-<version>-pwa.zip *
+C:\Windows\System32\tar.exe -a -cf ..\release\koala-<version>-pwa.zip *
 ```
 
 N'utilise ni `Compress-Archive` de PowerShell (ses chemins avec `\` cassent l'archive sur un serveur Linux), ni le `tar` de Git Bash (il produit une archive tar, pas un zip, même avec `-a`).
