@@ -184,6 +184,42 @@ describe('suppressions qui nettoient les références (point 32)', () => {
     expect(rr.roas?.vlanIds).toEqual([10]);
     expect(rr.roas?.nativeVlan).toBeUndefined();
   });
+
+  it('projet : supprimer un VLAN le retire aussi des trunks, des SVI et des pools DHCP ; accès et administration restent signalés', async () => {
+    const p = newProject('TP', 'project');
+    p.vlans.push({ id: 10, name: 'A', network: '192.168.10.0/24', gateway: '192.168.10.1' },
+      { id: 20, name: 'B', network: '192.168.20.0/24', gateway: '192.168.20.1' });
+    const sw = newSwitch('3560-24PS') as SwitchDevice;
+    sw.vlanIds = [10, 20];
+    sw.access = [{ ports: 'Fa0/1-5', vlanId: 20 }];
+    sw.trunks = [{ iface: 'Gi0/1', allowedVlans: [10, 20], nativeVlan: 1 }];
+    sw.mgmt = { vlanId: 20, ip: '192.168.20.2/24', defaultGateway: '' };
+    sw.l3 = { ipRouting: true, svis: [{ vlanId: 10, helperAddress: '' }, { vlanId: 20, helperAddress: '' }], routedPorts: [],
+      staticRoutes: [], defaultRoute: '', dhcp: [{ vlanId: 20, dns: '', domainName: '', excluded: [] }] };
+    const r = newRouter() as RouterDevice;
+    r.dhcp = [{ vlanId: 10, dns: '', domainName: '', excluded: [] }, { vlanId: 20, dns: '', domainName: '', excluded: [] }];
+    p.devices.push(sw, r);
+    openProject(p);
+    app.view = 'plan';
+    render(App);
+    await fireEvent.click(screen.getByRole('button', { name: 'Supprimer le VLAN 20' }));
+    const dialog = screen.getByRole('dialog');
+    expect(dialog.textContent).toContain('trunks');
+    expect(dialog.textContent).toContain('pools DHCP');
+    expect(dialog.textContent).toContain('ports d\'accès');
+    await answerDialog('Supprimer le VLAN 20');
+    const [s, rr] = app.project!.devices as [SwitchDevice, RouterDevice];
+    expect(s.trunks[0].allowedVlans).toEqual([10]);
+    expect(s.l3!.svis.map((x) => x.vlanId)).toEqual([10]);
+    expect(s.l3!.dhcp).toEqual([]);
+    expect(rr.dhcp.map((x) => x.vlanId)).toEqual([10]);
+    // Pas de remplacement sûr : les ports d'accès et l'administration gardent le VLAN 20, et sont signalés.
+    expect(s.access[0].vlanId).toBe(20);
+    expect(s.mgmt!.vlanId).toBe(20);
+    flushAlerts();
+    const left = alerts().filter((a) => a.message.includes('VLAN 20')).map((a) => `${a.code} ${a.field}`).sort();
+    expect(left).toEqual(['vlan-not-in-plan access[0].vlanId', 'vlan-not-in-plan mgmt.vlanId']);
+  });
 });
 
 describe('module d’état (point 34)', () => {

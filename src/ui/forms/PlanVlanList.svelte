@@ -5,7 +5,7 @@
   import { alertsByVlanRow } from '../devices';
   import { alerts, planFocus } from '../state.svelte';
   import FieldAlerts from './FieldAlerts.svelte';
-  import { describedBy, vlanLabel } from './helpers';
+  import { describedBy, VLAN_REMOVE_DETAIL, vlanLabel } from './helpers';
 
   /**
    * VLAN du plan (mode équipement seul, où le plan n'a pas de colonne) : chacun avec ses alertes
@@ -33,7 +33,7 @@
     const num = Number.isNaN(v.id) ? 'sans numéro' : String(v.id);
     const ok = await askConfirm({
       title: `Supprimer le VLAN ${vlanLabel(v)} ?`,
-      detail: "Il sera aussi retiré des switchs et des routeurs qui l'utilisent.",
+      detail: VLAN_REMOVE_DETAIL,
       confirm: `Supprimer le VLAN ${num}`,
       cancel: 'Garder',
       danger: true,

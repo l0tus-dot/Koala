@@ -379,17 +379,30 @@ export function upsertVlan(project: Project, v: Vlan): void {
   else delete existing.gateway;
 }
 
+/** Retire sur place les éléments de list qui vérifient drop (garde le même tableau, suivi par Svelte). */
+function removeWhere<T>(list: T[] | undefined, drop: (x: T) => boolean): void {
+  if (!list) return;
+  for (let i = list.length - 1; i >= 0; i--) if (drop(list[i])) list.splice(i, 1);
+}
+
 /**
- * VLAN retiré du plan : s'il n'y en a plus aucun avec ce numéro, il est retiré des VLAN créés par les switchs
- * et du router-on-a-stick des routeurs (VLAN natif compris).
+ * VLAN retiré du plan : s'il n'y en a plus aucun avec ce numéro, il est retiré des VLAN créés par les switchs,
+ * des VLAN autorisés des trunks, des SVI et des pools DHCP, et du router-on-a-stick (VLAN natif compris).
+ * Ports d'accès et administration gardent ce numéro : aucun VLAN de remplacement n'est sûr, la validation les signale.
  */
 export function removeVlanUsages(project: Project, id: number): void {
   if (project.vlans.some((v) => v.id === id)) return;
   for (const d of project.devices) {
-    const ids = d.kind === 'switch' ? d.vlanIds : d.roas?.vlanIds;
-    const i = ids?.indexOf(id) ?? -1;
-    if (ids && i >= 0) ids.splice(i, 1);
-    if (d.kind === 'router' && d.roas?.nativeVlan === id) delete d.roas.nativeVlan;
+    if (d.kind === 'switch') {
+      removeWhere(d.vlanIds, (x) => x === id);
+      for (const t of d.trunks) removeWhere(t.allowedVlans, (x) => x === id);
+      removeWhere(d.l3?.svis, (s) => s.vlanId === id);
+      removeWhere(d.l3?.dhcp, (pool) => pool.vlanId === id);
+    } else {
+      removeWhere(d.roas?.vlanIds, (x) => x === id);
+      if (d.roas?.nativeVlan === id) delete d.roas.nativeVlan;
+      removeWhere(d.dhcp, (pool) => pool.vlanId === id);
+    }
   }
 }
 

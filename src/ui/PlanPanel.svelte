@@ -6,7 +6,7 @@
   import { alertsByVlanRow, plural } from './devices';
   import { alerts, formFocus, planFocus, planUi, removeVlanUsages } from './state.svelte';
   import FieldAlerts from './forms/FieldAlerts.svelte';
-  import { describedBy, focusRow, vlanLabel } from './forms/helpers';
+  import { describedBy, focusRow, VLAN_REMOVE_DETAIL, vlanLabel } from './forms/helpers';
   import VlanIdInput from './forms/VlanIdInput.svelte';
   import VlsmAssistant from './VlsmAssistant.svelte';
 
@@ -43,13 +43,13 @@
     return isHostAddress(first, c.prefix) ? `ex. ${formatIp(first)}` : 'facultatif';
   }
 
-  /** Supprime la ligne après confirmation, puis retire le VLAN des switchs et des ROAS qui l'utilisaient. */
+  /** Supprime la ligne après confirmation, puis retire le VLAN de ses usages (removeVlanUsages). */
   async function removeVlan(i: number) {
     const v = project.vlans[i];
     const name = rowName(v, i);
     const ok = await askConfirm({
       title: `Supprimer le VLAN ${vlanLabel(v)} ?`,
-      detail: "Il sera aussi retiré des switchs et des routeurs qui l'utilisent.",
+      detail: VLAN_REMOVE_DETAIL,
       confirm: `Supprimer le VLAN ${name}`,
       cancel: 'Garder',
       danger: true,
