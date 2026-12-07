@@ -208,3 +208,30 @@ describe('audit : mots de passe et sécurité', () => {
     expect(withDefect((p) => { sw1(p).security.enableSecret = ' secret '; })).toEqual([]);
   });
 });
+
+describe('relecture : SSH sans mot de passe utilisable', () => {
+  it('compte SSH sans mot de passe écrit : erreur, personne ne peut se connecter en SSH', () => {
+    for (const value of ['', '   ']) {
+      const a = withDefect((p) => { r1(p).security.ssh.userSecret = value; });
+      expect(a.map((x) => [x.level, x.code, x.field])).toEqual([['error', 'password-empty', 'security.ssh.userSecret']]);
+      expect(a[0].message).toContain('personne ne pourra se connecter en SSH');
+    }
+    // Mots de passe désactivés : le compte SSH reste, son mot de passe vide aussi en erreur.
+    const off = withDefect((p) => { const s = r1(p).security; s.passwordsEnabled = false; s.ssh.userSecret = ''; });
+    expect(off.find((x) => x.code === 'password-empty')).toMatchObject({ level: 'error', field: 'security.ssh.userSecret' });
+    // Les autres mots de passe vides restent de simples avertissements.
+    expect(withDefect((p) => { sw1(p).security.consolePassword = ''; })[0]).toMatchObject({ level: 'warning', code: 'password-empty' });
+  });
+
+  it('ssh-no-enable : mots de passe activés mais enable secret non écrit (vide ou « 5 »)', () => {
+    for (const value of ['', '  ', '5', '7 abc']) {
+      const a = withDefect((p) => { r1(p).security.enableSecret = value; });
+      const no = a.filter((x) => x.code === 'ssh-no-enable');
+      expect([value, no.map((x) => [x.level, x.field])]).toEqual([value, [['warning', 'security.enableSecret']]]);
+      expect(no[0].message).toContain('% No password set');
+    }
+    // Sans SSH, pas d'alerte ssh-no-enable ; enable secret écrit, pas d'alerte non plus.
+    expect(codes(withDefect((p) => { sw1(p).security.enableSecret = ''; }))).toEqual(['password-empty']);
+    expect(codes(withDefect((p) => { r1(p).security.enableSecret = '5abc'; }))).toEqual([]);
+  });
+});

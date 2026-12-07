@@ -24,9 +24,17 @@ function each(p: Project, f: (d: Device, s: Secret) => Alert[]): Alert[] {
   return p.devices.flatMap((d) => usedSecrets(d).flatMap((s) => f(d, s)));
 }
 
-const passwordEmpty = (p: Project): Alert[] => each(p, (d, s) => toSecret(s.value)
-  ? []
-  : [warning('password-empty', `${label(d)} : ${s.what} est vide : la commande sera omise.`, d.id, s.field)]);
+/**
+ * Mot de passe vide : la commande est omise (avertissement). Pour le compte SSH, c'est une erreur : sans
+ * « username … secret », « login local » ne laisse entrer personne en SSH.
+ */
+const passwordEmpty = (p: Project): Alert[] => each(p, (d, s) => {
+  if (toSecret(s.value)) return [];
+  return s.field === 'security.ssh.userSecret'
+    ? [error('password-empty',
+      `${label(d)} : SSH est activé mais ${s.what} est vide : le compte ne sera pas créé et personne ne pourra se connecter en SSH. Donne-lui un mot de passe.`, d.id, s.field)]
+    : [warning('password-empty', `${label(d)} : ${s.what} est vide : la commande sera omise.`, d.id, s.field)];
+});
 
 const passwordTypePrefix = (p: Project): Alert[] => each(p, (d, s) => hasTypePrefix(s.value)
   ? [error('password-type-prefix',
@@ -73,13 +81,22 @@ const sshChanged = (p: Project): Alert[] => p.devices.flatMap((d) => {
     d.id, 'security.ssh'));
 });
 
-/** Sans enable secret, « enable » répond « % No password set » en SSH : l'équipement ne se configure qu'à la console. */
-const sshNoEnable = (p: Project): Alert[] => p.devices.flatMap((d) =>
-  d.security.ssh.enabled && !d.security.passwordsEnabled
-    ? [warning('ssh-no-enable',
+/**
+ * Sans enable secret écrit (mots de passe désactivés, ou enable secret vide ou refusé comme « 5 »), « enable » répond
+ * « % No password set » en SSH : l'équipement ne se configure qu'à la console. Même test que le générateur (writtenSecret).
+ */
+const sshNoEnable = (p: Project): Alert[] => p.devices.flatMap((d) => {
+  const s = d.security;
+  if (!s.ssh.enabled) return [];
+  if (!s.passwordsEnabled) {
+    return [warning('ssh-no-enable',
       `${label(d)} : SSH est activé mais les mots de passe sont désactivés : sans « enable secret », la commande « enable » sera refusée en SSH (« % No password set »). Active les mots de passe pour configurer l'équipement à distance.`,
-      d.id, 'security.passwordsEnabled')]
-    : []);
+      d.id, 'security.passwordsEnabled')];
+  }
+  return writtenSecret(s.enableSecret) ? [] : [warning('ssh-no-enable',
+    `${label(d)} : SSH est activé mais le mot de passe enable ne sera pas écrit : la commande « enable » sera refusée en SSH (« % No password set »). Donne un mot de passe enable valide pour configurer l'équipement à distance.`,
+    d.id, 'security.enableSecret')];
+});
 
 const sshDefaultHostname = (p: Project): Alert[] => p.devices.flatMap((d) =>
   d.security.ssh.enabled && !isCustomHostname(d.hostname)
