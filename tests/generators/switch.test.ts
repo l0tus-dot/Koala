@@ -222,3 +222,15 @@ describe('VLAN autorisés écrits en plages', () => {
     expect(lines.flatMap((l) => l.replace(/^.* /, '').split(',').map(Number))).toEqual([1, ...ids]);
   });
 });
+
+describe('D3 : noms de ports saisis en minuscules ou avec des espaces', () => {
+  it('ports d’accès et trunk écrits avec le nom canonique, ports inutilisés corrects', () => {
+    const { project, sw } = fixture();
+    sw.access = [{ ports: 'fa0/1 - 10', vlanId: 10 }, { ports: 'Fa0/11-20', vlanId: 20 }];
+    sw.trunks = [{ iface: ' gi0/1 ', allowedVlans: [10, 20], nativeVlan: 99 }];
+    const blocks = generateSwitch(project, sw);
+    expect(linesOf(blocks, 'access')[0]).toBe('interface range FastEthernet0/1 - 10');
+    expect(linesOf(blocks, 'trunks')[0]).toBe('interface GigabitEthernet0/1');
+    expect(linesOf(blocks, 'unused').filter((l) => l.startsWith('interface'))).toEqual(['interface range FastEthernet0/21 - 24', 'interface GigabitEthernet0/2']);
+  });
+});

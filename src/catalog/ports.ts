@@ -4,7 +4,18 @@ const PORT_RE = /^(Fa|Gi)((?:\d+\/)+)(\d+)(?:-(\d+))?$/;
 const MAX_PORTS = 1000;
 const FULL: Record<string, string> = { Fa: 'FastEthernet', Gi: 'GigabitEthernet' };
 
-export function expandPortSpec(spec: string): string[] | null {
+/**
+ * Saisie de ports remise en forme : espaces de bord et autour du tiret retirés, type en casse canonique
+ * (« fa0/1 - 10 » → « Fa0/1-10 », « GI 0/1 » → « Gi0/1 »).
+ */
+export function normalizePortSpec(spec: string): string {
+  return spec.trim()
+    .replace(/\s*-\s*/g, '-')
+    .replace(/^(fa|gi)\s*/i, (t) => `${t[0].toUpperCase()}${t[1].toLowerCase()}`);
+}
+
+export function expandPortSpec(raw: string): string[] | null {
+  const spec = normalizePortSpec(raw);
   const m = PORT_RE.exec(spec);
   if (!m) return null;
   const [, type, path, first, last] = m;
@@ -19,7 +30,8 @@ export function fullIfaceName(short: string): string {
   return m ? FULL[m[1]] + m[2] : short;
 }
 
-export function rangeCommand(spec: string): string {
+export function rangeCommand(raw: string): string {
+  const spec = normalizePortSpec(raw);
   const m = PORT_RE.exec(spec);
   if (!m || !expandPortSpec(spec)) return `interface ${spec}`;
   const [, type, path, first, last] = m;

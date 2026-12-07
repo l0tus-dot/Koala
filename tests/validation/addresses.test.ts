@@ -142,3 +142,14 @@ describe('ip-not-host : premier octet inutilisable', () => {
     expect(generateDevice(p, r1(p)).flatMap((b) => b.lines).join('\n')).not.toContain(ip.split('/')[0]);
   });
 });
+
+describe('ip-invalid : exemple de format selon le champ', () => {
+  const message = (mutate: (p: Project) => void) => withDefect(mutate).find((a) => a.code === 'ip-invalid')!.message;
+
+  it('réseau : adresse de réseau en exemple ; interface : adresse d’hôte', () => {
+    expect(message((p) => { p.vlans[0].network = 'abc'; })).toContain('(attendu : 192.168.10.0/24)');
+    expect(message((p) => { r1(p).staticRoutes = [{ network: 'abc', nextHop: '10.0.0.2' }]; })).toContain('(attendu : 192.168.10.0/24)');
+    expect(message((p) => { r1(p).interfaces[0].ip = 'abc'; })).toContain('(attendu : 192.168.10.2/24)');
+    expect(message((p) => { sw1(p).mgmt!.ip = 'abc'; })).toContain('(attendu : 192.168.10.2/24)');
+  });
+});

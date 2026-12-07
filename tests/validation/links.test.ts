@@ -223,6 +223,11 @@ describe('audit : liens', () => {
     expect(codes(twoTrunks({ allowed: [10], native: 99 }, { allowed: [10, 20], native: 99 }))).toEqual(['link-allowed-mismatch']);
   });
 
+  it('D3 : trunk saisi « gi0/1 » : reconnu comme l’extrémité du lien décrit « Gi0/1 »', () => {
+    const a = withDefect((p) => { sw1(p).trunks[0].iface = ' gi0/1 '; sw1(p).trunks[0].nativeVlan = 10; });
+    expect(codes(a)).toEqual(['link-native-mismatch']);
+  });
+
   it('writtenAllowed : VLAN autorisés écrits (natif ajouté, triés, sans doublon ni numéro inutilisable)', () => {
     expect(writtenAllowed({ iface: 'Gi0/1', allowedVlans: [20, 10, 20, NaN], nativeVlan: 99 })).toEqual([10, 20, 99]);
     expect(writtenAllowed({ iface: 'Gi0/1', allowedVlans: [10], nativeVlan: 1003 })).toEqual([10]);

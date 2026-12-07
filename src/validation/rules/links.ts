@@ -29,15 +29,21 @@ function linksOf(d: Device): Link[] {
 /** Réglages trunk d'une interface : trunk écrit d'un switch, ou ROAS d'un routeur (sans natif = VLAN 1). */
 function endpoint(d: Device, iface: string): Endpoint | null {
   if (d.kind === 'switch') {
-    const t = configuredTrunks(d).find((x) => x.trunk.iface === iface)?.trunk;
+    const t = configuredTrunks(d).find((x) => samePort(d, x.trunk.iface, iface))?.trunk;
     return t ? { native: t.nativeVlan, allowed: t.allowedVlans, written: writtenAllowed(t), kind: 'trunk' } : null;
   }
-  return d.roas && d.roas.iface === iface
+  return d.roas && samePort(d, d.roas.iface, iface)
     ? { native: d.roas.nativeVlan ?? 1, allowed: d.roas.vlanIds, written: d.roas.vlanIds, kind: 'roas' }
     : null;
 }
 
 const portUsable = (d: Device, iface: string): boolean => modelPorts(d.model, iface)?.length === 1;
+
+/** Nom canonique d'une interface (« gi0/1 » → « Gi0/1 ») ; la saisie sans ses espaces si elle est illisible. */
+const portKey = (d: Device, iface: string): string => modelPorts(d.model, iface)?.[0] ?? iface.trim();
+
+/** Deux saisies désignent la même interface de l'équipement, quelles que soient la casse et les espaces. */
+const samePort = (d: Device, x: string, y: string): boolean => portKey(d, x) === portKey(d, y);
 
 /** Liens dont la cible existe et dont l'interface est utilisable. */
 export function resolved(p: Project): { a: Device; b: Device; l: Link }[] {
@@ -64,7 +70,7 @@ function linkTargetMissing(p: Project): Alert[] {
 
 function linkNotReciprocal(p: Project): Alert[] {
   return resolved(p)
-    .filter(({ a, b, l }) => !linksOf(b).some((x) => x.link.deviceId === a.id && x.link.iface === l.iface))
+    .filter(({ a, b, l }) => !linksOf(b).some((x) => x.link.deviceId === a.id && samePort(a, x.link.iface, l.iface)))
     .map(({ a, b, l }) => warning('link-not-reciprocal',
       `${label(a)} ${l.iface} est relié à ${label(b)} ${l.link.iface}, mais ${label(b)} ne pointe pas vers ${label(a)}.`, a.id, l.field));
 }
@@ -74,7 +80,7 @@ function trunkPairs(p: Project): Pair[] {
   const done = new Set<string>();
   const out: Pair[] = [];
   for (const { a, b, l } of resolved(p)) {
-    const key = [`${a.id}|${l.iface}`, `${b.id}|${l.link.iface}`].sort().join('~');
+    const key = [`${a.id}|${portKey(a, l.iface)}`, `${b.id}|${portKey(b, l.link.iface)}`].sort().join('~');
     if (done.has(key)) continue;
     done.add(key);
     const ea = endpoint(a, l.iface);

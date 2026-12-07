@@ -126,3 +126,12 @@ it('rangeCommand : plage normalisée (zéros en tête, plage d’un seul port)',
   expect(rangeCommand('Fa0/01')).toBe('interface FastEthernet0/1');
   expect(rangeCommand('Fa0/01-010')).toBe('interface range FastEthernet0/1 - 10');
 });
+
+it('D3 : casse et espaces normalisés (« fa0/1-10 », « Fa0/1 - 10 », « GI 0/1 »)', () => {
+  for (const spec of ['fa0/1-10', 'Fa0/1 - 10', ' FA0/1 -10 ', 'fA 0/1-10']) {
+    expect([spec, expandPortSpec(spec)?.length, rangeCommand(spec)]).toEqual([spec, 10, 'interface range FastEthernet0/1 - 10']);
+  }
+  expect(expandPortSpec('GI 0/1')).toEqual(['Gi0/1']);
+  expect(modelPorts('2960-24TT', ' gi0/2 ')).toEqual(['Gi0/2']);
+  expect(expandPortSpec('Fa0/1 0')).toBeNull();
+});

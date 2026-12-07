@@ -53,7 +53,9 @@ export function checkIp(
   if (!text) return;
   const ok = kind === 'ip' ? parseIp(text) !== null : parseCidr(text) !== null;
   if (ok) return;
-  const hint = kind === 'cidr' ? ' (attendu : 192.168.10.2/24)' : '';
+  // Un réseau s'écrit avec son adresse de réseau, une interface avec une adresse d'hôte.
+  const example = field.endsWith('.network') ? '192.168.10.0/24' : '192.168.10.2/24';
+  const hint = kind === 'cidr' ? ` (attendu : ${example})` : '';
   out.push(error('ip-invalid', `${subject} : ${what} « ${value} » est illisible${hint}.`, deviceId, field));
 }
 

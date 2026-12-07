@@ -25,7 +25,7 @@ export function aclRef(acl: Acl): string | null {
 }
 
 /** ACL réellement écrites : référence utilisable et pas de conflit avec l'ACL du NAT. */
-export function writtenAcls(acls: Acl[], natNumber?: number): { acl: Acl; ref: string }[] {
+function writtenAcls(acls: Acl[], natNumber?: number): { acl: Acl; ref: string }[] {
   const out: { acl: Acl; ref: string }[] = [];
   for (const acl of acls) {
     const ref = aclRef(acl);
