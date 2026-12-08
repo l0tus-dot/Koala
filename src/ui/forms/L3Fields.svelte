@@ -89,6 +89,6 @@
 
 <style>
   .svi { grid-template-columns: minmax(12rem, 1fr) minmax(10rem, 1fr); align-items: center; }
-  /* Formulaire étroit (conteneur « device-form ») : une seule colonne. */
-  @container device-form (width < 24rem) { .svi { grid-template-columns: 1fr; } }
+  /* Formulaire étroit (conteneur « device-form », moins de 26,5 rem comme les anciens 520 px de fenêtre) : une seule colonne. */
+  @container device-form (width < 26.5rem) { .svi { grid-template-columns: 1fr; } }
 </style>

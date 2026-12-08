@@ -45,6 +45,10 @@
   .section-wrap { position: relative; }
   .section-help { position: absolute; top: 0.5rem; right: 0.6rem; z-index: 1; }
   .has-help summary { padding-right: 2.3rem; }
+  /* Écran tactile : le « ? » fait 44 px (--target-size) ; le titre lui laisse la place, un toucher dessus déplie. */
+  @media (pointer: coarse) {
+    .has-help summary { padding-right: calc(var(--target-size) + 0.6rem + 0.3rem); }
+  }
   .section { margin: 0 0 0.6rem; border: 1px solid var(--border); border-radius: 8px; background: var(--surface); }
   summary {
     display: flex; align-items: center; gap: 0.5rem; padding: 0.45rem 0.7rem; cursor: pointer; font-weight: 600;

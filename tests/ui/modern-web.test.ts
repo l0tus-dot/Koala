@@ -1,7 +1,8 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { cleanup, fireEvent, render, screen, within } from '@testing-library/svelte';
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/svelte';
+import { askConfirm } from '../../src/ui/confirm.svelte';
 import App from '../../src/App.svelte';
 import { app, closeProject, openProject } from '../../src/ui/state.svelte';
 import { newProject, newSwitch } from '../../src/model/factories';
@@ -18,7 +19,11 @@ beforeEach(() => {
   closeProject();
   localStorage.clear();
 });
-afterEach(() => cleanup());
+// Laisse arriver les « close » différés (comme dans le navigateur) avant de démonter.
+afterEach(async () => {
+  await new Promise((r) => setTimeout(r, 0));
+  cleanup();
+});
 
 function oneSwitch() {
   const p = newProject('TP', 'project');
@@ -50,12 +55,25 @@ describe('fenêtres (dialog natif)', () => {
     expect(box.getAttribute('closedby')).toBe('any');
   });
 
-  it('Échap (événement cancel natif) ferme Enregistrer et décoche les mots de passe', async () => {
+  it('Annuler ferme Enregistrer d’abord, puis rend le focus au bouton (page plus inerte)', async () => {
     oneSwitch();
-    await fireEvent.click(screen.getByRole('button', { name: 'Enregistrer' }));
+    const save = screen.getByRole('button', { name: 'Enregistrer' });
+    await fireEvent.click(save);
+    await fireEvent.click(screen.getByRole('button', { name: 'Annuler' }));
+    expect(document.querySelector('dialog.save')?.hasAttribute('open')).toBe(false);
+    expect(document.activeElement).toBe(save);
+  });
+
+  it('Échap (événement cancel natif) ferme Enregistrer, décoche les mots de passe et rend le focus', async () => {
+    oneSwitch();
+    const save = screen.getByRole('button', { name: 'Enregistrer' });
+    save.focus();
+    await fireEvent.click(save);
     await fireEvent.click(screen.getByLabelText('Inclure les mots de passe'));
     await fireEvent.keyDown(screen.getByLabelText('Inclure les mots de passe'), { key: 'Escape' });
     expect(document.querySelector('dialog.save')?.hasAttribute('open')).toBe(false);
+    await waitFor(() => expect(document.activeElement).toBe(save));
+    await new Promise((r) => setTimeout(r, 0)); // « close » arrive après coup, comme dans le navigateur
     await fireEvent.click(screen.getByRole('button', { name: 'Enregistrer' }));
     expect((screen.getByLabelText('Inclure les mots de passe') as HTMLInputElement).checked).toBe(false);
   });
@@ -67,6 +85,23 @@ describe('fenêtres (dialog natif)', () => {
     await fireEvent.keyDown(screen.getByRole('dialog'), { key: 'Escape' });
     expect(screen.queryByRole('dialog')).toBeNull();
     expect(app.project!.devices).toHaveLength(1);
+  });
+});
+
+describe('fenêtre de confirmation', () => {
+  it('confirmer supprime une seule fois ; le « close » qui suit ne tranche rien d’autre', async () => {
+    oneSwitch();
+    await fireEvent.click(screen.getByRole('button', { name: 'Supprimer SW1' }));
+    await fireEvent.click(within(document.querySelector<HTMLElement>('dialog.confirm')!).getByRole('button', { name: 'Supprimer SW1' }));
+    expect(app.project!.devices).toHaveLength(0);
+    // Nouvelle question posée tout de suite : l'événement close de la précédente ne doit pas y répondre.
+    let answer: boolean | undefined;
+    void askConfirm({ title: 'Encore ?', confirm: 'Oui', cancel: 'Non' }).then((v) => (answer = v));
+    await new Promise((r) => setTimeout(r, 20));
+    expect(answer).toBeUndefined();
+    expect(screen.getByRole('dialog', { name: 'Encore ?' })).toBeTruthy();
+    await fireEvent.click(screen.getByRole('button', { name: 'Non' }));
+    await waitFor(() => expect(answer).toBe(false));
   });
 });
 
@@ -96,6 +131,22 @@ describe('mise en page', () => {
   it('cibles d’au moins 44 px sur écran tactile', () => {
     expect(css).toMatch(/@media \(pointer: coarse\) \{[^}]*--target-size: 44px/);
     expect(css).toMatch(/min-block-size: var\(--target-size\)/);
+  });
+
+  it('écran tactile : le titre d’une section laisse la place au « ? » de 44 px', () => {
+    expect(ui('forms/Section.svelte')).toMatch(/@media \(pointer: coarse\) \{[^}]*\.has-help summary \{[^}]*padding-right: calc\(var\(--target-size\)/);
+  });
+
+  it('ports routés et SVI : une colonne dès que le formulaire fait moins de 26,5 rem (comme les anciens 520 px)', () => {
+    expect(ui('forms/L3Fields.svelte')).toMatch(/@container device-form \(width < 26\.5rem\)/);
+    expect(ui('forms/RoutedPorts.svelte')).toMatch(/@container device-form \(width < 26\.5rem\)/);
+  });
+
+  it('écran étroit (formulaire pleine largeur) : Supprimer et « Voir la configuration » toujours en icônes', () => {
+    const src = ui('DeviceForm.svelte');
+    const narrow = src.split('@media (max-width: 900px) {')[1] ?? '';
+    expect(narrow).toMatch(/\.remove-text, \.link-text \{[^}]*clip-path/);
+    expect(narrow).toMatch(/\.remove \{[^}]*width: 2rem/);
   });
 
   it('titres équilibrés, paragraphes sans mot orphelin', () => {

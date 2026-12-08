@@ -181,6 +181,11 @@
     h2 { font-size: 1.05rem; flex-basis: 3rem; }
     /* Le modèle reste lu avec le titre ; il est déjà affiché juste dessous (liste « Modèle »). */
     .model-part { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+    /* Formulaire en pleine largeur : Supprimer et le lien restent des icônes (sinon le texte déborde du carré). */
+    .remove { justify-content: center; width: 2rem; height: 2rem; padding: 0; }
+    .remove-text, .link-text {
+      position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap;
+    }
     /* La configuration est sous le formulaire : lien direct, en icône. */
     .to-config { display: inline-grid; place-items: center; width: 2rem; height: 2rem; border: 1px solid var(--border); border-radius: 6px; }
   }

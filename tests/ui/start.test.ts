@@ -317,6 +317,8 @@ describe('barre de projet', () => {
       await fireEvent.click(screen.getByLabelText('Inclure les mots de passe'));
       await fireEvent.keyDown(window, { key: 'Escape' });
       expect(document.querySelector('dialog.save')?.hasAttribute('open')).toBe(false);
+      // Le navigateur émet « close » après coup : on le laisse arriver.
+      await new Promise((r) => setTimeout(r, 0));
       await fireEvent.click(screen.getByRole('button', { name: 'Enregistrer' }));
       expect((screen.getByLabelText('Inclure les mots de passe') as HTMLInputElement).checked).toBe(false);
     });

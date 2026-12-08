@@ -25,9 +25,12 @@
 
 </script>
 
-<!-- Échap et le geste retour ferment la fenêtre nativement : l'événement close vaut « Garder ». -->
+<!--
+  Échap et le geste retour ferment la fenêtre nativement : l'événement close vaut « Garder ». Il arrive
+  après coup : si une nouvelle question a déjà rouvert la fenêtre, il ne la tranche pas.
+-->
 <dialog bind:this={dialog} class="confirm" aria-labelledby="{uid}-title" aria-describedby={req?.detail ? `${uid}-detail` : undefined}
-  onclose={() => answerConfirm(false)}>
+  onclose={() => { if (!dialog?.open) answerConfirm(false); }}>
   {#if req}
     <h1 id="{uid}-title">{req.title}</h1>
     {#if req.detail}<p id="{uid}-detail">{req.detail}</p>{/if}

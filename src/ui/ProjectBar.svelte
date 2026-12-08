@@ -25,10 +25,15 @@
     }
   });
 
+  /**
+   * Annuler, Télécharger, Échap ou clic à côté. La fenêtre est fermée d'abord : tant qu'elle est ouverte, la
+   * page est inerte et le focus ne peut pas revenir sur « Enregistrer ».
+   */
   function closeSave() {
     if (!saving) return;
     saving = false;
     includePasswords = false;
+    if (dialog?.open) dialog.close();
     saveButton?.focus();
   }
 
@@ -84,7 +89,7 @@
   </header>
 
   <!-- closedby="any" : un clic à côté la ferme aussi (navigateurs qui le gèrent ; sinon Échap suffit). -->
-  <dialog bind:this={dialog} class="save" closedby="any" aria-labelledby="save-title" aria-describedby="save-desc" onclose={closeSave}>
+  <dialog bind:this={dialog} class="save" closedby="any" aria-labelledby="save-title" aria-describedby="save-desc" onclose={() => { if (!dialog?.open) closeSave(); }}>
     <form onsubmit={(e) => { e.preventDefault(); download(); }}>
       <h1 id="save-title">Enregistrer le projet</h1>
       <p id="save-desc" class="desc">Le projet est téléchargé dans un fichier .json, à rouvrir plus tard avec « Ouvrir » (ou en le glissant dans la fenêtre).</p>
