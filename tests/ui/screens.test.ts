@@ -107,7 +107,7 @@ describe('en-tête collant du formulaire (points 16 et 21)', () => {
     const button = screen.getByRole('button', { name: 'Supprimer SW1' });
     expect(button.querySelector('svg')).toBeTruthy();
     const css = source('src', 'ui', 'DeviceForm.svelte');
-    expect(css).toMatch(/@media \(max-width: 1150px\) \{[^@]*\.remove-text[^{]*\{[^}]*clip-path/);
+    expect(css).toMatch(/@container device-form \(width < 32rem\) \{[^@]*\.remove-text[^{]*\{[^}]*clip-path/);
   });
 
   it('collant seulement si l’écran est assez haut, marge de défilement à sa hauteur réelle', () => {

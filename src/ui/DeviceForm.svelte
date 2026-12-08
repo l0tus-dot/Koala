@@ -136,7 +136,8 @@
 </section>
 
 <style>
-  .device-form { scroll-margin-top: 0.5rem; max-width: 52rem; }
+  /* Conteneur nommé : l'en-tête et certaines lignes s'adaptent à la largeur du formulaire, pas de la fenêtre. */
+  .device-form { container: device-form / inline-size; scroll-margin-top: 0.5rem; max-width: 52rem; }
   /*
    * En-tête collant en haut de la zone du formulaire : on sait toujours quel équipement on modifie.
    * top et marges négatifs : ils annulent la marge intérieure de la zone (.editor de Workspace), bord à bord.
@@ -164,11 +165,11 @@
   .pager { display: flex; gap: 0.5rem; margin-top: 1rem; }
   .pager .next { margin-left: auto; }
   /*
-   * Jusqu'à 1150 px (colonne du formulaire étroite) : Supprimer et le lien deviennent des icônes de 32 px sur
-   * la ligne du titre, l'en-tête reste bas. Leur texte reste lu (masqué visuellement seulement) : le nom
-   * accessible ne change pas.
+   * Formulaire étroit (moins de 32 rem, par exemple à 1024 px de large) : Supprimer et le lien deviennent des
+   * icônes de 32 px sur la ligne du titre, l'en-tête reste bas. Leur texte reste lu (masqué visuellement
+   * seulement) : le nom accessible ne change pas.
    */
-  @media (max-width: 1150px) {
+  @container device-form (width < 32rem) {
     .remove { justify-content: center; width: 2rem; height: 2rem; padding: 0; }
     .remove-text, .link-text {
       position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap;

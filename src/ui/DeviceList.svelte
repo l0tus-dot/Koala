@@ -51,7 +51,15 @@
     border-color: transparent; background: transparent;
   }
   .card:hover { border-color: var(--border); background: var(--bg); }
-  .card.current { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 10%, var(--surface)); }
+  /* Sélection : bordure doublée (2 px), pas seulement une couleur (WCAG 1.4.1). */
+  .card.current {
+    border-color: var(--accent); box-shadow: inset 0 0 0 1px var(--accent);
+    background: color-mix(in srgb, var(--accent) 10%, var(--surface));
+  }
+  /* Couleurs forcées (contraste élevé de Windows) : fonds et ombres disparaissent, un contour les remplace. */
+  @media (forced-colors: active) {
+    .card.current:not(:focus-visible) { outline: 2px solid Highlight; outline-offset: -2px; }
+  }
   .names { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 0.15rem; line-height: 1.2; }
   .line { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.15rem 0.4rem; }
   .host { overflow-wrap: anywhere; min-width: 3ch; }
@@ -59,7 +67,8 @@
   .hint { margin: 0.5rem 0.25rem 0; font-size: 0.78rem; }
   .actions { margin: 0.75rem 0 0; }
   .actions button { flex: 1; padding: 0.4rem 0.5rem; font-size: 0.9rem; }
-  @media (max-width: 900px) {
+  /* Barre latérale large (écran étroit : elle passe au-dessus du formulaire) : cartes en grille. */
+  @container side (width > 28rem) {
     .devices { display: grid; grid-template-columns: repeat(auto-fill, minmax(12rem, 1fr)); }
     .actions button { flex: none; }
   }

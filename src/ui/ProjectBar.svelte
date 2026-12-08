@@ -11,18 +11,17 @@
   let passwordBox = $state<HTMLInputElement>();
   let dialog = $state<HTMLDialogElement>();
 
-  /** En modale (showModal) la boîte passe au-dessus de tout, en-tête collant compris ; sinon simple attribut « open ». */
+  /**
+   * Fenêtre native en modale : au-dessus de tout (en-tête collant compris), page inerte, Échap et le geste
+   * retour la ferment d'eux-mêmes (événement close, voir closeSave).
+   */
   $effect(() => {
     if (!dialog) return;
     if (saving) {
-      if (!dialog.hasAttribute('open')) {
-        if (typeof dialog.showModal === 'function') dialog.showModal();
-        else dialog.setAttribute('open', '');
-      }
+      if (!dialog.open) dialog.showModal();
       passwordBox?.focus();
-    } else if (dialog.hasAttribute('open')) {
-      if (typeof dialog.close === 'function') dialog.close();
-      else dialog.removeAttribute('open');
+    } else if (dialog.open) {
+      dialog.close();
     }
   });
 
@@ -67,8 +66,6 @@
   }
 </script>
 
-<svelte:window onkeydown={(e) => { if (saving && e.key === 'Escape') closeSave(); }} />
-
 {#if app.project}
   <header class="top">
     <div class="bar">
@@ -86,9 +83,10 @@
     <AlertList />
   </header>
 
-  <dialog bind:this={dialog} class="save" aria-labelledby="save-title" aria-describedby="save-desc" onclose={closeSave}>
+  <!-- closedby="any" : un clic à côté la ferme aussi (navigateurs qui le gèrent ; sinon Échap suffit). -->
+  <dialog bind:this={dialog} class="save" closedby="any" aria-labelledby="save-title" aria-describedby="save-desc" onclose={closeSave}>
     <form onsubmit={(e) => { e.preventDefault(); download(); }}>
-      <h2 id="save-title">Enregistrer le projet</h2>
+      <h1 id="save-title">Enregistrer le projet</h1>
       <p id="save-desc" class="desc">Le projet est téléchargé dans un fichier .json, à rouvrir plus tard avec « Ouvrir » (ou en le glissant dans la fenêtre).</p>
       <label><input bind:this={passwordBox} type="checkbox" bind:checked={includePasswords} /> Inclure les mots de passe</label>
       {#if includePasswords}
@@ -120,7 +118,7 @@
   dialog { position: fixed; z-index: 5; top: 20%; margin: 0 auto; padding: 1rem; border: 1px solid var(--border); border-radius: 8px; background: var(--surface); color: var(--text); }
   dialog::backdrop { background: rgb(0 0 0 / 0.3); }
   dialog { max-width: min(30rem, calc(100vw - 2rem)); }
-  dialog h2 { font-size: 1.05rem; }
+  dialog h1 { font-size: 1.05rem; }
   .desc { margin: 0; font-size: 0.9rem; color: var(--muted); }
   form { display: grid; gap: 0.8rem; }
   .row { display: flex; gap: 0.6rem; }

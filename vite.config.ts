@@ -101,7 +101,7 @@ export default defineConfig(({ mode }) => {
     // Le DOM simulé (jsdom) est lent à créer : on le réserve aux tests qui en ont besoin, les autres tournent sous Node.
     test: {
       projects: [
-        { extends: true, test: { name: 'dom', environment: 'jsdom', include: TESTS_DOM } },
+        { extends: true, test: { name: 'dom', environment: 'jsdom', include: TESTS_DOM, setupFiles: ['tests/setup-dom.ts'] } },
         { extends: true, test: { name: 'node', environment: 'node', include: ['tests/**/*.test.ts'], exclude: TESTS_DOM } },
       ],
     },

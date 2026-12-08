@@ -6,6 +6,10 @@
   --switch-tint: #0b7285; --router-tint: #7c3aad;
   font-family: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
   color-scheme: light dark;
+  /* Cases à cocher et boutons radio aux couleurs de l'application (clair comme sombre). */
+  accent-color: var(--accent);
+  /* Taille minimale des cibles (WCAG 2.5.8), relevée sur écran tactile plus bas. */
+  --target-size: 24px;
 }
 @media (prefers-color-scheme: dark) {
   :root {
@@ -60,11 +64,32 @@ legend { font-weight: 600; padding: 0 0.3rem; }
 /* Sous-titre d'un groupe de lignes dans une section (applications d'ACL, SVI, ports routés). */
 .sub-title { display: flex; align-items: center; gap: 0.3rem; margin: 0.6rem 0 0.2rem; font-weight: 600; font-size: 0.9rem; }
 .actions { display: flex; flex-wrap: wrap; gap: 0.5rem; margin: 0.5rem 0; align-items: end; }
-.visually-hidden {
-  position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap;
+/* Masqué à l'écran mais lu par les lecteurs d'écran ; redevient visible s'il contient le focus. */
+.visually-hidden:where(:not(:focus-within, :active)) {
+  position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; border: 0;
+  overflow: hidden; clip-path: inset(50%); white-space: nowrap;
 }
 /* Champ à libellé séparé (Field) : libellé + bouton d'aide sur une ligne, contrôle dessous */
 .field-label { display: flex; align-items: center; gap: 0.3rem; flex-wrap: wrap; }
 .field > input, .field > select { width: 100%; min-width: 0; }
 /* Case à cocher suivie de son bouton d'aide */
 .check { display: inline-flex; align-items: center; gap: 0.3rem; }
+
+/* Écran tactile : un doigt est moins précis qu'une souris, cibles d'au moins 44 px (WCAG 2.5.5). */
+@media (pointer: coarse) {
+  :root { --target-size: 44px; }
+}
+/* :where : aucune priorité, les styles des composants l'emportent sauf sur la taille minimale. */
+:where(button, select, input:not([type='checkbox'], [type='radio'])) {
+  min-block-size: var(--target-size);
+  min-inline-size: var(--target-size);
+}
+/* Titres courts équilibrés, paragraphes sans mot orphelin (ignoré sans gêne par les navigateurs anciens). */
+h1, h2, h3 { text-wrap: balance; }
+p, li { text-wrap: pretty; }
+/*
+ * Fenêtres natives (<dialog> en modale) : le défilement à l'intérieur ou sur le fond ne se propage pas à la
+ * page derrière. Sans verrouiller la page (pas d'overflow: hidden sur html ou body).
+ */
+dialog:modal { overscroll-behavior: contain; }
+dialog::backdrop { overflow: hidden; overscroll-behavior: contain; }

@@ -190,11 +190,12 @@
   .icon-btn { color: var(--muted); }
   .icon-btn:hover { color: var(--danger); border-color: var(--danger); }
   /*
-   * Écran de téléphone : chaque VLAN devient une petite fiche à deux colonnes. Certains navigateurs ne voient
-   * alors plus un tableau ; chaque champ garde son nom complet (« Réseau du VLAN 2 »), rien ne se perd.
-   * Libellés au-dessus des champs.
+   * Zone du plan étroite (téléphone) : chaque VLAN devient une petite fiche à deux colonnes, libellés
+   * au-dessus des champs. Requête sur la largeur de la zone (conteneur « plan » de Workspace), pas de la
+   * fenêtre. Certains navigateurs ne voient alors plus un tableau ; chaque champ garde son nom complet
+   * (« Réseau du VLAN 2 »), rien ne se perd.
    */
-  @media (max-width: 640px) {
+  @container plan (width < 38rem) {
     thead { display: none; }
     tr.vlan { display: grid; grid-template-columns: 5.5rem 1fr auto; gap: 0.4rem 0.5rem; padding: 0.6rem 0; border-bottom: 1px solid var(--border); }
     tr.vlan.flagged { border-bottom: none; }

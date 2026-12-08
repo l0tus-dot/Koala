@@ -59,5 +59,6 @@
 
 <style>
   .port { grid-template-columns: repeat(3, minmax(0, 1fr)); padding-top: 0.4rem; border-top: 1px dashed var(--border); }
-  @media (max-width: 520px) { .port { grid-template-columns: 1fr; } }
+  /* Formulaire étroit (conteneur « device-form ») : une seule colonne. */
+  @container device-form (width < 24rem) { .port { grid-template-columns: 1fr; } }
 </style>

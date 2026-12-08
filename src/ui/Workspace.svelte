@@ -111,7 +111,8 @@
   }
   .workspace.plan-view { grid-template-columns: minmax(13rem, 16rem) 1fr; }
   .pane { min-width: 0; min-height: 0; overflow: auto; padding: 1rem 1.25rem 2rem; }
-  .side { background: var(--surface); border-right: 1px solid var(--border); padding: 1rem 0.75rem; }
+  /* Conteneurs nommés : la liste des équipements et le plan s'adaptent à leur propre largeur (@container). */
+  .side { container: side / inline-size; background: var(--surface); border-right: 1px solid var(--border); padding: 1rem 0.75rem; }
   .output { background: var(--surface); border-left: 1px solid var(--border); }
   /* Le défilement d'un formulaire long laisse l'en-tête collant de l'équipement en haut de la zone. */
   /* scroll-padding : un champ qui reçoit le focus ne passe pas sous l'en-tête collant du formulaire. */
@@ -120,7 +121,7 @@
   @media (min-height: 700px) {
     .editor { scroll-padding-top: calc(var(--device-head-h, 4rem) + 0.5rem); }
   }
-  .editor.plan { padding: 1.25rem 2rem 2rem; }
+  .editor.plan { container: plan / inline-size; padding: 1.25rem 2rem 2rem; }
   h2 { font-size: 0.8rem; font-weight: 600; color: var(--muted); text-transform: uppercase; letter-spacing: 0.04em; }
   .side h2 { margin: 1.25rem 0.25rem 0.5rem; }
   .output h2 { margin: 0 0 0.75rem; }
@@ -132,7 +133,15 @@
     border-color: var(--border); background: var(--bg);
   }
   .plan-link:hover { border-color: var(--accent); }
-  .plan-link.current { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 10%, var(--surface)); }
+  /* Affiché : bordure doublée (2 px), pas seulement une couleur (WCAG 1.4.1). */
+  .plan-link.current {
+    border-color: var(--accent); box-shadow: inset 0 0 0 1px var(--accent);
+    background: color-mix(in srgb, var(--accent) 10%, var(--surface));
+  }
+  /* Couleurs forcées (contraste élevé de Windows) : fonds et ombres disparaissent, un contour les remplace. */
+  @media (forced-colors: active) {
+    .plan-link.current:not(:focus-visible) { outline: 2px solid Highlight; outline-offset: -2px; }
+  }
   .plan-link svg { flex: none; color: var(--accent); }
   .plan-names { display: flex; flex-direction: column; line-height: 1.2; }
   .plan-names small { color: var(--muted); font-size: 0.78rem; }
