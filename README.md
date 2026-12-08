@@ -4,9 +4,9 @@ Koala écrit pour toi la configuration Cisco IOS d'un switch ou d'un routeur (VL
 
 ## Utiliser Koala
 
-**Le fichier unique** : ouvre le fichier `koala-1.0.0.html` (donné par ton enseignant) dans Chrome, Edge ou Firefox, par un double-clic. Rien à installer. Tu peux le copier sur une clé USB.
+**Le fichier unique** : ouvre le fichier `koala-1.0.0.html` dans Chrome, Edge ou Firefox, par un double-clic. Rien à installer. Tu peux le copier sur une clé USB.
 
-**L'application installée** : si Koala est en ligne (adresse donnée par ton enseignant), ouvre cette adresse puis clique sur l'icône « Installer » de la barre d'adresse de Chrome ou d'Edge. Koala s'ouvre ensuite comme un programme, depuis le menu Démarrer ou le bureau.
+**L'application installée** : si Koala est en ligne, ouvre cette adresse puis clique sur l'icône « Installer » de la barre d'adresse de Chrome ou d'Edge. Koala s'ouvre ensuite comme un programme, depuis le menu Démarrer ou le bureau.
 
 Ensuite :
 1. **Nouveau projet** (plusieurs équipements) ou **Un seul équipement** ;
@@ -30,7 +30,7 @@ Un exemple complet de TP est dans [docs/exemples/tp-lycee-koala.md](docs/exemple
 - **Fichier unique** : remplace l'ancien fichier par le nouveau. Tes projets `.json` restent lisibles.
 - **Application installée** : quand une nouvelle version est prête, un bandeau « Nouvelle version disponible » s'affiche ; clique sur **Recharger**, puis sur **Reprendre** : ton travail est gardé, sauf les mots de passe. Enregistre d'abord ton projet avec ses mots de passe si tu veux les garder.
 
-## Pour l'enseignant
+## Pour les prérequis
 
 Il faut Node.js 22.22 ou plus récent :
 
