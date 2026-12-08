@@ -30,7 +30,7 @@
   après coup : si une nouvelle question a déjà rouvert la fenêtre, il ne la tranche pas.
 -->
 <dialog bind:this={dialog} class="confirm" aria-labelledby="{uid}-title" aria-describedby={req?.detail ? `${uid}-detail` : undefined}
-  onclose={() => { if (!dialog?.open) answerConfirm(false); }}>
+  onclose={() => { if (dialog && !dialog.open) answerConfirm(false); }}>
   {#if req}
     <h1 id="{uid}-title">{req.title}</h1>
     {#if req.detail}<p id="{uid}-detail">{req.detail}</p>{/if}

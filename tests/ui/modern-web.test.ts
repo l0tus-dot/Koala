@@ -137,9 +137,9 @@ describe('mise en page', () => {
     expect(ui('forms/Section.svelte')).toMatch(/@media \(pointer: coarse\) \{[^}]*\.has-help summary \{[^}]*padding-right: calc\(var\(--target-size\)/);
   });
 
-  it('ports routés et SVI : une colonne dès que le formulaire fait moins de 26,5 rem (comme les anciens 520 px)', () => {
-    expect(ui('forms/L3Fields.svelte')).toMatch(/@container device-form \(width < 26\.5rem\)/);
-    expect(ui('forms/RoutedPorts.svelte')).toMatch(/@container device-form \(width < 26\.5rem\)/);
+  it('ports routés et SVI : une colonne sur téléphone, trois gardées à 1024 px (formulaire de moins de 25 rem)', () => {
+    expect(ui('forms/L3Fields.svelte')).toMatch(/@container device-form \(width < 25rem\)/);
+    expect(ui('forms/RoutedPorts.svelte')).toMatch(/@container device-form \(width < 25rem\)/);
   });
 
   it('écran étroit (formulaire pleine largeur) : Supprimer et « Voir la configuration » toujours en icônes', () => {

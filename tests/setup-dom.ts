@@ -12,6 +12,8 @@ import { beforeEach } from 'vitest';
  * Réinstallé avant chaque test : certains tests remplacent ces méthodes puis les retirent.
  */
 const opener = new WeakMap<HTMLDialogElement, Element | null>();
+// Vrai minuteur gardé au chargement : sous vi.useFakeTimers(), « close » arrive quand même.
+const realSetTimeout = globalThis.setTimeout;
 
 function install() {
   const proto = HTMLDialogElement.prototype as unknown as Record<string, unknown>;
@@ -30,7 +32,8 @@ function install() {
       const back = opener.get(this);
       opener.delete(this);
       if (back instanceof HTMLElement && back.isConnected) back.focus();
-      setTimeout(() => this.dispatchEvent(new Event('close')), 0);
+      // Fenêtre démontée entre-temps (fin d'un test) : pas d'événement qui fuirait dans le test suivant.
+      realSetTimeout(() => { if (this.isConnected) this.dispatchEvent(new Event('close')); }, 0);
     };
   }
 }

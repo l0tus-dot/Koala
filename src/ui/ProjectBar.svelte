@@ -89,7 +89,7 @@
   </header>
 
   <!-- closedby="any" : un clic à côté la ferme aussi (navigateurs qui le gèrent ; sinon Échap suffit). -->
-  <dialog bind:this={dialog} class="save" closedby="any" aria-labelledby="save-title" aria-describedby="save-desc" onclose={() => { if (!dialog?.open) closeSave(); }}>
+  <dialog bind:this={dialog} class="save" closedby="any" aria-labelledby="save-title" aria-describedby="save-desc" onclose={() => { if (dialog && !dialog.open) closeSave(); }}>
     <form onsubmit={(e) => { e.preventDefault(); download(); }}>
       <h1 id="save-title">Enregistrer le projet</h1>
       <p id="save-desc" class="desc">Le projet est téléchargé dans un fichier .json, à rouvrir plus tard avec « Ouvrir » (ou en le glissant dans la fenêtre).</p>
