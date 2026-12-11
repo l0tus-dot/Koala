@@ -175,7 +175,7 @@
   .plan-status { margin: 0; max-width: 60rem; }
   .ok { margin: 0 0 0.75rem; padding: 0.4rem 0.6rem; background: var(--ok-bg); color: var(--ok); border-radius: 6px; font-size: 0.9rem; max-width: 60rem; }
   .empty { color: var(--muted); max-width: 40rem; }
-  table { width: 100%; max-width: 60rem; border-collapse: collapse; }
+  table { width: 100%; max-width: 60rem; border-collapse: collapse; font-variant-numeric: tabular-nums; }
   table.hidden { display: none; }
   th {
     text-align: left; font-size: 0.8rem; font-weight: 600; color: var(--muted);

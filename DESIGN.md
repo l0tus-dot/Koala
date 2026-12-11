@@ -1,0 +1,273 @@
+---
+name: Koala
+description: Générateur de configurations Cisco IOS commentées, local et hors ligne, où chaque VLAN est un brin de fibre de couleur.
+colors:
+  rail-sapin: "#2f5d50"
+  rail-sapin-dark: "#1c3830"
+  rail-ink: "#ffffff"
+  rail-muted: "#cfe3dc"
+  rail-plate: "#ffffff"
+  rail-plate-ink: "#2f5d50"
+  rail-plate-muted: "#3e5f55"
+  accent: "#2f5d50"
+  accent-dark: "#8cc7b5"
+  bg: "#f5f7f8"
+  bg-dark: "#12161a"
+  surface: "#ffffff"
+  surface-dark: "#1a2026"
+  text: "#151a1f"
+  text-dark: "#e7ecf0"
+  muted: "#5a6672"
+  muted-dark: "#9aa6b2"
+  border: "#dce2e6"
+  border-dark: "#2c353e"
+  field-border: "#7d8696"
+  field-border-dark: "#737c8e"
+  fiber-1-bleu: "#0072ce"
+  fiber-2-orange: "#c25e00"
+  fiber-3-violet: "#7a4fb5"
+  fiber-4-brun: "#8b5a2b"
+  fiber-5-rose: "#d6487e"
+  fiber-6-ardoise: "#5f6b76"
+  fiber-7-jaune: "#8f7000"
+  fiber-8-noir: "#1d2330"
+  ok: "#1d6b34"
+  ok-bg: "#e6f4ea"
+  warn: "#8a4b00"
+  warn-bg: "#fff4d6"
+  danger: "#b3261e"
+  danger-bg: "#fdecea"
+  switch-tint: "#0b7285"
+  router-tint: "{colors.text}"
+typography:
+  brand:
+    fontFamily: "system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif"
+    fontSize: "1.05rem"
+    fontWeight: 700
+    letterSpacing: "-0.01em"
+  headline:
+    fontFamily: "system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif"
+    fontSize: "1.25rem"
+    fontWeight: 600
+  title:
+    fontFamily: "system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif"
+    fontSize: "1.15rem"
+    fontWeight: 600
+  body:
+    fontFamily: "system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif"
+    fontSize: "1rem"
+    fontWeight: 400
+    lineHeight: 1.45
+  label:
+    fontFamily: "system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif"
+    fontSize: "0.8rem"
+    fontWeight: 600
+    letterSpacing: "0.04em"
+  hint:
+    fontFamily: "system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif"
+    fontSize: "0.85rem"
+    fontWeight: 400
+  port:
+    fontFamily: "system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif"
+    fontSize: "0.75rem"
+    fontWeight: 600
+    fontFeature: "tnum"
+  code:
+    fontFamily: "ui-monospace, 'Cascadia Mono', Consolas, monospace"
+    fontSize: "0.85rem"
+    fontWeight: 400
+rounded:
+  strand: "2px"
+  port: "4px"
+  control: "6px"
+  group: "8px"
+  pill: "999px"
+spacing:
+  xs: "0.25rem"
+  sm: "0.5rem"
+  md: "0.75rem"
+  lg: "1rem"
+  xl: "1.25rem"
+  2xl: "2rem"
+components:
+  button:
+    backgroundColor: "{colors.surface}"
+    textColor: "{colors.text}"
+    rounded: "{rounded.control}"
+    padding: "0.45rem 0.9rem"
+  button-primary:
+    backgroundColor: "{colors.accent}"
+    textColor: "{colors.surface}"
+    rounded: "{rounded.control}"
+    padding: "0.45rem 0.9rem"
+  input:
+    backgroundColor: "{colors.surface}"
+    textColor: "{colors.text}"
+    rounded: "{rounded.control}"
+    padding: "0.4rem 0.6rem"
+  rail:
+    backgroundColor: "{colors.rail-sapin}"
+    textColor: "{colors.rail-ink}"
+    padding: "1rem 0.75rem"
+  rail-item-current:
+    backgroundColor: "{colors.rail-plate}"
+    textColor: "{colors.rail-plate-ink}"
+    rounded: "{rounded.control}"
+    padding: "0.45rem 0.6rem"
+  port:
+    backgroundColor: "{colors.surface}"
+    textColor: "{colors.muted}"
+    typography: "{typography.port}"
+    rounded: "{rounded.port}"
+  code-block:
+    backgroundColor: "{colors.bg}"
+    textColor: "{colors.text}"
+    typography: "{typography.code}"
+    rounded: "{rounded.control}"
+  badge-ok:
+    backgroundColor: "{colors.ok-bg}"
+    textColor: "{colors.ok}"
+    rounded: "{rounded.pill}"
+    padding: "0.05rem 0.5rem"
+---
+
+# Design System: Koala
+
+## Overview
+
+**Creative North Star: "La baie de brassage bien tenue"**
+
+Koala est un outil de travail posé à côté de Packet Tracer ou d'une console série. Son monde est celui du câblage réseau propre : le code couleur TIA-598 des fibres optiques et des cordons de brassage. Chaque VLAN du plan d'adressage reçoit un brin de couleur, et ce brin le suit partout : ligne du plan, port du switch, ligne de port d'accès, ligne de configuration générée. L'étudiant suit la couleur du VLAN 20 du plan jusqu'à `switchport access vlan 20`.
+
+Le reste se tient en retrait : neutres froids en clair comme en sombre, aplats sans dégradé, densité d'outil. Un rail vert sapin plein tient la gauche (plan d'adressage, équipements, ajout de switch ou routeur), le formulaire occupe le centre, la configuration générée la droite. La hiérarchie se fait par la graisse et la casse, pas par la couleur. Pas de terminal, pas de costume d'outil de hacker.
+
+Tout est local : police système, aucune ressource distante, l'outil fonctionne hors ligne (PWA et fichier HTML unique).
+
+**Key Characteristics:**
+- Rail vert sapin plein à gauche, sélection en plaque claire.
+- Un brin de couleur par VLAN, toujours doublé de l'ID du VLAN écrit.
+- Panneau de ports du switch en rangées de 12, uplinks à part.
+- Neutres froids, aplats, hiérarchie par graisse et casse.
+- Police système, chiffres tabulaires pour les numéros de port, aucune ressource distante.
+
+## Colors
+
+Neutres froids, un seul vert (le sapin) et huit brins de fibre qui ne servent qu'à désigner un VLAN.
+
+### Primary
+- **Vert sapin du rail** (rail-sapin, sombre rail-sapin-dark) : fond plein de la barre latérale. Il porte aussi l'accent (boutons principaux, focus, cases cochées, marque « Koala ») ; en thème sombre l'accent s'éclaircit en vert d'eau pâle (accent-dark) pour rester lisible sur fond sombre.
+- **Plaque claire** (rail-plate, texte rail-plate-ink) : l'élément affiché dans le rail (équipement ou plan d'adressage) devient une plaque claire au texte vert sapin, bordée d'un trait doublé. En sombre : plaque #cfe8df, texte #1c3830.
+
+### Secondary
+- **Brins de fibre** (fiber-1 à fiber-8 : bleu, orange, violet, brun, rose, ardoise, jaune, noir) : un par VLAN, dans l'ordre du plan, au-delà de 8 la série recommence. Ordre TIA-598 sans vert ni aqua. Orange et jaune sont assombris en clair pour atteindre 3:1. Chaque brin a sa valeur sombre dans `theme.css` (#4c9bea, #f29a3d, #a784db, #b98557, #ec7aa6, #95a3af, #e8c440, #e6e9ef).
+
+### Tertiary
+- **Teintes d'équipement** (switch-tint sarcelle, router-tint à la couleur du texte, pour ne pas imiter le brin violet) : seulement dans le pictogramme du type d'équipement et, pour la sarcelle, les noms d'interface dans la configuration. Sur le rail elles passent à la couleur du texte.
+- **États** (ok, warn, danger et leurs fonds pâles) : alertes, pastilles d'état, erreurs de champ. Le vert `ok` est le seul autre vert admis.
+
+### Neutral
+- **Fond de page** (bg / bg-dark) : fond de l'application, des blocs de code et du panneau de ports.
+- **Surface** (surface / surface-dark) : formulaire, colonne de configuration, cases de port.
+- **Encre** (text / text-dark) et **gris d'aide** (muted / muted-dark) : texte, aides, libellés, numéros de ligne.
+- **Filet** (border / border-dark) : séparations et cadres de groupe. **Bordure de champ** (field-border) : contour des champs, 3:1 sur fond et surface.
+
+### Named Rules
+**The Green Belongs To The Rail Rule.** Le vert est réservé au rail (et à l'accent qui en découle) et aux succès. Aucun brin, aucune coloration de code, aucune décoration n'est verte ou aqua.
+
+**The Strand Is Always Labelled Rule.** Un brin ne porte jamais seul l'information : l'ID du VLAN est écrit à côté ou dessous (sous le brin du port, dans la cellule ID du plan, dans la commande de la ligne). La couleur aide à suivre, le texte fait foi.
+
+**The Strand Hues Are Spent Rule.** Les teintes des brins ne servent qu'aux VLAN. La coloration de la configuration générée reste hors de ces teintes : mots-clés en encre et en graisse 600, adresses en encre, commentaires en gris italique, seules les interfaces gardent la sarcelle.
+
+## Typography
+
+**Display Font:** police système (system-ui, -apple-system, Segoe UI, Roboto, sans-serif)
+**Body Font:** la même
+**Label/Mono Font:** ui-monospace, Cascadia Mono, Consolas (configuration générée uniquement)
+
+**Character:** une seule famille système, sans police embarquée ni chargée ; la voix vient de la graisse (400, 600, 700) et de la casse, pas de la taille.
+
+### Hierarchy
+- **Brand** (700, 1.05rem, -0.01em) : le nom « Koala » dans la barre du projet, couleur d'accent.
+- **Headline** (600, 1.25rem) : titre du plan d'adressage.
+- **Title** (600, 1.15rem, 1.05rem en étroit) : nom de l'équipement en tête du formulaire.
+- **Body** (400, 1rem, interligne 1.45) : champs, libellés, texte courant.
+- **Label** (600, 0.8rem, capitales, 0.04em, gris d'aide) : titres de colonne (« Équipements », « Configuration générée ») et en-têtes de tableau (sans capitales).
+- **Hint** (400, 0.85rem ; 0.78rem pour les mentions secondaires) : aides, modèle d'équipement, notes.
+- **Port** (600, 0.75rem, chiffres tabulaires) : numéros de port ; ID sous le brin en 0.68rem.
+- **Code** (monospace, 0.85rem ; 0.78rem ou 1rem au choix de l'utilisateur) : configuration générée.
+
+### Named Rules
+**The Tabular Figures Rule.** Les numéros qui s'alignent en colonnes (ports, ID de VLAN) utilisent les chiffres tabulaires (`font-variant-numeric: tabular-nums`).
+
+**The System Font Rule.** Aucune police distante ni embarquée : la pile système suffit et garde l'outil hors ligne.
+
+## Layout
+
+Trois colonnes fixes, chacune avec son propre défilement : rail (13 à 16rem), formulaire (au moins 22rem, 1.35fr), configuration (au moins 18rem, 1fr). La configuration reste visible pendant la saisie. Vue plan : le plan remplace formulaire et configuration. Vers 1150px le rail passe à 13.5rem ; sous 900px les zones s'empilent (rail, formulaire, configuration) et la page défile d'un bloc, avec un lien de retour au formulaire.
+
+Densité d'outil : zones à 1rem 1.25rem de marge, groupes de champs à 0.6rem 0.8rem, lignes répétées (ports, trunks, routes) en grille auto-fit de colonnes d'au moins 8.5rem. Le rail, le plan et le panneau de ports s'adaptent à leur propre largeur (requêtes de conteneur), pas à la fenêtre. Texte du plan limité à 60rem.
+
+Cibles d'au moins 24px, 44px sur écran tactile.
+
+### Named Rules
+**The Fixed Columns Rule.** La configuration générée a sa colonne et son défilement à elle ; elle ne passe sous le formulaire qu'en écran étroit.
+
+## Elevation & Depth
+
+Plat. Aucune ombre portée : la profondeur vient du contraste des aplats (rail plein, surface blanche, fond gris froid) et des filets d'1px. Les seules `box-shadow` sont des traits intérieurs : le trait doublé de la plaque sélectionnée (`inset 0 0 0 1px`) et le brin en marge (`inset 4px 0 0`).
+
+### Named Rules
+**The Flat Plates Rule.** Aplats sans dégradé ni ombre. Le seul motif est fonctionnel : brin rayé du trunk, brin hachuré du port éteint.
+
+## Shapes
+
+Coins légers et réguliers : 2px pour les brins, 4px pour les cases de port, 6px pour boutons, champs, blocs de code et plaques, 8px pour les groupes de champs, pastille entière pour les badges d'état. Les brins sont des barres : 4px de large en marge des lignes (plan, ports d'accès, configuration) et dans le résumé du rail, 6px de haut sous les numéros de port.
+
+## Components
+
+### Buttons
+- **Shape :** coins doux (6px), filet d'1px.
+- **Défaut :** fond surface, texte encre, 0.45rem 0.9rem.
+- **Primaire :** fond accent sapin, texte blanc (en sombre, vert d'eau pâle et texte presque noir).
+- **Survol / focus :** la bordure passe à l'accent ; focus en anneau d'accent de 3px décalé de 2px.
+- **Icône carrée :** 1.9rem, nom accessible en `aria-label` répété en `title`.
+
+### Inputs / Fields
+- **Style :** surface, bordure de champ (3:1), 6px, 0.4rem 0.6rem. Libellé toujours visible au-dessus ou à côté.
+- **Focus :** anneau d'accent de 3px.
+- **Erreur / avertissement :** encart pleine largeur sous le champ, fond danger ou warn pâle, 6px, 0.85rem.
+
+### Navigation (rail vert sapin)
+- **Style :** fond sapin plein ; le rail redéfinit pour lui-même les variables du thème (texte clair, filets et survols translucides, focus clair), ses composants n'ont rien à savoir.
+- **Repos :** cartes transparentes, survol en filet et fond translucides.
+- **Affiché :** plaque claire, texte sapin, trait doublé (2px) : une forme pleine, pas une simple teinte. En couleurs forcées, un contour Highlight la remplace.
+- **Plan d'adressage :** bouton en tête du rail avec ses brins de VLAN en résumé à droite.
+
+### Panneau de ports (signature)
+Façade du switch en lecture seule, telle que la configuration l'écrit. Rangées de 12 ports comme un 2960 (6 si la zone est étroite), uplinks Gi sur une rangée à part. Chaque case : numéro en haut, brin au milieu, marque dessous (ID du VLAN, T trunk, R port routé, × rangé éteint). Port libre : brin en pointillés et numéro en gris ; trunk : brin rayé encre ; port routé : brin creux ; port éteint : brin hachuré. Chaque case est lue en entier par les lecteurs d'écran.
+
+### Brin en marge
+Barre de 4px à gauche de la ligne (`inset 4px 0 0`) : cellule ID du plan, ligne de port d'accès, ligne de configuration. Sur la configuration, la strophe entière (ligne de tête et lignes indentées) prend le brin du VLAN qu'elle cite seul ; commentaires et trunks n'en ont pas. Le brin est continu d'une ligne à l'autre et ne change pas le texte copié.
+
+### Bloc de configuration
+Titre du bloc, case « Inclure », bouton « Copier », explication repliable, puis le code sur fond `bg`, filet, 6px. Numéros de ligne en CSS (hors du texte copié). Bloc exclu : estompé, titre barré, trait pointillé à gauche.
+
+### Badges d'état
+Pastille entière, 0.78rem graisse 600, bordure de la couleur du texte, fond pâle de l'état (ok, warn, danger).
+
+## Do's and Don'ts
+
+### Do:
+- **Do** donner à chaque VLAN le brin `--fiber-N` de son rang dans le plan (fonction `fiberOf`), le même partout.
+- **Do** écrire l'ID du VLAN à côté ou sous chaque brin.
+- **Do** distinguer les états de port par la forme du brin (plein, pointillé, rayé, creux, hachuré), pas seulement par la couleur.
+- **Do** marquer l'élément affiché du rail par la plaque claire et son trait doublé.
+- **Do** garder les numéros de port et d'ID en chiffres tabulaires.
+- **Do** rester sur la pile système et les ressources locales.
+
+### Don't:
+- **Don't** utiliser le vert ou l'aqua pour un brin, un code ou une décoration : le vert est au rail et aux succès.
+- **Don't** reprendre une teinte de brin pour la coloration de la configuration ou pour un autre sens.
+- **Don't** laisser un brin sans ID écrit à côté.
+- **Don't** ajouter dégradé, ombre portée ou texture décorative.
+- **Don't** charger une police, une image ou un script distant.

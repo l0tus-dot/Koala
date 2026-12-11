@@ -8,7 +8,7 @@
   --fiber-5: #d6487e; --fiber-6: #5f6b76; --fiber-7: #8f7000; --fiber-8: #1d2330;
   --danger: #b3261e; --danger-bg: #fdecea; --warn-bg: #fff4d6;
   --warn: #8a4b00; --ok: #1d6b34; --ok-bg: #e6f4ea;
-  --switch-tint: #0b7285; --router-tint: #7c3aad;
+  --switch-tint: #0b7285; --router-tint: var(--text);
   font-family: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
   color-scheme: light dark;
   /* Cases à cocher et boutons radio aux couleurs de l'application (clair comme sombre). */
@@ -30,7 +30,7 @@
     --fiber-5: #ec7aa6; --fiber-6: #95a3af; --fiber-7: #e8c440; --fiber-8: #e6e9ef;
     --danger: #f2a29b; --danger-bg: #3a1f1d; --warn-bg: #3a3118;
     --warn: #f5c56b; --ok: #8fd6a1; --ok-bg: #1b3324;
-    --switch-tint: #5cc8d8; --router-tint: #c9a2ef;
+    --switch-tint: #5cc8d8; --router-tint: var(--text);
   }
 }
 * { box-sizing: border-box; }

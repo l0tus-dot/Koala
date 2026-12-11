@@ -1,0 +1,151 @@
+{
+  "schemaVersion": 2,
+  "generatedAt": "2026-12-11T19:30:00+01:00",
+  "title": "Design System: Koala",
+  "extensions": {
+    "colorMeta": {
+      "rail-sapin": { "role": "primary", "displayName": "Vert sapin du rail", "canonical": "#2f5d50", "dark": "#1c3830", "tonalRamp": ["#0f211c", "#1c3830", "#2f5d50", "#3e5f55", "#5d8a7c", "#8cc7b5", "#cfe3dc", "#e9f3ef"] },
+      "rail-plate": { "role": "primary", "displayName": "Plaque claire", "canonical": "#ffffff", "dark": "#cfe8df" },
+      "rail-plate-ink": { "role": "primary", "displayName": "Encre de plaque", "canonical": "#2f5d50", "dark": "#1c3830" },
+      "accent": { "role": "primary", "displayName": "Accent sapin", "canonical": "#2f5d50", "dark": "#8cc7b5" },
+      "fiber-1-bleu": { "role": "secondary", "displayName": "Brin bleu", "canonical": "#0072ce", "dark": "#4c9bea" },
+      "fiber-2-orange": { "role": "secondary", "displayName": "Brin orange", "canonical": "#c25e00", "dark": "#f29a3d" },
+      "fiber-3-violet": { "role": "secondary", "displayName": "Brin violet", "canonical": "#7a4fb5", "dark": "#a784db" },
+      "fiber-4-brun": { "role": "secondary", "displayName": "Brin brun", "canonical": "#8b5a2b", "dark": "#b98557" },
+      "fiber-5-rose": { "role": "secondary", "displayName": "Brin rose", "canonical": "#d6487e", "dark": "#ec7aa6" },
+      "fiber-6-ardoise": { "role": "secondary", "displayName": "Brin ardoise", "canonical": "#5f6b76", "dark": "#95a3af" },
+      "fiber-7-jaune": { "role": "secondary", "displayName": "Brin jaune (assombri)", "canonical": "#8f7000", "dark": "#e8c440" },
+      "fiber-8-noir": { "role": "secondary", "displayName": "Brin noir", "canonical": "#1d2330", "dark": "#e6e9ef" },
+      "switch-tint": { "role": "tertiary", "displayName": "Sarcelle switch", "canonical": "#0b7285", "dark": "#5cc8d8" },
+      "router-tint": { "role": "tertiary", "displayName": "Encre routeur (couleur du texte)", "canonical": "#151a1f", "dark": "#e7ecf0" },
+      "ok": { "role": "tertiary", "displayName": "Succès", "canonical": "#1d6b34", "dark": "#8fd6a1" },
+      "warn": { "role": "tertiary", "displayName": "Avertissement", "canonical": "#8a4b00", "dark": "#f5c56b" },
+      "danger": { "role": "tertiary", "displayName": "Erreur", "canonical": "#b3261e", "dark": "#f2a29b" },
+      "bg": { "role": "neutral", "displayName": "Fond gris froid", "canonical": "#f5f7f8", "dark": "#12161a" },
+      "surface": { "role": "neutral", "displayName": "Surface", "canonical": "#ffffff", "dark": "#1a2026" },
+      "text": { "role": "neutral", "displayName": "Encre", "canonical": "#151a1f", "dark": "#e7ecf0" },
+      "muted": { "role": "neutral", "displayName": "Gris d'aide", "canonical": "#5a6672", "dark": "#9aa6b2" },
+      "border": { "role": "neutral", "displayName": "Filet", "canonical": "#dce2e6", "dark": "#2c353e" },
+      "field-border": { "role": "neutral", "displayName": "Bordure de champ", "canonical": "#7d8696", "dark": "#737c8e" }
+    },
+    "typographyMeta": {
+      "brand": { "displayName": "Marque", "purpose": "Nom Koala dans la barre du projet." },
+      "headline": { "displayName": "Titre de vue", "purpose": "Titre du plan d'adressage." },
+      "title": { "displayName": "Titre d'équipement", "purpose": "En-tête collant du formulaire." },
+      "body": { "displayName": "Texte", "purpose": "Champs, libellés, texte courant." },
+      "label": { "displayName": "Titre de colonne", "purpose": "Capitales 0.04em, gris d'aide : titres de colonne du rail et de la configuration." },
+      "hint": { "displayName": "Aide", "purpose": "Aides, notes, mentions secondaires." },
+      "port": { "displayName": "Numéro de port", "purpose": "Panneau de ports, chiffres tabulaires." },
+      "code": { "displayName": "Configuration", "purpose": "Configuration générée, taille réglable (0.78, 0.85, 1rem)." }
+    },
+    "shadows": [
+      { "name": "plate-double-stroke", "value": "inset 0 0 0 1px var(--rail-on-ink)", "purpose": "Trait doublé de la plaque claire (élément affiché du rail)." },
+      { "name": "strand-margin", "value": "inset 4px 0 0 var(--strand, transparent)", "purpose": "Brin du VLAN en marge d'une ligne (plan, port d'accès, configuration)." },
+      { "name": "focus-ring", "value": "outline: 3px solid var(--accent); outline-offset: 2px", "purpose": "Focus visible partout." }
+    ],
+    "motion": [
+      { "name": "disclosure", "value": "transform 0.12s", "purpose": "Flèche des sections repliables ; supprimée si prefers-reduced-motion." }
+    ],
+    "breakpoints": [
+      { "name": "narrow", "value": "900px" },
+      { "name": "medium", "value": "1150px" },
+      { "name": "sticky-head", "value": "min-height 700px" },
+      { "name": "port-panel-6", "value": "container face < 30rem" },
+      { "name": "plan-cards", "value": "container plan < 38rem" },
+      { "name": "rail-grid", "value": "container side > 28rem" }
+    ]
+  },
+  "components": [
+    {
+      "name": "Bouton",
+      "kind": "button",
+      "refersTo": "button",
+      "description": "Bouton par défaut sur surface, bordure accent au survol.",
+      "html": "<button class=\"ds-btn\">Copier</button>",
+      "css": ".ds-btn { font: inherit; padding: 0.45rem 0.9rem; border: 1px solid var(--border, #dce2e6); border-radius: 6px; background: var(--surface, #fff); color: var(--text, #151a1f); cursor: pointer; } .ds-btn:hover { border-color: var(--accent, #2f5d50); } .ds-btn:focus-visible { outline: 3px solid var(--accent, #2f5d50); outline-offset: 2px; }"
+    },
+    {
+      "name": "Bouton principal",
+      "kind": "button",
+      "refersTo": "button-primary",
+      "description": "Action principale, aplat vert sapin.",
+      "html": "<button class=\"ds-btn-primary\">Tout copier</button>",
+      "css": ".ds-btn-primary { font: inherit; padding: 0.45rem 0.9rem; border: 1px solid var(--accent, #2f5d50); border-radius: 6px; background: var(--accent, #2f5d50); color: var(--accent-text, #fff); cursor: pointer; } .ds-btn-primary:focus-visible { outline: 3px solid var(--accent, #2f5d50); outline-offset: 2px; }"
+    },
+    {
+      "name": "Champ",
+      "kind": "input",
+      "refersTo": "input",
+      "description": "Champ texte à bordure 3:1 et libellé visible.",
+      "html": "<label class=\"ds-field\">Nom (hostname)<input class=\"ds-input\" value=\"SW1\"></label>",
+      "css": ".ds-field { display: flex; flex-direction: column; gap: 0.15rem; font-size: 0.85rem; } .ds-input { font: inherit; font-size: 1rem; padding: 0.4rem 0.6rem; border: 1px solid var(--field-border, #7d8696); border-radius: 6px; background: var(--surface, #fff); color: var(--text, #151a1f); } .ds-input:focus-visible { outline: 3px solid var(--accent, #2f5d50); outline-offset: 2px; }"
+    },
+    {
+      "name": "Rail vert sapin",
+      "kind": "nav",
+      "refersTo": "rail",
+      "description": "Barre latérale pleine ; l'élément affiché devient une plaque claire au trait doublé.",
+      "html": "<nav class=\"ds-rail\"><h2 class=\"ds-rail-h\">Équipements</h2><button class=\"ds-rail-card ds-current\">SW1<small>Switch Cisco 2960-24TT</small></button><button class=\"ds-rail-card\">R1<small>Routeur Cisco 2911</small></button></nav>",
+      "css": ".ds-rail { background: #2f5d50; color: #fff; padding: 1rem 0.75rem; display: flex; flex-direction: column; gap: 0.25rem; width: 15rem; } .ds-rail-h { margin: 0 0.25rem 0.5rem; font-size: 0.8rem; font-weight: 600; text-transform: uppercase; letter-spacing: 0.04em; color: #cfe3dc; } .ds-rail-card { font: inherit; display: flex; flex-direction: column; text-align: left; padding: 0.45rem 0.6rem; border: 1px solid transparent; border-radius: 6px; background: transparent; color: inherit; cursor: pointer; } .ds-rail-card small { font-size: 0.78rem; color: #cfe3dc; } .ds-rail-card:hover { border-color: rgba(255,255,255,0.32); background: rgba(255,255,255,0.1); } .ds-rail-card:focus-visible { outline: 3px solid #fff; outline-offset: 2px; } .ds-current, .ds-current:hover { background: #fff; color: #2f5d50; border-color: #2f5d50; box-shadow: inset 0 0 0 1px #2f5d50; } .ds-current small { color: #3e5f55; }"
+    },
+    {
+      "name": "Panneau de ports",
+      "kind": "custom",
+      "refersTo": "port",
+      "description": "Façade du switch : rangées de 12, brin du VLAN sous le numéro et ID écrit dessous ; trunk rayé, port libre en pointillés.",
+      "html": "<ul class=\"ds-ports\"><li style=\"--strand:#0072ce\"><b>1</b><i></i><span>10</span></li><li style=\"--strand:#c25e00\"><b>3</b><i></i><span>20</span></li><li style=\"--strand:#7a4fb5\"><b>9</b><i></i><span>30</span></li><li class=\"ds-free\"><b>21</b><i></i><span></span></li><li class=\"ds-trunk\"><b>G1</b><i></i><span>T</span></li></ul>",
+      "css": ".ds-ports { list-style: none; margin: 0; padding: 0.5rem; display: grid; gap: 0.3rem; grid-template-columns: repeat(12, minmax(2.2rem, 1fr)); background: var(--bg, #f5f7f8); border: 1px solid var(--border, #dce2e6); border-radius: 6px; } .ds-ports li { display: flex; flex-direction: column; align-items: center; gap: 0.15rem; padding: 0.25rem 0 0.2rem; border: 1px solid var(--border, #dce2e6); border-radius: 4px; background: var(--surface, #fff); font-size: 0.75rem; font-variant-numeric: tabular-nums; color: var(--muted, #5a6672); } .ds-ports b { font-weight: 600; color: var(--text, #151a1f); } .ds-ports i { display: block; width: 70%; height: 6px; border-radius: 2px; background: var(--strand, #dce2e6); } .ds-ports span { font-size: 0.68rem; line-height: 1; min-height: 0.68rem; } .ds-ports .ds-free b { font-weight: 400; color: var(--muted, #5a6672); } .ds-ports .ds-free i { background: none; border-top: 2px dotted var(--border, #dce2e6); height: 0; margin: 2px 0; } .ds-ports .ds-trunk i { background: repeating-linear-gradient(90deg, var(--text, #151a1f) 0 3px, transparent 3px 5px); }"
+    },
+    {
+      "name": "Configuration avec brins",
+      "kind": "custom",
+      "refersTo": "code-block",
+      "description": "Bloc de configuration ; chaque strophe porte en marge le brin du VLAN qu'elle cite, coloration hors des teintes des brins.",
+      "html": "<pre class=\"ds-code\"><span class=\"ds-line\" style=\"--strand:#0072ce\"><b>vlan</b> 10</span>\n<span class=\"ds-line\" style=\"--strand:#0072ce\"> <b>name</b> Admin</span>\n<span class=\"ds-line\"><b>interface range</b> <em>FastEthernet0/1 - 2</em></span>\n<span class=\"ds-line\"><i>! Ports d'accès</i></span></pre>",
+      "css": ".ds-code { margin: 0; padding: 0.5rem 0.7rem 0.5rem 0; background: var(--bg, #f5f7f8); border: 1px solid var(--border, #dce2e6); border-radius: 6px; font-family: ui-monospace, 'Cascadia Mono', Consolas, monospace; font-size: 0.85rem; color: var(--text, #151a1f); } .ds-line { display: inline-block; min-width: 100%; padding-left: 0.7rem; box-shadow: inset 4px 0 0 var(--strand, transparent); } .ds-code b { font-weight: 600; } .ds-code em { font-style: normal; color: var(--switch-tint, #0b7285); } .ds-code i { color: var(--muted, #5a6672); }"
+    },
+    {
+      "name": "Badge d'état",
+      "kind": "chip",
+      "refersTo": "badge-ok",
+      "description": "Pastille d'état (ok, avertissement, erreur), bordure de la couleur du texte.",
+      "html": "<span class=\"ds-badge ds-warn\">3 avertissements</span> <span class=\"ds-badge ds-ok\">Valide</span>",
+      "css": ".ds-badge { display: inline-block; padding: 0.05rem 0.5rem; border-radius: 999px; font-size: 0.78rem; font-weight: 600; white-space: nowrap; border: 1px solid currentColor; } .ds-ok { color: var(--ok, #1d6b34); background: var(--ok-bg, #e6f4ea); } .ds-warn { color: var(--warn, #8a4b00); background: var(--warn-bg, #fff4d6); }"
+    }
+  ],
+  "narrative": {
+    "northStar": "La baie de brassage bien tenue",
+    "overview": "Koala est un outil de travail posé à côté de Packet Tracer ou d'une console série. Son monde est celui du câblage réseau propre : le code couleur TIA-598 des fibres optiques et des cordons de brassage. Chaque VLAN du plan d'adressage reçoit un brin de couleur, et ce brin le suit partout : ligne du plan, port du switch, ligne de port d'accès, ligne de configuration générée. L'étudiant suit la couleur du VLAN 20 du plan jusqu'à `switchport access vlan 20`.\n\nLe reste se tient en retrait : neutres froids en clair comme en sombre, aplats sans dégradé, densité d'outil. Un rail vert sapin plein tient la gauche (plan d'adressage, équipements, ajout de switch ou routeur), le formulaire occupe le centre, la configuration générée la droite. La hiérarchie se fait par la graisse et la casse, pas par la couleur. Pas de terminal, pas de costume d'outil de hacker.\n\nTout est local : police système, aucune ressource distante, l'outil fonctionne hors ligne (PWA et fichier HTML unique).",
+    "keyCharacteristics": [
+      "Rail vert sapin plein à gauche, sélection en plaque claire.",
+      "Un brin de couleur par VLAN, toujours doublé de l'ID du VLAN écrit.",
+      "Panneau de ports du switch en rangées de 12, uplinks à part.",
+      "Neutres froids, aplats, hiérarchie par graisse et casse.",
+      "Police système, chiffres tabulaires pour les numéros de port, aucune ressource distante."
+    ],
+    "rules": [
+      { "name": "The Green Belongs To The Rail Rule", "body": "Le vert est réservé au rail (et à l'accent qui en découle) et aux succès. Aucun brin, aucune coloration de code, aucune décoration n'est verte ou aqua.", "section": "colors" },
+      { "name": "The Strand Is Always Labelled Rule", "body": "Un brin ne porte jamais seul l'information : l'ID du VLAN est écrit à côté ou dessous (sous le brin du port, dans la cellule ID du plan, dans la commande de la ligne). La couleur aide à suivre, le texte fait foi.", "section": "colors" },
+      { "name": "The Strand Hues Are Spent Rule", "body": "Les teintes des brins ne servent qu'aux VLAN. La coloration de la configuration générée reste hors de ces teintes : mots-clés en encre et en graisse 600, adresses en encre, commentaires en gris italique, seules les interfaces gardent la sarcelle.", "section": "colors" },
+      { "name": "The Tabular Figures Rule", "body": "Les numéros qui s'alignent en colonnes (ports, ID de VLAN) utilisent les chiffres tabulaires (`font-variant-numeric: tabular-nums`).", "section": "typography" },
+      { "name": "The System Font Rule", "body": "Aucune police distante ni embarquée : la pile système suffit et garde l'outil hors ligne.", "section": "typography" },
+      { "name": "The Fixed Columns Rule", "body": "La configuration générée a sa colonne et son défilement à elle ; elle ne passe sous le formulaire qu'en écran étroit.", "section": "layout" },
+      { "name": "The Flat Plates Rule", "body": "Aplats sans dégradé ni ombre. Le seul motif est fonctionnel : brin rayé du trunk, brin hachuré du port éteint.", "section": "elevation" }
+    ],
+    "dos": [
+      "Do donner à chaque VLAN le brin `--fiber-N` de son rang dans le plan (fonction `fiberOf`), le même partout.",
+      "Do écrire l'ID du VLAN à côté ou sous chaque brin.",
+      "Do distinguer les états de port par la forme du brin (plein, pointillé, rayé, creux, hachuré), pas seulement par la couleur.",
+      "Do marquer l'élément affiché du rail par la plaque claire et son trait doublé.",
+      "Do garder les numéros de port et d'ID en chiffres tabulaires.",
+      "Do rester sur la pile système et les ressources locales."
+    ],
+    "donts": [
+      "Don't utiliser le vert ou l'aqua pour un brin, un code ou une décoration : le vert est au rail et aux succès.",
+      "Don't reprendre une teinte de brin pour la coloration de la configuration ou pour un autre sens.",
+      "Don't laisser un brin sans ID écrit à côté.",
+      "Don't ajouter dégradé, ombre portée ou texture décorative.",
+      "Don't charger une police, une image ou un script distant."
+    ]
+  }
+}
