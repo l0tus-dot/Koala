@@ -40,7 +40,7 @@
         <Field label="Prochain saut" help="routeNextHop" helpLabel="Prochain saut (route {i + 1})">
           {#snippet children(id)}<input {id} type="text" spellcheck="false" autocapitalize="off" aria-label="Prochain saut de la route {i + 1}" aria-describedby={desc} bind:value={route.nextHop} placeholder="10.0.0.2" />{/snippet}
         </Field>
-        <button type="button" onclick={() => remove(i)}>Retirer la route {i + 1}</button>
+        <button type="button" class="row-remove" aria-label="Retirer la route {i + 1}" onclick={() => remove(i)}>Retirer</button>
         <FieldAlerts {list} id="{uid}-{i}" />
       </div>
     {/each}

@@ -51,7 +51,7 @@
         </Field>
         <VlanIdInput bind:value={t.nativeVlan} text="VLAN natif" label="VLAN natif du trunk {i + 1}" help="trunkNative" helpLabel="VLAN natif (trunk {i + 1})" describedby={desc} />
         <LinkPicker owner={t} {project} selfId={sw.id} what="au trunk {i + 1}" />
-        <button type="button" onclick={() => remove(i)}>Retirer le trunk {i + 1}</button>
+        <button type="button" class="row-remove" aria-label="Retirer le trunk {i + 1}" onclick={() => remove(i)}>Retirer</button>
         <VlanChecks ids={t.allowedVlans} vlans={project.vlans} legend="VLANs autorisés sur le trunk {i + 1}" help="trunkAllowed" />
         <FieldAlerts {list} id="{uid}-{i}" />
       </div>

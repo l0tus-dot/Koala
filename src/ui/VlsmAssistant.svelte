@@ -122,7 +122,7 @@
           {#snippet children(id)}<input {id} type="number" min="1" max="4094" bind:value={n.vlanId} />{/snippet}
         </Field>
       {/if}
-      <button type="button" onclick={() => removeNeed(i)}>Retirer le besoin {i + 1}</button>
+      <button type="button" class="row-remove" aria-label="Retirer le besoin {i + 1}" onclick={() => removeNeed(i)}>Retirer</button>
     </div>
   {/each}
   </div>

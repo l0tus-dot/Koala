@@ -48,7 +48,7 @@
             onfocusin={() => portsError.focusin(unreadable, a)} onfocusout={() => portsError.focusout(a)}
             bind:value={a.ports} placeholder="Fa0/1-10" />{/snippet}
         </Field>
-        <button type="button" onclick={() => remove(i)}>Retirer les ports d'accès {i + 1}</button>
+        <button type="button" class="row-remove" aria-label="Retirer les ports d'accès {i + 1}" onclick={() => remove(i)}>Retirer</button>
         <Field label="VLAN">
           {#snippet children(id)}<VlanSelect {id} bind:value={a.vlanId} vlans={project.vlans} label="VLAN des ports d'accès {i + 1}" describedby={desc} />{/snippet}
         </Field>

@@ -74,7 +74,7 @@
         <Field label="Domaine">
           {#snippet children(id)}<input {id} type="text" spellcheck="false" autocapitalize="off" aria-label="Domaine du pool {i + 1}" bind:value={pool.domainName} placeholder="lab.local" />{/snippet}
         </Field>
-        <button type="button" onclick={() => removePool(i)}>Retirer le pool {i + 1}</button>
+        <button type="button" class="row-remove" aria-label="Retirer le pool {i + 1}" onclick={() => removePool(i)}>Retirer</button>
         <FieldAlerts {list} id="{uid}-{i}" />
         <div class="excl">
           <p class="hint excl-title">Adresses exclues de la distribution <HelpTip help="dhcpExclusions" label="Adresses exclues de la distribution" helpLabel="Adresses exclues (pool {i + 1})" /></p>
@@ -85,7 +85,7 @@
               <div class="entry">
                 <label>Début <input type="text" spellcheck="false" autocapitalize="off" aria-label="Début de l'exclusion {j + 1} du pool {i + 1}" aria-describedby={edesc} bind:value={e.from} /></label>
                 <label>Fin <input type="text" spellcheck="false" autocapitalize="off" aria-label="Fin de l'exclusion {j + 1} du pool {i + 1}" aria-describedby={edesc} bind:value={e.to} /></label>
-                <button type="button" onclick={() => removeExclusion(pool, i, j)}>Retirer l'exclusion {j + 1} du pool {i + 1}</button>
+                <button type="button" class="row-remove" aria-label="Retirer l'exclusion {j + 1} du pool {i + 1}" onclick={() => removeExclusion(pool, i, j)}>Retirer</button>
                 <FieldAlerts list={elist} id="{uid}-{i}-{j}" />
               </div>
             {/each}

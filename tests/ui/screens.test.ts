@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, fireEvent, render, screen, within } from '@testing-library/svelte';
-import { readFileSync } from 'node:fs';
+import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { tick } from 'svelte';
 import App from '../../src/App.svelte';
@@ -85,6 +85,16 @@ describe('styles (points 15, 19, 25, 28)', () => {
   it('cases à cocher d’environ 18 px, remplies de la couleur d’accent une fois cochées', () => {
     expect(theme).toMatch(/input\[type='checkbox'\] \{[^}]*width: 18px;[^}]*height: 18px;/);
     expect(theme).toMatch(/input\[type='checkbox'\]:checked \{[^}]*background-color: var\(--accent\)/);
+  });
+  it('boutons de retrait des lignes : « Retirer » court à l’écran, nom complet pour les lecteurs d’écran', () => {
+    const dir = join(process.cwd(), 'src', 'ui', 'forms');
+    const long = readdirSync(dir).filter((f) => f.endsWith('.svelte'))
+      .filter((f) => /onclick=\{\(\) => remove\w*\([^)]*\)\}>(Retirer|Supprimer) /.test(source('src', 'ui', 'forms', f)));
+    expect(long).toEqual([]);
+    expect(theme).toMatch(/button\.row-remove \{[^}]*justify-self: start/);
+  });
+  it('les interrupteurs ne collent pas aux champs du dessus', () => {
+    expect(theme).toMatch(/\.checks \{[^}]*padding-block: 0\.6rem/);
   });
   it('relecture des contrôles : ordre du clavier, focus, couleurs forcées', () => {
     // L'ordre visuel suit l'ordre du code (pas de propriété order sur les lignes de saisie).

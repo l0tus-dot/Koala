@@ -60,7 +60,7 @@
           {/snippet}
         </Field>
         <LinkPicker owner={x} {project} selfId={r.id} what="à l'interface {i + 1}" />
-        <button type="button" onclick={() => remove(i)}>Retirer l'interface {i + 1}</button>
+        <button type="button" class="row-remove" aria-label="Retirer l'interface {i + 1}" onclick={() => remove(i)}>Retirer</button>
         <FieldAlerts {list} id="{uid}-{i}" />
       </div>
     {/each}

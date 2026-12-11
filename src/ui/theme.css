@@ -114,7 +114,9 @@ legend { font-weight: 600; padding: 0 0.3rem; }
   padding: 0.5rem 0; border-bottom: 1px solid var(--border); }
 .entry > label, .stack, .field { display: flex; flex-direction: column; align-items: stretch; gap: 0.15rem; font-size: 0.85rem; min-width: 0; }
 .entry input, .entry select { width: 100%; min-width: 0; }
-.checks { display: flex; flex-wrap: wrap; gap: 0.3rem 0.9rem; font-size: 0.9rem; grid-column: 1 / -1; }
+.checks { display: flex; flex-wrap: wrap; gap: 0.3rem 0.9rem; font-size: 0.9rem; grid-column: 1 / -1; padding-block: 0.6rem; }
+/* Bouton « Retirer » d'une ligne : à la taille de son mot, pas de toute la colonne. */
+button.row-remove { justify-self: start; white-space: nowrap; }
 .hint { color: var(--muted); font-size: 0.85rem; margin: 0.2rem 0; }
 /* Sous-titre d'un groupe de lignes dans une section (applications d'ACL, SVI, ports routés). */
 .sub-title { display: flex; align-items: center; gap: 0.3rem; margin: 0.6rem 0 0.2rem; font-weight: 600; font-size: 0.9rem; }

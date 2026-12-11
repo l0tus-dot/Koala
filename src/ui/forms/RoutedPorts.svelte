@@ -49,7 +49,7 @@
           {#snippet children(id)}<input {id} type="text" aria-label="Description du port routé {n}" aria-describedby={desc} bind:value={x.description} />{/snippet}
         </Field>
         <LinkPicker owner={x} {project} selfId={sw.id} what="au port routé {n}" />
-        <button type="button" onclick={() => remove(i)}>Retirer le port routé {n}</button>
+        <button type="button" class="row-remove" aria-label="Retirer le port routé {n}" onclick={() => remove(i)}>Retirer</button>
         <FieldAlerts {list} id="{uid}-{i}" />
       </div>
     {/each}

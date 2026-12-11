@@ -73,7 +73,7 @@
               aria-describedby={desc} bind:value={s.publicPort} placeholder="80" />{/snippet}
           </Field>
         {/if}
-        <button type="button" onclick={() => remove(i)}>Retirer le NAT statique {n}</button>
+        <button type="button" class="row-remove" aria-label="Retirer le NAT statique {n}" onclick={() => remove(i)}>Retirer</button>
         <FieldAlerts {list} id="{uid}-{i}" />
       </div>
     {/each}

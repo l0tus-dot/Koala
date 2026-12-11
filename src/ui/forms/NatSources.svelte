@@ -51,7 +51,7 @@
   {#each extras as x (x.s)}
     <div class="extra">
       <span>{x.s}</span>
-      <button type="button" onclick={() => remove(x.i)}>Retirer la source {x.i + 1}</button>
+      <button type="button" class="row-remove" aria-label="Retirer la source {x.i + 1}" onclick={() => remove(x.i)}>Retirer</button>
     </div>
   {/each}
   <div class="actions">
