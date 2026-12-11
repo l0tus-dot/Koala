@@ -45,7 +45,7 @@
   .section-wrap { position: relative; }
   .section-help { position: absolute; top: 0.5rem; right: 0.6rem; z-index: 1; }
   .has-help summary { padding-right: 2.3rem; }
-  /* Écran tactile : le « ? » fait 44 px (--target-size) ; le titre lui laisse la place, un toucher dessus déplie. */
+  /* Écran tactile : le bouton d'aide fait 44 px (--target-size) ; le titre lui laisse la place, un toucher dessus déplie. */
   @media (pointer: coarse) {
     .has-help summary { padding-right: calc(var(--target-size) + 0.6rem + 0.3rem); }
   }

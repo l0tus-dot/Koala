@@ -1,5 +1,5 @@
 /**
- * Aides essentielles des infobulles (HelpTip) : 30 « ? » seulement, 2 phrases au plus chacune
+ * Aides essentielles des infobulles (HelpTip) : 30 seulement, 2 phrases au plus chacune
  * (ce que fait l'option + la commande IOS générée entre « … »). La liste exacte est figée par un test.
  */
 export const ESSENTIAL_HELP_KEYS = [

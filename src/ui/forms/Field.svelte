@@ -4,7 +4,7 @@
   import HelpTip from '../HelpTip.svelte';
 
   /**
-   * Champ avec libellé et aide : <label for> puis le bouton « ? » (hors du label, pour ne pas polluer
+   * Champ avec libellé et aide : <label for> puis le bouton d'aide (hors du label, pour ne pas polluer
    * le nom accessible du champ), puis le contrôle, rendu par children(id).
    */
   /** helpLabel : nom donné au bouton d'aide quand le libellé se répète (« Ports (ligne 2) »). */

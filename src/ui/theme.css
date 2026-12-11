@@ -128,7 +128,7 @@ button.row-remove { justify-self: start; white-space: nowrap; }
   overflow: hidden; clip-path: inset(50%); white-space: nowrap;
 }
 /* Champ à libellé séparé (Field) : libellé + bouton d'aide sur une ligne, contrôle dessous */
-.field-label { display: flex; align-items: center; gap: 0.3rem; flex-wrap: wrap; }
+.field-label { display: flex; align-items: center; gap: 0.3rem; }
 .field > input, .field > select { width: 100%; min-width: 0; }
 /* Case à cocher suivie de son bouton d'aide */
 .check { display: inline-flex; align-items: center; gap: 0.3rem; }

@@ -142,8 +142,20 @@ describe('infobulle HelpTip', () => {
     const src = readFileSync(join(__dirname, '../../src/ui/HelpTip.svelte'), 'utf8');
     expect(src).toMatch(/\.icon\s*\{[^}]*width:\s*1em[^}]*height:\s*1em/);
     expect(src).toMatch(/\.icon\s*\{[^}]*color:\s*var\(--muted\)/);
+    // Ouverture visible à 14 px : au moins 4 unités sur 16 entre les deux bouts de l'arc.
+    const [, x1, y1, x2, y2] = /^M([\d.]+) ([\d.]+)A.* ([\d.]+) ([\d.]+)$/.exec(svg.querySelector('.arc')!.getAttribute('d')!)!.map(Number);
+    expect(Math.hypot(x2 - x1, y2 - y1)).toBeGreaterThan(4);
+    // Recentrée sur le texte du libellé (compense la marge haute de -4px du bouton).
+    expect(src).toMatch(/\.icon\s*\{[^}]*translate: 0 2px/);
+    // Contraste élevé : un SVG garde ses couleurs, il faut donc lui donner celle du système.
+    expect(src).toMatch(/forced-colors: active\) \{[^}]*\.icon, \.help-btn:hover \.icon, \.help-btn:focus-visible \.icon \{ color: ButtonText; \}/);
     // Bulle ouverte : le cercle se remplit de la couleur d'accent.
     expect(src).toMatch(/\[data-open='true'\] \.fill \{[^}]*fill: var\(--accent\)/);
+  });
+
+  it('le bouton d’aide reste à côté du libellé, même à 44 px sur écran tactile', () => {
+    const theme = readFileSync(join(__dirname, '../../src/ui/theme.css'), 'utf8');
+    expect(/\.field-label \{([^}]*)\}/.exec(theme)![1]).not.toMatch(/flex-wrap: wrap/);
   });
 
   it('aucune section n’a de « ? » (switch puis routeur complets)', () => {

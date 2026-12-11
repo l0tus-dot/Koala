@@ -95,7 +95,7 @@
 <span class="helptip" bind:this={wrap} onmouseleave={onleave} role="presentation">
   <button type="button" class="help-btn" aria-label="Aide : {helpLabel ?? label}" aria-describedby={id} data-open={open}
     bind:this={button} onmouseenter={show} onfocus={show} onblur={hide} {onclick}><svg class="icon" viewBox="0 0 16 16" aria-hidden="true">
-      <circle class="fill" cx="8" cy="8" r="7.2" /><path class="arc" d="M13.6 5.4A6.2 6.2 0 1 0 14.2 8" />
+      <circle class="fill" cx="8" cy="8" r="7.2" /><path class="arc" d="M10.6 2.4A6.2 6.2 0 1 0 14 6.4" />
       <path class="stem" d="M8 7.3v3.9" /><circle class="point" cx="8" cy="4.9" r="0.95" /></svg></button>
   <span class="bubble" role="tooltip" {id} hidden={!open} bind:this={bubble} onmouseenter={show}
     style:top="{top}px" style:left="{left}px">{HELP[help]}</span>
@@ -109,7 +109,7 @@
     display: inline-grid; place-items: center; margin: -4px 0 0 0.25em; vertical-align: middle;
   }
   /* « i » dans un cercle laissé ouvert en haut à droite ; bulle ouverte : disque plein couleur d'accent. */
-  .icon { width: 1em; height: 1em; color: var(--muted); overflow: visible; }
+  .icon { width: 1em; height: 1em; color: var(--muted); overflow: visible; translate: 0 2px; /* compense la marge haute du bouton */ }
   .icon .fill { fill: transparent; }
   .icon .arc, .icon .stem { fill: none; stroke: currentColor; stroke-width: 1.4; stroke-linecap: round; }
   .icon .point { fill: currentColor; }
@@ -118,6 +118,7 @@
   .help-btn[data-open='true'] .arc { stroke: var(--accent); }
   .help-btn[data-open='true'] .icon { color: var(--accent-text); }
   @media (forced-colors: active) {
+    .icon, .help-btn:hover .icon, .help-btn:focus-visible .icon { color: ButtonText; }
     .help-btn[data-open='true'] .fill { fill: Highlight; }
     .help-btn[data-open='true'] .arc { stroke: Highlight; }
     .help-btn[data-open='true'] .icon { color: HighlightText; }
