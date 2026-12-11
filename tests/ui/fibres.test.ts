@@ -49,7 +49,7 @@ describe('brins des lignes de configuration', () => {
     expect(lineVlans([
       '! === VLAN ===', 'vlan 10', ' name Admin', 'vlan 20', ' name Profs',
       'interface range FastEthernet0/1 - 2', ' switchport mode access', ' switchport access vlan 10',
-      'interface Vlan20', ' ip address 192.168.20.2 255.255.255.0',
+      'interface vlan 20', ' ip address 192.168.20.2 255.255.255.0',
       'interface GigabitEthernet0/1', ' switchport trunk allowed vlan 10,20', 'hostname SW1',
     ])).toEqual([null, 10, 10, 20, 20, 10, 10, 10, 20, 20, null, null, null]);
   });
@@ -57,12 +57,27 @@ describe('brins des lignes de configuration', () => {
 
 describe('panneau de ports', () => {
   it('donne le VLAN de chaque port d’accès et repère les trunks', () => {
-    const sw = project().devices[0] as SwitchDevice;
-    const map = portVlans(sw);
+    const p = project();
+    const map = portVlans(p, p.devices[0] as SwitchDevice);
     expect(map.get('Fa0/1')).toBe(10);
     expect(map.get('Fa0/3')).toBe(20);
     expect(map.get('Gi0/1')).toBe('trunk');
     expect(map.has('Fa0/4')).toBe(false);
+  });
+
+  it('suit la configuration générée : VLAN hors plan écarté, trunk importé en minuscules, parking, port routé', () => {
+    const p = project();
+    const sw = p.devices[0] as SwitchDevice;
+    sw.access.push({ ports: 'Fa0/5', vlanId: 50 });
+    sw.trunks = [{ iface: 'gi0/1', allowedVlans: [10], nativeVlan: 1 }];
+    sw.parkUnused = { vlanId: 999, name: 'Inutilises' };
+    expect(portVlans(p, sw).get('Fa0/5')).toBeUndefined();
+    expect(portVlans(p, sw).get('Gi0/1')).toBe('trunk');
+    expect(portVlans(p, sw).get('Fa0/10')).toBe('park');
+    const l3 = newSwitch('3560-24PS') as SwitchDevice;
+    l3.access = [{ ports: 'Fa0/1-2', vlanId: 10 }];
+    l3.l3 = { ipRouting: true, svis: [], routedPorts: [{ iface: 'Fa0/1', ip: '10.0.0.1/30', description: '' }], staticRoutes: [], defaultRoute: '', dhcp: [] };
+    expect(portVlans(p, l3).get('Fa0/1')).toBe('routed');
   });
 
   it('s’affiche dans le formulaire du switch, port par port', async () => {
@@ -74,6 +89,8 @@ describe('panneau de ports', () => {
     expect(panel.querySelectorAll('li')).toHaveLength(26);
     expect(panel.textContent).toContain('VLAN 20 Profs');
     expect(panel.textContent).toContain('trunk');
+    // Le VLAN est écrit sous le brin, pas seulement porté par la couleur.
+    expect(panel.querySelector('li .vid')?.textContent).toBe('10');
   });
 
   it('la configuration générée porte les brins des VLAN quand les couleurs sont activées', async () => {
@@ -92,5 +109,16 @@ describe('thème', () => {
   it('déclare un rail vert sapin et un brin par couleur de fibre', () => {
     expect(css).toMatch(/--rail:\s*#2f5d50/i);
     for (let i = 1; i <= FIBERS.length; i++) expect(css).toContain(`--fiber-${i}:`);
+  });
+  it('chaque brin se détache du fond et de la surface (3:1, repère graphique), en clair comme en sombre', () => {
+    const hex = (block: string) => Object.fromEntries([...block.matchAll(/--([\w-]+):\s*(#[0-9a-f]{6})/gi)].map((m) => [m[1], m[2]]));
+    const lum = (h: string) => { const [r, g, b] = [1, 3, 5].map((i) => { const c = parseInt(h.slice(i, i + 2), 16) / 255; return c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4; }); return 0.2126 * r + 0.7152 * g + 0.0722 * b; };
+    const ratio = (a: string, b: string) => { const [x, y] = [lum(a), lum(b)].sort((p, q) => q - p); return (x + 0.05) / (y + 0.05); };
+    const light = hex(css.slice(0, css.indexOf('@media')));
+    const dark = { ...light, ...hex(css.slice(css.indexOf('@media'))) };
+    for (const t of [light, dark]) for (let i = 1; i <= FIBERS.length; i++) {
+      expect(ratio(t[`fiber-${i}`], t.bg), `fiber-${i}`).toBeGreaterThanOrEqual(3);
+      expect(ratio(t[`fiber-${i}`], t.surface), `fiber-${i}`).toBeGreaterThanOrEqual(3);
+    }
   });
 });

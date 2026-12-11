@@ -204,6 +204,7 @@
     tr.vlan { display: grid; grid-template-columns: 5.5rem 1fr auto; gap: 0.4rem 0.5rem; padding: 0.6rem 0; border-bottom: 1px solid var(--border); }
     tr.vlan.flagged { border-bottom: none; }
     tr.vlan td { display: block; padding: 0; border: none; }
+    tr.vlan td.idcell { padding-left: 0.6rem; }
     tr.vlan td[data-label]::before { content: attr(data-label); display: block; font-size: 0.78rem; color: var(--muted); margin-bottom: 0.15rem; }
     tr.vlan td[data-label='Réseau'] { grid-column: 1 / 3; grid-row: 2; }
     tr.vlan td[data-label='Passerelle'] { grid-column: 1 / 3; grid-row: 3; }

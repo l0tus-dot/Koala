@@ -282,5 +282,6 @@
   .tok-comment { color: var(--code-comment); font-style: italic; }
   /* Brin du VLAN en marge de la ligne : on suit la couleur du plan jusqu'à la commande. */
   pre { padding-left: 0; }
-  .line { padding-left: 0.7rem; box-shadow: inset 4px 0 0 var(--strand, transparent); }
+  /* inline-block pleine largeur : le brin est continu d'une ligne à l'autre (le texte copié ne change pas). */
+  .line { display: inline-block; min-width: 100%; padding-left: 0.7rem; box-shadow: inset 4px 0 0 var(--strand, transparent); }
 </style>

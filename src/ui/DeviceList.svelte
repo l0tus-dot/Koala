@@ -31,7 +31,7 @@
   {/each}
 </ul>
 {#if project.devices.length > 1}
-  <p class="hint">Alt + ↑/↓ pour changer d’équipement</p>
+  <p class="hint alt-hint">Alt + ↑/↓ pour changer d’équipement</p>
 {/if}
 {#if project.devices.length === 0}
   <p class="hint">Aucun équipement : ajoute un switch ou un routeur.</p>
@@ -65,6 +65,10 @@
   .host { overflow-wrap: anywhere; min-width: 3ch; }
   .model { color: var(--muted); font-size: 0.78rem; }
   .hint { margin: 0.5rem 0.25rem 0; font-size: 0.78rem; }
+  /* Pas de touche Alt sur un écran tactile seul. */
+  @media (hover: none) and (pointer: coarse) {
+    .alt-hint { display: none; }
+  }
   .actions { margin: 0.75rem 0 0; }
   .actions button { flex: 1; padding: 0.4rem 0.5rem; font-size: 0.9rem; }
   /* Barre latérale large (écran étroit : elle passe au-dessus du formulaire) : cartes en grille. */

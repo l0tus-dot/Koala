@@ -162,7 +162,8 @@
   .plan-link svg { flex: none; color: var(--accent); }
   .plan-names { display: flex; flex-direction: column; line-height: 1.2; }
   .plan-names small { color: var(--muted); font-size: 0.78rem; }
-  .single-note { padding: 0.6rem 0.7rem; background: var(--warn-bg); color: var(--warn); border-radius: 6px; font-size: 0.85rem; }
+  /* Note sur fond clair dans le rail : focus et survol reprennent la couleur de la note (l'accent du rail est clair). */
+  .single-note { padding: 0.6rem 0.7rem; background: var(--warn-bg); color: var(--warn); --accent: var(--warn); border-radius: 6px; font-size: 0.85rem; }
   .single-note button { background: var(--warn-bg); border-color: currentColor; }
   .single-note p { margin: 0 0 0.5rem; }
   .empty { color: var(--muted); margin: 1rem 0; }

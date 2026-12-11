@@ -57,6 +57,14 @@ describe('en-tête collant du formulaire', () => {
   });
 });
 
+describe('coloration de la configuration (direction « fibres »)', () => {
+  it('ne reprend ni les teintes des brins ni le vert : mots-clés et adresses en texte, commentaires en gris', () => {
+    expect(css).toMatch(/--code-keyword: var\(--text\)/);
+    expect(css).toMatch(/--code-addr: var\(--text\)/);
+    expect(css).toMatch(/--code-comment: var\(--muted\)/);
+  });
+});
+
 describe('rail vert sapin et accent (direction « fibres »)', () => {
   for (const [name, theme] of [['clair', light], ['sombre', dark]] as const) {
     it(`textes lisibles (4,5:1) sur le rail et sur la plaque de sélection, thème ${name}`, () => {
@@ -70,7 +78,7 @@ describe('rail vert sapin et accent (direction « fibres »)', () => {
     it(`accent et mots-clés lisibles sur la surface et le fond, thème ${name}`, () => {
       expect(contrast(theme.accent, theme.surface)).toBeGreaterThanOrEqual(4.5);
       expect(contrast(theme['accent-text'], theme.accent)).toBeGreaterThanOrEqual(4.5);
-      expect(contrast(theme['code-keyword'], theme.bg)).toBeGreaterThanOrEqual(4.5);
+      expect(contrast(theme.muted, theme.bg)).toBeGreaterThanOrEqual(4.5);
     });
   }
 });
