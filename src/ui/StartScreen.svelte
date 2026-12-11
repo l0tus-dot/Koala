@@ -4,6 +4,10 @@
   import { loadDraft } from '../persistence/draft';
   import { APP_VERSION, BUILD_DATE } from '../version';
   import { confirmReplace, openFile, openProject, startFocus } from './state.svelte';
+  import { plural } from './devices';
+
+  /** Symbole Koala (le même que l'icône de l'application, public/favicon.svg). */
+  const KOALA = 'M53.57 125.82A74.43 70.8 0 1 1 202.43 125.82A74.43 70.8 0 1 1 53.57 125.82ZM10 85.88A34.49 34.49 0 1 1 78.98 85.88A34.49 34.49 0 1 1 10 85.88ZM19.98 82.25A17.25 17.25 0 1 0 54.48 82.25A17.25 17.25 0 1 0 19.98 82.25ZM177.02 85.88A34.49 34.49 0 1 1 246 85.88A34.49 34.49 0 1 1 177.02 85.88ZM201.52 82.25A17.25 17.25 0 1 0 236.02 82.25A17.25 17.25 0 1 0 201.52 82.25ZM75.35 133.08A52.65 49.02 0 1 0 180.65 133.08A52.65 49.02 0 1 0 75.35 133.08ZM117.11 122.18L138.89 122.18A14.52 14.52 0 0 1 153.42 136.71L153.42 151.23A25.42 25.42 0 0 1 128 176.65L128 176.65A25.42 25.42 0 0 1 102.58 151.23L102.58 136.71A14.52 14.52 0 0 1 117.11 122.18ZM111.64 112.03A15.43 15.43 0 0 1 82.64 112.03A6.35 6.35 0 0 1 94.58 107.69A2.72 2.72 0 0 0 99.7 107.69A6.35 6.35 0 0 1 111.64 112.03ZM173.36 112.03A15.43 15.43 0 0 1 144.36 112.03A6.35 6.35 0 0 1 156.3 107.69A2.72 2.72 0 0 0 161.42 107.69A6.35 6.35 0 0 1 173.36 112.03Z';
 
   const draft = loadDraft();
   let fileInput: HTMLInputElement;
@@ -42,44 +46,144 @@
   }
 </script>
 
-<main class="start">
-  <h1 tabindex="-1" bind:this={title}>Koala</h1>
-  <p>Génère une configuration Cisco IOS commentée, sans connexion Internet.</p>
-  <div class="choices">
-    <div class="choice">
-      <button class="primary" aria-describedby="start-project-desc" onclick={startProject}>Nouveau projet</button>
-      <p class="hint" id="start-project-desc">Un plan d'adressage (VLANs, réseaux) et plusieurs switchs et routeurs reliés entre eux.</p>
+<!-- Deux zones : à gauche ce que fait Koala (marque, phrase, schéma décoratif), à droite les actions. -->
+<div class="start">
+  <section class="hero" aria-labelledby="start-title">
+    <div class="brand">
+      <svg class="logo" viewBox="0 0 256 256" aria-hidden="true" focusable="false"><path fill="currentColor" fill-rule="evenodd" transform="translate(-5.25 -1.09) scale(1.041)" d={KOALA} /></svg>
+      <h1 id="start-title" tabindex="-1" bind:this={title}>Koala</h1>
     </div>
-    <div class="choice">
-      <button aria-describedby="start-single-desc" aria-expanded={singleChoice} aria-controls={singleChoice ? 'single-choice' : undefined}
-        onclick={() => (singleChoice = !singleChoice)}>Un seul équipement</button>
-      <p class="hint" id="start-single-desc">La configuration d'un switch ou d'un routeur seul, pour un exercice rapide.</p>
-    </div>
-  </div>
-  {#if singleChoice}
-    <div class="actions" id="single-choice" role="group" aria-label="Type d'équipement">
-      <button onclick={() => startSingle('switch')}>Un switch</button>
-      <button onclick={() => startSingle('router')}>Un routeur</button>
-    </div>
-  {/if}
-  <div class="actions">
-    <button onclick={openClick}>Ouvrir</button>
+    <p class="lead">Ton plan d'adressage devient une configuration Cisco prête à coller, expliquée ligne par ligne.</p>
+    <!-- Schéma décoratif : un routeur, un switch et trois VLAN, chacun avec son brin de fibre. -->
+    <svg class="topo" viewBox="0 0 420 210" fill="none" aria-hidden="true" focusable="false">
+      <rect x="170" y="8" width="80" height="34" rx="6" stroke="currentColor" stroke-width="2" />
+      <text x="210" y="30" fill="currentColor" text-anchor="middle" font-weight="700">R1</text>
+      <path d="M210 42v34" stroke="currentColor" stroke-width="2" stroke-dasharray="5 4" />
+      <rect x="150" y="76" width="120" height="34" rx="6" stroke="currentColor" stroke-width="2" />
+      <text x="210" y="98" fill="currentColor" text-anchor="middle" font-weight="700">SW1</text>
+      <path class="f1" d="M180 110C180 150 70 140 70 170" stroke-width="5" stroke-linecap="round" />
+      <path class="f2" d="M210 110v60" stroke-width="5" stroke-linecap="round" />
+      <path class="f3" d="M240 110C240 150 350 140 350 170" stroke-width="5" stroke-linecap="round" />
+      <g fill="currentColor" text-anchor="middle"><text x="70" y="196">VLAN 10 · Admin</text><text x="210" y="196">VLAN 20 · Profs</text><text x="350" y="196">VLAN 30 · Élèves</text></g>
+    </svg>
+    <p class="pill"><span class="dot" aria-hidden="true"></span>Hors ligne · rien ne quitte ton ordinateur</p>
+  </section>
+
+  <main class="side">
+    <h2>Que veux-tu faire ?</h2>
     {#if draft}
-      <button onclick={() => openProject(draft)}>Reprendre « {draft.name} »</button>
+      <button class="act resume" aria-labelledby="start-resume" aria-describedby="start-resume-desc" onclick={() => openProject(draft)}>
+        <svg class="ic" viewBox="0 0 28 28" aria-hidden="true" focusable="false"><g fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M5 14a9 9 0 1 0 3-6.7" /><path d="M5 5v4h4" /></g></svg>
+        <span class="txt"><strong id="start-resume">Reprendre « {draft.name} »</strong>
+          <span class="desc" id="start-resume-desc">{plural(draft.vlans.length, 'VLAN')} · {plural(draft.devices.length, 'équipement')} · gardé dans ce navigateur</span></span>
+        {@render chevron()}
+      </button>
     {/if}
-  </div>
-  <p class="hint">ou glisse un fichier .json dans la fenêtre</p>
-  <input bind:this={fileInput} type="file" accept=".json" hidden onchange={onFile} aria-label="Fichier projet" />
-  <p class="version">Version {APP_VERSION} · construite le {BUILD_DATE}</p>
-</main>
+    <button class="act main" aria-labelledby="start-project" aria-describedby="start-project-desc" onclick={startProject}>
+      <svg class="ic" viewBox="0 0 28 28" aria-hidden="true" focusable="false"><g fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><rect x="3" y="4" width="22" height="7" rx="2" /><rect x="3" y="17" width="9" height="7" rx="2" /><rect x="16" y="17" width="9" height="7" rx="2" /><path d="M8 11v6M20 11v6" /></g></svg>
+      <span class="txt"><strong id="start-project">Nouveau projet</strong>
+        <span class="desc" id="start-project-desc">Plan d'adressage (VLANs, réseaux), puis switchs et routeurs reliés entre eux</span></span>
+      {@render chevron()}
+    </button>
+    <button class="act" aria-labelledby="start-single" aria-describedby="start-single-desc" aria-expanded={singleChoice}
+      aria-controls={singleChoice ? 'single-choice' : undefined} onclick={() => (singleChoice = !singleChoice)}>
+      <svg class="ic" viewBox="0 0 28 28" aria-hidden="true" focusable="false"><g fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><rect x="3" y="9" width="22" height="10" rx="2" /><path d="M7 14h2M11 14h2M15 14h2M19 14h2" /></g></svg>
+      <span class="txt"><strong id="start-single">Un seul équipement</strong>
+        <span class="desc" id="start-single-desc">Un switch ou un routeur seul, pour un exercice rapide</span></span>
+      {@render chevron(singleChoice)}
+    </button>
+    {#if singleChoice}
+      <div class="kinds" id="single-choice" role="group" aria-label="Type d'équipement">
+        <button onclick={() => startSingle('switch')}>Un switch</button>
+        <button onclick={() => startSingle('router')}>Un routeur</button>
+      </div>
+    {/if}
+    <button class="act" aria-labelledby="start-open" aria-describedby="start-open-desc" onclick={openClick}>
+      <svg class="ic" viewBox="0 0 28 28" aria-hidden="true" focusable="false"><path d="M4 7h7l2 2h11v12H4z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" /></svg>
+      <span class="txt"><strong id="start-open">Ouvrir un projet</strong>
+        <span class="desc" id="start-open-desc">Fichier .json enregistré avec Koala ; tu peux aussi le glisser dans la fenêtre</span></span>
+      {@render chevron()}
+    </button>
+    <!-- Le parcours, du plan à la configuration : les brins reprennent les couleurs des VLAN. -->
+    <p class="steps"><strong>Plan d'adressage</strong><span class="strand f1" aria-hidden="true"></span><strong>Équipements</strong><span
+      class="strand f2" aria-hidden="true"></span><strong>Configuration à coller</strong></p>
+    <input bind:this={fileInput} type="file" accept=".json" hidden onchange={onFile} aria-label="Fichier projet" />
+    <p class="version">Version {APP_VERSION} · construite le {BUILD_DATE}</p>
+  </main>
+</div>
+
+{#snippet chevron(open = false)}
+  <svg class="chev" class:open viewBox="0 0 16 16" aria-hidden="true" focusable="false"><path d="M6 4l4 4-4 4" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" /></svg>
+{/snippet}
 
 <style>
-  .start { max-width: 36rem; margin: 12vh auto; padding: 0 1rem; display: grid; gap: 1rem; }
+  /* Accueil en deux zones : panneau vert sapin (le rail élargi) et actions sur le fond neutre. */
+  .start { min-height: 100dvh; display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 6fr); }
+  .hero {
+    background: var(--rail); color: var(--rail-ink); padding: clamp(2rem, 6vh, 4rem) clamp(1.5rem, 4vw, 3.5rem) 2rem;
+    display: flex; flex-direction: column; gap: 1.4rem;
+    /* Brins plus clairs que dans l'application : ils se lisent sur le vert. */
+    --f1: #6fb4ff; --f2: #ffa94d; --f3: #c4a3ff;
+  }
+  .brand { display: flex; align-items: center; gap: 0.9rem; }
+  .logo { width: 3.5rem; height: 3.5rem; flex: none; }
+  h1 { font-size: 2.5rem; letter-spacing: -0.02em; line-height: 1; }
   h1:focus { outline: none; }
-  h1:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
-  .hint { margin: 0; color: var(--muted); font-size: 0.9rem; }
-  .actions { display: flex; flex-wrap: wrap; gap: 0.6rem; }
-  .choices { display: grid; gap: 0.75rem; }
-  .choice { display: grid; gap: 0.3rem; justify-items: start; }
+  h1:focus-visible { outline: 3px solid var(--rail-ink); outline-offset: 4px; }
+  .lead { margin: 0; font-size: 1.4rem; line-height: 1.35; font-weight: 600; letter-spacing: -0.01em; max-width: 24ch; }
+  .topo { width: 100%; max-width: 32rem; height: auto; margin-top: 0.5rem; font-size: 12px; }
+  .topo .f1 { stroke: var(--f1); }
+  .topo .f2 { stroke: var(--f2); }
+  .topo .f3 { stroke: var(--f3); }
+  .pill {
+    margin: auto 0 0; align-self: flex-start; display: flex; align-items: center; gap: 0.5rem; padding: 0.35rem 0.8rem;
+    border: 1px solid color-mix(in srgb, var(--rail-ink) 35%, transparent); border-radius: 999px; font-size: 0.85rem; color: var(--rail-muted);
+  }
+  .dot { width: 0.5rem; height: 0.5rem; border-radius: 50%; background: var(--rail-ink); }
+  .side {
+    padding: clamp(2rem, 6vh, 4rem) clamp(1.5rem, 4vw, 4rem); display: flex; flex-direction: column; justify-content: center;
+    gap: 0.85rem; max-width: 44rem;
+  }
+  h2 { font-size: 1.6rem; letter-spacing: -0.01em; margin-bottom: 0.4rem; }
+  .act {
+    display: grid; grid-template-columns: 2.5rem 1fr 1rem; align-items: center; gap: 0.9rem; width: 100%; text-align: left;
+    padding: 0.85rem 1rem; border: 1px solid var(--border); border-radius: 8px; background: var(--surface);
+    transition: border-color 0.15s, transform 0.15s;
+  }
+  .act:hover { border-color: var(--accent); }
+  .act:active { transform: translateY(1px); }
+  .txt { display: flex; flex-direction: column; gap: 0.1rem; min-width: 0; }
+  .txt strong { font-size: 1.05rem; }
+  .desc { color: var(--muted); font-size: 0.9rem; }
+  .ic { width: 1.75rem; height: 1.75rem; color: var(--accent); }
+  .chev { width: 1rem; height: 1rem; color: var(--muted); transition: transform 0.15s; }
+  .chev.open { transform: rotate(90deg); }
+  .act.main { background: var(--accent); border-color: var(--accent); color: var(--accent-text); }
+  .act.main .ic, .act.main .desc, .act.main .chev { color: var(--accent-text); }
+  .act.main:hover { border-color: var(--text); }
+  /* Brouillon gardé : brin bleu en marge, comme un VLAN qu'on reprend. */
+  .act.resume { box-shadow: inset 4px 0 0 var(--fiber-1); }
+  .kinds { display: flex; flex-wrap: wrap; gap: 0.6rem; padding-left: 3.4rem; }
+  .steps { display: flex; align-items: center; gap: 0.6rem; margin: 0.8rem 0 0; font-size: 0.85rem; color: var(--muted); }
+  .steps strong { color: var(--text); font-weight: 600; white-space: nowrap; }
+  .strand { flex: 1; min-width: 1.5rem; height: 4px; border-radius: 2px; }
+  .strand.f1 { background: var(--fiber-1); }
+  .strand.f2 { background: var(--fiber-2); }
   .version { margin: 1.5rem 0 0; color: var(--muted); font-size: 0.8rem; }
+  @media (prefers-reduced-motion: reduce) { .act, .chev { transition: none; } }
+  /* Écran étroit : le panneau passe au-dessus, plus compact. */
+  @media (max-width: 900px) {
+    .start { grid-template-columns: 1fr; }
+    .hero { gap: 1rem; }
+    .topo { max-width: 22rem; }
+    .pill { margin-top: 0.5rem; }
+    .side { justify-content: flex-start; }
+    .steps { flex-wrap: wrap; }
+  }
+  /* Téléphone : le schéma (décoratif) laisse la place aux actions dès le premier écran. */
+  @media (max-width: 600px) {
+    .topo { display: none; }
+    .lead { font-size: 1.15rem; }
+    h1 { font-size: 2rem; }
+  }
 </style>

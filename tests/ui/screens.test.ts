@@ -128,7 +128,7 @@ describe('accueil (points 18, 22, 26)', () => {
       return document.getElementById(b.getAttribute('aria-describedby') ?? '')?.textContent ?? '';
     };
     expect(describedText('Nouveau projet')).toMatch(/plan d'adressage/i);
-    expect(describedText('Un seul équipement')).toMatch(/switch ou d'un routeur/i);
+    expect(describedText('Un seul équipement')).toMatch(/switch ou un routeur/i);
     expect(main.textContent).toContain(`Version ${APP_VERSION}`);
     expect(main.textContent).toContain(BUILD_DATE);
   });

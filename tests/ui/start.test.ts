@@ -19,6 +19,20 @@ afterEach(() => {
 });
 
 describe('accueil', () => {
+  it('explique ce que fait Koala et décrit chaque action (nom court, description à part)', () => {
+    render(App);
+    expect(screen.getByRole('heading', { level: 1, name: 'Koala' })).toBeTruthy();
+    expect(screen.getByText(/configuration Cisco prête à coller/)).toBeTruthy();
+    expect(screen.getByRole('heading', { name: 'Que veux-tu faire ?' })).toBeTruthy();
+    const nouveau = screen.getByRole('button', { name: 'Nouveau projet' });
+    expect(nouveau.getAttribute('aria-describedby')).toBeTruthy();
+    expect(document.getElementById(nouveau.getAttribute('aria-describedby')!)?.textContent).toMatch(/Plan d'adressage/);
+    expect(screen.getByRole('button', { name: 'Ouvrir un projet' })).toBeTruthy();
+    expect(screen.getByText(/rien ne quitte ton ordinateur/)).toBeTruthy();
+    // Le schéma (routeur, switch, VLAN) est décoratif : masqué aux lecteurs d'écran.
+    expect(document.querySelector('.topo')?.getAttribute('aria-hidden')).toBe('true');
+  });
+
   it('propose Nouveau projet et Un seul équipement sans brouillon', () => {
     render(App);
     expect(screen.getByRole('button', { name: 'Nouveau projet' })).toBeTruthy();
@@ -103,16 +117,16 @@ describe('accueil : brouillon non vide (C1)', () => {
     draftWithSwitch();
     render(App);
     const click = vi.spyOn(HTMLInputElement.prototype, 'click').mockImplementation(() => {});
-    await fireEvent.click(screen.getByRole('button', { name: 'Ouvrir' }));
+    await fireEvent.click(screen.getByRole('button', { name: 'Ouvrir un projet' }));
     expect(heading()).toBe(TITLE);
     expect(click).not.toHaveBeenCalled();
     await answerDialog('Garder');
     expect(click).not.toHaveBeenCalled();
-    await fireEvent.click(screen.getByRole('button', { name: 'Ouvrir' }));
+    await fireEvent.click(screen.getByRole('button', { name: 'Ouvrir un projet' }));
     await answerDialog(REPLACE);
     await tick();
     expect(click).toHaveBeenCalledTimes(1);
-    expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Ouvrir' }));
+    expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Ouvrir un projet' }));
   });
 
   it('un fichier déposé sur l’accueil demande confirmation', async () => {
