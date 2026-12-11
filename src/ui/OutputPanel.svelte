@@ -101,6 +101,7 @@
     if (!b) return null;
     const out = excludedBlocks[d.id] ?? [];
     const kept = b.filter((x) => !out.includes(x.id));
+    if (noteExcluded && b.some((x) => x.lines.length > 0) && !kept.some((x) => x.lines.length > 0)) return '! Aucun bloc inclus.\n';
     // « Tout télécharger » : les blocs retirés sont nommés en commentaire (ignoré par IOS), l'écran ne montrant qu'un équipement.
     const gone = noteExcluded ? b.filter((x) => out.includes(x.id) && x.lines.length > 0).map((x) => x.title) : [];
     const note = gone.length ? `! Blocs exclus : ${gone.join(', ')}\n` : '';
@@ -148,7 +149,7 @@
     if (cur) await writeClipboard(cur.text, 'Configuration copiée.');
   }
 
-  /** Un bloc seul, prêt à coller : entouré de enable / configure terminal … end comme la configuration entière. */
+  /** Un bloc seul, prêt à coller : même rendu que la configuration entière (enable, puis configure terminal … end s'il le faut). */
   async function copyBlock(b: Block) {
     if (!(await confirmDespiteErrors('Copier'))) return;
     // SSH seul : la clé RSA exige le nom d'équipement, qui est dans le bloc de base.

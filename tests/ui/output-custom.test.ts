@@ -211,6 +211,16 @@ describe('choisir les blocs : suites de la relecture', () => {
     expect(second).not.toContain('Blocs exclus');
   });
 
+  it('Tout télécharger : équipement sans aucun bloc inclus, une seule ligne le dit', async () => {
+    openProject(switchProject());
+    render(App);
+    for (const b of blocksNow()) await exclude(b.id);
+    await fireEvent.click(screen.getByRole('button', { name: 'Tout télécharger' }));
+    await tick();
+    const body = (await blobs[0].text()).split('\n').slice(1).join('\n');
+    expect(body).toBe('! Aucun bloc inclus.\n');
+  });
+
   it('le second équipement garde tous ses blocs dans sa copie', async () => {
     const p = switchProject();
     const sw2 = newSwitch() as SwitchDevice;
