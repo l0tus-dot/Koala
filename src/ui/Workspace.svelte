@@ -5,6 +5,7 @@
   import PlanPanel from './PlanPanel.svelte';
   import { tick } from 'svelte';
   import { plural } from './devices';
+  import { FIBERS } from './fibres';
   import { app, formFocus, neighbourDevice, selectedDevice, showPlan, stepDevice, switchToFullProject } from './state.svelte';
 
   let planLink = $state<HTMLButtonElement>();
@@ -64,7 +65,8 @@
           <span class="plan-names">
             <strong>Plan d'adressage</strong>
             <small>{plural(app.project.vlans.length, 'VLAN')}</small>
-          </span>
+          </span>{#if app.project.vlans.length}<span class="strands" aria-hidden="true">{#each app.project.vlans.slice(0, FIBERS.length) as v, i (v)}<i
+            style:--strand="var(--fiber-{i + 1})"></i>{/each}</span>{/if}
         </button>
       {/if}
       <h2 id="col-devices">Équipements</h2>
@@ -110,9 +112,20 @@
     grid-template-columns: minmax(13rem, 16rem) minmax(22rem, 1.35fr) minmax(18rem, 1fr);
   }
   .workspace.plan-view { grid-template-columns: minmax(13rem, 16rem) 1fr; }
-  .pane { min-width: 0; min-height: 0; overflow: auto; padding: 1rem 1.25rem 2rem; }
+  /* position: relative : les textes réservés aux lecteurs d'écran (.visually-hidden, absolus) restent dans leur zone au lieu d'allonger la page. */
+  .pane { position: relative; min-width: 0; min-height: 0; overflow: auto; padding: 1rem 1.25rem 2rem; }
   /* Conteneurs nommés : la liste des équipements et le plan s'adaptent à leur propre largeur (@container). */
-  .side { container: side / inline-size; background: var(--surface); border-right: 1px solid var(--border); padding: 1rem 0.75rem; }
+  /*
+   * Rail vert sapin : les variables du thème sont redéfinies pour ce fond (texte clair, bordures et survol
+   * translucides, anneau de focus clair), les composants de la liste n'ont rien à savoir.
+   */
+  .side {
+    container: side / inline-size; padding: 1rem 0.75rem;
+    background: var(--rail); color: var(--rail-ink);
+    --text: var(--rail-ink); --muted: var(--rail-muted); --accent: var(--rail-ink); --surface: transparent;
+    --switch-tint: currentColor; --router-tint: currentColor;
+    --border: color-mix(in srgb, var(--rail-ink) 32%, transparent); --bg: color-mix(in srgb, var(--rail-ink) 10%, transparent);
+  }
   .output { background: var(--surface); border-left: 1px solid var(--border); }
   /* Le défilement d'un formulaire long laisse l'en-tête collant de l'équipement en haut de la zone. */
   /* scroll-padding : un champ qui reçoit le focus ne passe pas sous l'en-tête collant du formulaire. */
@@ -135,9 +148,13 @@
   .plan-link:hover { border-color: var(--accent); }
   /* Affiché : bordure doublée (2 px), pas seulement une couleur (WCAG 1.4.1). */
   .plan-link.current {
-    border-color: var(--accent); box-shadow: inset 0 0 0 1px var(--accent);
-    background: color-mix(in srgb, var(--accent) 10%, var(--surface));
+    border-color: var(--rail-on-ink); box-shadow: inset 0 0 0 1px var(--rail-on-ink);
+    background: var(--rail-on); color: var(--rail-on-ink); --muted: var(--rail-on-muted);
   }
+  .plan-link.current svg { color: var(--rail-on-ink); }
+  /* Un brin par VLAN du plan (les mêmes couleurs que dans le plan et la configuration). */
+  .strands { display: flex; gap: 3px; margin-left: auto; align-self: center; }
+  .strands i { width: 4px; height: 1.1rem; border-radius: 2px; background: var(--strand); box-shadow: 0 0 0 1px color-mix(in srgb, var(--rail) 40%, transparent); }
   /* Couleurs forcées (contraste élevé de Windows) : fonds et ombres disparaissent, un contour les remplace. */
   @media (forced-colors: active) {
     .plan-link.current:not(:focus-visible) { outline: 2px solid Highlight; outline-offset: -2px; }
@@ -145,7 +162,8 @@
   .plan-link svg { flex: none; color: var(--accent); }
   .plan-names { display: flex; flex-direction: column; line-height: 1.2; }
   .plan-names small { color: var(--muted); font-size: 0.78rem; }
-  .single-note { padding: 0.6rem 0.7rem; background: var(--warn-bg); border-radius: 6px; font-size: 0.85rem; }
+  .single-note { padding: 0.6rem 0.7rem; background: var(--warn-bg); color: var(--warn); border-radius: 6px; font-size: 0.85rem; }
+  .single-note button { background: var(--warn-bg); border-color: currentColor; }
   .single-note p { margin: 0 0 0.5rem; }
   .empty { color: var(--muted); margin: 1rem 0; }
   /* Écran moyen (1024 px) : barre latérale plus étroite, pour laisser la place au formulaire. */
@@ -158,7 +176,7 @@
     .back { display: inline-block; }
     .workspace, .workspace.plan-view { grid-template-columns: 1fr; }
     .pane { overflow: visible; }
-    .side { border-right: none; border-bottom: 1px solid var(--border); }
+    .side { border-bottom: none; }
     .output { border-left: none; border-top: 1px solid var(--border); }
     .editor.plan { padding: 1rem; }
   }

@@ -51,10 +51,10 @@
     border-color: transparent; background: transparent;
   }
   .card:hover { border-color: var(--border); background: var(--bg); }
-  /* Sélection : bordure doublée (2 px), pas seulement une couleur (WCAG 1.4.1). */
+  /* Sur le rail : la carte affichée devient une plaque claire (forme pleine, pas seulement une teinte). */
   .card.current {
-    border-color: var(--accent); box-shadow: inset 0 0 0 1px var(--accent);
-    background: color-mix(in srgb, var(--accent) 10%, var(--surface));
+    border-color: var(--rail-on-ink); box-shadow: inset 0 0 0 1px var(--rail-on-ink);
+    background: var(--rail-on); color: var(--rail-on-ink); --muted: var(--rail-on-muted);
   }
   /* Couleurs forcées (contraste élevé de Windows) : fonds et ombres disparaissent, un contour les remplace. */
   @media (forced-colors: active) {

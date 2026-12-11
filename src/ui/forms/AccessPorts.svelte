@@ -10,6 +10,7 @@
   import { localError } from './local-error.svelte';
   import { isVlanId } from '../../model/vlan';
   import VlanSelect from './VlanSelect.svelte';
+  import PortPanel from './PortPanel.svelte';
 
   let { sw, project, all }: { sw: SwitchDevice; project: Project; all: Alert[] } = $props();
   const uid = $props.id();
@@ -32,6 +33,7 @@
 <Section key="access" title="Ports d'accès">
 <fieldset>
   <legend class="visually-hidden">Ports d'accès</legend>
+  <PortPanel {sw} {project} />
   <div bind:this={rows}>
     {#each sw.access as a, i (a)}
       {@const list = fieldAlerts(all, sw.id, `access[${i}]`, true)}

@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { fiberOf } from './fibres';
   import { formatIp, isHostAddress, networkOf, parseCidr } from '../addressing/ip';
   import type { Project, Vlan } from '../model/types';
   import { onMount, tick } from 'svelte';
@@ -141,8 +142,9 @@
         {@const list = vlanAlerts(i)}
         {@const desc = describedBy(list, `${uid}-${i}`)}
         {@const n = rowName(v, i)}
+        {@const fiber = fiberOf(project.vlans, v.id)}
         <tr class="vlan" class:flagged={list.length > 0} data-row>
-          <td data-label="ID" onfocusin={() => (idName = { v, name: `ID du VLAN ${n}` })} onfocusout={() => idFocusOut(v)}>
+          <td data-label="ID" class="idcell" style:--strand={fiber ? `var(--fiber-${fiber})` : null} onfocusin={() => (idName = { v, name: `ID du VLAN ${n}` })} onfocusout={() => idFocusOut(v)}>
             <VlanIdInput bind:value={v.id} text={idName?.v === v ? idName.name : `ID du VLAN ${n}`} hideLabel describedby={desc} /></td>
           <td data-label="Nom"><input type="text" spellcheck="false" autocapitalize="off" aria-label="Nom du VLAN {n}" aria-describedby={desc} bind:value={v.name} /></td>
           <td data-label="Réseau"><input type="text" spellcheck="false" autocapitalize="off" aria-label="Réseau du VLAN {n}" aria-describedby={desc} bind:value={v.network} placeholder="192.168.10.0/24" /></td>
@@ -183,6 +185,8 @@
   tr.flagged td { border-bottom: none; }
   tr.alerts td { padding-top: 0; }
   .c-id { width: 6.5rem; }
+  /* Brin du VLAN, le même que sur les ports et dans la configuration générée. */
+  .idcell { box-shadow: inset 4px 0 0 var(--strand, transparent); padding-left: 0.8rem; }
   .c-act { width: 2.5rem; text-align: right; }
   td input { width: 100%; min-width: 0; }
   td :global(input[type='number']) { width: 100%; }
