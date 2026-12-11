@@ -8,6 +8,8 @@
   color-scheme: light dark;
   /* Cases à cocher et boutons radio aux couleurs de l'application (clair comme sombre). */
   accent-color: var(--accent);
+  /* Coloration de la configuration générée : couleurs du thème, contraste au moins 4,5:1 sur --bg. */
+  --code-keyword: var(--accent); --code-iface: var(--switch-tint); --code-addr: var(--router-tint); --code-comment: var(--ok);
   /* Taille minimale des cibles (WCAG 2.5.8), relevée sur écran tactile plus bas. */
   --target-size: 24px;
 }

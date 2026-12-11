@@ -174,7 +174,7 @@ describe('configuration générée', () => {
   it('nomme l’équipement dont elle montre la configuration', () => {
     twoDevices();
     const out = screen.getByRole('region', { name: 'Configuration générée' });
-    expect(within(out).getByText('SW1')).toBeTruthy();
+    expect(within(out).getByText('SW1', { selector: '.for strong' })).toBeTruthy();
   });
 
   it('regroupe les actions sur une seule ligne', () => {

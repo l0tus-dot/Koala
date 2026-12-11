@@ -7,6 +7,8 @@
   import { projectFileName } from '../persistence/file';
   import { askConfirm } from './confirm.svelte';
   import { countLevels, deviceName, deviceStatus, plural } from './devices';
+  import { highlightLine } from './highlight';
+  import { excludedBlocks, outputPrefs, saveOutputPrefs } from './output-prefs.svelte';
   import { alerts, app, flushAlerts, projectSnapshot, selectedDevice } from './state.svelte';
 
   const FAILED = 'Impossible de générer la configuration : vérifie les champs signalés.';
@@ -49,6 +51,18 @@
     return snap ? (safeGenerate(project, snap)?.filter((b) => b.lines.length > 0) ?? null) : [];
   });
 
+  // Réglages d'affichage retenus d'une visite à l'autre.
+  $effect(() => saveOutputPrefs({ ...outputPrefs }));
+
+  /** Blocs de l'équipement affiché exclus de la copie et du téléchargement. */
+  const excluded = $derived(device ? (excludedBlocks[device.id] ?? []) : []);
+  function setIncluded(id: Block['id'], include: boolean) {
+    if (!device) return;
+    const rest = excluded.filter((x) => x !== id);
+    if (include && rest.length === 0) delete excludedBlocks[device.id];
+    else excludedBlocks[device.id] = include ? rest : [...rest, id];
+  }
+
   /** Explications ouvertes, par identifiant de bloc : toutes repliées par défaut. */
   let opened = $state<Record<string, boolean>>({});
   const allOpen = $derived((blocks ?? []).length > 0 && (blocks ?? []).every((b) => opened[b.id]));
@@ -66,6 +80,7 @@
     void app.selectedDeviceId;
     void app.comments;
     void blocks;
+    void excluded;
     message = '';
     manual = null;
   });
@@ -78,7 +93,8 @@
   const word = (d: Device) => toIosWord(d.hostname, 63) || 'equipement';
   const configOf = (project: Project, d: Device): string | null => {
     const b = safeGenerate(project, d);
-    return b ? renderConfig(b, { comments: app.comments }) : null;
+    const out = excludedBlocks[d.id] ?? [];
+    return b ? renderConfig(b.filter((x) => !out.includes(x.id)), { comments: app.comments }) : null;
   };
 
   function save(text: string, name: string) {
@@ -100,19 +116,28 @@
     return d && text !== null ? { text, name: word(d) } : null;
   }
 
+  async function writeClipboard(text: string, done: string) {
+    try {
+      await navigator.clipboard.writeText(text);
+      manual = null;
+      message = done;
+    } catch {
+      // Refus, ou presse-papiers absent (page non sécurisée) : texte complet sélectionné, prêt pour Ctrl+C.
+      manual = text;
+      message = 'Copie impossible : la configuration est sélectionnée ci-dessous, copie-la avec Ctrl+C.';
+    }
+  }
+
   async function copy() {
     if (!(await confirmDespiteErrors('Copier'))) return;
     const cur = currentConfig();
-    if (!cur) return;
-    try {
-      await navigator.clipboard.writeText(cur.text);
-      manual = null;
-      message = 'Configuration copiée.';
-    } catch {
-      // Refus, ou presse-papiers absent (page non sécurisée) : texte complet sélectionné, prêt pour Ctrl+C.
-      manual = cur.text;
-      message = 'Copie impossible : la configuration est sélectionnée ci-dessous, copie-la avec Ctrl+C.';
-    }
+    if (cur) await writeClipboard(cur.text, 'Configuration copiée.');
+  }
+
+  /** Un bloc seul, prêt à coller : entouré de enable / configure terminal … end comme la configuration entière. */
+  async function copyBlock(b: Block) {
+    if (!(await confirmDespiteErrors('Copier'))) return;
+    await writeClipboard(renderConfig([b], { comments: app.comments }), `Bloc « ${b.title} » copié.`);
   }
 
   async function downloadOne() {
@@ -133,7 +158,7 @@
   }
 </script>
 
-<div class="output">
+<div class="output" class:numbered={outputPrefs.lineNumbers} data-size={outputPrefs.size}>
   {#if !device}
     <p class="hint">Ajoute un équipement pour voir sa configuration.</p>
   {:else}
@@ -155,18 +180,37 @@
     {/if}
     <div class="view">
       <span class="check"><label><input type="checkbox" bind:checked={app.comments} /> Commentaires</label></span>
+      <span class="check"><label><input type="checkbox" bind:checked={outputPrefs.colors} /> Couleurs</label></span>
+      <span class="check"><label><input type="checkbox" bind:checked={outputPrefs.lineNumbers} /> Numéros de ligne</label></span>
+      <label class="size">Taille du texte
+        <select bind:value={outputPrefs.size}>
+          <option value="s">Petite</option>
+          <option value="m">Moyenne</option>
+          <option value="l">Grande</option>
+        </select>
+      </label>
       {#if (blocks ?? []).length > 0}
         <button type="button" class="small" onclick={toggleAll}>{allOpen ? 'Tout replier' : 'Tout déplier'}</button>
       {/if}
     </div>
+    {#if excluded.length}
+      <p class="excluded-note">{plural(excluded.length, 'bloc')} {excluded.length > 1 ? 'exclus' : 'exclu'} de la copie et du téléchargement.</p>
+    {/if}
     {#each blocks ?? [] as b (b.id)}
-      <article>
-        <h3>{b.title}</h3>
+      {@const included = !excluded.includes(b.id)}
+      <article data-block={b.id} class:excluded={!included}>
+        <div class="bhead">
+          <h3>{b.title}</h3>
+          <label class="incl"><input type="checkbox" checked={included} onchange={(e) => setIncluded(b.id, e.currentTarget.checked)} />
+            Inclure{' '}<span class="visually-hidden">le bloc {b.title}</span></label>
+          <button type="button" class="small" onclick={() => copyBlock(b)}>Copier{' '}<span class="visually-hidden">le bloc {b.title}</span></button>
+        </div>
         <details open={opened[b.id] ?? false} ontoggle={(e) => (opened[b.id] = e.currentTarget.open)}>
           <summary>Explication</summary>
           <p>{b.explanation}</p>
         </details>
-        <pre>{b.lines.join('\n')}</pre>
+        <!-- Une ligne par <span> (numérotées en CSS) ; le texte reste exactement celui de la configuration. -->
+        <pre>{#each b.lines as line, i}{#if i > 0}{'\n'}{/if}<span class="line">{#if outputPrefs.colors}{#each highlightLine(line) as t}{#if t.kind === 'plain'}{t.text}{:else}<span class="tok-{t.kind}">{t.text}</span>{/if}{/each}{:else}{line}{/if}</span>{/each}</pre>
       </article>
     {/each}
   {/if}
@@ -187,11 +231,33 @@
   .msg { margin: 0.2rem 0; min-height: 1.2rem; font-size: 0.9rem; }
   .manual { width: 100%; box-sizing: border-box; font-family: ui-monospace, 'Cascadia Mono', Consolas, monospace; font-size: 0.85rem; }
   article { margin: 0.9rem 0; }
-  h3 { font-size: 0.95rem; margin: 0 0 0.2rem; }
+  .bhead { display: flex; flex-wrap: wrap; align-items: center; gap: 0.25rem 0.6rem; margin: 0 0 0.2rem; }
+  h3 { font-size: 0.95rem; margin: 0; flex: 1 1 8rem; }
+  .incl { display: inline-flex; align-items: center; gap: 0.3rem; font-size: 0.85rem; color: var(--muted); }
+  .size { display: inline-flex; align-items: center; gap: 0.4rem; }
+  .excluded-note { margin: 0.4rem 0 0; font-size: 0.85rem; color: var(--warn); }
+  /* Bloc exclu : estompé et barré d'un trait à gauche, pas seulement par la couleur. */
+  article.excluded pre { opacity: 0.5; border-left: 3px dashed var(--border); }
+  article.excluded h3 { text-decoration: line-through; color: var(--muted); }
   details { font-size: 0.85rem; color: var(--muted); }
   details p { margin: 0.2rem 0; }
   pre {
     margin: 0.3rem 0 0; padding: 0.5rem 0.7rem; overflow-x: auto; background: var(--bg);
-    border: 1px solid var(--border); border-radius: 6px; font-family: ui-monospace, 'Cascadia Mono', Consolas, monospace; font-size: 0.85rem;
+    border: 1px solid var(--border); border-radius: 6px; font-family: ui-monospace, 'Cascadia Mono', Consolas, monospace;
+    font-size: var(--code-size, 0.85rem);
   }
+  [data-size='s'] { --code-size: 0.78rem; }
+  [data-size='l'] { --code-size: 1rem; }
+  /* Numéros de ligne en CSS : ils ne font pas partie du texte copié à la souris. */
+  pre { counter-reset: line; }
+  .numbered .line { counter-increment: line; }
+  .numbered .line::before {
+    content: counter(line); display: inline-block; width: 2.5ch; margin-right: 1ch; text-align: right;
+    color: var(--muted); user-select: none;
+  }
+  /* Couleurs des commandes (theme.css) : contraste suffisant en clair comme en sombre. */
+  .tok-keyword { color: var(--code-keyword); font-weight: 600; }
+  .tok-iface { color: var(--code-iface); }
+  .tok-addr { color: var(--code-addr); }
+  .tok-comment { color: var(--code-comment); font-style: italic; }
 </style>
