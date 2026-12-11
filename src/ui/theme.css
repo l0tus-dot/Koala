@@ -18,6 +18,11 @@
   --code-keyword: var(--text); --code-iface: var(--switch-tint); --code-addr: var(--text); --code-comment: var(--muted);
   /* Barres de défilement aux couleurs du thème. */
   scrollbar-color: var(--field-border) transparent;
+  /* Icônes dessinées des contrôles (SVG en data:, autorisé par la CSP) : flèche des listes, coche, alerte. */
+  --chevron: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M4 6l4 4 4-4' fill='none' stroke='%235a6672' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+  --check: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12'%3E%3Cpath d='M2.5 6.2l2.4 2.4 4.6-5' fill='none' stroke='%23ffffff' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+  --icon-chevron: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M4 6l4 4 4-4' fill='none' stroke='black' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+  --icon-warn: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 14 14'%3E%3Cpath d='M7 1.5l6 10.5H1z' fill='none' stroke='black' stroke-width='1.5' stroke-linejoin='round'/%3E%3Cpath d='M7 5.5v3M7 10.2v.1' stroke='black' stroke-width='1.6' stroke-linecap='round'/%3E%3C/svg%3E");
   /* Taille minimale des cibles (WCAG 2.5.8), relevée sur écran tactile plus bas. */
   --target-size: 24px;
 }
@@ -27,6 +32,8 @@
     --border: #2c353e; --field-border: #737c8e; --accent: #8cc7b5; --accent-text: #0e1a16;
     --rail: #1c3830; --rail-ink: #e3f1ec; --rail-muted: #a9c9be; --rail-on: #cfe8df; --rail-on-ink: #1c3830; --rail-on-muted: #2e5247;
     --fiber-1: #4c9bea; --fiber-2: #f29a3d; --fiber-3: #a784db; --fiber-4: #b98557;
+    --chevron: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M4 6l4 4 4-4' fill='none' stroke='%239aa6b2' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+    --check: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12'%3E%3Cpath d='M2.5 6.2l2.4 2.4 4.6-5' fill='none' stroke='%230e1a16' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
     --fiber-5: #ec7aa6; --fiber-6: #95a3af; --fiber-7: #e8c440; --fiber-8: #e6e9ef;
     --danger: #f2a29b; --danger-bg: #3a1f1d; --warn-bg: #3a3118;
     --warn: #f5c56b; --ok: #8fd6a1; --ok-bg: #1b3324;
@@ -41,34 +48,67 @@ h1, h2 { margin: 0; font-weight: 600; }
 button, input { font: inherit; color: inherit; }
 button {
   padding: 0.45rem 0.9rem; border: 1px solid var(--border); border-radius: 6px;
-  background: var(--surface); cursor: pointer;
+  background: var(--surface); cursor: pointer; transition: border-color 0.12s, background-color 0.12s;
 }
-button:hover { border-color: var(--accent); }
+button:hover { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 7%, var(--surface)); }
+button:active:not(:disabled) { translate: 0 1px; }
+/* Bouton d'ajout (« + Trunk ») : pointillés, comme un emplacement libre qu'on vient remplir. */
+button.add { border: 1.5px dashed var(--field-border); background: transparent; font-weight: 600; }
+button.add:hover { border-style: solid; border-color: var(--accent); background: color-mix(in srgb, var(--accent) 7%, transparent); }
 /* Bouton icône carré (« ↑ », « ✕ ») : nom accessible par aria-label, même texte en title. */
 button.icon-btn { width: 1.9rem; height: 1.9rem; padding: 0; display: inline-grid; place-items: center; line-height: 1; }
 button:disabled { opacity: 0.45; cursor: default; }
 button.primary { background: var(--accent); color: var(--accent-text); border-color: var(--accent); }
+button.primary:hover { background: color-mix(in srgb, var(--accent) 86%, var(--text)); }
 /* Bordure des champs : contraste d'au moins 3:1 sur le fond et la surface, en clair comme en sombre. */
+/* Champs « encastrés » : fond du thème (plus creux que la surface), bordure contrastée. */
 input[type='text'] {
-  padding: 0.4rem 0.6rem; border: 1px solid var(--field-border); border-radius: 6px; background: var(--surface);
+  padding: 0.4rem 0.6rem; border: 1px solid var(--field-border); border-radius: 6px; background: var(--bg);
 }
 :focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
 label { display: inline-flex; align-items: center; gap: 0.4rem; }
 .banner { padding: 0.6rem 1rem; background: var(--danger-bg); color: var(--danger); display: flex; gap: 1rem; align-items: center; }
 select, textarea { font: inherit; color: inherit; }
 select, input[type='number'], input[type='password'], textarea {
-  padding: 0.4rem 0.6rem; border: 1px solid var(--field-border); border-radius: 6px; background: var(--surface);
+  padding: 0.4rem 0.6rem; border: 1px solid var(--field-border); border-radius: 6px; background: var(--bg);
 }
+/* Liste : flèche dessinée à la place de celle du système. */
+select { appearance: none; padding-right: 2rem; background: var(--bg) var(--chevron) no-repeat right 0.6rem center / 0.9rem; cursor: pointer; }
+select:hover, input:is([type='text'], [type='number'], [type='password']):hover, textarea:hover { border-color: var(--accent); }
 input[type='number'] { width: 6rem; }
 /* Cases à cocher plus grandes (cible plus facile à toucher), à la couleur d'accent. */
-input[type='checkbox'] { width: 18px; height: 18px; margin: 0; flex: none; accent-color: var(--accent); }
+input[type='checkbox'] {
+  appearance: none; width: 18px; height: 18px; margin: 0; flex: none; cursor: pointer;
+  border: 1.5px solid var(--field-border); border-radius: 4px; background: var(--surface) no-repeat center / 12px;
+  transition: background-color 0.12s, border-color 0.12s, background-position 0.15s ease-out;
+}
+input[type='checkbox']:checked { background-color: var(--accent); border-color: var(--accent); background-image: var(--check); }
+/* Option d'un formulaire (« Activer les mots de passe ») : interrupteur, le rond glisse à droite quand c'est activé. */
+:is(.checks, .check) input[type='checkbox'] {
+  width: 2.2rem; height: 1.25rem; border-radius: 999px; border-color: var(--field-border);
+  background: var(--field-border) radial-gradient(circle, var(--surface) 0 0.38rem, transparent 0.42rem) no-repeat left 0.05rem center / 1rem 1rem;
+}
+:is(.checks, .check) input[type='checkbox']:checked {
+  background-color: var(--accent); border-color: var(--accent);
+  background-image: radial-gradient(circle, var(--accent-text) 0 0.38rem, transparent 0.42rem); background-position: right 0.05rem center;
+}
+/* Couleurs forcées (contraste élevé) : les fonds disparaissent, la case native revient. */
+@media (forced-colors: active) {
+  .field-warn::before { forced-color-adjust: none; background: CanvasText; }
+  input[type='checkbox'], :is(.checks, .check) input[type='checkbox'] { appearance: auto; width: 18px; height: 18px; }
+}
 /* Texte d'exemple : même gris que les aides, assez contrasté aussi en thème sombre. */
 ::placeholder { color: var(--muted); opacity: 1; }
 fieldset { border: 1px solid var(--border); border-radius: 8px; padding: 0.6rem 0.8rem; margin: 0 0 0.8rem; min-width: 0; }
 legend { font-weight: 600; padding: 0 0.3rem; }
 .field-err, .field-warn { flex-basis: 100%; grid-column: 1 / -1; margin: 0.2rem 0; padding: 0.4rem 0.6rem; border-radius: 6px; font-size: 0.85rem; }
 .field-err { background: var(--danger-bg); color: var(--danger); }
-.field-warn { background: var(--warn-bg); }
+/* Avertissement sous le champ : court, une icône d'alerte dessinée, sans gros bloc coloré. */
+.field-warn { position: relative; padding: 0 0 0 1.3rem; color: var(--warn); }
+.field-warn::before {
+  content: ''; position: absolute; left: 0; top: 0.15rem; width: 0.95rem; height: 0.95rem;
+  background: currentColor; mask: var(--icon-warn) no-repeat center / contain;
+}
 /* Lignes répétées compactes (ports, trunks, interfaces, routes, pools) */
 .entry { display: grid; grid-template-columns: repeat(auto-fit, minmax(8.5rem, 1fr)); gap: 0.4rem 0.6rem; align-items: end;
   padding: 0.5rem 0; border-bottom: 1px solid var(--border); }
@@ -108,3 +148,38 @@ p, li { text-wrap: pretty; }
  */
 dialog:modal { overscroll-behavior: contain; }
 dialog::backdrop { overflow: hidden; overscroll-behavior: contain; }
+
+/* Sections du formulaire : ouverture et fermeture en douceur (navigateurs récents ; sinon instantané). */
+details.section { interpolate-size: allow-keywords; }
+details.section::details-content { block-size: 0; overflow: clip; overflow-clip-margin: 6px; transition: block-size 0.2s ease-out, content-visibility 0.2s allow-discrete; }
+details.section[open]::details-content { block-size: auto; }
+@media (prefers-reduced-motion: reduce) {
+  details.section::details-content, button, input[type='checkbox'] { transition: none; }
+  button:active:not(:disabled) { translate: none; }
+}
+
+/*
+ * Pastille de choix (VLAN) : la case ou le bouton radio natif couvre la pastille, invisible mais cliquable et
+ * atteignable au clavier. Pastille creuse = non choisie, pleine = choisie (pas seulement une couleur).
+ */
+.chip {
+  position: relative; display: inline-flex; align-items: center; gap: 0.45rem; padding: 0.3rem 0.75rem;
+  border: 1px solid var(--field-border); border-radius: 999px; background: var(--surface); font-size: 0.9rem;
+  cursor: pointer; transition: background-color 0.12s, border-color 0.12s; min-block-size: var(--target-size);
+}
+.chip:hover { border-color: var(--strand, var(--accent)); }
+.chip > input:is([type='checkbox'], [type='radio']) {
+  position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer;
+}
+.chip .dot { width: 0.75rem; height: 0.75rem; border-radius: 50%; border: 2px solid var(--strand, var(--field-border)); flex: none; transition: background-color 0.12s; }
+.chip:has(input:checked) { border-color: var(--strand, var(--accent)); background: color-mix(in srgb, var(--strand, var(--accent)) 12%, var(--surface)); }
+.chip:has(input:checked) .dot { background: var(--strand, var(--accent)); }
+.chip:has(input:focus-visible) { outline: 3px solid var(--accent); outline-offset: 2px; }
+/* Ligne de saisie qui contient des pastilles : elles prennent toute la largeur de la ligne. */
+.entry > .field:has(.vlan-radios) { grid-column: 1 / -1; }
+@media (forced-colors: active) {
+  .chip:has(input:checked) { outline: 2px solid Highlight; }
+  .chip:has(input:focus-visible) { outline: 3px solid CanvasText; outline-offset: 2px; }
+  .chip .dot { forced-color-adjust: none; }
+}
+@media (prefers-reduced-motion: reduce) { .chip, .chip .dot { transition: none; } }

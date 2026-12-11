@@ -73,7 +73,7 @@
     {/each}
   </div>
   {#if acls.length}
-    <div class="actions"><button type="button" bind:this={addButton} onclick={add}>+ Appliquer une ACL</button></div>
+    <div class="actions"><button type="button" class="add" bind:this={addButton} onclick={add}>+ Appliquer une ACL</button></div>
   {:else}
     <p class="hint">Crée d'abord une ACL pour l'appliquer sur une interface.</p>
   {/if}

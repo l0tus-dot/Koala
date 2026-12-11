@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { cleanup, render, screen } from '@testing-library/svelte';
+import { cleanup, fireEvent, render, screen, within } from '@testing-library/svelte';
 import App from '../../src/App.svelte';
 import { app, closeProject, openProject, selectDevice } from '../../src/ui/state.svelte';
 import { outputPrefs } from '../../src/ui/output-prefs.svelte';
@@ -120,5 +120,46 @@ describe('thème', () => {
       expect(ratio(t[`fiber-${i}`], t.bg), `fiber-${i}`).toBeGreaterThanOrEqual(3);
       expect(ratio(t[`fiber-${i}`], t.surface), `fiber-${i}`).toBeGreaterThanOrEqual(3);
     }
+  });
+});
+
+describe('choix du VLAN en pastilles de couleur', () => {
+  it('ports d’accès : un groupe de boutons radio aux couleurs des VLAN, au clavier comme à la souris', async () => {
+    const p = project();
+    openProject(p);
+    selectDevice(p.devices[0].id);
+    render(App);
+    const group = await screen.findByRole('radiogroup', { name: 'VLAN des ports d’accès 1'.replace('’', "'") });
+    const radios = within(group).getAllByRole('radio');
+    expect(radios.map((r) => (r as HTMLInputElement).checked)).toEqual([true, false]);
+    await fireEvent.click(within(group).getByRole('radio', { name: /20/ }));
+    expect((app.project!.devices[0] as SwitchDevice).access[0].vlanId).toBe(20);
+    expect(radios[1].closest('label')?.getAttribute('style')).toContain('--fiber-2');
+    // Le libellé « VLAN » vise le bouton radio choisi (un label ne peut pas viser un div).
+    expect(radios[1].id).not.toBe('');
+    expect(document.querySelector(`label[for="${radios[1].id}"]`)?.textContent).toBe('VLAN');
+    expect(radios[0].id).toBe('');
+  });
+
+  it('au-delà de 8 VLAN dans le plan, la liste déroulante revient', async () => {
+    const p = project();
+    for (let id = 30; id < 100; id += 10) p.vlans.push({ id, name: '', network: '' });
+    openProject(p);
+    selectDevice(p.devices[0].id);
+    render(App);
+    await screen.findByRole('list', { name: 'Panneau de ports' });
+    expect(screen.queryByRole('radiogroup', { name: "VLAN des ports d'accès 1" })).toBeNull();
+    expect(screen.getByRole('combobox', { name: "VLAN des ports d'accès 1" })).toBeTruthy();
+  });
+
+  it('VLAN créés sur le switch : pastilles cochables, chacune avec son brin', async () => {
+    const p = project();
+    openProject(p);
+    selectDevice(p.devices[0].id);
+    render(App);
+    const set = await screen.findByRole('group', { name: 'VLANs créés sur ce switch' });
+    const label = within(set).getByRole('checkbox', { name: /Profs/ }).closest('label')!;
+    expect(label.classList.contains('chip')).toBe(true);
+    expect(label.getAttribute('style')).toContain('--fiber-2');
   });
 });

@@ -65,6 +65,6 @@
       </div>
     {/each}
   </div>
-  <div class="actions"><button type="button" bind:this={addButton} onclick={add}>+ Interface</button></div>
+  <div class="actions"><button type="button" class="add" bind:this={addButton} onclick={add}>+ Interface</button></div>
 </fieldset>
 </Section>

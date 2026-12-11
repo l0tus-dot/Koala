@@ -38,8 +38,8 @@
 {/if}
 {#if canAdd}
   <div class="actions">
-    <button type="button" class="add-switch" onclick={() => addDevice('switch')}>+ Switch</button>
-    <button type="button" class="add-router" onclick={() => addDevice('router')}>+ Routeur</button>
+    <button type="button" class="add add-switch" onclick={() => addDevice('switch')}>+ Switch</button>
+    <button type="button" class="add add-router" onclick={() => addDevice('router')}>+ Routeur</button>
   </div>
 {/if}
 
