@@ -10,6 +10,8 @@
   import { localError } from './local-error.svelte';
   import { isVlanId } from '../../model/vlan';
   import VlanSelect from './VlanSelect.svelte';
+  import PortPanel from './PortPanel.svelte';
+  import { fiberOf } from '../fibres';
 
   let { sw, project, all }: { sw: SwitchDevice; project: Project; all: Alert[] } = $props();
   const uid = $props.id();
@@ -32,13 +34,15 @@
 <Section key="access" title="Ports d'accès">
 <fieldset>
   <legend class="visually-hidden">Ports d'accès</legend>
+  <PortPanel {sw} {project} />
   <div bind:this={rows}>
     {#each sw.access as a, i (a)}
       {@const list = fieldAlerts(all, sw.id, `access[${i}]`, true)}
       {@const unreadable = !!a.ports && !expandPortSpec(a.ports)}
       {@const bad = portsError.visible(unreadable, a)}
       {@const desc = [bad ? `${uid}-p${i}` : undefined, describedBy(list, `${uid}-${i}`)].filter(Boolean).join(' ') || undefined}
-      <div class="entry">
+      {@const fiber = fiberOf(project.vlans, a.vlanId)}
+      <div class="entry strand-row" style:--strand={fiber ? `var(--fiber-${fiber})` : null}>
         <Field label="Ports" help="accessPortsSpec" helpLabel="Ports (ligne {i + 1})">
           {#snippet children(id)}<input {id} type="text" spellcheck="false" autocapitalize="off" aria-label="Ports d'accès {i + 1}" aria-describedby={desc} aria-invalid={bad}
             onfocusin={() => portsError.focusin(unreadable, a)} onfocusout={() => portsError.focusout(a)}
@@ -58,3 +62,8 @@
   <div class="actions"><button type="button" bind:this={addButton} onclick={add}>+ Ports d'accès</button></div>
 </fieldset>
 </Section>
+
+<style>
+  /* Brin du VLAN choisi, le même que sur les ports et dans la configuration générée. */
+  .strand-row { box-shadow: inset 4px 0 0 var(--strand, transparent); padding-left: 0.7rem; }
+</style>

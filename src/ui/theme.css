@@ -1,29 +1,42 @@
 :root {
-  --bg: #f6f7f9; --surface: #ffffff; --text: #1d2330; --muted: #5b6475;
-  --border: #d5d9e0; --field-border: #7d8696; --accent: #1f5fbf; --accent-text: #ffffff;
+  --bg: #f5f7f8; --surface: #ffffff; --text: #151a1f; --muted: #5a6672;
+  --border: #dce2e6; --field-border: #7d8696; --accent: #2f5d50; --accent-text: #ffffff;
+  /* Rail vert sapin (barre latérale) : texte clair, sélection en plaque claire. */
+  --rail: #2f5d50; --rail-ink: #ffffff; --rail-muted: #cfe3dc; --rail-on: #ffffff; --rail-on-ink: #2f5d50; --rail-on-muted: #3e5f55;
+  /* Brins de fibre (TIA-598 sans vert ni aqua) : un par VLAN, dans l'ordre du plan (fibres.ts). */
+  --fiber-1: #0072ce; --fiber-2: #c25e00; --fiber-3: #7a4fb5; --fiber-4: #8b5a2b;
+  --fiber-5: #d6487e; --fiber-6: #5f6b76; --fiber-7: #8f7000; --fiber-8: #1d2330;
   --danger: #b3261e; --danger-bg: #fdecea; --warn-bg: #fff4d6;
   --warn: #8a4b00; --ok: #1d6b34; --ok-bg: #e6f4ea;
-  --switch-tint: #0b7285; --router-tint: #7c3aad;
+  --switch-tint: #0b7285; --router-tint: var(--text);
   font-family: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
   color-scheme: light dark;
   /* Cases à cocher et boutons radio aux couleurs de l'application (clair comme sombre). */
   accent-color: var(--accent);
   /* Coloration de la configuration générée : couleurs du thème, contraste au moins 4,5:1 sur --bg. */
-  --code-keyword: var(--accent); --code-iface: var(--switch-tint); --code-addr: var(--router-tint); --code-comment: var(--ok);
+  /* Hors des teintes des brins et du vert du rail : hiérarchie par la graisse, seule l'interface garde sa teinte (sarcelle). */
+  --code-keyword: var(--text); --code-iface: var(--switch-tint); --code-addr: var(--text); --code-comment: var(--muted);
+  /* Barres de défilement aux couleurs du thème. */
+  scrollbar-color: var(--field-border) transparent;
   /* Taille minimale des cibles (WCAG 2.5.8), relevée sur écran tactile plus bas. */
   --target-size: 24px;
 }
 @media (prefers-color-scheme: dark) {
   :root {
-    --bg: #14171d; --surface: #1d222b; --text: #e6e9ef; --muted: #9aa3b2;
-    --border: #343b48; --field-border: #737c8e; --accent: #6ea2f0; --accent-text: #0e1420;
+    --bg: #12161a; --surface: #1a2026; --text: #e7ecf0; --muted: #9aa6b2;
+    --border: #2c353e; --field-border: #737c8e; --accent: #8cc7b5; --accent-text: #0e1a16;
+    --rail: #1c3830; --rail-ink: #e3f1ec; --rail-muted: #a9c9be; --rail-on: #cfe8df; --rail-on-ink: #1c3830; --rail-on-muted: #2e5247;
+    --fiber-1: #4c9bea; --fiber-2: #f29a3d; --fiber-3: #a784db; --fiber-4: #b98557;
+    --fiber-5: #ec7aa6; --fiber-6: #95a3af; --fiber-7: #e8c440; --fiber-8: #e6e9ef;
     --danger: #f2a29b; --danger-bg: #3a1f1d; --warn-bg: #3a3118;
     --warn: #f5c56b; --ok: #8fd6a1; --ok-bg: #1b3324;
-    --switch-tint: #5cc8d8; --router-tint: #c9a2ef;
+    --switch-tint: #5cc8d8; --router-tint: var(--text);
   }
 }
 * { box-sizing: border-box; }
 body { margin: 0; background: var(--bg); color: var(--text); line-height: 1.45; }
+/* Sélection de texte aux couleurs de l'application. */
+::selection { background: color-mix(in srgb, var(--accent) 28%, transparent); }
 h1, h2 { margin: 0; font-weight: 600; }
 button, input { font: inherit; color: inherit; }
 button {

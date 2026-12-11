@@ -111,7 +111,7 @@
     display: flex; flex-wrap: wrap; gap: 0.5rem 1.25rem; align-items: center; padding: 0.5rem 1rem;
     background: var(--surface); border-bottom: 1px solid var(--border);
   }
-  .brand { font-weight: 700; font-size: 1.05rem; letter-spacing: -0.01em; }
+  .brand { font-weight: 700; font-size: 1.05rem; letter-spacing: -0.01em; color: var(--accent); }
   .name-label { font-size: 0.8rem; color: var(--muted); }
   .name input { width: 16rem; max-width: 60vw; font-weight: 600; }
   /* flex-wrap : texte agrandi (espacement WCAG 1.4.12) à 320 px, les boutons passent à la ligne. */

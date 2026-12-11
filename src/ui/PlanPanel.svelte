@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { fiberOf } from './fibres';
   import { formatIp, isHostAddress, networkOf, parseCidr } from '../addressing/ip';
   import type { Project, Vlan } from '../model/types';
   import { onMount, tick } from 'svelte';
@@ -141,8 +142,9 @@
         {@const list = vlanAlerts(i)}
         {@const desc = describedBy(list, `${uid}-${i}`)}
         {@const n = rowName(v, i)}
+        {@const fiber = fiberOf(project.vlans, v.id)}
         <tr class="vlan" class:flagged={list.length > 0} data-row>
-          <td data-label="ID" onfocusin={() => (idName = { v, name: `ID du VLAN ${n}` })} onfocusout={() => idFocusOut(v)}>
+          <td data-label="ID" class="idcell" style:--strand={fiber ? `var(--fiber-${fiber})` : null} onfocusin={() => (idName = { v, name: `ID du VLAN ${n}` })} onfocusout={() => idFocusOut(v)}>
             <VlanIdInput bind:value={v.id} text={idName?.v === v ? idName.name : `ID du VLAN ${n}`} hideLabel describedby={desc} /></td>
           <td data-label="Nom"><input type="text" spellcheck="false" autocapitalize="off" aria-label="Nom du VLAN {n}" aria-describedby={desc} bind:value={v.name} /></td>
           <td data-label="Réseau"><input type="text" spellcheck="false" autocapitalize="off" aria-label="Réseau du VLAN {n}" aria-describedby={desc} bind:value={v.network} placeholder="192.168.10.0/24" /></td>
@@ -173,7 +175,7 @@
   .plan-status { margin: 0; max-width: 60rem; }
   .ok { margin: 0 0 0.75rem; padding: 0.4rem 0.6rem; background: var(--ok-bg); color: var(--ok); border-radius: 6px; font-size: 0.9rem; max-width: 60rem; }
   .empty { color: var(--muted); max-width: 40rem; }
-  table { width: 100%; max-width: 60rem; border-collapse: collapse; }
+  table { width: 100%; max-width: 60rem; border-collapse: collapse; font-variant-numeric: tabular-nums; }
   table.hidden { display: none; }
   th {
     text-align: left; font-size: 0.8rem; font-weight: 600; color: var(--muted);
@@ -183,6 +185,8 @@
   tr.flagged td { border-bottom: none; }
   tr.alerts td { padding-top: 0; }
   .c-id { width: 6.5rem; }
+  /* Brin du VLAN, le même que sur les ports et dans la configuration générée. */
+  .idcell { box-shadow: inset 4px 0 0 var(--strand, transparent); padding-left: 0.8rem; }
   .c-act { width: 2.5rem; text-align: right; }
   td input { width: 100%; min-width: 0; }
   td :global(input[type='number']) { width: 100%; }
@@ -200,6 +204,7 @@
     tr.vlan { display: grid; grid-template-columns: 5.5rem 1fr auto; gap: 0.4rem 0.5rem; padding: 0.6rem 0; border-bottom: 1px solid var(--border); }
     tr.vlan.flagged { border-bottom: none; }
     tr.vlan td { display: block; padding: 0; border: none; }
+    tr.vlan td.idcell { padding-left: 0.6rem; }
     tr.vlan td[data-label]::before { content: attr(data-label); display: block; font-size: 0.78rem; color: var(--muted); margin-bottom: 0.15rem; }
     tr.vlan td[data-label='Réseau'] { grid-column: 1 / 3; grid-row: 2; }
     tr.vlan td[data-label='Passerelle'] { grid-column: 1 / 3; grid-row: 3; }

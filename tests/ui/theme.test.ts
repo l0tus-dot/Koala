@@ -45,6 +45,9 @@ describe('bordures des champs (C6)', () => {
 
 describe('en-tête collant du formulaire', () => {
   const workspace = readFileSync(join(process.cwd(), 'src', 'ui', 'Workspace.svelte'), 'utf8').replace(/\r\n/g, '\n');
+  it('les textes masqués (lecteurs d’écran) restent dans leur zone : la page ne défile pas dans le vide', () => {
+    expect(workspace).toMatch(/\.pane \{[^}]*position: relative/);
+  });
   it('grand écran : la zone du formulaire garde une marge de défilement', () => {
     expect(workspace).toMatch(/\.editor \{[^}]*scroll-padding-top/);
   });
@@ -52,4 +55,30 @@ describe('en-tête collant du formulaire', () => {
     const narrow = workspace.slice(workspace.indexOf('@media (max-width: 900px)'));
     expect(narrow).toMatch(/:global\(html\) \{[^}]*scroll-padding-top/);
   });
+});
+
+describe('coloration de la configuration (direction « fibres »)', () => {
+  it('ne reprend ni les teintes des brins ni le vert : mots-clés et adresses en texte, commentaires en gris', () => {
+    expect(css).toMatch(/--code-keyword: var\(--text\)/);
+    expect(css).toMatch(/--code-addr: var\(--text\)/);
+    expect(css).toMatch(/--code-comment: var\(--muted\)/);
+  });
+});
+
+describe('rail vert sapin et accent (direction « fibres »)', () => {
+  for (const [name, theme] of [['clair', light], ['sombre', dark]] as const) {
+    it(`textes lisibles (4,5:1) sur le rail et sur la plaque de sélection, thème ${name}`, () => {
+      expect(contrast(theme['rail-ink'], theme.rail)).toBeGreaterThanOrEqual(4.5);
+      expect(contrast(theme['rail-muted'], theme.rail)).toBeGreaterThanOrEqual(4.5);
+      expect(contrast(theme['rail-on-ink'], theme['rail-on'])).toBeGreaterThanOrEqual(4.5);
+      expect(contrast(theme['rail-on-muted'], theme['rail-on'])).toBeGreaterThanOrEqual(4.5);
+      // Anneau de focus clair (--accent redéfini sur le rail) : au moins 3:1 sur le rail.
+      expect(contrast(theme['rail-ink'], theme.rail)).toBeGreaterThanOrEqual(3);
+    });
+    it(`accent et mots-clés lisibles sur la surface et le fond, thème ${name}`, () => {
+      expect(contrast(theme.accent, theme.surface)).toBeGreaterThanOrEqual(4.5);
+      expect(contrast(theme['accent-text'], theme.accent)).toBeGreaterThanOrEqual(4.5);
+      expect(contrast(theme.muted, theme.bg)).toBeGreaterThanOrEqual(4.5);
+    });
+  }
 });

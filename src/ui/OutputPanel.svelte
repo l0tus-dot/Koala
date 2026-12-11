@@ -8,6 +8,7 @@
   import { askConfirm } from './confirm.svelte';
   import { countLevels, deviceName, deviceStatus, plural } from './devices';
   import { highlightLine } from './highlight';
+  import { fiberOf, lineVlans } from './fibres';
   import { excludedBlocks, outputPrefs, saveOutputPrefs } from './output-prefs.svelte';
   import { alerts, app, flushAlerts, projectSnapshot, selectedDevice } from './state.svelte';
 
@@ -215,6 +216,7 @@
         {#if sshWithoutBase}Sans le bloc de base, SSH échouera sur un équipement vierge (il faut le nom de l’équipement).{/if}</p>
     {/if}
     {#each blocks ?? [] as b (b.id)}
+      {@const fibers = outputPrefs.colors ? lineVlans(b.lines).map((id) => (id === null ? null : fiberOf(app.project?.vlans ?? [], id))) : []}
       {@const included = !excluded.includes(b.id)}
       <article data-block={b.id} class:excluded={!included}>
         <div class="bhead">
@@ -228,7 +230,7 @@
           <p>{b.explanation}</p>
         </details>
         <!-- Une ligne par <span> (numérotées en CSS) ; le texte reste exactement celui de la configuration. -->
-        <pre>{#each b.lines as line, i}{#if i > 0}{'\n'}{/if}<span class="line">{#if outputPrefs.colors}{#each highlightLine(line) as t}{#if t.kind === 'plain'}{t.text}{:else}<span class="tok-{t.kind}">{t.text}</span>{/if}{/each}{:else}{line}{/if}</span>{/each}</pre>
+        <pre>{#each b.lines as line, i}{#if i > 0}{'\n'}{/if}<span class="line" data-fiber={fibers[i] ?? undefined} style:--strand={fibers[i] ? `var(--fiber-${fibers[i]})` : null}>{#if outputPrefs.colors}{#each highlightLine(line) as t}{#if t.kind === 'plain'}{t.text}{:else}<span class="tok-{t.kind}">{t.text}</span>{/if}{/each}{:else}{line}{/if}</span>{/each}</pre>
       </article>
     {/each}
   {/if}
@@ -278,4 +280,8 @@
   .tok-iface { color: var(--code-iface); }
   .tok-addr { color: var(--code-addr); }
   .tok-comment { color: var(--code-comment); font-style: italic; }
+  /* Brin du VLAN en marge de la ligne : on suit la couleur du plan jusqu'à la commande. */
+  pre { padding-left: 0; }
+  /* inline-block pleine largeur : le brin est continu d'une ligne à l'autre (le texte copié ne change pas). */
+  .line { display: inline-block; min-width: 100%; padding-left: 0.7rem; box-shadow: inset 4px 0 0 var(--strand, transparent); }
 </style>

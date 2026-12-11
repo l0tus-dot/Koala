@@ -56,7 +56,7 @@ function vlansPlan(project: Project, sw: SwitchDevice): { vlans: NamedVlan[]; li
   return { vlans, lines: vlans.flatMap((v) => vlanLines(v.id, v.name)), created };
 }
 
-function configuredAccess(project: Project, sw: SwitchDevice): SwitchDevice['access'] {
+export function configuredAccess(project: Project, sw: SwitchDevice): SwitchDevice['access'] {
   return sw.access.filter((a) => {
     return modelPorts(sw.model, a.ports) !== null && isVlanId(a.vlanId)
       && (a.vlanId === 1 || project.vlans.some((v) => v.id === a.vlanId));
