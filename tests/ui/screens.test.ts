@@ -86,9 +86,26 @@ describe('styles (points 15, 19, 25, 28)', () => {
     expect(theme).toMatch(/input\[type='checkbox'\] \{[^}]*width: 18px;[^}]*height: 18px;/);
     expect(theme).toMatch(/input\[type='checkbox'\]:checked \{[^}]*background-color: var\(--accent\)/);
   });
+  it('relecture des contrôles : ordre du clavier, focus, couleurs forcées', () => {
+    // L'ordre visuel suit l'ordre du code (pas de propriété order sur les lignes de saisie).
+    expect(theme).not.toMatch(/\.entry > [^{]*\{[^}]*order:/);
+    // Le contour de focus du premier contrôle d'une section n'est pas coupé.
+    expect(theme).toMatch(/details\.section::details-content \{[^}]*overflow-clip-margin/);
+    // En contraste élevé, la pastille choisie qui a le focus garde un repère visible.
+    expect(theme).toMatch(/@media \(forced-colors: active\) \{[^@]*\.chip:has\(input:focus-visible\) \{ outline: 3px solid CanvasText/);
+    // La pastille choisie ne change pas de largeur (pas de gras).
+    expect(theme).not.toMatch(/\.chip:has\(input:checked\) \{[^}]*font-weight/);
+    // Flèche des sections et icône d'alerte visibles en contraste élevé.
+    expect(source('src', 'ui', 'forms', 'Section.svelte')).toMatch(/forced-colors: active[^}]*summary::after[^}]*CanvasText/);
+    expect(theme).toMatch(/forced-colors: active[^}]*\.field-warn::before[^}]*CanvasText/);
+    // L'assistant VLSM ne remplace pas la flèche dessinée des listes.
+    expect(source('src', 'ui', 'VlsmAssistant.svelte')).not.toMatch(/\bselect \{[^}]*background:/);
+    // Un seul décalage au clic sur les actions de l'accueil.
+    expect(source('src', 'ui', 'StartScreen.svelte')).not.toMatch(/\.act:active/);
+  });
   it('options de formulaire en interrupteurs, case native rendue en couleurs forcées', () => {
     expect(theme).toMatch(/:is\(\.checks, \.check\) input\[type='checkbox'\]:checked \{[^}]*background-position: right/);
-    expect(theme).toMatch(/@media \(forced-colors: active\) \{\s*input\[type='checkbox'\][^{]*\{ appearance: auto;/);
+    expect(theme).toMatch(/@media \(forced-colors: active\) \{[^@]*input\[type='checkbox'\][^{]*\{ appearance: auto;/);
   });
   it('texte d’exemple lisible en thème sombre', () => {
     expect(theme).toMatch(/::placeholder \{ color: var\(--muted\); opacity: 1; \}/);

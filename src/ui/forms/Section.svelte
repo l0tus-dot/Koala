@@ -70,4 +70,5 @@
   /* Le titre visible est dans le summary ; la légende du fieldset (classe visually-hidden) reste pour les lecteurs d'écran. */
   .section > :global(fieldset:first-of-type) { border: none; margin: 0; padding: 0 0.7rem 0.6rem; }
   @media (prefers-reduced-motion: reduce) { summary::after { transition: none; } }
+  @media (forced-colors: active) { summary::after { forced-color-adjust: none; background: CanvasText; } }
 </style>

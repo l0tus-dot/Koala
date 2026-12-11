@@ -135,6 +135,10 @@ describe('choix du VLAN en pastilles de couleur', () => {
     await fireEvent.click(within(group).getByRole('radio', { name: /20/ }));
     expect((app.project!.devices[0] as SwitchDevice).access[0].vlanId).toBe(20);
     expect(radios[1].closest('label')?.getAttribute('style')).toContain('--fiber-2');
+    // Le libellé « VLAN » vise le bouton radio choisi (un label ne peut pas viser un div).
+    expect(radios[1].id).not.toBe('');
+    expect(document.querySelector(`label[for="${radios[1].id}"]`)?.textContent).toBe('VLAN');
+    expect(radios[0].id).toBe('');
   });
 
   it('au-delà de 8 VLAN dans le plan, la liste déroulante revient', async () => {

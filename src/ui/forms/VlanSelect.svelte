@@ -16,12 +16,12 @@
 </script>
 
 {#if chips}
-  <!-- Nom : label (aria-label) ou le libellé du champ (Field lui donne l'id « <id>-label »). -->
-  <div class="vlan-radios" role="radiogroup" {id} aria-label={label} aria-labelledby={label ? undefined : `${id}-label`} aria-describedby={describedby}>
+  <!-- Nom : label (aria-label) ou le libellé du champ (« <id>-label ») ; l'id va au choix courant, que le libellé vise. -->
+  <div class="vlan-radios" role="radiogroup" aria-label={label} aria-labelledby={label ? undefined : `${id}-label`} aria-describedby={describedby}>
     {#each list as v (v)}
       {@const fiber = fiberOf(vlans, v.id)}
       <label class="chip" style:--strand={fiber ? `var(--fiber-${fiber})` : null}>
-        <input type="radio" {name} value={v.id} checked={value === v.id} onchange={() => (value = v.id)} />
+        <input type="radio" id={value === v.id ? id : undefined} {name} value={v.id} checked={value === v.id} onchange={() => (value = v.id)} />
         <span class="dot" aria-hidden="true"></span>{vlanLabel(v)}
       </label>
     {/each}

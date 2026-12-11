@@ -94,6 +94,7 @@ input[type='checkbox']:checked { background-color: var(--accent); border-color: 
 }
 /* Couleurs forcées (contraste élevé) : les fonds disparaissent, la case native revient. */
 @media (forced-colors: active) {
+  .field-warn::before { forced-color-adjust: none; background: CanvasText; }
   input[type='checkbox'], :is(.checks, .check) input[type='checkbox'] { appearance: auto; width: 18px; height: 18px; }
 }
 /* Texte d'exemple : même gris que les aides, assez contrasté aussi en thème sombre. */
@@ -150,7 +151,7 @@ dialog::backdrop { overflow: hidden; overscroll-behavior: contain; }
 
 /* Sections du formulaire : ouverture et fermeture en douceur (navigateurs récents ; sinon instantané). */
 details.section { interpolate-size: allow-keywords; }
-details.section::details-content { block-size: 0; overflow: clip; transition: block-size 0.2s ease-out, content-visibility 0.2s allow-discrete; }
+details.section::details-content { block-size: 0; overflow: clip; overflow-clip-margin: 6px; transition: block-size 0.2s ease-out, content-visibility 0.2s allow-discrete; }
 details.section[open]::details-content { block-size: auto; }
 @media (prefers-reduced-motion: reduce) {
   details.section::details-content, button, input[type='checkbox'] { transition: none; }
@@ -171,14 +172,14 @@ details.section[open]::details-content { block-size: auto; }
   position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer;
 }
 .chip .dot { width: 0.75rem; height: 0.75rem; border-radius: 50%; border: 2px solid var(--strand, var(--field-border)); flex: none; transition: background-color 0.12s; }
-.chip:has(input:checked) { border-color: var(--strand, var(--accent)); background: color-mix(in srgb, var(--strand, var(--accent)) 12%, var(--surface)); font-weight: 600; }
+.chip:has(input:checked) { border-color: var(--strand, var(--accent)); background: color-mix(in srgb, var(--strand, var(--accent)) 12%, var(--surface)); }
 .chip:has(input:checked) .dot { background: var(--strand, var(--accent)); }
 .chip:has(input:focus-visible) { outline: 3px solid var(--accent); outline-offset: 2px; }
 /* Ligne de saisie qui contient des pastilles : elles prennent toute la largeur de la ligne. */
-.entry > .field:has(.vlan-radios) { grid-column: 1 / -1; order: 1; }
-.entry > :is(.field-err, .field-warn, .field-alerts) { order: 2; }
+.entry > .field:has(.vlan-radios) { grid-column: 1 / -1; }
 @media (forced-colors: active) {
   .chip:has(input:checked) { outline: 2px solid Highlight; }
+  .chip:has(input:focus-visible) { outline: 3px solid CanvasText; outline-offset: 2px; }
   .chip .dot { forced-color-adjust: none; }
 }
 @media (prefers-reduced-motion: reduce) { .chip, .chip .dot { transition: none; } }

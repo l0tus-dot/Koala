@@ -48,10 +48,10 @@
             onfocusin={() => portsError.focusin(unreadable, a)} onfocusout={() => portsError.focusout(a)}
             bind:value={a.ports} placeholder="Fa0/1-10" />{/snippet}
         </Field>
+        <button type="button" onclick={() => remove(i)}>Retirer les ports d'accès {i + 1}</button>
         <Field label="VLAN">
           {#snippet children(id)}<VlanSelect {id} bind:value={a.vlanId} vlans={project.vlans} label="VLAN des ports d'accès {i + 1}" describedby={desc} />{/snippet}
         </Field>
-        <button type="button" onclick={() => remove(i)}>Retirer les ports d'accès {i + 1}</button>
         {#if bad}
           <p class="field-err" id="{uid}-p{i}">Saisie illisible : écris par exemple Fa0/1-10 ou Fa0/5.</p>
         {/if}

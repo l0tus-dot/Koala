@@ -151,7 +151,6 @@
     transition: border-color 0.15s, transform 0.15s;
   }
   .act:hover { border-color: var(--accent); }
-  .act:active { transform: translateY(1px); }
   .txt { display: flex; flex-direction: column; gap: 0.1rem; min-width: 0; }
   .txt strong { font-size: 1.05rem; }
   .desc { color: var(--muted); font-size: 0.9rem; }
