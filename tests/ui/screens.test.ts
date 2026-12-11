@@ -87,14 +87,20 @@ describe('styles (points 15, 19, 25, 28)', () => {
     expect(theme).toMatch(/input\[type='checkbox'\]:checked \{[^}]*background-color: var\(--accent\)/);
   });
   it('boutons de retrait des lignes : « Retirer » court à l’écran, nom complet pour les lecteurs d’écran', () => {
-    const dir = join(process.cwd(), 'src', 'ui', 'forms');
-    const long = readdirSync(dir).filter((f) => f.endsWith('.svelte'))
-      .filter((f) => /onclick=\{\(\) => remove\w*\([^)]*\)\}>(Retirer|Supprimer) /.test(source('src', 'ui', 'forms', f)));
+    const files = (dir: string): string[] => readdirSync(dir, { withFileTypes: true })
+      .flatMap((e) => e.isDirectory() ? files(join(dir, e.name)) : e.name.endsWith('.svelte') ? [join(dir, e.name)] : []);
+    const long = files(join(process.cwd(), 'src', 'ui'))
+      .filter((f) => /onclick=\{\(\) => remove\w*\([^)]*\)\}\s*>\s*(Retirer|Supprimer) /.test(readFileSync(f, 'utf8')));
     expect(long).toEqual([]);
     expect(theme).toMatch(/button\.row-remove \{[^}]*justify-self: start/);
   });
-  it('les interrupteurs ne collent pas aux champs du dessus', () => {
-    expect(theme).toMatch(/\.checks \{[^}]*padding-block: 0\.6rem/);
+  it('les interrupteurs ne collent pas aux champs du dessus, sans espace doublé', () => {
+    // Marges (qui fusionnent entre voisins), pas de remplissage qui s'additionne.
+    expect(theme).toMatch(/\.checks \{[^}]*margin-block: 0\.6rem/);
+    expect(theme).not.toMatch(/\.checks \{[^}]*padding-block/);
+    expect(theme).toMatch(/\.entry > \.checks \{ margin-block: 0; \}/);
+    expect(source('src', 'ui', 'forms', 'VlanChecks.svelte')).toMatch(/\.vlan-checks \.checks \{[^}]*margin-block: 0/);
+    expect(source('src', 'ui', 'forms', 'NatSources.svelte')).toMatch(/\.sources \.checks \{ margin-top: 0; \}/);
   });
   it('relecture des contrôles : ordre du clavier, focus, couleurs forcées', () => {
     // L'ordre visuel suit l'ordre du code (pas de propriété order sur les lignes de saisie).

@@ -68,6 +68,7 @@
 
 <style>
   .sources { border: 1px solid var(--border); border-radius: 6px; margin: 0.5rem 0; padding: 0.3rem 0.6rem; }
+  .sources .checks { margin-top: 0; }
   .sources legend { font-size: 0.85rem; font-weight: 600; }
   .extra { display: flex; align-items: center; gap: 0.6rem; font-size: 0.9rem; margin: 0.3rem 0; }
 </style>

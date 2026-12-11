@@ -43,5 +43,5 @@
 <style>
   .vlan-checks { grid-column: 1 / -1; margin: 0; padding: 0.3rem 0.6rem; }
   .vlan-checks legend { font-weight: 400; font-size: 0.85rem; }
-  .vlan-checks .checks { gap: 0.35rem; }
+  .vlan-checks .checks { gap: 0.35rem; margin-block: 0; }
 </style>
