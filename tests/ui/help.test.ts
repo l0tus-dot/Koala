@@ -131,15 +131,19 @@ describe('textes d’aide', () => {
 });
 
 describe('infobulle HelpTip', () => {
-  it('pastille discrète : glyphe dans un span interne, cercle de 0,85 em en border-box', () => {
+  it('icône dessinée : « i » dans un cercle ouvert, en SVG, sans caractère « ? »', () => {
     oneRouter();
-    const dot = document.querySelector('.help-btn .dot')!;
-    expect(dot.querySelector('.glyph')?.textContent).toBe('?');
+    const btn = document.querySelector('.help-btn')!;
+    const svg = btn.querySelector('svg.icon')!;
+    expect(svg.getAttribute('aria-hidden')).toBe('true');
+    expect(svg.querySelector('.arc')).toBeTruthy();
+    expect(svg.querySelector('.stem')).toBeTruthy();
+    expect(btn.textContent?.trim()).toBe('');
     const src = readFileSync(join(__dirname, '../../src/ui/HelpTip.svelte'), 'utf8');
-    expect(src).toMatch(/\.dot\s*\{[^}]*width:\s*0\.85em[^}]*height:\s*0\.85em/);
-    expect(src).toMatch(/\.dot\s*\{[^}]*box-sizing:\s*border-box/);
-    expect(src).toMatch(/\.dot\s*\{[^}]*color:\s*var\(--muted\)/);
-    expect(src).toMatch(/\.glyph\s*\{[^}]*font-size:\s*0\.62em/);
+    expect(src).toMatch(/\.icon\s*\{[^}]*width:\s*1em[^}]*height:\s*1em/);
+    expect(src).toMatch(/\.icon\s*\{[^}]*color:\s*var\(--muted\)/);
+    // Bulle ouverte : le cercle se remplit de la couleur d'accent.
+    expect(src).toMatch(/\[data-open='true'\] \.fill \{[^}]*fill: var\(--accent\)/);
   });
 
   it('aucune section n’a de « ? » (switch puis routeur complets)', () => {

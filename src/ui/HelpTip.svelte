@@ -3,7 +3,7 @@
   import { HELP, type HelpKey } from './help';
 
   /**
-   * Bouton « ? » d'aide contextuelle, placé après un libellé (jamais à l'intérieur d'un <label>).
+   * Bouton d'aide contextuelle (icône « i » dans un cercle ouvert, dessinée), placé après un libellé (jamais à l'intérieur d'un <label>).
    * La bulle (role="tooltip", reliée par aria-describedby) s'ouvre au survol, au focus clavier et au clic
    * (le clic l'épingle, utile au doigt) ; Échap, la perte du focus ou un clic ailleurs la ferment.
    * Elle est positionnée en fixed et repliée au-dessus ou à gauche pour rester dans la fenêtre.
@@ -94,25 +94,34 @@
 
 <span class="helptip" bind:this={wrap} onmouseleave={onleave} role="presentation">
   <button type="button" class="help-btn" aria-label="Aide : {helpLabel ?? label}" aria-describedby={id} data-open={open}
-    bind:this={button} onmouseenter={show} onfocus={show} onblur={hide} {onclick}><span class="dot" aria-hidden="true"><span class="glyph">?</span></span></button>
+    bind:this={button} onmouseenter={show} onfocus={show} onblur={hide} {onclick}><svg class="icon" viewBox="0 0 16 16" aria-hidden="true">
+      <circle class="fill" cx="8" cy="8" r="7.2" /><path class="arc" d="M13.6 5.4A6.2 6.2 0 1 0 14.2 8" />
+      <path class="stem" d="M8 7.3v3.9" /><circle class="point" cx="8" cy="4.9" r="0.95" /></svg></button>
   <span class="bubble" role="tooltip" {id} hidden={!open} bind:this={bubble} onmouseenter={show}
     style:top="{top}px" style:left="{left}px">{HELP[help]}</span>
 </span>
 
 <style>
   .helptip { display: inline-flex; flex: none; vertical-align: middle; }
-  /* Zone cliquable de 24 × 24 px (WCAG 2.5.8) autour d'une pastille discrète d'environ 0,85 em. */
+  /* Zone cliquable de 24 × 24 px (WCAG 2.5.8) autour d'une icône discrète de 1 em. */
   .help-btn {
     width: 24px; height: 24px; padding: 0; border: none; border-radius: 50%; background: transparent;
     display: inline-grid; place-items: center; margin: -4px 0 0 0.25em; vertical-align: middle;
   }
-  .dot {
-    width: 0.85em; height: 0.85em; box-sizing: border-box; border-radius: 50%; border: 1px solid currentColor;
-    background: transparent; display: grid; place-items: center; color: var(--muted);
+  /* « i » dans un cercle laissé ouvert en haut à droite ; bulle ouverte : disque plein couleur d'accent. */
+  .icon { width: 1em; height: 1em; color: var(--muted); overflow: visible; }
+  .icon .fill { fill: transparent; }
+  .icon .arc, .icon .stem { fill: none; stroke: currentColor; stroke-width: 1.4; stroke-linecap: round; }
+  .icon .point { fill: currentColor; }
+  .help-btn:hover .icon, .help-btn:focus-visible .icon { color: var(--accent); }
+  .help-btn[data-open='true'] .fill { fill: var(--accent); }
+  .help-btn[data-open='true'] .arc { stroke: var(--accent); }
+  .help-btn[data-open='true'] .icon { color: var(--accent-text); }
+  @media (forced-colors: active) {
+    .help-btn[data-open='true'] .fill { fill: Highlight; }
+    .help-btn[data-open='true'] .arc { stroke: Highlight; }
+    .help-btn[data-open='true'] .icon { color: HighlightText; }
   }
-  .glyph { font-size: 0.62em; font-weight: 700; line-height: 1; }
-  .help-btn:hover .dot, .help-btn:focus-visible .dot { color: var(--accent); }
-  .help-btn[data-open='true'] .dot { background: var(--accent); color: var(--accent-text); border-color: var(--accent); }
   .bubble {
     position: fixed; z-index: 20; width: max-content; max-width: min(22rem, calc(100vw - 16px));
     padding: 0.5rem 0.7rem; border-radius: 6px; background: var(--text); color: var(--bg);
