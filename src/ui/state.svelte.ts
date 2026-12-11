@@ -1,3 +1,4 @@
+import { clearExcludedBlocks } from './output-prefs.svelte';
 import type { VlsmRow } from '../addressing/vlsm';
 import { newRouter, newSwitch } from '../model/factories';
 import { untrack } from 'svelte';
@@ -53,6 +54,7 @@ export function vlsmPlanKey(p: Project): string {
 }
 
 export function openProject(p: Project): void {
+  clearExcludedBlocks();
   vlsmInput.base = '';
   vlsmInput.gateway = 'last';
   vlsmInput.needs = null;
@@ -112,6 +114,7 @@ export function closeProject(): void {
   formFocus.pending = false;
   app.project = null;
   app.selectedDeviceId = null;
+  clearExcludedBlocks();
 }
 
 /** Sélectionne un équipement et affiche son formulaire. */

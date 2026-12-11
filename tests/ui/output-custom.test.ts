@@ -6,6 +6,7 @@ import { app, closeProject, openProject } from '../../src/ui/state.svelte';
 import { excludedBlocks, loadOutputPrefs, outputPrefs, PREFS_KEY } from '../../src/ui/output-prefs.svelte';
 import { highlightLine } from '../../src/ui/highlight';
 import { newProject, newSwitch } from '../../src/model/factories';
+import { closeProject as close2 } from '../../src/ui/state.svelte';
 import { generateDevice } from '../../src/generators/cisco-ios';
 import { renderConfig } from '../../src/generators/render';
 import type { Project, SwitchDevice } from '../../src/model/types';
@@ -164,6 +165,129 @@ describe('copier un bloc seul', () => {
       await fireEvent.click(screen.getByRole('button', { name: `Copier le bloc ${b.title}` }));
       await tick();
       expect(writeText).toHaveBeenLastCalledWith(renderConfig([b], { comments: true }));
+    });
+  });
+});
+
+describe('choisir les blocs : suites de la relecture', () => {
+  const origCreate = URL.createObjectURL;
+  let blobs: Blob[];
+  beforeEach(() => {
+    blobs = [];
+    URL.createObjectURL = vi.fn((b: Blob) => { blobs.push(b); return 'blob:x'; });
+    vi.spyOn(URL, 'revokeObjectURL').mockImplementation(() => {});
+    vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => {});
+  });
+  afterEach(() => { URL.createObjectURL = origCreate; });
+
+  const exclude = async (id: string) => {
+    const title = blocksNow().find((b) => b.id === id)!.title;
+    await fireEvent.click(screen.getByLabelText(`Inclure le bloc ${title}`));
+  };
+
+  it('Télécharger .txt respecte les blocs exclus', async () => {
+    openProject(switchProject());
+    render(App);
+    const blocks = blocksNow();
+    await exclude('vlans');
+    await fireEvent.click(screen.getByRole('button', { name: 'Télécharger .txt' }));
+    await tick();
+    expect(await blobs[0].text()).toBe(renderConfig(blocks.filter((b) => b.id !== 'vlans'), { comments: false }));
+  });
+
+  it('Tout télécharger : blocs exclus retirés et signalés en commentaire pour chaque équipement', async () => {
+    const p = switchProject();
+    p.devices.push(newSwitch());
+    openProject(p);
+    render(App);
+    const title = blocksNow().find((b) => b.id === 'vlans')!.title;
+    await exclude('vlans');
+    await fireEvent.click(screen.getByRole('button', { name: 'Tout télécharger' }));
+    await tick();
+    const text = await blobs[0].text();
+    const [first, second] = text.split(/^! =+ .* =+$/m).slice(1);
+    expect(first).toContain(`! Blocs exclus : ${title}`);
+    expect(first).not.toContain('vlan 10\n');
+    expect(second).not.toContain('Blocs exclus');
+  });
+
+  it('le second équipement garde tous ses blocs dans sa copie', async () => {
+    const p = switchProject();
+    const sw2 = newSwitch() as SwitchDevice;
+    sw2.hostname = 'SW2';
+    sw2.vlanIds = [10];
+    p.devices.push(sw2);
+    openProject(p);
+    render(App);
+    await exclude('vlans');
+    app.selectedDeviceId = sw2.id;
+    await tick();
+    await withClipboard(async (writeText) => {
+      await fireEvent.click(screen.getByRole('button', { name: 'Copier' }));
+      await tick();
+      const snap = JSON.parse(JSON.stringify(app.project)) as Project;
+      expect(writeText).toHaveBeenLastCalledWith(renderConfig(generateDevice(snap, snap.devices[1]), { comments: false }));
+    });
+  });
+
+  it('un bloc exclu devenu vide n’est plus compté', async () => {
+    openProject(switchProject());
+    render(App);
+    await exclude('vlans');
+    expect(screen.getByText(/1 bloc exclu/)).toBeTruthy();
+    app.project!.vlans.length = 0;
+    (app.project!.devices[0] as SwitchDevice).vlanIds = [];
+    await tick();
+    expect(screen.queryByText(/exclu de la copie/)).toBeNull();
+  });
+
+  it('ouvrir ou fermer un projet efface les exclusions', async () => {
+    const p = switchProject();
+    openProject(p);
+    render(App);
+    await exclude('vlans');
+    close2();
+    openProject(JSON.parse(JSON.stringify(p)));
+    expect(Object.keys(excludedBlocks)).toEqual([]);
+  });
+
+  it('tous les blocs exclus : rien n’est copié, un message le dit', async () => {
+    openProject(switchProject());
+    render(App);
+    for (const b of blocksNow()) await exclude(b.id);
+    await withClipboard(async (writeText) => {
+      await fireEvent.click(screen.getByRole('button', { name: 'Copier' }));
+      await tick();
+      expect(writeText).not.toHaveBeenCalled();
+      expect(screen.getByText('Aucun bloc inclus : rien à copier ni à télécharger.')).toBeTruthy();
+    });
+  });
+
+  it('SSH sans le bloc de base : avertissement (le nom de l’équipement est nécessaire)', async () => {
+    const p = switchProject();
+    const sw = p.devices[0] as SwitchDevice;
+    sw.security.ssh = { enabled: true, domainName: 'tp.lan', username: 'admin', userSecret: 'Admin1', modulus: 1024 };
+    openProject(p);
+    render(App);
+    const ssh = blocksNow().find((b) => b.id === 'ssh');
+    expect(ssh).toBeTruthy();
+    await exclude('base');
+    expect(screen.getByText(/Sans le bloc de base, SSH échouera/)).toBeTruthy();
+    await withClipboard(async () => {
+      await fireEvent.click(screen.getByRole('button', { name: `Copier le bloc ${ssh!.title}` }));
+      await tick();
+      expect(await screen.findByText(`Bloc « ${ssh!.title} » copié. À coller après le bloc de base (nom de l’équipement).`)).toBeTruthy();
+    });
+  });
+
+  it('un bloc exec copié seul : enable puis la commande, sans configure terminal vide', async () => {
+    openProject(switchProject());
+    render(App);
+    const save = blocksNow().find((b) => b.mode === 'exec')!;
+    await withClipboard(async (writeText) => {
+      await fireEvent.click(screen.getByRole('button', { name: `Copier le bloc ${save.title}` }));
+      await tick();
+      expect(writeText).toHaveBeenLastCalledWith(`enable\n${save.lines.join('\n')}\n`);
     });
   });
 });

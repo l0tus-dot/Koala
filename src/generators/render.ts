@@ -50,9 +50,10 @@ function renderBlock(block: Block, comments: boolean): string[] {
 }
 
 export function renderConfig(blocks: Block[], opts: { comments: boolean }): string {
-  const out = ['enable', 'configure terminal'];
-  for (const b of blocks) if (b.mode === 'config') out.push(...renderBlock(b, opts.comments));
-  out.push('end');
+  const out = ['enable'];
+  const config = blocks.filter((b) => b.mode === 'config' && b.lines.length > 0);
+  // Pas de « configure terminal » / « end » vides (bloc exec copié seul, tous les blocs exclus).
+  if (config.length) out.push('configure terminal', ...config.flatMap((b) => renderBlock(b, opts.comments)), 'end');
   for (const b of blocks) if (b.mode === 'exec') out.push(...renderBlock(b, opts.comments));
   return out.join('\n') + '\n';
 }

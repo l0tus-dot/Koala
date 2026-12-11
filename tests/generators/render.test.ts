@@ -15,6 +15,10 @@ describe('renderConfig', () => {
     expect(out).toContain('! === T base ===\n! Explication base\nhostname SW1\n!');
     expect(out.split('\n').filter((l) => l && !l.startsWith('!')).slice(0, 2)).toEqual(['enable', 'configure terminal']);
   });
+  it('sans bloc de configuration : ni configure terminal ni end vides', () => {
+    expect(renderConfig([b('save', ['write memory'], 'exec')], { comments: false })).toBe('enable\nwrite memory\n');
+    expect(renderConfig([], { comments: false })).toBe('enable\n');
+  });
   it('les blocs vides ne sont pas écrits', () => {
     expect(renderConfig([b('vlans', [])], { comments: true })).not.toContain('T vlans');
   });

@@ -56,6 +56,11 @@
 
   /** Blocs de l'équipement affiché exclus de la copie et du téléchargement. */
   const excluded = $derived(device ? (excludedBlocks[device.id] ?? []) : []);
+  /** Blocs affichés et exclus (un bloc exclu devenu vide n'est plus compté). */
+  const excludedShown = $derived((blocks ?? []).filter((b) => excluded.includes(b.id)));
+  /** SSH gardé sans le bloc de base : crypto key generate rsa exige un nom d'équipement. */
+  const sshWithoutBase = $derived(excluded.includes('base') && (blocks ?? []).some((b) => b.id === 'ssh' && !excluded.includes('ssh')));
+  const NONE = 'Aucun bloc inclus : rien à copier ni à télécharger.';
   function setIncluded(id: Block['id'], include: boolean) {
     if (!device) return;
     const rest = excluded.filter((x) => x !== id);
@@ -91,10 +96,15 @@
   });
 
   const word = (d: Device) => toIosWord(d.hostname, 63) || 'equipement';
-  const configOf = (project: Project, d: Device): string | null => {
+  const configOf = (project: Project, d: Device, noteExcluded = false): string | null => {
     const b = safeGenerate(project, d);
+    if (!b) return null;
     const out = excludedBlocks[d.id] ?? [];
-    return b ? renderConfig(b.filter((x) => !out.includes(x.id)), { comments: app.comments }) : null;
+    const kept = b.filter((x) => !out.includes(x.id));
+    // « Tout télécharger » : les blocs retirés sont nommés en commentaire (ignoré par IOS), l'écran ne montrant qu'un équipement.
+    const gone = noteExcluded ? b.filter((x) => out.includes(x.id) && x.lines.length > 0).map((x) => x.title) : [];
+    const note = gone.length ? `! Blocs exclus : ${gone.join(', ')}\n` : '';
+    return note + renderConfig(kept, { comments: app.comments });
   };
 
   function save(text: string, name: string) {
@@ -110,6 +120,10 @@
   function currentConfig(): { text: string; name: string } | null {
     const project = projectSnapshot();
     if (!project || !device) return null;
+    if (blocks && blocks.length > 0 && excludedShown.length === blocks.length) {
+      message = NONE;
+      return null;
+    }
     const d = project.devices.find((x) => x.id === device.id);
     const text = d ? configOf(project, d) : null;
     if (d && text === null) message = FAILED;
@@ -137,7 +151,9 @@
   /** Un bloc seul, prêt à coller : entouré de enable / configure terminal … end comme la configuration entière. */
   async function copyBlock(b: Block) {
     if (!(await confirmDespiteErrors('Copier'))) return;
-    await writeClipboard(renderConfig([b], { comments: app.comments }), `Bloc « ${b.title} » copié.`);
+    // SSH seul : la clé RSA exige le nom d'équipement, qui est dans le bloc de base.
+    const after = b.id === 'ssh' ? ' À coller après le bloc de base (nom de l’équipement).' : '';
+    await writeClipboard(renderConfig([b], { comments: app.comments }), `Bloc « ${b.title} » copié.${after}`);
   }
 
   async function downloadOne() {
@@ -151,7 +167,7 @@
     const project = projectSnapshot();
     if (!project) return;
     const text = project.devices
-      .map((d) => `! ==================== ${word(d)} ====================\n${configOf(project, d) ?? `! ${FAILED}
+      .map((d) => `! ==================== ${word(d)} ====================\n${configOf(project, d, true) ?? `! ${FAILED}
 `}`)
       .join('\n');
     save(text, `${projectFileName(project).replace(/\.json$/, '')}-configs.txt`);
@@ -193,8 +209,9 @@
         <button type="button" class="small" onclick={toggleAll}>{allOpen ? 'Tout replier' : 'Tout déplier'}</button>
       {/if}
     </div>
-    {#if excluded.length}
-      <p class="excluded-note">{plural(excluded.length, 'bloc')} {excluded.length > 1 ? 'exclus' : 'exclu'} de la copie et du téléchargement.</p>
+    {#if excludedShown.length}
+      <p class="excluded-note">{plural(excludedShown.length, 'bloc')} {excludedShown.length > 1 ? 'exclus' : 'exclu'} de la copie et du téléchargement.
+        {#if sshWithoutBase}Sans le bloc de base, SSH échouera sur un équipement vierge (il faut le nom de l’équipement).{/if}</p>
     {/if}
     {#each blocks ?? [] as b (b.id)}
       {@const included = !excluded.includes(b.id)}

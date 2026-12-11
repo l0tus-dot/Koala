@@ -37,3 +37,8 @@ export const outputPrefs: OutputPrefs = $state(loadOutputPrefs());
  * ce n'est pas enregistré dans le fichier du projet.
  */
 export const excludedBlocks: Record<string, BlockId[]> = $state({});
+
+/** Autre projet ouvert, ou retour à l'accueil : tous les blocs redeviennent inclus. */
+export function clearExcludedBlocks(): void {
+  for (const k of Object.keys(excludedBlocks)) delete excludedBlocks[k];
+}
