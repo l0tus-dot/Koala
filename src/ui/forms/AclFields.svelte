@@ -86,10 +86,10 @@
   </div>
   <div class="actions">
     {#if typed}
-      <button type="button" bind:this={firstAdd} onclick={() => add('standard')}>+ ACL standard</button>
-      <button type="button" onclick={() => add('extended')}>+ ACL étendue</button>
+      <button type="button" class="add" bind:this={firstAdd} onclick={() => add('standard')}>+ ACL standard</button>
+      <button type="button" class="add" onclick={() => add('extended')}>+ ACL étendue</button>
     {:else}
-      <button type="button" bind:this={firstAdd} onclick={() => add('standard')}>+ ACL standard (administration)</button>
+      <button type="button" class="add" bind:this={firstAdd} onclick={() => add('standard')}>+ ACL standard (administration)</button>
     {/if}
   </div>
   {#if typed}<AclBindings {d} {project} {all} />

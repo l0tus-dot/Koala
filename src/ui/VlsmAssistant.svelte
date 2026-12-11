@@ -127,7 +127,7 @@
   {/each}
   </div>
   <div class="row">
-    <button type="button" bind:this={addNeedButton} onclick={() => { needs.push({ label: '', hosts: null, kind: 'vlan', vlanId: null }); result = null; }}>+ Besoin</button>
+    <button type="button" class="add" bind:this={addNeedButton} onclick={() => { needs.push({ label: '', hosts: null, kind: 'vlan', vlanId: null }); result = null; }}>+ Besoin</button>
     <button type="submit" class="primary">Calculer</button>
   </div>
 

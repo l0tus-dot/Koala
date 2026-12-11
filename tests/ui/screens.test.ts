@@ -82,8 +82,13 @@ describe('pluriel de VLAN (point 13)', () => {
 
 describe('styles (points 15, 19, 25, 28)', () => {
   const theme = source('src', 'ui', 'theme.css');
-  it('cases à cocher d’environ 18 px, couleur d’accent', () => {
-    expect(theme).toMatch(/input\[type='checkbox'\] \{[^}]*width: 18px;[^}]*height: 18px;[^}]*accent-color: var\(--accent\)/);
+  it('cases à cocher d’environ 18 px, remplies de la couleur d’accent une fois cochées', () => {
+    expect(theme).toMatch(/input\[type='checkbox'\] \{[^}]*width: 18px;[^}]*height: 18px;/);
+    expect(theme).toMatch(/input\[type='checkbox'\]:checked \{[^}]*background-color: var\(--accent\)/);
+  });
+  it('options de formulaire en interrupteurs, case native rendue en couleurs forcées', () => {
+    expect(theme).toMatch(/:is\(\.checks, \.check\) input\[type='checkbox'\]:checked \{[^}]*background-position: right/);
+    expect(theme).toMatch(/@media \(forced-colors: active\) \{\s*input\[type='checkbox'\][^{]*\{ appearance: auto;/);
   });
   it('texte d’exemple lisible en thème sombre', () => {
     expect(theme).toMatch(/::placeholder \{ color: var\(--muted\); opacity: 1; \}/);

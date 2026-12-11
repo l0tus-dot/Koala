@@ -14,6 +14,6 @@
 </script>
 
 <div class="field">
-  <span class="field-label"><label for={id}>{label}</label>{#if help}<HelpTip {help} {label} {helpLabel} />{/if}</span>
+  <span class="field-label"><label for={id} id="{id}-label">{label}</label>{#if help}<HelpTip {help} {label} {helpLabel} />{/if}</span>
   {@render children(id)}
 </div>

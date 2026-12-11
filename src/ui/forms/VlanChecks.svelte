@@ -3,6 +3,7 @@
   import HelpTip from '../HelpTip.svelte';
   import type { Vlan } from '../../model/types';
   import { addSorted, vlanLabel } from './helpers';
+  import { fiberOf } from '../fibres';
 
   /** ids est modifié sur place (tableau réactif de l'équipement) ; onremove est appelé après un décochage. */
   let { ids, vlans, legend, onremove, describedby, help }:
@@ -26,11 +27,12 @@
   <div class="checks">
     {#if help}<HelpTip {help} label={legend} />{/if}
     {#each vlans.filter((x) => !Number.isNaN(x.id)) as v (v)}
-      <label><input type="checkbox" checked={ids.includes(v.id)} onchange={(e) => toggle(v.id, e.currentTarget.checked)} />
-        {vlanLabel(v)}</label>
+      {@const fiber = fiberOf(vlans, v.id)}
+      <label class="chip" style:--strand={fiber ? `var(--fiber-${fiber})` : null}><input type="checkbox" checked={ids.includes(v.id)}
+        onchange={(e) => toggle(v.id, e.currentTarget.checked)} /><span class="dot" aria-hidden="true"></span>{vlanLabel(v)}</label>
     {/each}
     {#each orphans as id (String(id))}
-      <label><input type="checkbox" checked onchange={() => toggle(id, false)} /> {Number.isNaN(id) ? 'numéro illisible (décoche-le)' : `${id} (absent du plan)`}</label>
+      <label class="chip"><input type="checkbox" checked onchange={() => toggle(id, false)} /><span class="dot" aria-hidden="true"></span>{Number.isNaN(id) ? 'numéro illisible (décoche-le)' : `${id} (absent du plan)`}</label>
     {/each}
     {#if vlans.length === 0 && orphans.length === 0}
       <span class="hint">Aucun VLAN dans le plan.</span>
@@ -41,4 +43,5 @@
 <style>
   .vlan-checks { grid-column: 1 / -1; margin: 0; padding: 0.3rem 0.6rem; }
   .vlan-checks legend { font-weight: 400; font-size: 0.85rem; }
+  .vlan-checks .checks { gap: 0.35rem; }
 </style>

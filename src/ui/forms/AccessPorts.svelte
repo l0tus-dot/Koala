@@ -59,7 +59,7 @@
       </div>
     {/each}
   </div>
-  <div class="actions"><button type="button" bind:this={addButton} onclick={add}>+ Ports d'accès</button></div>
+  <div class="actions"><button type="button" class="add" bind:this={addButton} onclick={add}>+ Ports d'accès</button></div>
 </fieldset>
 </Section>
 

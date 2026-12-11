@@ -123,7 +123,7 @@
     container: side / inline-size; padding: 1rem 0.75rem;
     background: var(--rail); color: var(--rail-ink);
     --text: var(--rail-ink); --muted: var(--rail-muted); --accent: var(--rail-ink); --surface: transparent;
-    --switch-tint: currentColor; --router-tint: currentColor;
+    --switch-tint: currentColor; --router-tint: currentColor; --field-border: color-mix(in srgb, var(--rail-ink) 55%, transparent);
     --border: color-mix(in srgb, var(--rail-ink) 32%, transparent); --bg: color-mix(in srgb, var(--rail-ink) 10%, transparent);
   }
   .output { background: var(--surface); border-left: 1px solid var(--border); }

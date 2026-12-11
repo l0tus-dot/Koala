@@ -110,7 +110,7 @@
         onmove={move} onremove={removeRule} />
     {/each}
   </div>
-  <div class="actions"><button type="button" bind:this={addButton} onclick={addRule}>+ Règle</button></div>
+  <div class="actions"><button type="button" class="add" bind:this={addButton} onclick={addRule}>+ Règle</button></div>
 </div>
 
 <style>

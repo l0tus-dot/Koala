@@ -51,16 +51,23 @@
   }
   .section { margin: 0 0 0.6rem; border: 1px solid var(--border); border-radius: 8px; background: var(--surface); }
   summary {
-    display: flex; align-items: center; gap: 0.5rem; padding: 0.45rem 0.7rem; cursor: pointer; font-weight: 600;
+    display: flex; align-items: center; gap: 0.5rem; padding: 0.6rem 0.8rem; cursor: pointer; font-weight: 600;
     border-radius: 8px; list-style: none;
   }
-  summary::before { content: '▸'; display: inline-block; transition: transform 0.12s; color: var(--muted); }
-  .section[open] > summary::before { transform: rotate(90deg); }
+  summary:hover { background: color-mix(in srgb, var(--text) 4%, transparent); }
+  .section[open] > summary { border-bottom: 1px solid var(--border); border-radius: 8px 8px 0 0; margin-bottom: 0.6rem; }
+  .title { flex: 1; }
+  /* Flèche dessinée à droite ; elle se retourne quand la section est ouverte. */
+  summary::after {
+    content: ''; flex: none; width: 1rem; height: 1rem; background: var(--muted);
+    mask: var(--icon-chevron) no-repeat center / contain; transition: transform 0.2s ease-out;
+  }
+  .section[open] > summary::after { transform: rotate(180deg); }
   summary::-webkit-details-marker { display: none; }
-  .count { margin-left: auto; font-size: 0.78rem; padding: 0.05rem 0.45rem; border-radius: 999px; }
+  .count { font-size: 0.78rem; padding: 0.05rem 0.45rem; border-radius: 999px; }
   .count.error { color: var(--danger); background: var(--danger-bg); }
   .count.warning { color: var(--warn); background: var(--warn-bg); }
   /* Le titre visible est dans le summary ; la légende du fieldset (classe visually-hidden) reste pour les lecteurs d'écran. */
   .section > :global(fieldset:first-of-type) { border: none; margin: 0; padding: 0 0.7rem 0.6rem; }
-  @media (prefers-reduced-motion: reduce) { summary::before { transition: none; } }
+  @media (prefers-reduced-motion: reduce) { summary::after { transition: none; } }
 </style>
