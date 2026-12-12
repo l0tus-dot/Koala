@@ -53,7 +53,7 @@
         <HelpTip help="natPat" label="PAT : partager l'adresse de l'interface outside" /></span>
     </div>
     {#if nat.pat}
-      <div class="entry">
+      <div class="entry" style:--cell="15rem">
         <!-- Champ vidé : bind:value donne null, signalé par la règle nat-acl-number. -->
         <Field label="Numéro de l'ACL de NAT">
           {#snippet children(id)}<input {id} type="number" min="1" max="99" aria-describedby={describedBy(aclList, `${uid}-acl`)}

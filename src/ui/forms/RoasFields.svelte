@@ -76,10 +76,10 @@
       </Field>
       <Field label="Serveur DHCP (helper)" help="roasHelper">
         {#snippet children(id)}<input {id} type="text" spellcheck="false" autocapitalize="off" aria-label="Serveur DHCP (helper) du ROAS" aria-describedby={joinIds(`${uid}-helperhint`, desc)}
-          bind:value={roas.helperAddress} placeholder="192.168.99.10" />
-          <p class="hint" id="{uid}-helperhint">Laisse vide si le routeur distribue lui-même les adresses.</p>{/snippet}
+          bind:value={roas.helperAddress} placeholder="192.168.99.10" />{/snippet}
       </Field>
       <LinkPicker owner={roas} {project} selfId={r.id} what="au ROAS" />
+      <p class="hint" id="{uid}-helperhint">Serveur DHCP : laisse vide si le routeur distribue lui-même les adresses.</p>
       <div class="checks">
         <label><input type="checkbox" checked={roas.natInside === true} onchange={(e) => setNatInside(e.currentTarget.checked)} />
           Sous-interfaces côté LAN (NAT inside)</label>

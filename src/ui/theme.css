@@ -109,13 +109,18 @@ legend { font-weight: 600; padding: 0 0.3rem; }
   content: ''; position: absolute; left: 0; top: 0.15rem; width: 0.95rem; height: 0.95rem;
   background: currentColor; mask: var(--icon-warn) no-repeat center / contain;
 }
-/* Lignes répétées compactes (ports, trunks, interfaces, routes, pools) */
-.entry { display: grid; grid-template-columns: repeat(auto-fit, minmax(8.5rem, 1fr)); gap: 0.4rem 0.6rem; align-items: end;
+/*
+ * Lignes répétées compactes (ports, trunks, interfaces, routes, pools). dense : un message sur toute la largeur,
+ * né au milieu de la ligne, passe dessous ; les cases suivantes gardent leur place à côté des premières.
+ * auto-fill (pas auto-fit) : la largeur des cases ne dépend pas des messages affichés. --cell : largeur minimale d'une case.
+ */
+.entry { display: grid; grid-auto-flow: row dense; grid-template-columns: repeat(auto-fill, minmax(min(var(--cell, 8.5rem), 100%), 1fr)); gap: 0.4rem 0.6rem; align-items: end;
   padding: 0.5rem 0; border-bottom: 1px solid var(--border); }
 .entry > label, .stack, .field { display: flex; flex-direction: column; align-items: stretch; gap: 0.15rem; font-size: 0.85rem; min-width: 0; }
 .entry input, .entry select { width: 100%; min-width: 0; }
 .checks { display: flex; flex-wrap: wrap; gap: 0.3rem 0.9rem; font-size: 0.9rem; grid-column: 1 / -1; margin-block: 0.6rem; }
 .entry > .checks { margin-block: 0; }
+.entry > .hint { grid-column: 1 / -1; margin: 0; }
 /* Bouton « Retirer » d'une ligne : à la taille de son mot, pas de toute la colonne. */
 button.row-remove { justify-self: start; white-space: nowrap; }
 .hint { color: var(--muted); font-size: 0.85rem; margin: 0.2rem 0; }

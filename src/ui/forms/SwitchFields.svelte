@@ -126,7 +126,7 @@
   {#if sw.parkUnused}
     {@const desc = describedBy(parkList, `${uid}-park`)}
     {@const park = sw.parkUnused}
-    <div class="entry">
+    <div class="entry" style:--cell="15rem">
       <VlanIdInput bind:value={park.vlanId} text="VLAN des ports inutilisés" describedby={desc} />
       <Field label="Nom de ce VLAN">
         {#snippet children(id)}<input {id} type="text" spellcheck="false" autocapitalize="off" aria-describedby={desc} bind:value={park.name} />{/snippet}

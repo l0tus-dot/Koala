@@ -61,7 +61,7 @@
   </div>
   <div id="{uid}-pw">
   {#if s.passwordsEnabled}
-  <div class="entry">
+  <div class="entry" style:--cell="10rem">
     <PasswordField bind:value={s.enableSecret} what="enable" alerts={at('security.enableSecret')} />
     <PasswordField bind:value={s.consolePassword} what="console" alerts={at('security.consolePassword')} />
     {#if !s.ssh.enabled}
@@ -90,12 +90,6 @@
           <input {id} type="text" spellcheck="false" autocapitalize="off" aria-describedby={describedBy(sshList, `${uid}-ssh`)} bind:value={s.ssh.domainName} />
         {/snippet}
       </Field>
-      <Field label="Utilisateur SSH">
-        {#snippet children(id)}
-          <input {id} type="text" spellcheck="false" autocapitalize="off" aria-describedby={describedBy(sshList, `${uid}-ssh`)} bind:value={s.ssh.username} />
-        {/snippet}
-      </Field>
-      <PasswordField bind:value={s.ssh.userSecret} what="de l'utilisateur SSH" alerts={at('security.ssh.userSecret')} />
       <Field label="Taille de la clé RSA" help="sshModulus">
         {#snippet children(id)}
           <select {id} bind:value={s.ssh.modulus}>
@@ -104,6 +98,12 @@
           </select>
         {/snippet}
       </Field>
+      <Field label="Utilisateur SSH">
+        {#snippet children(id)}
+          <input {id} type="text" spellcheck="false" autocapitalize="off" aria-describedby={describedBy(sshList, `${uid}-ssh`)} bind:value={s.ssh.username} />
+        {/snippet}
+      </Field>
+      <PasswordField bind:value={s.ssh.userSecret} what="de l'utilisateur SSH" alerts={at('security.ssh.userSecret')} />
       <FieldAlerts list={sshList} id="{uid}-ssh" />
     </div>
   {/if}

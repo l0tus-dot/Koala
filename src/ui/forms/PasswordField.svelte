@@ -20,8 +20,9 @@
     <button type="button" aria-label="{shown ? 'Masquer' : 'Afficher'} le mot de passe {what}"
       onclick={() => (shown = !shown)}>{shown ? 'Masquer' : 'Afficher'}</button>
   </span>
-  <FieldAlerts list={alerts} id="{id}-alerts" />
 </div>
+<!-- Hors de la colonne du champ : un message ne décale pas les cases voisines. -->
+<FieldAlerts list={alerts} id="{id}-alerts" />
 
 <style>
   .pw-row { display: flex; gap: 0.4rem; }

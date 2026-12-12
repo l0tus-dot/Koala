@@ -46,7 +46,7 @@
     {/each}
   </div>
   <div class="actions"><button type="button" class="add" bind:this={addButton} onclick={add}>+ Route statique</button></div>
-  <div class="entry">
+  <div class="entry" style:--cell="15rem">
     <Field label="Route par défaut (prochain saut)" help="defaultRoute">
       {#snippet children(id)}<input {id} type="text" spellcheck="false" autocapitalize="off" aria-describedby={joinIds(`${uid}-defhint`, describedBy(defList, `${uid}-def`))}
         bind:value={r.defaultRoute} placeholder="10.0.0.1" />
