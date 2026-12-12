@@ -174,7 +174,7 @@ describe('bulle de détails d’un VLAN', () => {
     const chip = mgmtChip(/Admin/);
     await hover(chip);
     vi.spyOn(chip, 'getBoundingClientRect').mockReturnValue({ top: -80, bottom: -50, left: 0, right: 50, width: 50, height: 30, x: 0, y: -80, toJSON: () => ({}) });
-    await fireEvent.scroll(window);
+    await fireEvent.scroll(document.querySelector('.pane.editor')!, { bubbles: false });
     expect(bubble()).toBeNull();
     const help = document.querySelector<HTMLElement>('.help-btn')!;
     await fireEvent.click(help);
