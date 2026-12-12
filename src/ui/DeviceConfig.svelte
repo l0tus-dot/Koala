@@ -1,0 +1,209 @@
+<script lang="ts">
+  import type { Snippet } from 'svelte';
+  import { renderConfig } from '../generators/render';
+  import type { Block } from '../generators/types';
+  import type { Device } from '../model/types';
+  import { FAILED, configText, confirmDespiteErrors, fileWord, saveText } from './config-export';
+  import { deviceName, deviceStatus, plural } from './devices';
+  import { highlightLine } from './highlight';
+  import { fiberOf, lineVlans } from './fibres';
+  import { excludedBlocks, outputPrefs, setBlockIncluded } from './output-prefs.svelte';
+  import { alerts, app, projectSnapshot } from './state.svelte';
+
+  /**
+   * Configuration d'un équipement : actions, puis blocs (null si la génération a échoué). options : panneau placé
+   * au-dessus des blocs. nested : sur la page « Configurations », où les actions portent le nom de l'équipement.
+   */
+  let { device, blocks, nested = false, options }:
+    { device: Device; blocks: Block[] | null; nested?: boolean; options?: Snippet } = $props();
+
+  /** Erreurs de l'équipement : rappelées à côté des boutons, confirmées avant de copier ou télécharger. */
+  const errorCount = $derived(deviceStatus(alerts(), device.id).errors);
+  const confirmErrors = (verb: 'Copier' | 'Télécharger') =>
+    confirmDespiteErrors(verb, deviceName(device), (list) => deviceStatus(list, device.id).errors);
+
+  /** Blocs de l'équipement exclus de la copie et du téléchargement. */
+  const excluded = $derived(excludedBlocks[device.id] ?? []);
+  /** Blocs affichés et exclus (un bloc exclu devenu vide n'est plus compté). */
+  const excludedShown = $derived((blocks ?? []).filter((b) => excluded.includes(b.id)));
+  /** SSH gardé sans le bloc de base : crypto key generate rsa exige un nom d'équipement. */
+  const sshWithoutBase = $derived(excluded.includes('base') && (blocks ?? []).some((b) => b.id === 'ssh' && !excluded.includes('ssh')));
+  const NONE = 'Aucun bloc inclus : rien à copier ni à télécharger.';
+
+  /** Explications ouvertes, par identifiant de bloc : toutes repliées par défaut. */
+  let opened = $state<Record<string, boolean>>({});
+  const allOpen = $derived((blocks ?? []).length > 0 && (blocks ?? []).every((b) => opened[b.id]));
+  function toggleAll() {
+    const next = !allOpen;
+    opened = Object.fromEntries((blocks ?? []).map((b) => [b.id, next]));
+  }
+
+  let message = $state('');
+  /** Change à chaque modification de la configuration : une copie encore en cours ne doit plus annoncer l'ancien texte. */
+  let version = 0;
+  /** Configuration à copier à la main quand le presse-papiers refuse ; null sinon. */
+  let manual = $state<string | null>(null);
+  let manualArea = $state<HTMLTextAreaElement>();
+  // Autre équipement, commentaires ou toute modification : message et zone de copie deviennent périmés.
+  $effect(() => {
+    void device.id;
+    void app.comments;
+    void blocks;
+    void excluded;
+    version++;
+    message = '';
+    manual = null;
+  });
+  $effect(() => {
+    if (manual === null || !manualArea) return;
+    manualArea.focus();
+    manualArea.select();
+  });
+
+  /** Configuration à copier ou télécharger, générée depuis la copie partagée du projet. */
+  function currentConfig(): string | null {
+    const project = projectSnapshot();
+    const d = project?.devices.find((x) => x.id === device.id);
+    if (!project || !d) return null;
+    if (blocks && blocks.length > 0 && excludedShown.length === blocks.length) {
+      message = NONE;
+      return null;
+    }
+    const text = configText(project, d);
+    if (text === null) message = FAILED;
+    return text;
+  }
+
+  async function writeClipboard(text: string, done: string) {
+    const started = version;
+    try {
+      await navigator.clipboard.writeText(text);
+      if (started !== version) return;
+      manual = null;
+      message = done;
+    } catch {
+      // Refus, ou presse-papiers absent (page non sécurisée) : texte complet sélectionné, prêt pour Ctrl+C.
+      manual = text;
+      message = 'Copie impossible : la configuration est sélectionnée ci-dessous, copie-la avec Ctrl+C.';
+    }
+  }
+
+  async function copy() {
+    if (!(await confirmErrors('Copier'))) return;
+    const text = currentConfig();
+    if (text !== null) await writeClipboard(text, 'Configuration copiée.');
+  }
+
+  /** Un bloc seul, prêt à coller : même rendu que la configuration entière (enable, puis configure terminal … end s'il le faut). */
+  async function copyBlock(b: Block) {
+    if (!(await confirmErrors('Copier'))) return;
+    // SSH seul : la clé RSA exige le nom d'équipement, qui est dans le bloc de base.
+    const after = b.id === 'ssh' ? ' À coller après le bloc de base (nom de l’équipement).' : '';
+    await writeClipboard(renderConfig([b], { comments: app.comments }), `Bloc « ${b.title} » copié.${after}`);
+  }
+
+  async function download() {
+    if (!(await confirmErrors('Télécharger'))) return;
+    const text = currentConfig();
+    if (text !== null) saveText(text, `${fileWord(device)}.txt`);
+  }
+</script>
+
+<!-- Précision lue par les lecteurs d'écran quand plusieurs équipements sont à l'écran. -->
+{#snippet whose()}{#if nested}{' '}<span class="visually-hidden">({deviceName(device)})</span>{/if}{/snippet}
+
+{#snippet toggle()}
+  {#if (blocks ?? []).length > 0}
+    <button type="button" class="small" onclick={toggleAll}>{allOpen ? 'Tout replier' : 'Tout déplier'}{@render whose()}</button>
+  {/if}
+{/snippet}
+
+<div class="output" class:numbered={outputPrefs.lineNumbers} data-size={outputPrefs.size}>
+  <div class="toolbar" role="group" aria-label={nested ? `Actions sur ${deviceName(device)}` : 'Actions sur la configuration'}>
+    <button type="button" class:primary={!nested} onclick={copy}>Copier{@render whose()}</button>
+    <button type="button" onclick={download}>Télécharger .txt{@render whose()}</button>
+    {#if nested}{@render toggle()}{:else if errorCount}<span class="errors">{plural(errorCount, 'erreur')} sur cet équipement</span>{/if}
+  </div>
+  {#if !nested}
+    <p class="hint secret">Le fichier .txt contient les mots de passe en clair : ne le partage pas.</p>
+    <p class="hint paste">À coller sur un équipement vierge (réponds « no » au dialogue initial). Sur un équipement déjà configuré, retire les lignes enable / crypto key.</p>
+  {/if}
+  <p class="msg" role="status">{message}</p>
+  {#if manual !== null}
+    <textarea bind:this={manualArea} class="manual" readonly rows="10" aria-label={nested ? `Configuration de ${deviceName(device)} à copier` : 'Configuration à copier'} value={manual}></textarea>
+  {/if}
+  {#if blocks === null}
+    <p class="field-err" role="alert">{FAILED}</p>
+  {/if}
+  {#if options}
+    <div class="view">{@render options()}{@render toggle()}</div>
+  {/if}
+  {#if excludedShown.length}
+    <p class="excluded-note">{plural(excludedShown.length, 'bloc')} {excludedShown.length > 1 ? 'exclus' : 'exclu'} de la copie et du téléchargement.
+      {#if sshWithoutBase}Sans le bloc de base, SSH échouera sur un équipement vierge (il faut le nom de l’équipement).{/if}</p>
+  {/if}
+  {#each blocks ?? [] as b (b.id)}
+    {@const fibers = outputPrefs.colors ? lineVlans(b.lines).map((id) => (id === null ? null : fiberOf(app.project?.vlans ?? [], id))) : []}
+    {@const included = !excluded.includes(b.id)}
+    <article data-block={b.id} class:excluded={!included}>
+      <div class="bhead">
+        <svelte:element this={nested ? 'h4' : 'h3'} class="btitle">{b.title}</svelte:element>
+        <label class="incl"><input type="checkbox" checked={included} onchange={(e) => setBlockIncluded(device.id, b.id, e.currentTarget.checked)} />
+          Inclure{' '}<span class="visually-hidden">le bloc {b.title}</span>{@render whose()}</label>
+        <button type="button" class="small" onclick={() => copyBlock(b)}>Copier{' '}<span class="visually-hidden">le bloc {b.title}</span>{@render whose()}</button>
+      </div>
+      <details open={opened[b.id] ?? false} ontoggle={(e) => (opened[b.id] = e.currentTarget.open)}>
+        <summary>Explication</summary>
+        <p>{b.explanation}</p>
+      </details>
+      <!-- Une ligne par <span> (numérotées en CSS) ; le texte reste exactement celui de la configuration. -->
+      <pre>{#each b.lines as line, i}{#if i > 0}{'\n'}{/if}<span class="line" data-fiber={fibers[i] ?? undefined} style:--strand={fibers[i] ? `var(--fiber-${fibers[i]})` : null}>{#if outputPrefs.colors}{#each highlightLine(line) as t}{#if t.kind === 'plain'}{t.text}{:else}<span class="tok-{t.kind}">{t.text}</span>{/if}{/each}{:else}{line}{/if}</span>{/each}</pre>
+    </article>
+  {/each}
+</div>
+
+<style>
+  .toolbar { display: flex; flex-wrap: wrap; gap: 0.5rem; }
+  .errors { align-self: center; font-size: 0.85rem; font-weight: 600; color: var(--danger); }
+  .secret { margin: 0.5rem 0 0; font-size: 0.8rem; }
+  .paste { margin: 0.3rem 0 0; font-size: 0.8rem; }
+  /* Zone étroite : « Tout déplier » passe dessous, le panneau garde toute la largeur. */
+  .view { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 0.5rem; margin: 0.4rem 0 0.2rem; }
+  .view > button { flex: none; min-height: max(2.4rem, var(--target-size)); }
+  .small { padding: 0.25rem 0.6rem; font-size: 0.85rem; }
+  .msg { margin: 0.2rem 0; min-height: 1.2rem; font-size: 0.9rem; }
+  .manual { width: 100%; box-sizing: border-box; font-family: ui-monospace, 'Cascadia Mono', Consolas, monospace; font-size: 0.85rem; }
+  article { margin: 0.9rem 0; }
+  .bhead { display: flex; flex-wrap: wrap; align-items: center; gap: 0.25rem 0.6rem; margin: 0 0 0.2rem; }
+  .btitle { font-size: 0.95rem; margin: 0; flex: 1 1 8rem; }
+  .incl { display: inline-flex; align-items: center; gap: 0.3rem; font-size: 0.85rem; color: var(--muted); }
+  .excluded-note { margin: 0.4rem 0 0; font-size: 0.85rem; color: var(--warn); }
+  /* Bloc exclu : estompé et barré d'un trait à gauche, pas seulement par la couleur. */
+  article.excluded pre { opacity: 0.5; border-left: 3px dashed var(--border); }
+  article.excluded .btitle { text-decoration: line-through; color: var(--muted); }
+  details { font-size: 0.85rem; color: var(--muted); }
+  details p { margin: 0.2rem 0; }
+  pre {
+    margin: 0.3rem 0 0; padding: 0.5rem 0.7rem; overflow-x: auto; background: var(--bg);
+    border: 1px solid var(--border); border-radius: 6px; font-family: ui-monospace, 'Cascadia Mono', Consolas, monospace;
+    font-size: var(--code-size, 0.85rem);
+  }
+  [data-size='s'] { --code-size: 0.78rem; }
+  [data-size='l'] { --code-size: 1rem; }
+  /* Numéros de ligne en CSS : ils ne font pas partie du texte copié à la souris. */
+  pre { counter-reset: line; }
+  .numbered .line { counter-increment: line; }
+  .numbered .line::before {
+    content: counter(line); display: inline-block; width: 2.5ch; margin-right: 1ch; text-align: right;
+    color: var(--muted); user-select: none;
+  }
+  /* Couleurs des commandes (theme.css) : contraste suffisant en clair comme en sombre. */
+  .tok-keyword { color: var(--code-keyword); font-weight: 600; }
+  .tok-iface { color: var(--code-iface); }
+  .tok-addr { color: var(--code-addr); }
+  .tok-comment { color: var(--code-comment); font-style: italic; }
+  /* Brin du VLAN en marge de la ligne : on suit la couleur du plan jusqu'à la commande. */
+  pre { padding-left: 0; }
+  /* inline-block pleine largeur : le brin est continu d'une ligne à l'autre (le texte copié ne change pas). */
+  .line { display: inline-block; min-width: 100%; padding-left: 0.7rem; box-shadow: inset 4px 0 0 var(--strand, transparent); }
+</style>

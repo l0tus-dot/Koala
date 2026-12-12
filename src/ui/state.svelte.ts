@@ -1,4 +1,4 @@
-import { clearExcludedBlocks } from './output-prefs.svelte';
+import { clearExcluded } from './output-prefs.svelte';
 import type { VlsmRow } from '../addressing/vlsm';
 import { newRouter, newSwitch } from '../model/factories';
 import { untrack } from 'svelte';
@@ -11,8 +11,8 @@ import { label as deviceLabel } from '../validation/util';
 import { askConfirm } from './confirm.svelte';
 import { renderedSections } from './devices';
 
-/** Ce que montre la zone centrale : le plan d'adressage, ou le formulaire de l'équipement sélectionné. */
-export type View = 'plan' | 'device';
+/** Ce que montre la zone centrale : le plan d'adressage, les configurations de tous les équipements, ou le formulaire de l'équipement sélectionné. */
+export type View = 'plan' | 'configs' | 'device';
 
 export const app: { project: Project | null; selectedDeviceId: string | null; comments: boolean; view: View } = $state({
   project: null,
@@ -54,7 +54,7 @@ export function vlsmPlanKey(p: Project): string {
 }
 
 export function openProject(p: Project): void {
-  clearExcludedBlocks();
+  clearExcluded();
   vlsmInput.base = '';
   vlsmInput.gateway = 'last';
   vlsmInput.needs = null;
@@ -114,7 +114,7 @@ export function closeProject(): void {
   formFocus.pending = false;
   app.project = null;
   app.selectedDeviceId = null;
-  clearExcludedBlocks();
+  clearExcluded();
 }
 
 /** Sélectionne un équipement et affiche son formulaire. */
@@ -126,6 +126,11 @@ export function selectDevice(id: string | null): void {
 /** Affiche le plan d'adressage (projet complet seulement). */
 export function showPlan(): void {
   if (app.project?.mode === 'project') app.view = 'plan';
+}
+
+/** Affiche les configurations de tous les équipements (projet complet seulement). */
+export function showConfigs(): void {
+  if (app.project?.mode === 'project') app.view = 'configs';
 }
 
 /** Ligne du plan (index du VLAN) à montrer, consommée par le composant qui affiche le plan. */

@@ -16,7 +16,7 @@ beforeEach(() => {
   closeProject();
   app.comments = false;
   localStorage.clear();
-  Object.assign(outputPrefs, { colors: true, lineNumbers: false, size: 'm', vlanDetails: false });
+  Object.assign(outputPrefs, { colors: true, lineNumbers: false, size: 'm', vlanDetails: false, split: false });
   optionsPanel.open = false;
   for (const k of Object.keys(excludedBlocks)) delete excludedBlocks[k];
 });
@@ -52,6 +52,12 @@ async function withClipboard(run: (writeText: ReturnType<typeof vi.fn>) => Promi
     if (orig) Object.defineProperty(navigator, 'clipboard', orig);
     else delete (navigator as unknown as Record<string, unknown>).clipboard;
   }
+}
+
+/** « Tout télécharger » : sur la page « Configurations ». */
+async function downloadAll() {
+  await fireEvent.click(screen.getByRole('button', { name: /^Configurations/ }));
+  await fireEvent.click(screen.getByRole('button', { name: 'Tout télécharger' }));
 }
 
 describe('coloration des commandes', () => {
@@ -104,16 +110,16 @@ describe('taille du texte et numéros de ligne', () => {
     await fireEvent.change(screen.getByLabelText('Taille du texte'), { target: { value: 'l' } });
     expect(output.getAttribute('data-size')).toBe('l');
     await tick();
-    expect(JSON.parse(localStorage.getItem(PREFS_KEY)!)).toEqual({ colors: true, lineNumbers: true, size: 'l', vlanDetails: false });
+    expect(JSON.parse(localStorage.getItem(PREFS_KEY)!)).toEqual({ colors: true, lineNumbers: true, size: 'l', vlanDetails: false, split: false });
   });
 
   it('préférences relues au démarrage ; valeurs absurdes ignorées', () => {
     localStorage.setItem(PREFS_KEY, JSON.stringify({ colors: false, lineNumbers: true, size: 'l' }));
-    expect(loadOutputPrefs()).toEqual({ colors: false, lineNumbers: true, size: 'l', vlanDetails: false });
+    expect(loadOutputPrefs()).toEqual({ colors: false, lineNumbers: true, size: 'l', vlanDetails: false, split: false });
     localStorage.setItem(PREFS_KEY, JSON.stringify({ colors: 'oui', size: 'xxl' }));
-    expect(loadOutputPrefs()).toEqual({ colors: true, lineNumbers: false, size: 'm', vlanDetails: false });
+    expect(loadOutputPrefs()).toEqual({ colors: true, lineNumbers: false, size: 'm', vlanDetails: false, split: false });
     localStorage.setItem(PREFS_KEY, '{abîmé');
-    expect(loadOutputPrefs()).toEqual({ colors: true, lineNumbers: false, size: 'm', vlanDetails: false });
+    expect(loadOutputPrefs()).toEqual({ colors: true, lineNumbers: false, size: 'm', vlanDetails: false, split: false });
   });
 });
 
@@ -203,7 +209,7 @@ describe('choisir les blocs : suites de la relecture', () => {
     render(App);
     const title = blocksNow().find((b) => b.id === 'vlans')!.title;
     await exclude('vlans');
-    await fireEvent.click(screen.getByRole('button', { name: 'Tout télécharger' }));
+    await downloadAll();
     await tick();
     const text = await blobs[0].text();
     const [first, second] = text.split(/^! =+ .* =+$/m).slice(1);
@@ -216,7 +222,7 @@ describe('choisir les blocs : suites de la relecture', () => {
     openProject(switchProject());
     render(App);
     for (const b of blocksNow()) await exclude(b.id);
-    await fireEvent.click(screen.getByRole('button', { name: 'Tout télécharger' }));
+    await downloadAll();
     await tick();
     const body = (await blobs[0].text()).split('\n').slice(1).join('\n');
     expect(body).toBe('! Aucun bloc inclus.\n');
@@ -367,7 +373,7 @@ describe('option « Détails des VLAN »', () => {
     try {
       await fireEvent.click(screen.getByRole('button', { name: 'Télécharger .txt' }));
       await vi.waitFor(() => expect(blobs).toHaveLength(1));
-      await fireEvent.click(screen.getByRole('button', { name: 'Tout télécharger' }));
+      await downloadAll();
       await vi.waitFor(() => expect(blobs).toHaveLength(2));
       for (const b of blobs) expect(await b.text()).toContain(DETAILED);
     } finally {

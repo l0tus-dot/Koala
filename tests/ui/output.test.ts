@@ -40,6 +40,12 @@ const expected = (comments: boolean) => {
   return renderConfig(generateDevice(p, p.devices[0]), { comments });
 };
 
+/** « Tout télécharger » : sur la page « Configurations ». */
+async function downloadAll() {
+  await fireEvent.click(screen.getByRole('button', { name: /^Configurations/ }));
+  await fireEvent.click(screen.getByRole('button', { name: 'Tout télécharger' }));
+}
+
 describe('panneau de configuration', () => {
   it('la case Commentaires est décochée au démarrage', async () => {
     vi.resetModules();
@@ -251,7 +257,7 @@ describe('panneau de configuration', () => {
       openProject(p);
       render(App);
       await fireEvent.click(screen.getByLabelText('Commentaires'));
-      await fireEvent.click(screen.getByRole('button', { name: 'Tout télécharger' }));
+      await downloadAll();
       expect(await blobs[0].text()).toMatch(/! === [A-Za-z]/);
       await vi.advanceTimersByTimeAsync(1000);
       expect(URL.revokeObjectURL).toHaveBeenCalledTimes(1);
@@ -265,7 +271,7 @@ describe('panneau de configuration', () => {
       p.devices.push(r);
       openProject(p);
       render(App);
-      await fireEvent.click(screen.getByRole('button', { name: 'Tout télécharger' }));
+      await downloadAll();
       expect(names).toEqual(['Mon_TP-configs.txt']);
       const text = await blobs[0].text();
       expect(text).toContain('! ==================== SW1 ====================');

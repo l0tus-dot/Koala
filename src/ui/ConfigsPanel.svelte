@@ -1,0 +1,200 @@
+<script lang="ts">
+  import { canDetailVlans } from '../generators/cisco-ios/vlan-details';
+  import type { Block, BlockId } from '../generators/types';
+  import type { Device, Project } from '../model/types';
+  import { projectFileName } from '../persistence/file';
+  import type { Alert } from '../validation/types';
+  import ConfigOptions from './ConfigOptions.svelte';
+  import { FAILED, configText, confirmDespiteErrors, deviceBlocks, fileWord, saveText } from './config-export';
+  import DeviceConfig from './DeviceConfig.svelte';
+  import DeviceIcon from './DeviceIcon.svelte';
+  import { countLevels, deviceName, plural } from './devices';
+  import { configsOptionsPanel, excludedBlocks, excludedDevices, outputPrefs, setBlockIncluded } from './output-prefs.svelte';
+  import StatusBadge from './StatusBadge.svelte';
+  import { app, formFocus, projectSnapshot, selectDevice } from './state.svelte';
+
+  /** Page « Configurations » : celles de tous les équipements, avec ce qui part dans les fichiers. */
+  let { project }: { project: Project } = $props();
+  const uid = $props.id();
+
+  const configs = $derived.by((): Map<string, Block[] | null> => {
+    const snap = projectSnapshot();
+    return new Map((snap?.devices ?? []).map((d) => [d.id, deviceBlocks(snap!, d)]));
+  });
+  const chosen = $derived(project.devices.filter((d) => !excludedDevices[d.id]));
+
+  /** Blocs présents sur au moins un équipement ; on : équipements qui les ont, gone : combien les ont exclus. */
+  const kinds = $derived.by(() => {
+    const out = new Map<BlockId, { title: string; on: string[] }>();
+    for (const [id, blocks] of configs) {
+      for (const b of blocks ?? []) {
+        const kind = out.get(b.id);
+        if (kind) kind.on.push(id);
+        else out.set(b.id, { title: b.title, on: [id] });
+      }
+    }
+    return [...out].map(([id, k]) => ({ id, ...k, gone: k.on.filter((d) => excludedBlocks[d]?.includes(id)).length }));
+  });
+
+  /** Équipements repliés. */
+  let folded = $state<Record<string, boolean>>({});
+  const allFolded = $derived(project.devices.every((d) => folded[d.id]));
+  function foldAll() {
+    const next = !allFolded;
+    folded = Object.fromEntries(project.devices.map((d) => [d.id, next]));
+  }
+
+  function include(id: string, on: boolean) {
+    if (on) delete excludedDevices[id];
+    else excludedDevices[id] = true;
+  }
+
+  /** Ouvre le formulaire de l'équipement, focus sur son titre. */
+  function edit(id: string) {
+    formFocus.pending = true;
+    selectDevice(id);
+  }
+
+  let message = $state('');
+  // Tout changement rend l'annonce périmée.
+  $effect(() => {
+    void configs;
+    void chosen;
+    void kinds;
+    void app.comments;
+    void outputPrefs.split;
+    message = '';
+  });
+
+  /** Erreurs entre équipements, signalées sur un seul d'entre eux : toujours comptées, même s'il est écarté. */
+  const SHARED = ['ip-duplicate', 'gateway-served-twice'];
+
+  /** Un nom de fichier par équipement, tous différents (Windows ignore les majuscules) : R1, R1-2… */
+  function fileNames(devices: Device[]): string[] {
+    const taken = new Set<string>();
+    return devices.map((d) => {
+      const word = fileWord(d);
+      let name = word;
+      for (let n = 2; taken.has(name.toLowerCase()); n++) name = `${word}-${n}`;
+      taken.add(name.toLowerCase());
+      return name;
+    });
+  }
+
+  /** Envoi en plusieurs fichiers en cours : un second clic est ignoré. */
+  let sending = false;
+  async function downloadAll() {
+    if (sending) return;
+    if (!chosen.length) {
+      message = 'Aucun équipement inclus : rien à télécharger.';
+      return;
+    }
+    const ids = new Set(chosen.map((d) => d.id));
+    // Erreurs du plan et des équipements inclus : celles d'un équipement écarté ne concernent pas les fichiers.
+    const errors = (list: Alert[]) => countLevels(list.filter((a) => !a.deviceId || ids.has(a.deviceId) || SHARED.includes(a.code))).errors;
+    if (!(await confirmDespiteErrors('Télécharger', chosen.length < project.devices.length ? 'La sélection' : 'Le projet', errors))) return;
+    const snap = projectSnapshot();
+    if (!snap) return;
+    const kept = snap.devices.filter((d) => ids.has(d.id));
+    const texts = kept.map((d) => configText(snap, d, true) ?? `! ${FAILED}\n`);
+    if (!outputPrefs.split) {
+      saveText(kept.map((d, i) => `! ==================== ${fileWord(d)} ====================\n${texts[i]}`).join('\n'),
+        `${projectFileName(snap).replace(/\.json$/, '')}-configs.txt`);
+      return;
+    }
+    sending = true;
+    message = 'Téléchargement en cours…';
+    for (const [i, name] of fileNames(kept).entries()) {
+      // Espacés : lancés d'un coup, le navigateur peut en ignorer.
+      if (i > 0) await new Promise((r) => setTimeout(r, 200));
+      saveText(texts[i], `${name}.txt`);
+    }
+    sending = false;
+    message = kept.length > 1
+      ? `${kept.length} fichiers envoyés. S’il en manque, autorise plusieurs téléchargements dans le navigateur.` : '1 fichier envoyé.';
+  }
+</script>
+
+<div class="head">
+  <h2>Configurations</h2>
+  {#if project.devices.length}
+    <button type="button" onclick={foldAll}>{allFolded ? 'Afficher tous les équipements' : 'Replier tous les équipements'}</button>
+    <button type="button" class="primary" onclick={downloadAll}>Tout télécharger</button>
+  {/if}
+</div>
+
+{#if !project.devices.length}
+  <p class="hint">Ajoute un switch ou un routeur pour voir sa configuration ici.</p>
+{:else}
+  <p class="hint">{chosen.length === project.devices.length ? plural(chosen.length, 'équipement') : `${chosen.length} sur ${plural(project.devices.length, 'équipement')}`}
+    dans « Tout télécharger ». Les fichiers contiennent les mots de passe en clair : ne les partage pas.</p>
+  <p class="hint">À coller sur un équipement vierge (réponds « no » au dialogue initial). Sur un équipement déjà configuré, retire les lignes enable / crypto key.</p>
+  <p class="msg" role="status">{message}</p>
+  <ConfigOptions bind:open={configsOptionsPanel.open} vlanDetailable={[...configs.values()].some((b) => canDetailVlans(b ?? [], project.vlans))}
+    active={outputPrefs.split ? ['Un fichier par équipement'] : []}>
+    <fieldset class="kinds">
+      <legend>Blocs à inclure, sur tous les équipements</legend>
+      <div class="chips">
+        {#each kinds as k (k.id)}
+          <label class="chip"><input type="checkbox" checked={k.gone === 0} indeterminate={k.gone > 0 && k.gone < k.on.length}
+            onchange={(e) => { for (const d of k.on) setBlockIncluded(d, k.id, e.currentTarget.checked); }} /><span class="dot" aria-hidden="true"></span>{k.title}</label>
+        {/each}
+      </div>
+    </fieldset>
+    <fieldset>
+      <legend>Fichiers de « Tout télécharger »</legend>
+      <span class="check"><label><input type="checkbox" bind:checked={outputPrefs.split} /> Un fichier par équipement</label></span>
+    </fieldset>
+  </ConfigOptions>
+
+  <div class="devices">
+    {#each project.devices as d (d.id)}
+      {@const out = !!excludedDevices[d.id]}
+      <section class="device" class:out aria-labelledby="{uid}-{d.id}">
+        <div class="dhead">
+          <h3 id="{uid}-{d.id}"><button type="button" class="fold" aria-expanded={!folded[d.id]} onclick={() => (folded[d.id] = !folded[d.id])}>
+            <DeviceIcon kind={d.kind} /><span>{deviceName(d)}</span></button></h3>
+          <StatusBadge deviceId={d.id} />
+          <span class="check"><label><input type="checkbox" checked={!out} onchange={(e) => include(d.id, e.currentTarget.checked)} />
+            Inclure{' '}<span class="visually-hidden">{deviceName(d)} dans « Tout télécharger »</span></label></span>
+          <button type="button" class="small" onclick={() => edit(d.id)}>Modifier{' '}<span class="visually-hidden">{deviceName(d)}</span></button>
+        </div>
+        {#if !folded[d.id]}
+          <DeviceConfig device={d} blocks={configs.get(d.id) ?? null} nested />
+        {/if}
+      </section>
+    {/each}
+  </div>
+{/if}
+
+<style>
+  .head { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem 0.75rem; margin-bottom: 0.75rem; }
+  h2 { flex: 1; margin: 0; font-size: 1.25rem; }
+  .hint { margin: 0.2rem 0; }
+  .msg { margin: 0.3rem 0; min-height: 1.2rem; font-size: 0.9rem; }
+  .kinds { grid-column: 1 / -1; }
+  .chips { display: flex; flex-wrap: wrap; gap: 0.35rem; }
+  /* Bloc gardé sur une partie des équipements : pastille à moitié pleine. */
+  .chip:has(input:indeterminate) .dot { background: linear-gradient(90deg, var(--accent) 50%, transparent 50%); border-color: var(--accent); }
+  /* Écran large : équipements côte à côte, pour comparer. */
+  .devices { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(36rem, 100%), 1fr)); align-items: start; gap: 1rem; margin-top: 1rem; }
+  .device { min-width: 0; padding: 0.75rem 1rem 1rem; background: var(--surface); border: 1px solid var(--border); border-radius: 8px; }
+  .device.out { border-style: dashed; }
+  .dhead { display: flex; flex-wrap: wrap; align-items: center; gap: 0.4rem 0.75rem; margin-bottom: 0.6rem; }
+  .out .dhead h3 { text-decoration: line-through; }
+  h3 { flex: 1 1 10rem; min-width: 0; margin: 0; font-size: 1rem; }
+  .fold {
+    display: flex; align-items: center; gap: 0.6rem; width: 100%; padding: 0.2rem 0.4rem;
+    border-color: transparent; background: transparent; font-weight: 600; text-align: left;
+  }
+  .fold span { min-width: 0; overflow-wrap: anywhere; }
+  /* Même flèche que les sections du formulaire. */
+  .fold::after {
+    content: ''; flex: none; width: 1rem; height: 1rem; background: var(--muted);
+    mask: var(--icon-chevron) no-repeat center / contain; transition: transform 0.2s ease-out;
+  }
+  .fold[aria-expanded='true']::after { transform: rotate(180deg); }
+  .small { padding: 0.25rem 0.6rem; font-size: 0.85rem; }
+  @media (prefers-reduced-motion: reduce) { .fold::after { transition: none; } }
+  @media (forced-colors: active) { .fold::after { forced-color-adjust: none; background: CanvasText; } }
+</style>

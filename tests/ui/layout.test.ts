@@ -180,7 +180,9 @@ describe('configuration générée', () => {
   it('regroupe les actions sur une seule ligne', () => {
     twoDevices();
     const bar = screen.getByRole('group', { name: 'Actions sur la configuration' });
-    for (const name of ['Copier', 'Télécharger .txt', 'Tout télécharger']) expect(within(bar).getByRole('button', { name })).toBeTruthy();
+    for (const name of ['Copier', 'Télécharger .txt']) expect(within(bar).getByRole('button', { name })).toBeTruthy();
+    // « Tout télécharger » est sur la page « Configurations ».
+    expect(screen.queryByRole('button', { name: 'Tout télécharger' })).toBeNull();
   });
 });
 

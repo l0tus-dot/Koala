@@ -1,4 +1,5 @@
 <script lang="ts">
+  import ConfigsPanel from './ConfigsPanel.svelte';
   import DeviceForm from './DeviceForm.svelte';
   import DeviceList from './DeviceList.svelte';
   import OutputPanel from './OutputPanel.svelte';
@@ -7,7 +8,7 @@
   import { tick } from 'svelte';
   import { plural } from './devices';
   import { FIBERS } from './fibres';
-  import { app, formFocus, neighbourDevice, selectedDevice, showPlan, stepDevice, switchToFullProject } from './state.svelte';
+  import { app, formFocus, neighbourDevice, selectedDevice, showConfigs, showPlan, stepDevice, switchToFullProject } from './state.svelte';
 
   let planLink = $state<HTMLButtonElement>();
 
@@ -22,6 +23,9 @@
   const device = $derived(selectedDevice());
   /** Vue plan : le plan occupe toute la largeur à droite de la barre latérale. */
   const planView = $derived(!single && app.view === 'plan');
+  /** Vue « Configurations » : celles de tous les équipements, sur la même largeur. */
+  const configsView = $derived(!single && app.view === 'configs');
+  const wide = $derived(planView || configsView);
 
   /**
    * Alt + ↑/↓ dans la barre latérale ou le formulaire : équipement précédent / suivant. Depuis la liste, le
@@ -47,7 +51,7 @@
   }
 </script>
 
-<main class="workspace" class:plan-view={planView}>
+<main class="workspace" class:plan-view={wide}>
   {#if app.project}
     <!-- Raccourci délégué : les touches viennent des cartes (interactives) de la barre latérale. -->
     <!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
@@ -69,9 +73,18 @@
           </span>{#if app.project.vlans.length}<span class="strands" aria-hidden="true">{#each app.project.vlans.slice(0, FIBERS.length) as v, i (v)}<i
             style:--strand="var(--fiber-{i + 1})"></i>{/each}</span>{/if}
         </button>
+        <button type="button" class="plan-link" class:current={configsView} aria-current={configsView ? 'true' : undefined} onclick={showConfigs}>
+          <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" focusable="false">
+            <path d="M8 3h8l4 4v10H8zM16 3v4h4M8 7H4v14h12v-4M11.5 10.5h5M11.5 13.5h5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" />
+          </svg>
+          <span class="plan-names">
+            <strong>Configurations</strong>
+            <small>Tous les équipements</small>
+          </span>
+        </button>
       {/if}
       <h2 id="col-devices">Équipements</h2>
-      <DeviceList project={app.project} current={planView ? null : app.selectedDeviceId} />
+      <DeviceList project={app.project} current={wide ? null : app.selectedDeviceId} />
     </nav>
 
     {#if planView}
@@ -81,6 +94,10 @@
         {#key app.project}
           <PlanPanel project={app.project} />
         {/key}
+      </div>
+    {:else if configsView}
+      <div class="pane editor plan">
+        <ConfigsPanel project={app.project} />
       </div>
     {:else}
       <!-- svelte-ignore a11y_no_static_element_interactions -->
@@ -107,7 +124,7 @@
 <style>
   /*
    * Barre latérale | formulaire | configuration générée, chacun avec son propre défilement : la configuration
-   * reste visible pendant la saisie. Vue plan : le plan prend la place du formulaire et de la configuration.
+   * reste visible pendant la saisie. Vues plan et « Configurations » : la page prend la place du formulaire et de la configuration.
    */
   .workspace {
     /* Marge de chaque côté du formulaire, reprise par son en-tête bord à bord (DeviceForm). */
@@ -149,6 +166,7 @@
     /* Léger fond au repos : on le reconnaît comme un bouton. */
     border-color: var(--border); background: var(--bg);
   }
+  .plan-link + .plan-link { margin-top: 0.4rem; }
   .plan-link:hover { border-color: var(--accent); }
   /* Affiché : bordure doublée (2 px), pas seulement une couleur (WCAG 1.4.1). */
   .plan-link.current {

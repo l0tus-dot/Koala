@@ -255,6 +255,8 @@ Au survol ou au focus clavier de tout ce qui représente un VLAN dans le formula
 ### Options de la configuration
 Une seule ligne repliable « Options » (filet, 6px, flèche des sections) qui rappelle les options actives. Deux groupes : ce qui change le texte copié, ce qui ne change que l'écran. Une nouvelle option va dans l'un des deux, jamais en bouton à part ; une option sans effet sur l'équipement affiché n'apparaît pas.
 
+La page « Configurations » (barre de gauche, projet complet) reprend ce panneau, ouvert, avec deux groupes de plus : les blocs à inclure partout (pastilles ; à moitié pleine quand le bloc est exclu sur une partie seulement des équipements qui l'ont) et le nombre de fichiers. Les équipements y sont côte à côte sur grand écran. « Tout télécharger » n'existe que là.
+
 ### Bloc de configuration
 Titre du bloc, case « Inclure », bouton « Copier », explication repliable, puis le code sur fond `bg`, filet, 6px. Numéros de ligne en CSS (hors du texte copié). Bloc exclu : estompé, titre barré, trait pointillé à gauche.
 
