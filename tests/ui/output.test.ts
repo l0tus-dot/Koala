@@ -137,7 +137,7 @@ describe('panneau de configuration', () => {
   it('les explications sont repliées par défaut, même avec Commentaires coché', async () => {
     openProject(switchProject());
     render(App);
-    const open = () => [...document.querySelectorAll('.output details')].map((d) => (d as HTMLDetailsElement).open);
+    const open = () => [...document.querySelectorAll('article details')].map((d) => (d as HTMLDetailsElement).open);
     expect(open().length).toBeGreaterThan(0);
     expect(open().some(Boolean)).toBe(false);
     await fireEvent.click(screen.getByLabelText('Commentaires'));
@@ -147,7 +147,7 @@ describe('panneau de configuration', () => {
   it('Tout déplier / Tout replier ouvre et ferme toutes les explications', async () => {
     openProject(switchProject());
     render(App);
-    const open = () => [...document.querySelectorAll('.output details')].map((d) => (d as HTMLDetailsElement).open);
+    const open = () => [...document.querySelectorAll('article details')].map((d) => (d as HTMLDetailsElement).open);
     await fireEvent.click(screen.getByRole('button', { name: 'Tout déplier' }));
     expect(open().every(Boolean)).toBe(true);
     await fireEvent.click(screen.getByRole('button', { name: 'Tout replier' }));
@@ -158,7 +158,7 @@ describe('panneau de configuration', () => {
   it('une explication s’ouvre seule, sans ouvrir les autres', async () => {
     openProject(switchProject());
     render(App);
-    const details = [...document.querySelectorAll('.output details')] as HTMLDetailsElement[];
+    const details = [...document.querySelectorAll('article details')] as HTMLDetailsElement[];
     expect(details.length).toBeGreaterThan(1);
     details[0].open = true;
     await fireEvent(details[0], new Event('toggle'));
@@ -172,7 +172,7 @@ describe('panneau de configuration', () => {
     await fireEvent.click(screen.getByRole('button', { name: 'Tout déplier' }));
     await fireEvent.click(screen.getByLabelText('Commentaires'));
     await fireEvent.click(screen.getByLabelText('Commentaires'));
-    expect([...document.querySelectorAll('.output details')].every((d) => (d as HTMLDetailsElement).open)).toBe(true);
+    expect([...document.querySelectorAll('article details')].every((d) => (d as HTMLDetailsElement).open)).toBe(true);
   });
 
   it('une génération qui plante affiche un message au lieu de casser l’interface', async () => {

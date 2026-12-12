@@ -249,6 +249,9 @@ Façade du switch en lecture seule, telle que la configuration l'écrit. Rangée
 ### Brin en marge
 Barre de 4px à gauche de la ligne (`inset 4px 0 0`) : cellule ID du plan, ligne de port d'accès, ligne de configuration. Sur la configuration, la strophe entière (ligne de tête et lignes indentées) prend le brin du VLAN qu'elle cite seul ; commentaires et trunks n'en ont pas. Le brin est continu d'une ligne à l'autre et ne change pas le texte copié.
 
+### Options de la configuration
+Une seule ligne repliable « Options » (filet, 6px, flèche des sections) qui rappelle les options actives. Deux groupes : ce qui change le texte copié, ce qui ne change que l'écran. Une nouvelle option va dans l'un des deux, jamais en bouton à part ; une option sans effet sur l'équipement affiché n'apparaît pas.
+
 ### Bloc de configuration
 Titre du bloc, case « Inclure », bouton « Copier », explication repliable, puis le code sur fond `bg`, filet, 6px. Numéros de ligne en CSS (hors du texte copié). Bloc exclu : estompé, titre barré, trait pointillé à gauche.
 

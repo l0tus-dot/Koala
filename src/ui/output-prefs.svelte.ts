@@ -33,6 +33,9 @@ export function saveOutputPrefs(p: OutputPrefs): void {
 
 export const outputPrefs: OutputPrefs = $state(loadOutputPrefs());
 
+/** Panneau « Options » ouvert : gardé ici pour survivre à un passage par le plan ; pour cette visite seulement. */
+export const optionsPanel = $state({ open: false });
+
 /**
  * Blocs exclus de la copie et du téléchargement, par équipement (identifiant). Pour cette visite seulement :
  * ce n'est pas enregistré dans le fichier du projet.

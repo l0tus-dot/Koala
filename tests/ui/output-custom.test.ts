@@ -3,7 +3,7 @@ import { cleanup, fireEvent, render, screen } from '@testing-library/svelte';
 import { tick } from 'svelte';
 import App from '../../src/App.svelte';
 import { app, closeProject, openProject } from '../../src/ui/state.svelte';
-import { excludedBlocks, loadOutputPrefs, outputPrefs, PREFS_KEY } from '../../src/ui/output-prefs.svelte';
+import { excludedBlocks, loadOutputPrefs, optionsPanel, outputPrefs, PREFS_KEY } from '../../src/ui/output-prefs.svelte';
 import { highlightLine } from '../../src/ui/highlight';
 import { newProject, newSwitch } from '../../src/model/factories';
 import { closeProject as close2 } from '../../src/ui/state.svelte';
@@ -17,6 +17,7 @@ beforeEach(() => {
   app.comments = false;
   localStorage.clear();
   Object.assign(outputPrefs, { colors: true, lineNumbers: false, size: 'm', vlanDetails: false });
+  optionsPanel.open = false;
   for (const k of Object.keys(excludedBlocks)) delete excludedBlocks[k];
 });
 afterEach(() => {
@@ -388,5 +389,63 @@ describe('option « Détails des VLAN »', () => {
       await tick();
       expect(screen.queryByText('Configuration copiée.')).toBeNull();
     });
+  });
+});
+
+describe('panneau « Options »', () => {
+  const panel = () => document.querySelector<HTMLDetailsElement>('details.options')!;
+  const active = () => panel().querySelector('summary .active')!.textContent;
+
+  it('fermé au départ ; rappelle les options actives, sans celle qui n’a aucun effet ici', async () => {
+    const p = switchProject();
+    openProject(p);
+    render(App);
+    expect(panel().open).toBe(false);
+    expect(active()).toBe('Couleurs');
+    await fireEvent.click(screen.getByLabelText('Commentaires'));
+    await fireEvent.click(screen.getByLabelText('Détails des VLAN'));
+    expect(active()).toBe('Commentaires, Détails des VLAN, Couleurs');
+    (app.project!.devices[0] as SwitchDevice).vlanIds = [];
+    await tick();
+    expect(active()).toBe('Commentaires, Couleurs');
+    await fireEvent.click(screen.getByLabelText('Numéros de ligne'));
+    expect(active()).toBe('Commentaires, Couleurs, Numéros de ligne');
+    await fireEvent.click(screen.getByLabelText('Numéros de ligne'));
+    await fireEvent.click(screen.getByLabelText('Commentaires'));
+    await fireEvent.click(screen.getByLabelText('Couleurs'));
+    expect(active()).toBe('aucune activée');
+  });
+
+  it('reste ouvert quand la configuration ou l’équipement change, et après un passage par le plan', async () => {
+    const p = switchProject();
+    p.devices.push(newSwitch());
+    openProject(p);
+    render(App);
+    panel().open = true;
+    await fireEvent(panel(), new Event('toggle'));
+    app.project!.devices[0].hostname = 'SW9';
+    await tick();
+    expect(panel().open).toBe(true);
+    app.selectedDeviceId = app.project!.devices[1].id;
+    await tick();
+    expect(panel().open).toBe(true);
+    app.view = 'plan';
+    await tick();
+    expect(panel()).toBeNull();
+    app.view = 'device';
+    await tick();
+    expect(panel().open).toBe(true);
+  });
+
+  it('sépare ce qui change le texte copié de ce qui ne change que l’écran', () => {
+    openProject(switchProject());
+    render(App);
+    const names = [...panel().querySelectorAll('fieldset')].map((f) => [
+      f.querySelector('legend')!.textContent, ...[...f.querySelectorAll('input')].map((i) => i.parentElement!.textContent!.trim()),
+    ]);
+    expect(names).toEqual([
+      ['Dans le texte copié et les fichiers', 'Commentaires', 'Détails des VLAN'],
+      ['À l’écran seulement', 'Couleurs', 'Numéros de ligne'],
+    ]);
   });
 });
