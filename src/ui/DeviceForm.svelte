@@ -137,7 +137,7 @@
 
 <style>
   /* Conteneur nommé : l'en-tête et certaines lignes s'adaptent à la largeur du formulaire, pas de la fenêtre. */
-  .device-form { container: device-form / inline-size; scroll-margin-top: 0.5rem; max-width: 52rem; }
+  .device-form { container: device-form / inline-size; scroll-margin-top: 0.5rem; max-width: var(--pane-max, 52rem); }
   /*
    * En-tête collant en haut de la zone du formulaire : on sait toujours quel équipement on modifie.
    * top et marges négatifs : ils annulent la marge intérieure de la zone (.editor de Workspace), bord à bord.

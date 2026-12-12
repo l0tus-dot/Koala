@@ -4,6 +4,8 @@
   import DeviceList from './DeviceList.svelte';
   import OutputPanel from './OutputPanel.svelte';
   import VlanBubble from './forms/VlanBubble.svelte';
+  import PaneSplitter from './PaneSplitter.svelte';
+  import { paneWidths } from './panes.svelte';
   import PlanPanel from './PlanPanel.svelte';
   import { tick } from 'svelte';
   import { plural } from './devices';
@@ -26,6 +28,13 @@
   /** Vue « Configurations » : celles de tous les équipements, sur la même largeur. */
   const configsView = $derived(!single && app.view === 'configs');
   const wide = $derived(planView || configsView);
+
+  /**
+   * Largeurs choisies à la main, bornées pour que la configuration garde au moins 18rem, même si la fenêtre
+   * rétrécit ensuite. null : largeur automatique (feuille de style).
+   */
+  const sideWidth = $derived(paneWidths.side === null ? null : `clamp(13rem, ${paneWidths.side}px, min(24rem, 100% - 38rem))`);
+  const formWidth = $derived(paneWidths.form === null ? null : `clamp(20rem, ${paneWidths.form}px, 100% - var(--side, var(--side-auto)) - 18rem)`);
 
   /**
    * Alt + ↑/↓ dans la barre latérale ou le formulaire : équipement précédent / suivant. Depuis la liste, le
@@ -51,7 +60,8 @@
   }
 </script>
 
-<main class="workspace" class:plan-view={wide}>
+<main class="workspace" class:plan-view={wide} style:--side={sideWidth} style:--form={formWidth} style:--pane-max={formWidth && 'none'}
+  style:--gutter={formWidth && '1.25rem'}>
   {#if app.project}
     <!-- Raccourci délégué : les touches viennent des cartes (interactives) de la barre latérale. -->
     <!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
@@ -86,6 +96,7 @@
       <h2 id="col-devices">Équipements</h2>
       <DeviceList project={app.project} current={wide ? null : app.selectedDeviceId} />
     </nav>
+    <PaneSplitter pane="side" label="Largeur du menu" column={2} />
 
     {#if planView}
       <!-- Le titre et le tableau du plan sont nommés dans PlanPanel : la zone elle-même ne l'est pas, pour ne pas l'annoncer deux fois. -->
@@ -111,6 +122,7 @@
           <p class="empty">Ajoute un équipement avec « + Switch » ou « + Routeur ».</p>
         {/if}
       </div>
+      <PaneSplitter pane="form" label="Largeur du formulaire" column={3} />
       <section class="pane output" aria-labelledby="col-output">
         <!-- tabindex=-1 : cible du lien « Voir la configuration » de l'en-tête (écran étroit). -->
         <h2 id="col-output" tabindex="-1">Configuration générée</h2>
@@ -129,10 +141,13 @@
   .workspace {
     /* Marge de chaque côté du formulaire, reprise par son en-tête bord à bord (DeviceForm). */
     --gutter: 1.25rem;
-    flex: 1; min-height: 0; display: grid;
-    grid-template-columns: minmax(13rem, 16rem) minmax(22rem, 1.35fr) minmax(18rem, 1fr);
+    /* Largeur automatique du menu au plus : sert à borner celle du formulaire. */
+    --side-auto: 16rem;
+    /* position : les séparateurs (absolus) se placent dans la colonne de la grille qu'ils bordent. */
+    position: relative; flex: 1; min-height: 0; display: grid;
+    grid-template-columns: var(--side, minmax(13rem, 16rem)) var(--form, minmax(22rem, 1.35fr)) minmax(18rem, 1fr);
   }
-  .workspace.plan-view { grid-template-columns: minmax(13rem, 16rem) 1fr; }
+  .workspace.plan-view { grid-template-columns: var(--side, minmax(13rem, 16rem)) 1fr; }
   /* position: relative : les textes réservés aux lecteurs d'écran (.visually-hidden, absolus) restent dans leur zone au lieu d'allonger la page. */
   .pane { position: relative; min-width: 0; min-height: 0; overflow: auto; padding: 1rem 1.25rem 2rem; }
   /* Conteneurs nommés : la liste des équipements et le plan s'adaptent à leur propre largeur (@container). */
@@ -197,14 +212,14 @@
     .workspace:not(.plan-view) {
       /* Marge progressive : la configuration ne rétrécit pas quand la fenêtre s'agrandit. */
       --gutter: clamp(1.25rem, 1.25rem + (100vw - 111rem) / 2, 2.5rem);
-      grid-template-columns: 16rem calc(52rem + 2 * var(--gutter)) 1fr;
+      grid-template-columns: var(--side, 16rem) var(--form, calc(52rem + 2 * var(--gutter))) 1fr;
     }
-    .output > :global(*) { max-width: 60rem; }
+    .output > :global(*) { max-width: var(--pane-max, 60rem); }
   }
   /* Écran moyen (1024 px) : barre latérale plus étroite, pour laisser la place au formulaire. */
   @media (max-width: 71.875rem) {
-    .workspace { grid-template-columns: 13.5rem minmax(20rem, 1.35fr) minmax(15rem, 1fr); }
-    .workspace.plan-view { grid-template-columns: 13.5rem 1fr; }
+    .workspace { --side-auto: 13.5rem; grid-template-columns: var(--side, 13.5rem) var(--form, minmax(20rem, 1.35fr)) minmax(18rem, 1fr); }
+    .workspace.plan-view { grid-template-columns: var(--side, 13.5rem) 1fr; }
   }
   /* Écran étroit : les zones s'empilent et la page défile d'un bloc. */
   @media (max-width: 56.25rem) {
