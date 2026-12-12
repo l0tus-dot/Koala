@@ -86,7 +86,7 @@ export function isPrivateIp(ip: number): boolean {
   return inNetwork(ip, 0x0a000000, 8) || inNetwork(ip, 0xac100000, 12) || inNetwork(ip, 0xc0a80000, 16);
 }
 
-export type NetworkInfo = { mask: string; first: string; last: string; broadcast: string; usable: number; hosts: number };
+export type NetworkInfo = { network: string; mask: string; first: string; last: string; broadcast: string; usable: number; hosts: number };
 
 /**
  * Détails d'un réseau « a.b.c.d/p » à afficher ; null s'il est illisible ou inutilisable pour un VLAN (/31, multicast…).
@@ -103,6 +103,7 @@ export function networkInfo(cidr: string, gateway = ''): NetworkInfo | null {
   const gw = parseIp(gateway);
   const hasGateway = gw !== null && inNetwork(gw, network, c.prefix) && isHostAddress(gw, c.prefix);
   return {
+    network: `${formatIp(network)}/${c.prefix}`,
     mask: prefixToMask(c.prefix),
     first: formatIp(network + 1),
     last: formatIp(broadcast - 1),

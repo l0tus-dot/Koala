@@ -1,5 +1,6 @@
 <script lang="ts">
   import { generateDevice } from '../generators/cisco-ios';
+  import { canDetailVlans, withVlanDetails } from '../generators/cisco-ios/vlan-details';
   import { renderConfig } from '../generators/render';
   import type { Block } from '../generators/types';
   import { toIosWord } from '../generators/sanitize';
@@ -17,7 +18,8 @@
   /** Blocs générés ; null si la génération plante (projet incohérent), au lieu de casser l'interface. */
   function safeGenerate(project: Project, d: Device): Block[] | null {
     try {
-      return generateDevice(project, d);
+      const b = generateDevice(project, d);
+      return outputPrefs.vlanDetails ? withVlanDetails(b, project.vlans) : b;
     } catch (e) {
       console.error('Génération impossible', e);
       return null;
@@ -78,6 +80,8 @@
   }
 
   let message = $state('');
+  /** Change à chaque modification de la configuration : une copie encore en cours ne doit plus annoncer l'ancien texte. */
+  let version = 0;
   /** Configuration à copier à la main quand le presse-papiers refuse ; null sinon. */
   let manual = $state<string | null>(null);
   let manualArea = $state<HTMLTextAreaElement>();
@@ -87,6 +91,7 @@
     void app.comments;
     void blocks;
     void excluded;
+    version++;
     message = '';
     manual = null;
   });
@@ -133,8 +138,10 @@
   }
 
   async function writeClipboard(text: string, done: string) {
+    const started = version;
     try {
       await navigator.clipboard.writeText(text);
+      if (started !== version) return;
       manual = null;
       message = done;
     } catch {
@@ -200,6 +207,9 @@
       <span class="check"><label><input type="checkbox" bind:checked={app.comments} /> Commentaires</label></span>
       <span class="check"><label><input type="checkbox" bind:checked={outputPrefs.colors} /> Couleurs</label></span>
       <span class="check"><label><input type="checkbox" bind:checked={outputPrefs.lineNumbers} /> Numéros de ligne</label></span>
+      {#if canDetailVlans(blocks ?? [], app.project?.vlans ?? [])}
+        <span class="check"><label><input type="checkbox" bind:checked={outputPrefs.vlanDetails} /> Détails des VLAN</label></span>
+      {/if}
       <label class="size">Taille du texte
         <select bind:value={outputPrefs.size}>
           <option value="s">Petite</option>
@@ -244,7 +254,7 @@
   .paste { margin: 0.3rem 0 0; font-size: 0.8rem; }
   /* Réglages d'affichage des blocs, juste au-dessus d'eux. */
   .view {
-    display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.5rem;
+    display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem 1rem;
     margin: 0.4rem 0 0.2rem; padding-top: 0.6rem; border-top: 1px solid var(--border); font-size: 0.9rem;
   }
   .small { padding: 0.25rem 0.6rem; font-size: 0.85rem; }

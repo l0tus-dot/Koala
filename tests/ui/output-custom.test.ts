@@ -16,7 +16,7 @@ beforeEach(() => {
   closeProject();
   app.comments = false;
   localStorage.clear();
-  Object.assign(outputPrefs, { colors: true, lineNumbers: false, size: 'm' });
+  Object.assign(outputPrefs, { colors: true, lineNumbers: false, size: 'm', vlanDetails: false });
   for (const k of Object.keys(excludedBlocks)) delete excludedBlocks[k];
 });
 afterEach(() => {
@@ -103,16 +103,16 @@ describe('taille du texte et numéros de ligne', () => {
     await fireEvent.change(screen.getByLabelText('Taille du texte'), { target: { value: 'l' } });
     expect(output.getAttribute('data-size')).toBe('l');
     await tick();
-    expect(JSON.parse(localStorage.getItem(PREFS_KEY)!)).toEqual({ colors: true, lineNumbers: true, size: 'l' });
+    expect(JSON.parse(localStorage.getItem(PREFS_KEY)!)).toEqual({ colors: true, lineNumbers: true, size: 'l', vlanDetails: false });
   });
 
   it('préférences relues au démarrage ; valeurs absurdes ignorées', () => {
     localStorage.setItem(PREFS_KEY, JSON.stringify({ colors: false, lineNumbers: true, size: 'l' }));
-    expect(loadOutputPrefs()).toEqual({ colors: false, lineNumbers: true, size: 'l' });
+    expect(loadOutputPrefs()).toEqual({ colors: false, lineNumbers: true, size: 'l', vlanDetails: false });
     localStorage.setItem(PREFS_KEY, JSON.stringify({ colors: 'oui', size: 'xxl' }));
-    expect(loadOutputPrefs()).toEqual({ colors: true, lineNumbers: false, size: 'm' });
+    expect(loadOutputPrefs()).toEqual({ colors: true, lineNumbers: false, size: 'm', vlanDetails: false });
     localStorage.setItem(PREFS_KEY, '{abîmé');
-    expect(loadOutputPrefs()).toEqual({ colors: true, lineNumbers: false, size: 'm' });
+    expect(loadOutputPrefs()).toEqual({ colors: true, lineNumbers: false, size: 'm', vlanDetails: false });
   });
 });
 
@@ -298,6 +298,95 @@ describe('choisir les blocs : suites de la relecture', () => {
       await fireEvent.click(screen.getByRole('button', { name: `Copier le bloc ${save.title}` }));
       await tick();
       expect(writeText).toHaveBeenLastCalledWith(`enable\n${save.lines.join('\n')}\n`);
+    });
+  });
+});
+
+describe('option « Détails des VLAN »', () => {
+  const pre = () => document.querySelector('[data-block="vlans"] pre')!.textContent;
+  const option = () => screen.queryByRole('checkbox', { name: 'Détails des VLAN' });
+  const DETAILED = [
+    '! VLAN 10 : 192.168.10.0/24',
+    '! Masque     : 255.255.255.0',
+    '! Plage      : 192.168.10.1 à 192.168.10.254',
+    '! Adresses   : 254, dont 253 pour les postes',
+    '! Passerelle : 192.168.10.254',
+    '! Diffusion  : 192.168.10.255',
+    'vlan 10', ' name Admin', ' exit',
+  ].join('\n');
+
+  it('désactivée par défaut ; activée, elle s’affiche, se copie et se retient', async () => {
+    openProject(switchProject());
+    render(App);
+    expect(pre()).toBe('vlan 10\n name Admin\n exit');
+    await fireEvent.click(option()!);
+    expect(pre()).toBe(DETAILED);
+    expect(JSON.parse(localStorage.getItem(PREFS_KEY)!).vlanDetails).toBe(true);
+    expect(loadOutputPrefs().vlanDetails).toBe(true);
+    await withClipboard(async (writeText) => {
+      await fireEvent.click(screen.getByRole('button', { name: 'Copier le bloc Création des VLAN' }));
+      await vi.waitFor(() => expect(writeText).toHaveBeenCalled());
+      expect(writeText.mock.calls[0][0]).toContain(DETAILED);
+    });
+  });
+
+  it('absente quand elle n’aurait aucun effet : aucun VLAN créé, VLAN étendu hors plan, VLAN sans réseau', () => {
+    const none = switchProject();
+    (none.devices[0] as SwitchDevice).vlanIds = [];
+    const extended = switchProject();
+    Object.assign(extended.devices[0], { vlanIds: [], parkUnused: { vlanId: 2000, name: 'PARKING' } });
+    const noNetwork = switchProject();
+    noNetwork.vlans[0].network = '';
+    for (const p of [none, extended, noNetwork]) {
+      openProject(p);
+      render(App);
+      expect(option()).toBeNull();
+      cleanup();
+    }
+  });
+
+  it('VLAN du plan créé seulement pour les ports inutilisés : détaillé aussi', async () => {
+    const p = switchProject();
+    Object.assign(p.devices[0], { vlanIds: [], parkUnused: { vlanId: 10, name: 'PARKING' } });
+    openProject(p);
+    render(App);
+    await fireEvent.click(option()!);
+    expect(document.querySelector('[data-block="unused"] pre')!.textContent).toContain('! Diffusion  : 192.168.10.255\nvlan 10');
+  });
+
+  it('présente dans « Télécharger .txt » et « Tout télécharger »', async () => {
+    outputPrefs.vlanDetails = true;
+    openProject(switchProject());
+    render(App);
+    const blobs: Blob[] = [];
+    const { createObjectURL, revokeObjectURL } = URL;
+    URL.createObjectURL = (b) => { blobs.push(b as Blob); return 'blob:x'; };
+    URL.revokeObjectURL = () => {};
+    vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => {});
+    try {
+      await fireEvent.click(screen.getByRole('button', { name: 'Télécharger .txt' }));
+      await vi.waitFor(() => expect(blobs).toHaveLength(1));
+      await fireEvent.click(screen.getByRole('button', { name: 'Tout télécharger' }));
+      await vi.waitFor(() => expect(blobs).toHaveLength(2));
+      for (const b of blobs) expect(await b.text()).toContain(DETAILED);
+    } finally {
+      Object.assign(URL, { createObjectURL, revokeObjectURL });
+    }
+  });
+
+  it('changée pendant une copie : pas de « Configuration copiée » pour l’ancien texte', async () => {
+    openProject(switchProject());
+    render(App);
+    await withClipboard(async (writeText) => {
+      let finish = () => {};
+      writeText.mockReturnValue(new Promise<void>((r) => (finish = r)));
+      await fireEvent.click(screen.getByRole('button', { name: 'Copier' }));
+      await vi.waitFor(() => expect(writeText).toHaveBeenCalled());
+      await fireEvent.click(option()!);
+      finish();
+      await new Promise((r) => setTimeout(r, 0));
+      await tick();
+      expect(screen.queryByText('Configuration copiée.')).toBeNull();
     });
   });
 });

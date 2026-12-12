@@ -1,10 +1,10 @@
 import type { BlockId } from '../generators/types';
 
 /** Réglages d'affichage du panneau « Configuration générée », retenus dans ce navigateur (jamais envoyés). */
-export type OutputPrefs = { colors: boolean; lineNumbers: boolean; size: 's' | 'm' | 'l' };
+export type OutputPrefs = { colors: boolean; lineNumbers: boolean; size: 's' | 'm' | 'l'; vlanDetails: boolean };
 
 export const PREFS_KEY = 'koala:affichage';
-const DEFAULTS: OutputPrefs = { colors: true, lineNumbers: false, size: 'm' };
+const DEFAULTS: OutputPrefs = { colors: true, lineNumbers: false, size: 'm', vlanDetails: false };
 
 /** Préférences enregistrées ; valeur absente, abîmée ou inconnue : réglage par défaut. */
 export function loadOutputPrefs(): OutputPrefs {
@@ -19,6 +19,7 @@ export function loadOutputPrefs(): OutputPrefs {
     colors: typeof saved.colors === 'boolean' ? saved.colors : DEFAULTS.colors,
     lineNumbers: typeof saved.lineNumbers === 'boolean' ? saved.lineNumbers : DEFAULTS.lineNumbers,
     size: saved.size === 's' || saved.size === 'm' || saved.size === 'l' ? saved.size : DEFAULTS.size,
+    vlanDetails: typeof saved.vlanDetails === 'boolean' ? saved.vlanDetails : DEFAULTS.vlanDetails,
   };
 }
 

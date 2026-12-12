@@ -14,7 +14,7 @@ beforeEach(() => {
   closeProject();
   app.comments = false;
   localStorage.clear();
-  Object.assign(outputPrefs, { colors: true, lineNumbers: false, size: 'm' });
+  Object.assign(outputPrefs, { colors: true, lineNumbers: false, size: 'm', vlanDetails: false });
 });
 afterEach(() => cleanup());
 
