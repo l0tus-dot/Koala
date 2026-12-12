@@ -40,8 +40,8 @@ export function configText(project: Project, d: Device, noteExcluded = false): s
   return (gone.length ? `! Blocs exclus : ${gone.join(', ')}\n` : '') + renderConfig(kept, { comments: app.comments });
 }
 
-export function saveText(text: string, name: string): void {
-  const url = URL.createObjectURL(new Blob([text], { type: 'text/plain' }));
+export function saveText(text: string, name: string, type = 'text/plain'): void {
+  const url = URL.createObjectURL(new Blob([text], { type }));
   const a = document.createElement('a');
   a.href = url;
   a.download = name;

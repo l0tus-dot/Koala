@@ -135,7 +135,7 @@ describe('alertes regroupées une seule fois (point 35)', () => {
     expect(map.has(1)).toBe(false);
   });
 
-  it('par section du formulaire, avec les mêmes résultats que sectionAlerts', () => {
+  it('par section du formulaire', () => {
     const p = newProject('TP', 'project');
     const sw = newSwitch() as SwitchDevice;
     sw.hostname = 'mauvais nom';

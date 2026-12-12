@@ -3,14 +3,21 @@ import { parseProjectFile, serializeProject } from './file';
 
 const KEY = 'koala:draft';
 
-/** Sauvegarde automatique : jamais de mots de passe, erreurs de stockage ignorées. */
-export function saveDraft(p: Project): void {
+/** Sauvegarde automatique, jamais de mots de passe ; false si le navigateur refuse (quota dépassé, stockage indisponible). */
+export function saveDraft(p: Project): boolean {
   const text = serializeProject(p, { includePasswords: false });
   try {
     localStorage.setItem(KEY, text);
+    return true;
   } catch {
-    // quota dépassé ou stockage indisponible : on continue sans brouillon
+    return false;
   }
+}
+
+/** Le brouillon du navigateur est celui de ce projet. Comparés après la même relecture, qui peut changer l'ordre des champs. */
+export function isDraft(p: Project): boolean {
+  const r = parseProjectFile(serializeProject(p, { includePasswords: false }));
+  return r.ok && JSON.stringify(loadDraft()) === JSON.stringify(r.project);
 }
 
 export function loadDraft(): Project | null {

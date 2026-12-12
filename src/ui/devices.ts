@@ -104,7 +104,6 @@ export function sectionFor(a: Alert, shown: readonly SectionKey[]): SectionKey {
 
 /**
  * Alertes d'un équipement rangées par section, en un seul passage (au lieu d'un filtre par section).
- * Mêmes résultats que sectionAlerts, section par section.
  */
 export function alertsBySection(list: Alert[], device: Device, project: Project): Map<SectionKey, Alert[]> {
   const shown = renderedSections(device, project);
@@ -133,17 +132,11 @@ export function alertsByVlanRow(list: Alert[]): Map<number, Alert[]> {
   return map;
 }
 
-/** Alertes d'un équipement rangées dans une section. */
-export function sectionAlerts(list: Alert[], device: Device, project: Project, key: SectionKey): Alert[] {
-  const shown = renderedSections(device, project);
-  return list.filter((a) => a.deviceId === device.id && sectionFor(a, shown) === key);
-}
-
 /** Sections ouvertes par défaut : Général et la première section (dans l'ordre du formulaire) contenant une erreur. */
 export function defaultOpenSections(list: Alert[], device: Device, project: Project): Set<SectionKey> {
   const open = new Set<SectionKey>(['general']);
-  const first = renderedSections(device, project).find((k) =>
-    sectionAlerts(list, device, project, k).some((a) => a.level === 'error'));
+  const groups = alertsBySection(list, device, project);
+  const first = renderedSections(device, project).find((k) => groups.get(k)?.some((a) => a.level === 'error'));
   if (first) open.add(first);
   return open;
 }

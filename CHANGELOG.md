@@ -1,5 +1,23 @@
 # Notes de version
 
+## 1.1.0 (décembre 2026)
+
+### Nouveau
+
+- **Page « Configurations »** : celles de tous les équipements au même endroit, avec le choix des équipements et des blocs à inclure, en un seul fichier ou un fichier par équipement. « Tout télécharger » se trouve maintenant là.
+- **Configuration à la carte** : couleurs, taille du texte, numéros de ligne, copie d'un seul bloc, blocs à exclure, détails des VLAN en commentaires.
+- **VLAN** : adresses utilisables, plage, masque et diffusion affichés dans le plan, et dans une bulle au survol d'un VLAN.
+- **Administration d'un switch** : adresse et passerelle proposées selon le VLAN choisi ; un masque différent de celui du VLAN est signalé.
+- **Nouvelle apparence** : une couleur par VLAN, panneau de ports, nouvel accueil, largeur des colonnes réglable à la souris ou au clavier.
+
+### Corrigé
+
+- Si le navigateur refuse de garder le travail (stockage plein ou bloqué), « Accueil » et « Recharger » demandent une confirmation au lieu de tout perdre.
+- Deux onglets ouverts : quitter un onglet où rien n'a changé ne remplace plus le travail gardé par l'autre ; « Accueil » prévient si ce projet-ci n'est plus gardé.
+- L'accueil, le bouton « Accueil » et le bandeau de mise à jour rappellent que les mots de passe ne sont pas gardés.
+- Une interface utilisée deux fois : le message nomme les lignes en cause comme à l'écran, quand elles diffèrent.
+- Un message d'erreur ou d'avertissement ne décale plus les cases de sa ligne.
+
 ## 1.0.0 (décembre 2026)
 
 Première version complète de Koala, le générateur de configurations Cisco IOS commentées pour les TP de BTS SIO.

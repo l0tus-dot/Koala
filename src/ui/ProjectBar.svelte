@@ -2,9 +2,11 @@
   import { projectFileName, serializeProject } from '../persistence/file';
   import AlertBanner from './AlertBanner.svelte';
   import AlertList from './AlertList.svelte';
-  import { app, closeProject, confirmReplace, openFile, projectSnapshot } from './state.svelte';
+  import { saveText } from './config-export';
+  import OpenFile from './OpenFile.svelte';
+  import { app, closeProject, confirmLeave, projectSnapshot } from './state.svelte';
 
-  let fileInput = $state<HTMLInputElement>();
+  let opener = $state<ReturnType<typeof OpenFile>>();
   let saving = $state(false);
   let includePasswords = $state(false);
   let saveButton = $state<HTMLButtonElement>();
@@ -37,37 +39,16 @@
     saveButton?.focus();
   }
 
-  /** Accueil : retour à l'écran d'accueil sans question ; le brouillon est gardé et l'accueil confirme avant de l'écraser. */
-  function homeClick() {
-    closeProject();
-  }
-
-  /** Après la confirmation, le focus revient au bouton Ouvrir : c'est là qu'on retombe en quittant le choix du fichier. */
-  async function openClick(e: MouseEvent) {
-    const button = e.currentTarget as HTMLElement;
-    if (!(await confirmReplace())) return;
-    button.focus();
-    fileInput?.click();
+  /** Accueil : sans question si le brouillon est bien gardé ; l'accueil confirme avant de l'écraser. */
+  async function homeClick() {
+    if (await confirmLeave()) closeProject();
   }
 
   function download() {
     const project = projectSnapshot();
     if (!project) return;
-    const blob = new Blob([serializeProject(project, { includePasswords })], { type: 'application/json' });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = projectFileName(project);
-    a.click();
-    setTimeout(() => URL.revokeObjectURL(url), 1000);
+    saveText(serializeProject(project, { includePasswords }), projectFileName(project), 'application/json');
     closeSave();
-  }
-
-  async function onFile(e: Event) {
-    const input = e.currentTarget as HTMLInputElement;
-    const file = input.files?.[0];
-    if (file) await openFile(file);
-    input.value = '';
   }
 </script>
 
@@ -79,11 +60,11 @@
         <input type="text" bind:value={app.project.name} /></label>
       <AlertBanner />
       <div class="file">
-        <button onclick={openClick} title="Ouvrir un fichier .json (tu peux aussi le glisser dans la fenêtre)">Ouvrir</button>
+        <button onclick={(e) => opener?.open(e)} title="Ouvrir un fichier .json (tu peux aussi le glisser dans la fenêtre)">Ouvrir</button>
         <button bind:this={saveButton} onclick={() => (saving = true)}>Enregistrer</button>
-        <button onclick={homeClick} title="Revenir à l'accueil : le projet reste enregistré comme brouillon">Accueil</button>
+        <button onclick={homeClick} title="Revenir à l'accueil : le projet est gardé dans ce navigateur, sauf les mots de passe">Accueil</button>
       </div>
-      <input bind:this={fileInput} type="file" accept=".json" hidden onchange={onFile} aria-label="Fichier projet" />
+      <OpenFile bind:this={opener} />
     </div>
     <AlertList />
   </header>

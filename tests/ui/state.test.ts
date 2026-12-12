@@ -3,7 +3,9 @@ import { cleanup, fireEvent, render, screen } from '@testing-library/svelte';
 import { answerDialog } from './dialog-helpers';
 import { tick } from 'svelte';
 import App from '../../src/App.svelte';
+import { loadDraft, saveDraft } from '../../src/persistence/draft';
 import * as state from '../../src/ui/state.svelte';
+import { signalerMiseAJour } from '../../src/ui/UpdateBanner.svelte';
 import { alerts, app, closeProject, flushAlerts, initAutosave, openProject, projectSnapshot, removeDevice } from '../../src/ui/state.svelte';
 import { newAcl, newProject, newRouter, newSwitch } from '../../src/model/factories';
 import type { RouterDevice, SwitchDevice } from '../../src/model/types';
@@ -127,6 +129,151 @@ describe('brouillon (point 31)', () => {
     vi.spyOn(document, 'visibilityState', 'get').mockReturnValue('hidden');
     document.dispatchEvent(new Event('visibilitychange'));
     expect(localStorage.getItem('koala:draft')).toContain('Onglet caché');
+  });
+
+  it('quitter un onglet sans modification en attente ne remplace pas le brouillon d’un autre onglet', async () => {
+    vi.useFakeTimers();
+    initAutosave();
+    openProject(newProject('Vieil onglet', 'project'));
+    await vi.advanceTimersByTimeAsync(600);
+    saveDraft(newProject('Onglet récent', 'project'));
+    window.dispatchEvent(new Event('pagehide'));
+    expect(loadDraft()?.name).toBe('Onglet récent');
+  });
+
+  it('enregistrement refusé : nouvel essai en quittant la page', async () => {
+    vi.useFakeTimers();
+    initAutosave();
+    const full = vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => { throw new DOMException('full', 'QuotaExceededError'); });
+    openProject(newProject('Refusé puis gardé', 'project'));
+    await vi.advanceTimersByTimeAsync(600);
+    full.mockRestore();
+    window.dispatchEvent(new Event('pagehide'));
+    expect(loadDraft()?.name).toBe('Refusé puis gardé');
+  });
+});
+
+describe('quitter le projet quand le navigateur refuse de garder le brouillon', () => {
+  const refuse = () => vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => { throw new DOMException('full', 'QuotaExceededError'); });
+  const clickHome = () => fireEvent.click(screen.getByRole('button', { name: 'Accueil' }));
+
+  it('« Accueil » demande confirmation ; refuser garde le projet', async () => {
+    withMgmt();
+    refuse();
+    await clickHome();
+    expect(screen.getByRole('dialog').textContent).toContain('Enregistrer');
+    await answerDialog('Rester');
+    expect(app.project?.name).toBe('TP');
+  });
+
+  it('« Accueil » confirmé : le projet est fermé', async () => {
+    withMgmt();
+    refuse();
+    await clickHome();
+    await answerDialog('Quitter sans garder');
+    expect(app.project).toBeNull();
+  });
+
+  it('projet vide : aucune question', async () => {
+    openProject(newProject('Vide', 'project'));
+    render(App);
+    refuse();
+    await clickHome();
+    expect(app.project).toBeNull();
+  });
+
+  /** Projet ouvert ici et gardé, puis un autre onglet garde le sien à la place. */
+  async function replacedByOtherTab() {
+    vi.useFakeTimers();
+    initAutosave();
+    withMgmt();
+    await vi.advanceTimersByTimeAsync(600);
+    saveDraft(newProject('Onglet récent', 'project'));
+    await clickHome();
+  }
+
+  it('« Accueil » sans modification : le brouillon plus récent d’un autre onglet n’est pas remplacé, et c’est dit', async () => {
+    await replacedByOtherTab();
+    expect(screen.getByRole('dialog').textContent).toContain('autre onglet');
+    await answerDialog('Quitter sans garder');
+    expect(app.project).toBeNull();
+    expect(loadDraft()?.name).toBe('Onglet récent');
+  });
+
+  it('brouillon d’un autre onglet : « Rester » garde le projet ouvert', async () => {
+    await replacedByOtherTab();
+    await answerDialog('Rester');
+    expect(app.project?.name).toBe('TP');
+  });
+
+  it('même projet réécrit à l’identique par un autre onglet (champs dans un autre ordre) : aucune question', async () => {
+    vi.useFakeTimers();
+    initAutosave();
+    // ACL ajoutée avant l'administration : la relecture du brouillon les remet dans l'autre ordre.
+    const sw = newSwitch() as SwitchDevice;
+    delete sw.mgmt;
+    sw.acls = [newAcl('standard', [])];
+    sw.mgmt = { vlanId: 1, ip: '', defaultGateway: '' };
+    const p = newProject('TP', 'project');
+    p.devices.push(sw);
+    openProject(p);
+    render(App);
+    await vi.advanceTimersByTimeAsync(600);
+    const before = localStorage.getItem('koala:draft');
+    saveDraft(loadDraft()!);
+    expect(localStorage.getItem('koala:draft')).not.toBe(before);
+    await clickHome();
+    expect(app.project).toBeNull();
+  });
+
+  it('accueil resté ouvert : « Reprendre » suit le brouillon gardé par un autre onglet', async () => {
+    saveDraft(newProject('TP', 'project'));
+    render(App);
+    saveDraft(newProject('TP v2', 'project'));
+    window.dispatchEvent(new StorageEvent('storage', { key: 'koala:draft' }));
+    await tick();
+    await fireEvent.click(screen.getByRole('button', { name: /Reprendre « TP v2 »/ }));
+    expect(app.project?.name).toBe('TP v2');
+  });
+
+  it('brouillon effacé entre-temps (données du navigateur vidées) : « Accueil » le garde à nouveau, sans question', async () => {
+    vi.useFakeTimers();
+    initAutosave();
+    withMgmt();
+    await vi.advanceTimersByTimeAsync(600);
+    localStorage.clear();
+    await clickHome();
+    expect(app.project).toBeNull();
+    expect(loadDraft()?.name).toBe('TP');
+  });
+
+  it('« Recharger » (nouvelle version) demande la même confirmation', async () => {
+    const reload = vi.fn();
+    withMgmt();
+    signalerMiseAJour(reload);
+    await tick();
+    refuse();
+    await fireEvent.click(screen.getByRole('button', { name: 'Recharger' }));
+    expect(reload).not.toHaveBeenCalled();
+    await answerDialog('Quitter sans garder');
+    expect(reload).toHaveBeenCalledOnce();
+    signalerMiseAJour(null);
+  });
+});
+
+describe('les mots de passe ne sont pas gardés : c’est dit avant de quitter et au retour', () => {
+  it('bouton « Accueil », bandeau de mise à jour et « Reprendre »', async () => {
+    withMgmt();
+    signalerMiseAJour(() => {});
+    await tick();
+    const home = screen.getByRole('button', { name: 'Accueil' });
+    expect(home.title).toContain('sauf les mots de passe');
+    expect(screen.getByText(/Nouvelle version disponible/).textContent).toContain('mots de passe ne seront pas gardés');
+    await fireEvent.click(home);
+    expect(document.getElementById('start-resume-desc')!.textContent).toContain('sauf les mots de passe');
+    // Aucun projet ouvert : rien à perdre, le bandeau n'en parle plus.
+    expect(screen.getByText(/Nouvelle version disponible/).textContent).not.toContain('mots de passe');
+    signalerMiseAJour(null);
   });
 });
 

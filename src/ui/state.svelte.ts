@@ -3,7 +3,7 @@ import type { VlsmRow } from '../addressing/vlsm';
 import { newRouter, newSwitch } from '../model/factories';
 import { untrack } from 'svelte';
 import type { Device, LinkRef, Project, Vlan } from '../model/types';
-import { loadDraft, saveDraft } from '../persistence/draft';
+import { isDraft, loadDraft, saveDraft } from '../persistence/draft';
 import { parseProjectFile } from '../persistence/file';
 import { validateProject } from '../validation';
 import type { Alert } from '../validation/types';
@@ -106,9 +106,41 @@ export async function confirmReplace(): Promise<boolean> {
   });
 }
 
+/** Dernière copie du projet que cet onglet a réussi à garder dans le brouillon. */
+let kept: Project | null = null;
+
+/**
+ * false si le navigateur refuse. Rien de nouveau depuis la dernière fois : on n'écrit pas, un autre onglet a pu
+ * garder un brouillon plus récent.
+ */
+function keepDraft(snap: Project): boolean {
+  if (snap === kept && loadDraft()) return true;
+  if (!saveDraft(snap)) return false;
+  kept = snap;
+  return true;
+}
+
+/** Avant « Accueil » ou « Recharger » : confirmation si le brouillon du navigateur n'est pas celui de ce projet non vide. */
+export async function confirmLeave(): Promise<boolean> {
+  const snap = projectSnapshot();
+  if (!snap || !projectHasContent()) return true;
+  const written = keepDraft(snap);
+  if (written && isDraft(snap)) return true;
+  const why = written
+    ? 'Un autre onglet de Koala a gardé un travail plus récent à la place de celui-ci : cette version sera perdue.'
+    : "Le navigateur refuse de garder ton travail (stockage plein ou bloqué) : ce qui n'a pas été gardé sera perdu, peut-être tout le projet.";
+  return askConfirm({
+    title: `Quitter « ${snap.name} » sans le garder ?`,
+    detail: `${why} Reste, puis utilise « Enregistrer » pour le garder dans un fichier.`,
+    confirm: 'Quitter sans garder',
+    cancel: 'Rester',
+    danger: true,
+  });
+}
+
 export function closeProject(): void {
   const snap = projectSnapshot();
-  if (snap) saveDraft(snap);
+  if (snap) keepDraft(snap);
   // Retour à l'accueil depuis un projet : le focus ira sur son titre.
   startFocus.pending = !!app.project;
   formFocus.pending = false;
@@ -361,13 +393,13 @@ export function initAutosave(): void {
     $effect(() => {
       const snap = snapshot;
       if (!snap) return;
-      const timer = setTimeout(() => saveDraft(snap), 500);
+      const timer = setTimeout(() => keepDraft(snap), 500);
       return () => clearTimeout(timer);
     });
   });
   // Page fermée, rechargée ou passée en arrière-plan : la dernière frappe est enregistrée sans attendre.
   const saveNow = () => {
-    if (snapshot) saveDraft(snapshot);
+    if (snapshot) keepDraft(snapshot);
   };
   window.addEventListener('pagehide', saveNow);
   document.addEventListener('visibilitychange', () => {

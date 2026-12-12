@@ -32,11 +32,6 @@
   const mgmtList = $derived(fieldAlerts(all, sw.id, 'mgmt', true));
   const parkList = $derived(fieldAlerts(all, sw.id, 'parkUnused', true));
 
-  /** VLAN supprimé du plan : retiré de ses usages (même nettoyage que le plan du projet). */
-  function removeVlan(id: number) {
-    removeVlanUsages(project, id);
-  }
-
   function toggleMgmt(on: boolean) {
     if (!on) return void delete sw.mgmt;
     const vlanId = sw.vlanIds.find(isVlanId) ?? 1;
@@ -82,7 +77,7 @@
 
 <Section key="vlans" title="VLANs">
   {#if project.mode === 'single'}
-    <VlanQuickAdd {project} legend="VLANs" hiddenLegend onadded={(id) => addSorted(sw.vlanIds, id)} onremoved={removeVlan} />
+    <VlanQuickAdd {project} legend="VLANs" hiddenLegend onadded={(id) => addSorted(sw.vlanIds, id)} onremoved={(id) => removeVlanUsages(project, id)} />
   {/if}
   <div class="spaced">
     <VlanChecks ids={sw.vlanIds} vlans={project.vlans} legend="VLANs créés sur ce switch"

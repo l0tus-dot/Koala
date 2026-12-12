@@ -2,7 +2,7 @@
 declare const __APP_VERSION__: string;
 declare const __BUILD_DATE__: string;
 
-/** Version de Koala, reprise de package.json (ex. « 1.0.0 »). */
+/** Version de Koala, reprise de package.json (ex. « 1.1.0 »). */
 export const APP_VERSION: string = __APP_VERSION__;
 
 /** Date de construction, au format AAAA-MM-JJ. */

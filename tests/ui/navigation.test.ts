@@ -5,7 +5,7 @@ import { tick } from 'svelte';
 import App from '../../src/App.svelte';
 import { app, closeProject, openProject } from '../../src/ui/state.svelte';
 import { newProject, newRouter, newSwitch } from '../../src/model/factories';
-import { deviceStatus, renderedSections, sectionAlerts, sectionFor, sectionOf } from '../../src/ui/devices';
+import { alertsBySection, deviceStatus, renderedSections, sectionFor, sectionOf } from '../../src/ui/devices';
 import { validateProject } from '../../src/validation';
 import type { Alert } from '../../src/validation/types';
 import type { Device, RouterDevice, SwitchDevice } from '../../src/model/types';
@@ -95,7 +95,8 @@ describe('état des équipements', () => {
     sw.mgmt = { vlanId: 1, ip: 'x', defaultGateway: '' };
     p.devices.push(sw);
     const list = validateProject(p);
-    const total = renderedSections(sw, p).reduce((n, k) => n + sectionAlerts(list, sw, p, k).length, 0);
+    const groups = alertsBySection(list, sw, p);
+    const total = renderedSections(sw, p).reduce((n, k) => n + (groups.get(k)?.length ?? 0), 0);
     expect(total).toBe(list.filter((a) => a.deviceId === sw.id).length);
     expect(total).toBeGreaterThan(3);
   });

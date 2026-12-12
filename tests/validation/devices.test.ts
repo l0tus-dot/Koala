@@ -66,6 +66,13 @@ describe('règles des équipements', () => {
     expect(codes(b)).toEqual(['iface-used-twice']);
     expect(b[0].deviceId).toBe('r1');
     expect(b[0].field).toBe('roas.iface');
+    // Les lignes en cause sont nommées comme à l'écran, jamais par leur chemin interne (« access[0].ports »).
+    expect(a[0].message).toContain("(les ports d'accès « Gi0/1 » et l'interface trunk « Gi0/1 »)");
+    expect(b[0].message).toContain("(l'interface « Gi0/0 » et l'interface ROAS « Gi0/0 »)");
+    // Même ligne saisie deux fois : pas de « X et X ».
+    const c = withDefect((p) => { r1(p).interfaces.push({ iface: 'Gi0/1', ip: '', description: '' }, { iface: 'Gi0/1', ip: '', description: '' }); })
+      .filter((x) => x.code === 'iface-used-twice');
+    expect(c[0].message).toMatch(/Gi0\/1 est utilisée plusieurs fois\.$/);
   });
 
   it('vlan-not-in-plan : VLAN supprimé mais encore sur un port d\'accès (Review Focus 4)', () => {

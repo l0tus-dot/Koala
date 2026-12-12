@@ -11,15 +11,23 @@
   }
 </script>
 
+<script lang="ts">
+  import { app, confirmLeave } from './state.svelte';
+
+  async function reload() {
+    if (await confirmLeave()) recharger?.();
+  }
+</script>
+
 <!--
-  Le brouillon est enregistré automatiquement : recharger ne fait rien perdre.
+  Le brouillon est enregistré automatiquement, sauf les mots de passe : « Recharger » prévient s'il n'a pas pu l'être.
   Zone d'annonce toujours présente (lue par les lecteurs d'écran quand son texte arrive) ; seuls le texte et le bouton changent.
 -->
 <div role="status">
   {#if recharger}
     <div class="update">
-      <span>Nouvelle version disponible.</span>
-      <button type="button" onclick={() => recharger?.()}>Recharger</button>
+      <span>Nouvelle version disponible.{#if app.project}{' '}Les mots de passe ne seront pas gardés : enregistre d'abord si besoin.{/if}</span>
+      <button type="button" onclick={reload}>Recharger</button>
     </div>
   {/if}
 </div>

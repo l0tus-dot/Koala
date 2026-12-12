@@ -151,11 +151,11 @@ function ifaceUsedTwice(p: Project): Alert[] {
     for (const s of slotsOf(d)) {
       for (const port of usablePorts(d, s) ?? []) {
         const before = first.get(port);
-        if (before === undefined) first.set(port, s.field);
+        if (before === undefined) first.set(port, s.what);
         else if (!reported.has(port)) {
           reported.add(port);
           out.push(error('iface-used-twice',
-            `${label(d)} : l'interface ${port} est utilisée plusieurs fois (${before} et ${s.field}).`, d.id, s.field));
+            `${label(d)} : l'interface ${port} est utilisée plusieurs fois${before === s.what ? '' : ` (${before} et ${s.what})`}.`, d.id, s.field));
         }
       }
     }

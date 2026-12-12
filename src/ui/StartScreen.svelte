@@ -3,14 +3,15 @@
   import { newProject, newRouter, newSwitch } from '../model/factories';
   import { loadDraft } from '../persistence/draft';
   import { APP_VERSION, BUILD_DATE } from '../version';
-  import { confirmReplace, openFile, openProject, startFocus } from './state.svelte';
+  import OpenFile from './OpenFile.svelte';
+  import { confirmReplace, openProject, startFocus } from './state.svelte';
   import { plural } from './devices';
 
   /** Symbole Koala (le même que l'icône de l'application, public/favicon.svg). */
   const KOALA = 'M53.57 125.82A74.43 70.8 0 1 1 202.43 125.82A74.43 70.8 0 1 1 53.57 125.82ZM10 85.88A34.49 34.49 0 1 1 78.98 85.88A34.49 34.49 0 1 1 10 85.88ZM19.98 82.25A17.25 17.25 0 1 0 54.48 82.25A17.25 17.25 0 1 0 19.98 82.25ZM177.02 85.88A34.49 34.49 0 1 1 246 85.88A34.49 34.49 0 1 1 177.02 85.88ZM201.52 82.25A17.25 17.25 0 1 0 236.02 82.25A17.25 17.25 0 1 0 201.52 82.25ZM75.35 133.08A52.65 49.02 0 1 0 180.65 133.08A52.65 49.02 0 1 0 75.35 133.08ZM117.11 122.18L138.89 122.18A14.52 14.52 0 0 1 153.42 136.71L153.42 151.23A25.42 25.42 0 0 1 128 176.65L128 176.65A25.42 25.42 0 0 1 102.58 151.23L102.58 136.71A14.52 14.52 0 0 1 117.11 122.18ZM111.64 112.03A15.43 15.43 0 0 1 82.64 112.03A6.35 6.35 0 0 1 94.58 107.69A2.72 2.72 0 0 0 99.7 107.69A6.35 6.35 0 0 1 111.64 112.03ZM173.36 112.03A15.43 15.43 0 0 1 144.36 112.03A6.35 6.35 0 0 1 156.3 107.69A2.72 2.72 0 0 0 161.42 107.69A6.35 6.35 0 0 1 173.36 112.03Z';
 
-  const draft = loadDraft();
-  let fileInput: HTMLInputElement;
+  let draft = $state.raw(loadDraft());
+  let opener = $state<ReturnType<typeof OpenFile>>();
   let title = $state<HTMLElement>();
 
   // Retour par « Accueil » : le focus va sur le titre, le lecteur d'écran annonce le changement d'écran.
@@ -31,20 +32,10 @@
     p.devices.push(kind === 'switch' ? newSwitch() : newRouter());
     openProject(p);
   }
-  /** Après la confirmation, le focus revient au bouton Ouvrir : c'est là qu'on retombe en quittant le choix du fichier. */
-  async function openClick(e: MouseEvent) {
-    const button = e.currentTarget as HTMLElement;
-    if (!(await confirmReplace())) return;
-    button.focus();
-    fileInput.click();
-  }
-  async function onFile(e: Event) {
-    const input = e.currentTarget as HTMLInputElement;
-    const file = input.files?.[0];
-    if (file) await openFile(file);
-    input.value = '';
-  }
 </script>
+
+<!-- Un autre onglet a gardé son travail : « Reprendre » propose celui-là, pas une ancienne copie. -->
+<svelte:window onstorage={() => (draft = loadDraft())} />
 
 <!-- Deux zones : à gauche ce que fait Koala (marque, phrase, schéma décoratif), à droite les actions. -->
 <div class="start">
@@ -72,10 +63,10 @@
   <main class="side">
     <h2>Que veux-tu faire ?</h2>
     {#if draft}
-      <button class="act resume" aria-labelledby="start-resume" aria-describedby="start-resume-desc" onclick={() => openProject(draft)}>
+      <button class="act resume" aria-labelledby="start-resume" aria-describedby="start-resume-desc" onclick={() => draft && openProject(draft)}>
         <svg class="ic" viewBox="0 0 28 28" aria-hidden="true" focusable="false"><g fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M5 14a9 9 0 1 0 3-6.7" /><path d="M5 5v4h4" /></g></svg>
         <span class="txt"><strong id="start-resume">Reprendre « {draft.name} »</strong>
-          <span class="desc" id="start-resume-desc">{plural(draft.vlans.length, 'VLAN')} · {plural(draft.devices.length, 'équipement')} · gardé dans ce navigateur</span></span>
+          <span class="desc" id="start-resume-desc">{plural(draft.vlans.length, 'VLAN')} · {plural(draft.devices.length, 'équipement')} · gardé dans ce navigateur, sauf les mots de passe</span></span>
         {@render chevron()}
       </button>
     {/if}
@@ -98,7 +89,7 @@
         <button onclick={() => startSingle('router')}>Un routeur</button>
       </div>
     {/if}
-    <button class="act" aria-labelledby="start-open" aria-describedby="start-open-desc" onclick={openClick}>
+    <button class="act" aria-labelledby="start-open" aria-describedby="start-open-desc" onclick={(e) => opener?.open(e)}>
       <svg class="ic" viewBox="0 0 28 28" aria-hidden="true" focusable="false"><path d="M4 7h7l2 2h11v12H4z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" /></svg>
       <span class="txt"><strong id="start-open">Ouvrir un projet</strong>
         <span class="desc" id="start-open-desc">Fichier .json enregistré avec Koala ; tu peux aussi le glisser dans la fenêtre</span></span>
@@ -107,7 +98,7 @@
     <!-- Le parcours, du plan à la configuration : les brins reprennent les couleurs des VLAN. -->
     <p class="steps"><strong>Plan d'adressage</strong><span class="strand f1" aria-hidden="true"></span><strong>Équipements</strong><span
       class="strand f2" aria-hidden="true"></span><strong>Configuration à coller</strong></p>
-    <input bind:this={fileInput} type="file" accept=".json" hidden onchange={onFile} aria-label="Fichier projet" />
+    <OpenFile bind:this={opener} />
     <p class="version">Version {APP_VERSION} · construite le {BUILD_DATE}</p>
   </main>
 </div>

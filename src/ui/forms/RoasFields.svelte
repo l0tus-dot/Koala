@@ -26,11 +26,6 @@
     if (r.roas?.nativeVlan === id) delete r.roas.nativeVlan;
   }
 
-  /** VLAN supprimé du plan : retiré du ROAS, et comme natif (même nettoyage que le plan du projet). */
-  function removeVlan(id: number) {
-    removeVlanUsages(project, id);
-  }
-
   function setNatInside(on: boolean) {
     if (!r.roas) return;
     if (on) r.roas.natInside = true;
@@ -88,7 +83,7 @@
       <FieldAlerts {list} id="{uid}-roas" />
     </div>
     {#if project.mode === 'single'}
-      <VlanQuickAdd {project} legend="Ajouter un VLAN au ROAS" onadded={(id) => addSorted(roas.vlanIds, id)} onremoved={removeVlan} />
+      <VlanQuickAdd {project} legend="Ajouter un VLAN au ROAS" onadded={(id) => addSorted(roas.vlanIds, id)} onremoved={(id) => removeVlanUsages(project, id)} />
     {/if}
   {/if}
 </fieldset>
