@@ -1,8 +1,11 @@
 import { tick } from 'svelte';
+import { broadcastOf, formatIp, inNetwork, networkInfo, networkOf, parseCidr, parseIp } from '../../addressing/ip';
 import { getModel } from '../../catalog/models';
 import { inRange } from '../../generators/cisco-ios/acl';
+import { l3Active, poolExclusions, switchL3 } from '../../generators/cisco-ios/l3';
+import { vlanGateway } from '../../generators/cisco-ios/router-ifaces';
 import { firstFreeAclNumber } from '../../model/factories';
-import type { Acl, Vlan } from '../../model/types';
+import type { Acl, Project, SwitchDevice, Vlan } from '../../model/types';
 import type { Alert } from '../../validation/types';
 
 /** « 10 – Admin », ou « 10 » sans nom ; numéro illisible dans le fichier : « sans numéro ». */
@@ -24,6 +27,54 @@ export const networkHint = (v: Vlan): string =>
  */
 export const VLAN_REMOVE_DETAIL = "Il sera retiré des switchs (VLAN créés et VLAN autorisés des trunks), du router-on-a-stick, "
   + "des SVI (avec les ACL qui leur étaient appliquées) et des pools DHCP. Un trunk qui n'autorisait que lui n'autorisera plus aucun VLAN. Les ports d'accès et l'administration qui l'utilisent ne changent pas : ils seront signalés en erreur.";
+
+/**
+ * Première adresse du VLAN que rien n'utilise ni ne vise dans le projet, avec son masque ; '' si aucune.
+ * D'abord parmi les exclusions de ses pools DHCP : ailleurs, elle pourrait être distribuée à un poste.
+ */
+function firstFreeHost(project: Project, sw: SwitchDevice, vlanId: number, net: { ip: number; prefix: number }): string {
+  const carriers = project.devices.flatMap((d) => (d.kind === 'router' ? d : switchL3(d)) ?? []);
+  const pools = carriers.flatMap((c) => c.dhcp);
+  const taken = new Set([
+    ...project.vlans.map((v) => parseIp(v.gateway ?? '')),
+    ...project.devices.flatMap((d) => (d.kind === 'switch'
+      ? [...(d.id === sw.id ? [] : [d.mgmt?.ip ?? '']), ...(d.l3?.routedPorts ?? []).map((x) => x.ip)]
+      : d.interfaces.map((x) => x.ip))).map((t) => parseCidr(t)?.ip),
+    ...[
+      ...pools.map((x) => x.dns),
+      ...carriers.flatMap((c) => [c.defaultRoute, ...c.staticRoutes.map((x) => x.nextHop), ...('svis' in c ? c.svis.map((x) => x.helperAddress) : [])]),
+      ...project.devices.flatMap((d) => (d.kind === 'router' ? [d.roas?.helperAddress ?? '', ...(d.nat?.statics ?? []).map((x) => x.localIp)] : [])),
+    ].map(parseIp),
+  ]);
+  const first = networkOf(net.ip, net.prefix) + 1;
+  const last = broadcastOf(first, net.prefix) - 1;
+  const excluded = pools.filter((x) => x.vlanId === vlanId).flatMap(poolExclusions);
+  for (const { from, to } of [...excluded, { from: first, to: last }]) {
+    for (let ip = Math.max(from, first); ip <= Math.min(to, last); ip++) if (!taken.has(ip)) return `${formatIp(ip)}/${net.prefix}`;
+  }
+  return '';
+}
+
+type MgmtAddresses = { ip: string; defaultGateway: string };
+
+/**
+ * Adresse et passerelle d'administration pour le VLAN to : une valeur déjà dans son réseau est gardée, les autres
+ * viennent du plan. VLAN sans réseau utilisable : seules les valeurs du VLAN quitté (from) sont vidées.
+ */
+export function mgmtAddresses(project: Project, sw: SwitchDevice, current: MgmtAddresses, to: number, from?: number): MgmtAddresses {
+  const vlan = project.vlans.find((v) => v.id === to);
+  const netOf = (v?: Vlan) => (v && networkInfo(v.network) ? parseCidr(v.network) : null);
+  const net = netOf(vlan);
+  const left = netOf(project.vlans.find((v) => v.id === from));
+  const inside = (ip: number | undefined | null, n: typeof net) => ip != null && !!n && inNetwork(ip, n.ip, n.prefix);
+  const keep = (ip: number | undefined | null) => (net ? inside(ip, net) : !inside(ip, left));
+  // Routage actif : la passerelle par défaut serait ignorée (l3-mgmt-gateway-ignored).
+  const gw = l3Active(sw) ? null : vlanGateway(vlan);
+  return {
+    ip: keep(parseCidr(current.ip)?.ip) ? current.ip : net ? firstFreeHost(project, sw, to, net) : '',
+    defaultGateway: keep(parseIp(current.defaultGateway)) ? current.defaultGateway : gw && inside(gw.ip, net) ? formatIp(gw.ip) : '',
+  };
+}
 
 /** Ajoute id au tableau (modifié sur place) s'il n'y est pas, puis trie. */
 export function addSorted(arr: number[], id: number): void {

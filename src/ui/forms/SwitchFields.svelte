@@ -13,7 +13,7 @@
   import RipFields from './RipFields.svelte';
   import StaticRoutes from './StaticRoutes.svelte';
   import FieldAlerts from './FieldAlerts.svelte';
-  import { addSorted, describedBy, vlanLabel } from './helpers';
+  import { addSorted, describedBy, mgmtAddresses, vlanLabel } from './helpers';
   import { fiberOf } from '../fibres';
   import { networkInfo } from '../../addressing/ip';
   import { isVlanId } from '../../model/vlan';
@@ -38,8 +38,23 @@
   }
 
   function toggleMgmt(on: boolean) {
-    if (on) sw.mgmt = { vlanId: sw.vlanIds.find(isVlanId) ?? 1, ip: '', defaultGateway: '' };
-    else delete sw.mgmt;
+    if (!on) return void delete sw.mgmt;
+    const vlanId = sw.vlanIds.find(isVlanId) ?? 1;
+    proposed = mgmtAddresses(project, sw, { ip: '', defaultGateway: '' }, vlanId);
+    sw.mgmt = { vlanId, ...proposed };
+  }
+
+  let proposed = { ip: '', defaultGateway: '' };
+  /** Saisies des VLAN quittés, même incomplètes ('' : valeur proposée, à recalculer) : parcourir les VLAN aux flèches ne doit rien perdre. */
+  const typed = new Map<number, { ip: string; defaultGateway: string }>();
+
+  function pickMgmtVlan(to: number) {
+    if (!sw.mgmt || to === sw.mgmt.vlanId) return;
+    const { vlanId: from, ip, defaultGateway } = sw.mgmt;
+    typed.set(from, { ip: ip === proposed.ip ? '' : ip, defaultGateway: defaultGateway === proposed.defaultGateway ? '' : defaultGateway });
+    proposed = mgmtAddresses(project, sw, { ip, defaultGateway }, to, from);
+    const back = typed.get(to);
+    sw.mgmt = { vlanId: to, ip: back?.ip || proposed.ip, defaultGateway: back?.defaultGateway || proposed.defaultGateway };
   }
 
   function togglePark(on: boolean) {
@@ -86,7 +101,7 @@
     {@const mgmt = sw.mgmt}
     <div class="entry">
       <Field label="VLAN d'administration">
-        {#snippet children(id)}<VlanSelect {id} bind:value={mgmt.vlanId} vlans={project.vlans} describedby={desc} />{/snippet}
+        {#snippet children(id)}<VlanSelect {id} bind:value={() => mgmt.vlanId, pickMgmtVlan} vlans={project.vlans} describedby={desc} />{/snippet}
       </Field>
       <Field label="Adresse IP/CIDR">
         {#snippet children(id)}<input {id} type="text" spellcheck="false" autocapitalize="off" aria-describedby={desc} bind:value={mgmt.ip} placeholder="192.168.10.2/24" />{/snippet}

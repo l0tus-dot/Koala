@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { tick } from 'svelte';
   import type { Vlan } from '../../model/types';
   import { FIBERS, fiberOf } from '../fibres';
   import { vlanLabel } from './helpers';
@@ -13,11 +14,18 @@
   const name = $props.id();
   const list = $derived(vlans.filter((x) => !Number.isNaN(x.id)));
   const chips = $derived(list.length > 0 && list.length <= FIBERS.length && list.some((v) => v.id === value));
+  let radios = $state<HTMLElement>();
+
+  /** Valeur absente du plan remplacée : les pastilles prennent la place de la liste, et son focus. */
+  async function keepFocus() {
+    await tick();
+    radios?.querySelector<HTMLInputElement>('input:checked')?.focus();
+  }
 </script>
 
 {#if chips}
   <!-- Nom : label (aria-label) ou le libellé du champ (« <id>-label ») ; l'id va au choix courant, que le libellé vise. -->
-  <div class="vlan-radios" role="radiogroup" aria-label={label} aria-labelledby={label ? undefined : `${id}-label`} aria-describedby={describedby}>
+  <div bind:this={radios} class="vlan-radios" role="radiogroup" aria-label={label} aria-labelledby={label ? undefined : `${id}-label`} aria-describedby={describedby}>
     {#each list as v (v)}
       {@const fiber = fiberOf(vlans, v.id)}
       <label class="chip" data-vlan={v.id} style:--strand={fiber ? `var(--fiber-${fiber})` : null}>
@@ -27,7 +35,7 @@
     {/each}
   </div>
 {:else}
-  <select {id} data-vlan={value} aria-label={label} aria-describedby={describedby} bind:value>
+  <select {id} data-vlan={value} aria-label={label} aria-describedby={describedby} bind:value onchange={keepFocus}>
     {#if !vlans.some((v) => v.id === value)}
       <option value={value}>{Number.isNaN(value) ? '?' : value ?? '?'} (absent du plan)</option>
     {/if}
