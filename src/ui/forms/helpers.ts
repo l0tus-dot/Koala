@@ -17,9 +17,9 @@ export function vlanLabel(v: Vlan): string {
 /** Numéro du VLAN d'une interface (« Vlan10 », « Gi0/0.10 »), pour data-vlan ; undefined sinon ou s'il y en a plusieurs. */
 export const ifaceVlan = (iface: string): string | undefined => /^(?:Vlan|[^, ]+\.)(\d+)$/.exec(iface)?.[1];
 
-/** Pourquoi un VLAN n'a pas de détails (networkInfo nul). */
-export const networkHint = (v: Vlan): string =>
-  v.network.trim() ? 'Réseau illisible ou inutilisable pour un VLAN : à corriger.' : 'Réseau à compléter.';
+/** Pourquoi un VLAN n'a pas de détails (networkInfo nul) ; where : où le corriger. */
+export const networkHint = (v: Vlan, where = ''): string =>
+  `${v.network.trim() ? 'Réseau illisible ou inutilisable pour un VLAN : à corriger' : 'Réseau à compléter'}${where}.`;
 
 /**
  * Texte de la confirmation de suppression d'un VLAN (plan du projet et mode équipement seul), fidèle à

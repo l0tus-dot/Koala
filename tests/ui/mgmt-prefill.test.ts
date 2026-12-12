@@ -80,6 +80,80 @@ describe('administration préremplie selon le VLAN', () => {
     }
   });
 
+  it('saisie faite avant de choisir son VLAN : retrouvée après un passage par d’autres VLAN', async () => {
+    open();
+    await toggle();
+    await fireEvent.input(ip(), { target: { value: '192.168.30.77/24' } });
+    await fireEvent.input(gateway(), { target: { value: '192.168.30.9' } });
+    for (const name of [/Test/, /SansGw/, /Test/]) await pick(name);
+    expect(values()).toEqual(['192.168.30.77/24', '192.168.30.9']);
+  });
+
+  it('réseau du VLAN changé entre-temps : saisie qui n’y est plus remplacée, saisie qui y est gardée', async () => {
+    open();
+    await toggle();
+    await fireEvent.input(ip(), { target: { value: '192.168.1.140/27' } });
+    await pick(/Test/);
+    Object.assign(app.project!.vlans[0], { network: '10.0.15.0/24', gateway: '10.0.15.254' });
+    await pick(/Admin/);
+    expect(values()).toEqual(['10.0.15.1/24', '10.0.15.254']);
+    await pick(/SansReseau/);
+    await fireEvent.input(ip(), { target: { value: '172.16.0.5/16' } });
+    await pick(/Admin/);
+    app.project!.vlans[3].network = '172.16.0.0/16';
+    await pick(/SansReseau/);
+    expect(ip().value).toBe('172.16.0.5/16');
+  });
+
+  it('proposition gardée d’un VLAN à l’autre (même réseau) : recalculée quand le plan change', async () => {
+    open((_, p) => Object.assign(p.vlans[1], { network: '192.168.1.128/27', gateway: '192.168.1.158' }));
+    await toggle();
+    await pick(/Test/);
+    await pick(/SansGw/);
+    app.project!.vlans[1].gateway = '192.168.1.129';
+    await pick(/Test/);
+    expect(values()).toEqual(['192.168.1.130/27', '192.168.1.129']);
+  });
+
+  it('réseau du VLAN changé : la saisie en cours, valable dans le nouveau, l’emporte sur la proposition', async () => {
+    open();
+    await toggle();
+    await fireEvent.input(ip(), { target: { value: '192.168.1.140/27' } });
+    await pick(/SansGw/);
+    Object.assign(app.project!.vlans[0], { network: '10.7.0.0/24', gateway: '10.7.0.254' });
+    await fireEvent.input(ip(), { target: { value: '10.7.0.50/24' } });
+    await pick(/Admin/);
+    expect(values()).toEqual(['10.7.0.50/24', '10.7.0.254']);
+  });
+
+  it('réseau du VLAN retouché ou changé : une saisie incomplète est retrouvée, pour être finie', async () => {
+    open();
+    await toggle();
+    await fireEvent.input(ip(), { target: { value: '192.168.1.140' } });
+    await fireEvent.input(gateway(), { target: { value: '192.168.1.' } });
+    for (const network of ['192.168.1.128/27 ', '192.168.1.0/24']) {
+      await pick(/Test/);
+      app.project!.vlans[0].network = network;
+      await pick(/Admin/);
+      expect(values()).toEqual(['192.168.1.140', '192.168.1.']);
+    }
+  });
+
+  it('saisie incomplète finie après un passage par un VLAN sans réseau : le brouillon n’y reste pas', async () => {
+    open();
+    await toggle();
+    const type = async (a: string, g: string) => {
+      await fireEvent.input(ip(), { target: { value: a } });
+      await fireEvent.input(gateway(), { target: { value: g } });
+    };
+    await type('192.168.1.140', '192.168.1.');
+    await pick(/SansReseau/);
+    await pick(/Admin/);
+    await type('192.168.1.140/27', '192.168.1.158');
+    await pick(/SansReseau/);
+    expect(values()).toEqual(['', '']);
+  });
+
   it('valeur proposée, puis plan modifié : recalculée au retour, pas ressortie périmée', async () => {
     open();
     await toggle();

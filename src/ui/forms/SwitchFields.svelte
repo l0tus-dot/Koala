@@ -13,9 +13,9 @@
   import RipFields from './RipFields.svelte';
   import StaticRoutes from './StaticRoutes.svelte';
   import FieldAlerts from './FieldAlerts.svelte';
-  import { addSorted, describedBy, mgmtAddresses, vlanLabel } from './helpers';
+  import { addSorted, describedBy, mgmtAddresses, networkHint, vlanLabel } from './helpers';
   import { fiberOf } from '../fibres';
-  import { networkInfo } from '../../addressing/ip';
+  import { networkInfo, parseCidr, parseIp } from '../../addressing/ip';
   import { isVlanId } from '../../model/vlan';
   import TrunkPorts from './TrunkPorts.svelte';
   import VlanChecks from './VlanChecks.svelte';
@@ -45,16 +45,33 @@
   }
 
   let proposed = { ip: '', defaultGateway: '' };
-  /** Saisies des VLAN quittés, même incomplètes ('' : valeur proposée, à recalculer) : parcourir les VLAN aux flèches ne doit rien perdre. */
-  const typed = new Map<number, { ip: string; defaultGateway: string }>();
+  /**
+   * Saisies des VLAN quittés, même incomplètes ('' : valeur proposée, à recalculer) : parcourir les VLAN aux
+   * flèches ne doit rien perdre. network : réseau du VLAN à ce moment-là.
+   */
+  const typed = new Map<number, { ip: string; defaultGateway: string; network?: string }>();
+  const networkOf = (id: number) => project.vlans.find((v) => v.id === id)?.network.trim();
 
   function pickMgmtVlan(to: number) {
     if (!sw.mgmt || to === sw.mgmt.vlanId) return;
     const { vlanId: from, ip, defaultGateway } = sw.mgmt;
-    typed.set(from, { ip: ip === proposed.ip ? '' : ip, defaultGateway: defaultGateway === proposed.defaultGateway ? '' : defaultGateway });
-    proposed = mgmtAddresses(project, sw, { ip, defaultGateway }, to, from);
-    const back = typed.get(to);
-    sw.mgmt = { vlanId: to, ip: back?.ip || proposed.ip, defaultGateway: back?.defaultGateway || proposed.defaultGateway };
+    typed.set(from, { ip: ip === proposed.ip ? '' : ip, defaultGateway: defaultGateway === proposed.defaultGateway ? '' : defaultGateway, network: networkOf(from) });
+    const next = mgmtAddresses(project, sw, { ip, defaultGateway }, to, from);
+    let back = typed.get(to);
+    if (back && back.network !== networkOf(to)) {
+      // Réseau changé depuis : une saisie complète qui n'y est plus laisse la place à la proposition.
+      const still = mgmtAddresses(project, sw, back, to);
+      back = {
+        ip: still.ip === back.ip || !parseCidr(back.ip) ? back.ip : '',
+        defaultGateway: still.defaultGateway === back.defaultGateway || parseIp(back.defaultGateway) === null ? back.defaultGateway : '',
+      };
+    }
+    // Une saisie complète gardée dans le nouveau VLAN reste une saisie, pas une proposition.
+    proposed = {
+      ip: next.ip === ip && ip !== proposed.ip && parseCidr(ip) ? '' : next.ip,
+      defaultGateway: next.defaultGateway === defaultGateway && defaultGateway !== proposed.defaultGateway && parseIp(defaultGateway) !== null ? '' : next.defaultGateway,
+    };
+    sw.mgmt = { vlanId: to, ip: back?.ip || next.ip, defaultGateway: back?.defaultGateway || next.defaultGateway };
   }
 
   function togglePark(on: boolean) {
@@ -79,7 +96,7 @@
         <li style:--strand={fiber ? `var(--fiber-${fiber})` : null}>
           <strong>{vlanLabel(v)}{v.network ? ` (${v.network})` : ''}</strong>
           {#if networkInfo(v.network)}<VlanDetails vlan={v} gateway />
-          {:else}<p class="hint">{v.network.trim() ? "Réseau illisible ou inutilisable pour un VLAN : à corriger dans le plan d'adressage." : "Réseau à compléter dans le plan d'adressage."}</p>{/if}
+          {:else}<p class="hint">{networkHint(v, " dans le plan d'adressage")}</p>{/if}
         </li>
       {/each}
     </ul>

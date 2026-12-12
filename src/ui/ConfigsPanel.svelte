@@ -33,7 +33,8 @@
         else out.set(b.id, { title: b.title, on: [id] });
       }
     }
-    return [...out].map(([id, k]) => ({ id, ...k, gone: k.on.filter((d) => excludedBlocks[d]?.includes(id)).length }));
+    // Dans l'ordre des configurations ; un bloc du routeur ne passe pas après la sauvegarde du switch.
+    return [...out].sort(([a], [b]) => Number(a === 'save') - Number(b === 'save')).map(([id, k]) => ({ id, ...k, gone: k.on.filter((d) => excludedBlocks[d]?.includes(id)).length }));
   });
 
   /** Équipements repliés. */

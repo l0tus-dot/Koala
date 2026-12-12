@@ -95,6 +95,15 @@ describe('page « Configurations »', () => {
     expect([base.checked, base.indeterminate]).toEqual([false, false]);
   });
 
+  it('blocs à inclure : dans l’ordre de la configuration, Sauvegarde en dernier même avec un switch avant le routeur', async () => {
+    await open((p) => {
+      const r = p.devices[1];
+      if (r.kind === 'router') r.interfaces.push({ iface: 'Gi0/0', description: '', ip: '10.0.0.1/24' });
+    });
+    const names = [...document.querySelectorAll('.kinds .chip')].map((c) => c.textContent!.trim());
+    expect(names).toEqual(['Configuration de base', 'Sécurité des accès', 'Création des VLAN', 'Interfaces du routeur', 'Sauvegarde']);
+  });
+
   it('un fichier par équipement : un .txt chacun, et le choix est retenu', async () => {
     await open();
     await fireEvent.click(screen.getByLabelText('Un fichier par équipement'));
@@ -192,7 +201,7 @@ describe('page « Configurations »', () => {
       p.devices = ['R1', 'R2', 'R3'].map((name) => {
         const r = newRouter();
         r.hostname = name;
-        if (r.kind === 'router') r.interfaces.push({ iface: 'GigabitEthernet0/0', description: '', ip: '10.0.0.1/24' });
+        if (r.kind === 'router') r.interfaces.push({ iface: 'Gi0/0', description: '', ip: '10.0.0.1/24' });
         return r;
       });
     });
