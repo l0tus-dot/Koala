@@ -66,7 +66,7 @@ describe('organisation : barre latérale, éditeur, configuration', () => {
     const table = screen.getByRole('table', { name: "Plan d'adressage" });
     const heads = within(table).getAllByRole('columnheader').map((h) => h.textContent?.trim());
     expect(heads).toEqual(['ID', 'Nom', 'Réseau', 'Passerelle', 'Actions']);
-    expect(within(table).getAllByRole('row')).toHaveLength(3);
+    expect(table.querySelectorAll('tr.vlan')).toHaveLength(2);
     expect(document.querySelector('.device-form')).toBeNull();
     expect(screen.queryByRole('heading', { name: 'Configuration générée' })).toBeNull();
   });

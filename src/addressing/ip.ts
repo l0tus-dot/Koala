@@ -85,3 +85,29 @@ export function classfulNetwork(ip: number): number | null {
 export function isPrivateIp(ip: number): boolean {
   return inNetwork(ip, 0x0a000000, 8) || inNetwork(ip, 0xac100000, 12) || inNetwork(ip, 0xc0a80000, 16);
 }
+
+export type NetworkInfo = { mask: string; first: string; last: string; broadcast: string; usable: number; hosts: number };
+
+/**
+ * Détails d'un réseau « a.b.c.d/p » à afficher ; null s'il est illisible ou inutilisable pour un VLAN (/31, multicast…).
+ * usable : adresses utilisables ; hosts : celles qui restent aux postes une fois la passerelle retirée.
+ */
+export function networkInfo(cidr: string, gateway = ''): NetworkInfo | null {
+  const c = parseCidr(cidr);
+  if (!c) return null;
+  const network = networkOf(c.ip, c.prefix);
+  const broadcast = broadcastOf(network, c.prefix);
+  // Les deux bouts : un réseau très large (/1, /2) peut déborder sur la boucle locale ou le multicast.
+  if (!isHostAddress(network + 1, c.prefix) || !isHostAddress(broadcast - 1, c.prefix)) return null;
+  const usable = broadcast - network - 1;
+  const gw = parseIp(gateway);
+  const hasGateway = gw !== null && inNetwork(gw, network, c.prefix) && isHostAddress(gw, c.prefix);
+  return {
+    mask: prefixToMask(c.prefix),
+    first: formatIp(network + 1),
+    last: formatIp(broadcast - 1),
+    broadcast: formatIp(broadcast),
+    usable,
+    hosts: hasGateway ? usable - 1 : usable,
+  };
+}

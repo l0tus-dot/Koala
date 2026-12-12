@@ -1,6 +1,6 @@
 <script lang="ts">
   import { fiberOf } from './fibres';
-  import { formatIp, isHostAddress, networkOf, parseCidr } from '../addressing/ip';
+  import { formatIp, isHostAddress, networkInfo, networkOf, parseCidr } from '../addressing/ip';
   import type { Project, Vlan } from '../model/types';
   import { onMount, tick } from 'svelte';
   import { askConfirm } from './confirm.svelte';
@@ -8,6 +8,7 @@
   import { alerts, formFocus, planFocus, planUi, removeVlanUsages } from './state.svelte';
   import FieldAlerts from './forms/FieldAlerts.svelte';
   import { describedBy, focusRow, VLAN_REMOVE_DETAIL, vlanLabel } from './forms/helpers';
+  import VlanDetails from './forms/VlanDetails.svelte';
   import VlanIdInput from './forms/VlanIdInput.svelte';
   import VlsmAssistant from './VlsmAssistant.svelte';
 
@@ -143,8 +144,9 @@
         {@const desc = describedBy(list, `${uid}-${i}`)}
         {@const n = rowName(v, i)}
         {@const fiber = fiberOf(project.vlans, v.id)}
-        <tr class="vlan" class:flagged={list.length > 0} data-row>
-          <td data-label="ID" class="idcell" style:--strand={fiber ? `var(--fiber-${fiber})` : null} onfocusin={() => (idName = { v, name: `ID du VLAN ${n}` })} onfocusout={() => idFocusOut(v)}>
+        {@const detailed = networkInfo(v.network) !== null}
+        <tr class="vlan" class:flagged={detailed || list.length > 0} data-row style:--strand={fiber ? `var(--fiber-${fiber})` : null}>
+          <td data-label="ID" class="idcell" onfocusin={() => (idName = { v, name: `ID du VLAN ${n}` })} onfocusout={() => idFocusOut(v)}>
             <VlanIdInput bind:value={v.id} text={idName?.v === v ? idName.name : `ID du VLAN ${n}`} hideLabel describedby={desc} /></td>
           <td data-label="Nom"><input type="text" spellcheck="false" autocapitalize="off" aria-label="Nom du VLAN {n}" aria-describedby={desc} bind:value={v.name} /></td>
           <td data-label="Réseau"><input type="text" spellcheck="false" autocapitalize="off" aria-label="Réseau du VLAN {n}" aria-describedby={desc} bind:value={v.network} placeholder="192.168.10.0/24" /></td>
@@ -159,6 +161,9 @@
             </button>
           </td>
         </tr>
+        {#if detailed}
+          <tr class="details" class:flagged={list.length > 0}><td colspan="5" style:--strand={fiber ? `var(--fiber-${fiber})` : null}><VlanDetails vlan={v} /></td></tr>
+        {/if}
         {#if list.length}
           <tr class="alerts"><td colspan="5"><FieldAlerts {list} id="{uid}-{i}" /></td></tr>
         {/if}
@@ -184,6 +189,7 @@
   td { padding: 0.4rem 0.5rem; border-bottom: 1px solid var(--border); vertical-align: top; }
   tr.flagged td { border-bottom: none; }
   tr.alerts td { padding-top: 0; }
+  tr.details td { padding: 0 0.5rem 0.5rem 0.8rem; box-shadow: inset 4px 0 0 var(--strand, transparent); }
   .c-id { width: 6.5rem; }
   /* Brin du VLAN, le même que sur les ports et dans la configuration générée. */
   .idcell { box-shadow: inset 4px 0 0 var(--strand, transparent); padding-left: 0.8rem; }
@@ -201,15 +207,16 @@
    */
   @container plan (width < 38rem) {
     thead { display: none; }
-    tr.vlan { display: grid; grid-template-columns: 5.5rem 1fr auto; gap: 0.4rem 0.5rem; padding: 0.6rem 0; border-bottom: 1px solid var(--border); }
+    tr.vlan { display: grid; grid-template-columns: 5.5rem 1fr auto; gap: 0.4rem 0.5rem; padding: 0.6rem 0 0.6rem 0.6rem; border-bottom: 1px solid var(--border); box-shadow: inset 4px 0 0 var(--strand, transparent); }
     tr.vlan.flagged { border-bottom: none; }
     tr.vlan td { display: block; padding: 0; border: none; }
-    tr.vlan td.idcell { padding-left: 0.6rem; }
+    tr.vlan td.idcell { box-shadow: none; }
     tr.vlan td[data-label]::before { content: attr(data-label); display: block; font-size: 0.78rem; color: var(--muted); margin-bottom: 0.15rem; }
     tr.vlan td[data-label='Réseau'] { grid-column: 1 / 3; grid-row: 2; }
     tr.vlan td[data-label='Passerelle'] { grid-column: 1 / 3; grid-row: 3; }
     tr.vlan td.c-act { grid-column: 3; grid-row: 1; align-self: end; width: auto; }
-    tr.alerts { display: block; }
+    tr.alerts, tr.details { display: block; }
+    tr.details td { display: block; padding: 0 0 0.6rem 0.6rem; }
     tr.alerts td { display: block; padding: 0 0 0.6rem; }
   }
 </style>

@@ -13,10 +13,13 @@
   import RipFields from './RipFields.svelte';
   import StaticRoutes from './StaticRoutes.svelte';
   import FieldAlerts from './FieldAlerts.svelte';
-  import { addSorted, describedBy } from './helpers';
+  import { addSorted, describedBy, vlanLabel } from './helpers';
+  import { fiberOf } from '../fibres';
+  import { networkInfo } from '../../addressing/ip';
   import { isVlanId } from '../../model/vlan';
   import TrunkPorts from './TrunkPorts.svelte';
   import VlanChecks from './VlanChecks.svelte';
+  import VlanDetails from './VlanDetails.svelte';
   import VlanIdInput from './VlanIdInput.svelte';
   import VlanQuickAdd from './VlanQuickAdd.svelte';
   import VlanSelect from './VlanSelect.svelte';
@@ -24,6 +27,8 @@
   let { sw, project, all }: { sw: SwitchDevice; project: Project; all: Alert[] } = $props();
   const uid = $props.id();
   const vlanList = $derived(fieldAlerts(all, sw.id, 'vlanIds'));
+  /** VLAN du plan créés sur ce switch, détaillés sous les pastilles (équipement seul : déjà détaillés par VlanQuickAdd). */
+  const detailed = $derived(project.mode === 'single' ? [] : project.vlans.filter((v) => !Number.isNaN(v.id) && sw.vlanIds.includes(v.id)));
   const mgmtList = $derived(fieldAlerts(all, sw.id, 'mgmt', true));
   const parkList = $derived(fieldAlerts(all, sw.id, 'parkUnused', true));
 
@@ -52,6 +57,18 @@
       describedby={describedBy(vlanList, `${uid}-vlans`)} />
     <FieldAlerts list={vlanList} id="{uid}-vlans" />
   </div>
+  {#if detailed.length}
+    <ul class="vlan-list" aria-label="Détails des VLANs du switch">
+      {#each detailed as v (v)}
+        {@const fiber = fiberOf(project.vlans, v.id)}
+        <li style:--strand={fiber ? `var(--fiber-${fiber})` : null}>
+          <strong>{vlanLabel(v)}{v.network ? ` (${v.network})` : ''}</strong>
+          {#if networkInfo(v.network)}<VlanDetails vlan={v} gateway />
+          {:else}<p class="hint">{v.network.trim() ? "Réseau illisible ou inutilisable pour un VLAN : à corriger dans le plan d'adressage." : "Réseau à compléter dans le plan d'adressage."}</p>{/if}
+        </li>
+      {/each}
+    </ul>
+  {/if}
 </Section>
 
 <AccessPorts {sw} {project} {all} />
@@ -117,4 +134,6 @@
 
 <style>
   .spaced { padding: 0 0.7rem 0.6rem; }
+  .vlan-list { list-style: none; margin: 0; padding: 0 0.7rem 0.6rem; display: grid; gap: 0.6rem; }
+  .vlan-list li { box-shadow: inset 4px 0 0 var(--strand, transparent); padding: 0.1rem 0 0.1rem 0.8rem; font-size: 0.9rem; }
 </style>
