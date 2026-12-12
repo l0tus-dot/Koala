@@ -117,7 +117,7 @@
   /* flex-wrap : texte agrandi (espacement WCAG 1.4.12) à 320 px, les boutons passent à la ligne. */
   .file { display: flex; flex-wrap: wrap; gap: 0.5rem; margin-left: auto; }
   /* 1024 px : la barre tient sur une ligne. */
-  @media (max-width: 1150px) {
+  @media (max-width: 71.875rem) {
     .name input { width: 11rem; }
   }
   dialog { position: fixed; z-index: 5; top: 20%; margin: 0 auto; padding: 1rem; border: 1px solid var(--border); border-radius: 8px; background: var(--surface); color: var(--text); }

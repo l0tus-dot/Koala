@@ -52,7 +52,7 @@ describe('en-tête collant du formulaire', () => {
     expect(workspace).toMatch(/\.editor \{[^}]*scroll-padding-top/);
   });
   it('écran étroit : la page garde la même marge (c’est elle qui défile)', () => {
-    const narrow = workspace.slice(workspace.indexOf('@media (max-width: 900px)'));
+    const narrow = workspace.slice(workspace.indexOf('@media (max-width: 56.25rem)'));
     expect(narrow).toMatch(/:global\(html\) \{[^}]*scroll-padding-top/);
   });
 });

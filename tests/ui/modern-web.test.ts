@@ -144,7 +144,7 @@ describe('mise en page', () => {
 
   it('écran étroit (formulaire pleine largeur) : Supprimer et « Voir la configuration » toujours en icônes', () => {
     const src = ui('DeviceForm.svelte');
-    const narrow = src.split('@media (max-width: 900px) {')[1] ?? '';
+    const narrow = src.split('@media (max-width: 56.25rem) {')[1] ?? '';
     expect(narrow).toMatch(/\.remove-text, \.link-text \{[^}]*clip-path/);
     expect(narrow).toMatch(/\.remove \{[^}]*width: 2rem/);
   });

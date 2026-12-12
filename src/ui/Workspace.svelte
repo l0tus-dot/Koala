@@ -108,6 +108,8 @@
    * reste visible pendant la saisie. Vue plan : le plan prend la place du formulaire et de la configuration.
    */
   .workspace {
+    /* Marge de chaque côté du formulaire, reprise par son en-tête bord à bord (DeviceForm). */
+    --gutter: 1.25rem;
     flex: 1; min-height: 0; display: grid;
     grid-template-columns: minmax(13rem, 16rem) minmax(22rem, 1.35fr) minmax(18rem, 1fr);
   }
@@ -129,7 +131,7 @@
   .output { background: var(--surface); border-left: 1px solid var(--border); }
   /* Le défilement d'un formulaire long laisse l'en-tête collant de l'équipement en haut de la zone. */
   /* scroll-padding : un champ qui reçoit le focus ne passe pas sous l'en-tête collant du formulaire. */
-  .editor { padding-top: 0.75rem; }
+  .editor { padding: 0.75rem var(--gutter) 2rem; }
   /* Seulement quand l'en-tête est collant (écran assez haut, voir DeviceForm) ; --device-head-h : sa hauteur mesurée. */
   @media (min-height: 700px) {
     .editor { scroll-padding-top: calc(var(--device-head-h, 4rem) + 0.5rem); }
@@ -167,13 +169,25 @@
   .single-note button { background: var(--warn-bg); border-color: currentColor; }
   .single-note p { margin: 0 0 0.5rem; }
   .empty { color: var(--muted); margin: 1rem 0; }
+  /*
+   * Grand écran : la colonne du formulaire s'arrête à sa largeur maximale (52rem, DeviceForm) plus ses deux marges,
+   * sinon le vide s'accumule entre lui et la configuration, qui prend le reste (contenu limité à 60rem, comme le plan).
+   */
+  @media (min-width: 111rem) {
+    .workspace:not(.plan-view) {
+      /* Marge progressive : la configuration ne rétrécit pas quand la fenêtre s'agrandit. */
+      --gutter: clamp(1.25rem, 1.25rem + (100vw - 111rem) / 2, 2.5rem);
+      grid-template-columns: 16rem calc(52rem + 2 * var(--gutter)) 1fr;
+    }
+    .output > :global(*) { max-width: 60rem; }
+  }
   /* Écran moyen (1024 px) : barre latérale plus étroite, pour laisser la place au formulaire. */
-  @media (max-width: 1150px) {
+  @media (max-width: 71.875rem) {
     .workspace { grid-template-columns: 13.5rem minmax(20rem, 1.35fr) minmax(15rem, 1fr); }
     .workspace.plan-view { grid-template-columns: 13.5rem 1fr; }
   }
   /* Écran étroit : les zones s'empilent et la page défile d'un bloc. */
-  @media (max-width: 900px) {
+  @media (max-width: 56.25rem) {
     .back { display: inline-block; }
     .workspace, .workspace.plan-view { grid-template-columns: 1fr; }
     .pane { overflow: visible; }
@@ -182,7 +196,7 @@
     .editor.plan { padding: 1rem; }
   }
   /* Écran étroit et assez haut (en-tête collant) : la page défile, même marge que .editor. */
-  @media (max-width: 900px) and (min-height: 700px) {
+  @media (max-width: 56.25rem) and (min-height: 700px) {
     :global(html) { scroll-padding-top: calc(var(--device-head-h, 4rem) + 0.5rem); }
   }
 </style>

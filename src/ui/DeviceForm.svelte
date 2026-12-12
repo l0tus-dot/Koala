@@ -144,7 +144,7 @@
    */
   .device-head {
     position: static; top: -0.75rem; z-index: 2; display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem 0.75rem;
-    margin: -0.75rem -1.25rem 0.75rem; padding: 0.75rem 1.25rem; background: var(--bg);
+    margin: -0.75rem calc(-1 * var(--gutter)) 0.75rem; padding: 0.75rem var(--gutter); background: var(--bg);
     border-bottom: 1px solid var(--border);
   }
   /*
@@ -176,7 +176,8 @@
     }
   }
   /* Écran étroit : c'est la page qui défile, sans marge intérieure à compenser. */
-  @media (max-width: 900px) {
+  @media (max-width: 56.25rem) {
+    .device-form { max-width: none; }
     .device-head { top: 0; gap: 0.4rem 0.5rem; padding: 0.5rem 1rem; }
     h2 { font-size: 1.05rem; flex-basis: 3rem; }
     /* Le modèle reste lu avec le titre ; il est déjà affiché juste dessous (liste « Modèle »). */

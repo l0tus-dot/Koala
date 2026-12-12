@@ -67,7 +67,7 @@
 
 <style>
   .shell { display: flex; flex-direction: column; height: 100dvh; }
-  @media (max-width: 900px) { .shell { height: auto; } }
+  @media (max-width: 56.25rem) { .shell { height: auto; } }
   .drop-overlay {
     position: fixed; inset: 0; z-index: 10; display: grid; place-items: center; pointer-events: none;
     background: color-mix(in srgb, var(--accent) 18%, transparent); border: 4px dashed var(--accent);

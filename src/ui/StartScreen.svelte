@@ -171,7 +171,7 @@
   .version { margin: 1.5rem 0 0; color: var(--muted); font-size: 0.8rem; }
   @media (prefers-reduced-motion: reduce) { .act, .chev { transition: none; } }
   /* Écran étroit : le panneau passe au-dessus, plus compact. */
-  @media (max-width: 900px) {
+  @media (max-width: 56.25rem) {
     .start { grid-template-columns: 1fr; }
     .hero { gap: 1rem; }
     .topo { max-width: 22rem; }

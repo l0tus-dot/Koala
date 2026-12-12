@@ -203,7 +203,7 @@ Neutres froids, un seul vert (le sapin) et huit brins de fibre qui ne servent qu
 
 ## Layout
 
-Trois colonnes fixes, chacune avec son propre défilement : rail (13 à 16rem), formulaire (au moins 22rem, 1.35fr), configuration (au moins 18rem, 1fr). La configuration reste visible pendant la saisie. Vue plan : le plan remplace formulaire et configuration. Vers 1150px le rail passe à 13.5rem ; sous 900px les zones s'empilent (rail, formulaire, configuration) et la page défile d'un bloc, avec un lien de retour au formulaire.
+Trois colonnes fixes, chacune avec son propre défilement : rail (13 à 16rem), formulaire (au moins 22rem, 1.35fr), configuration (au moins 18rem, 1fr). La configuration reste visible pendant la saisie. Vue plan : le plan remplace formulaire et configuration. À partir de 111rem (1776px), la colonne du formulaire s'arrête au formulaire (52rem) et à ses deux marges, qui passent de 1.25 à 2.5rem, et la configuration prend le reste, contenu limité à 60rem : pas de vide entre les deux. Les seuils sont en rem, pour suivre la taille de police du navigateur. Vers 71.875rem (1150px) le rail passe à 13.5rem ; sous 56.25rem (900px) les zones s'empilent (rail, formulaire, configuration) et la page défile d'un bloc, avec un lien de retour au formulaire.
 
 Densité d'outil : zones à 1rem 1.25rem de marge, groupes de champs à 0.6rem 0.8rem, lignes répétées (ports, trunks, routes) en grille auto-fit de colonnes d'au moins 8.5rem. Le rail, le plan et le panneau de ports s'adaptent à leur propre largeur (requêtes de conteneur), pas à la fenêtre. Texte du plan limité à 60rem.
 
