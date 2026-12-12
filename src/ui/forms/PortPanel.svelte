@@ -28,6 +28,7 @@
           {@const u = state.get(p)}
           {@const fiber = typeof u === 'number' ? fiberOf(project.vlans, u) : null}
           <li class="{typeof u === 'string' ? u : u === undefined ? 'free' : 'access'}" class:uplink={g > 0} class:gap={g > 0 && i === 0}
+            data-vlan={typeof u === 'number' ? u : undefined}
             style:--strand={fiber ? `var(--fiber-${fiber})` : null}>
             <span class="num" aria-hidden="true">{short(p)}</span>
             <span class="visually-hidden">{p} : {said(u)}</span>

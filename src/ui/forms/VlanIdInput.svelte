@@ -39,7 +39,7 @@
 
 <div class="field">
   <span class="field-label" class:visually-hidden={hideLabel}><label for="{errId}-input">{text}</label>{#if help}<HelpTip {help} label={text} {helpLabel} />{/if}</span>
-  <input id="{errId}-input" type="number" min="1" max="4094" aria-label={label} aria-invalid={shown} aria-describedby={ids}
+  <input id="{errId}-input" type="number" data-vlan={error ? undefined : value} min="1" max="4094" aria-label={label} aria-invalid={shown} aria-describedby={ids}
     bind:this={input} value={value} oninput={onInput} onfocusin={() => local.focusin(error)} onfocusout={() => local.focusout()} />
 </div>
 {#if shown}<p class="field-err" id={errId}>Numéro de VLAN entre 1 et 4094, hors 1002 à 1005.</p>{/if}

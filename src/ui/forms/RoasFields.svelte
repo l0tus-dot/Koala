@@ -60,7 +60,7 @@
       </Field>
       <Field label="VLAN natif" help="roasNative">
         {#snippet children(id)}
-        <select {id} aria-label="VLAN natif du ROAS" aria-describedby={desc} value={roas.nativeVlan ?? ''}
+        <select {id} data-vlan={roas.nativeVlan} aria-label="VLAN natif du ROAS" aria-describedby={desc} value={roas.nativeVlan ?? ''}
           onchange={(e) => pickNative(e.currentTarget.value)}>
           <option value="">aucun</option>
           {#each roas.vlanIds.filter((x) => !Number.isNaN(x)) as vid (vid)}

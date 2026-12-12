@@ -5,7 +5,7 @@
   import type { Alert } from '../../validation/types';
   import { fieldAlerts } from '../state.svelte';
   import FieldAlerts from './FieldAlerts.svelte';
-  import { aclShortRef, describedBy, focusRow } from './helpers';
+  import { aclShortRef, describedBy, focusRow, ifaceVlan } from './helpers';
 
   /** Applications des ACL d'un routeur ou d'un 3560 : ACL, interface (physique, sous-interface ROAS, port routé ou « VlanN ») et sens. */
   let { d: r, project, all }: { d: Device; project: Project; all: Alert[] } = $props();
@@ -51,7 +51,8 @@
         </Field>
         <Field label="Interface">
           {#snippet children(id)}
-          <select {id} aria-label="Interface de l'application {n}" aria-describedby={desc} bind:value={b.iface}>
+          <!-- SVI (Vlan10) ou sous-interface (Gi0/0.10) : détails du VLAN au survol. -->
+          <select {id} data-vlan={ifaceVlan(b.iface)} aria-label="Interface de l'application {n}" aria-describedby={desc} bind:value={b.iface}>
             {#if !targets.includes(b.iface)}<option value={b.iface}>{b.iface || '(choisir)'}{b.iface ? ' (absente)' : ''}</option>{/if}
             {#each targets as t (t)}<option value={t}>{t}</option>{/each}
           </select>

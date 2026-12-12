@@ -2,6 +2,7 @@
   import DeviceForm from './DeviceForm.svelte';
   import DeviceList from './DeviceList.svelte';
   import OutputPanel from './OutputPanel.svelte';
+  import VlanBubble from './forms/VlanBubble.svelte';
   import PlanPanel from './PlanPanel.svelte';
   import { tick } from 'svelte';
   import { plural } from './devices';
@@ -87,6 +88,7 @@
         {#if device}
           {#key device.id}
             <DeviceForm {device} project={app.project} />
+            <VlanBubble project={app.project} />
           {/key}
         {:else}
           <p class="empty">Ajoute un équipement avec « + Switch » ou « + Routeur ».</p>

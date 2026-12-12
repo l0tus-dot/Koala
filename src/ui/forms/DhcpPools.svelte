@@ -67,7 +67,7 @@
       {@const list = [...at(`dhcp[${i}].vlanId`), ...at(`dhcp[${i}].dns`), ...at(`dhcp[${i}].excluded`)]}
       {@const desc = describedBy(list, `${uid}-${i}`)}
       <div class="entry pool">
-        <p class="pool-title">Pool {i + 1} : VLAN {poolVlan(pool.vlanId)}</p>
+        <p class="pool-title" data-vlan={pool.vlanId}>Pool {i + 1} : VLAN {poolVlan(pool.vlanId)}</p>
         <Field label="DNS">
           {#snippet children(id)}<input {id} type="text" spellcheck="false" autocapitalize="off" aria-label="DNS du pool {i + 1}" aria-describedby={desc} bind:value={pool.dns} placeholder="8.8.8.8" />{/snippet}
         </Field>
@@ -101,7 +101,7 @@
     <div class="actions">
       <Field label="VLAN du nouveau pool">
         {#snippet children(id)}
-        <select {id} value={choice} onchange={(e) => (picked = Number(e.currentTarget.value))}>
+        <select {id} data-vlan={choice} value={choice} onchange={(e) => (picked = Number(e.currentTarget.value))}>
           {#each free as v (v)}
             <option value={v.id}>{vlanLabel(v)}</option>
           {/each}

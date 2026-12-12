@@ -6,7 +6,7 @@
   import type { Alert } from '../../validation/types';
   import { fieldAlerts } from '../state.svelte';
   import FieldAlerts from './FieldAlerts.svelte';
-  import { describedBy } from './helpers';
+  import { describedBy, ifaceVlan } from './helpers';
 
   /** holder : routeur ou partie L3 du 3560 d ; prefix : chemin des champs (« » ou « l3. »). */
   let { holder, d, project, prefix = '', all }:
@@ -62,7 +62,7 @@
       <p class="sub-title"><span id="{uid}-nets">Réseaux annoncés</span> <HelpTip help="ripNetworks" label="Réseaux annoncés" /></p>
       <div class="checks">
         {#each networks as n (n.network)}
-          <label><input type="checkbox" checked={n.announced}
+          <label data-vlan={ifaceVlan(n.names)}><input type="checkbox" checked={n.announced}
             onchange={(e) => toggleNetwork(rip, n.network, e.currentTarget.checked)} /> {n.network} ({n.names})</label>
         {:else}
           <span class="hint">Aucune adresse de classe A, B ou C : donne une adresse IP à une interface.</span>
@@ -75,7 +75,7 @@
         <p class="sub-title"><span id="{uid}-passives">Interfaces passives</span> <HelpTip help="ripPassive" label="Interfaces passives" /></p>
         <div class="checks">
           {#each announced as i (i.name)}
-            <label><input type="checkbox" checked={i.passive}
+            <label data-vlan={ifaceVlan(i.iface)}><input type="checkbox" checked={i.passive}
               onchange={(e) => togglePassive(rip, i.iface, i.byDefault, e.currentTarget.checked)} /> {i.iface}</label>
           {/each}
         </div>

@@ -28,7 +28,7 @@
     {#if help}<HelpTip {help} label={legend} />{/if}
     {#each vlans.filter((x) => !Number.isNaN(x.id)) as v (v)}
       {@const fiber = fiberOf(vlans, v.id)}
-      <label class="chip" style:--strand={fiber ? `var(--fiber-${fiber})` : null}><input type="checkbox" checked={ids.includes(v.id)}
+      <label class="chip" data-vlan={v.id} style:--strand={fiber ? `var(--fiber-${fiber})` : null}><input type="checkbox" checked={ids.includes(v.id)}
         onchange={(e) => toggle(v.id, e.currentTarget.checked)} /><span class="dot" aria-hidden="true"></span>{vlanLabel(v)}</label>
     {/each}
     {#each orphans as id (String(id))}

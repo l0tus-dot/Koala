@@ -20,14 +20,14 @@
   <div class="vlan-radios" role="radiogroup" aria-label={label} aria-labelledby={label ? undefined : `${id}-label`} aria-describedby={describedby}>
     {#each list as v (v)}
       {@const fiber = fiberOf(vlans, v.id)}
-      <label class="chip" style:--strand={fiber ? `var(--fiber-${fiber})` : null}>
+      <label class="chip" data-vlan={v.id} style:--strand={fiber ? `var(--fiber-${fiber})` : null}>
         <input type="radio" id={value === v.id ? id : undefined} {name} value={v.id} checked={value === v.id} onchange={() => (value = v.id)} />
         <span class="dot" aria-hidden="true"></span>{vlanLabel(v)}
       </label>
     {/each}
   </div>
 {:else}
-  <select {id} aria-label={label} aria-describedby={describedby} bind:value>
+  <select {id} data-vlan={value} aria-label={label} aria-describedby={describedby} bind:value>
     {#if !vlans.some((v) => v.id === value)}
       <option value={value}>{Number.isNaN(value) ? '?' : value ?? '?'} (absent du plan)</option>
     {/if}

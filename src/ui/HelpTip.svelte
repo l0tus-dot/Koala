@@ -1,5 +1,6 @@
 <script lang="ts">
   import { tick } from 'svelte';
+  import { bubblePosition } from './bubble';
   import { HELP, type HelpKey } from './help';
 
   /**
@@ -11,8 +12,6 @@
   /** label : libellé du champ ; helpLabel le remplace dans « Aide : … » (lignes répétées : « Ports (ligne 2) »). */
   let { help, label, helpLabel }: { help: HelpKey; label: string; helpLabel?: string } = $props();
   const id = $props.id();
-  const MARGIN = 8;
-  const GAP = 6;
 
   let open = $state(false);
   let pinned = $state(false);
@@ -39,17 +38,7 @@
   /** Sous le bouton, aligné à gauche ; au-dessus s'il déborde en bas, décalé à gauche s'il déborde à droite. */
   function place() {
     if (!button || !bubble) return;
-    const b = button.getBoundingClientRect();
-    const t = bubble.getBoundingClientRect();
-    const vw = window.innerWidth;
-    const vh = window.innerHeight;
-    let y = b.bottom + GAP;
-    if (y + t.height > vh - MARGIN && b.top - GAP - t.height >= MARGIN) y = b.top - GAP - t.height;
-    let x = b.left;
-    if (x + t.width > vw - MARGIN) x = b.right - t.width;
-    x = Math.max(MARGIN, Math.min(x, vw - MARGIN - t.width));
-    top = Math.max(MARGIN, y);
-    left = x;
+    ({ top, left } = bubblePosition(button, bubble));
   }
 
   function onclick() {

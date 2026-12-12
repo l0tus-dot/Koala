@@ -67,7 +67,7 @@
         {@const list = svi ? fieldAlerts(all, sw.id, `l3.svis[${i}]`, true) : []}
         {@const desc = describedBy(list, `${uid}-svi-${row.id}`)}
         <div class="entry svi">
-          <label class="check"><input type="checkbox" checked={!!svi} aria-describedby={desc}
+          <label class="check" data-vlan={row.id}><input type="checkbox" checked={!!svi} aria-describedby={desc}
             onchange={(e) => toggleSvi(l3, row.id, e.currentTarget.checked)} /> {row.text}</label>
           {#if svi}
             <Field label="Serveur DHCP (helper)">

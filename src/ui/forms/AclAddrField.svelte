@@ -12,7 +12,7 @@
   const text = $derived(key === 'src' ? 'source' : 'destination');
   const addr = $derived(rule[key]);
   const nets = $derived(project.vlans.filter((v) => v.network.trim())
-    .map((v) => ({ cidr: v.network.trim(), label: `${vlanLabel(v)} (${v.network.trim()})` })));
+    .map((v) => ({ vlan: v.id, cidr: v.network.trim(), label: `${vlanLabel(v)} (${v.network.trim()})` })));
   /**
    * Saisie libre (« Autre réseau… ») : d'emblée pour un réseau chargé hors du plan ; une fois choisie, elle reste
    * affichée pendant la frappe, même si la valeur tape un réseau du plan.
@@ -56,7 +56,7 @@
   {#if nets.length}
     <Field label="Réseau {text}">
       {#snippet children(id)}
-      <select {id} aria-label="Réseau {text} de la règle {n}" aria-describedby={desc} value={choice}
+      <select {id} data-vlan={nets.find((x) => x.cidr === choice)?.vlan} aria-label="Réseau {text} de la règle {n}" aria-describedby={desc} value={choice}
         onchange={(e) => pickNet(e.currentTarget.value)}>
         {#each nets as x (x)}<option value={x.cidr}>{x.label}</option>{/each}
         <option value="other">Autre réseau…</option>
