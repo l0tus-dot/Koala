@@ -57,6 +57,36 @@ describe('largeur des trois zones', () => {
     expect(paneWidths.side).toBeNull();
   });
 
+  it('un clic sans bouger garde le réglage, même affiché plus étroit dans une petite fenêtre', async () => {
+    open();
+    paneWidths.form = 1072; // affiché à 300 px par la fausse mesure
+    await fireEvent(bar(FORM), new MouseEvent('pointerdown', { bubbles: true, clientX: 500 }));
+    await fireEvent(bar(FORM), new MouseEvent('lostpointercapture'));
+    await tick();
+    expect(paneWidths.form).toBe(1072);
+  });
+
+  it('souris qui tremble, ou revenue au point de départ : réglage d’avant gardé', async () => {
+    open();
+    for (const path of [[502], [560, 500]]) {
+      paneWidths.form = 1072;
+      await fireEvent(bar(FORM), new MouseEvent('pointerdown', { bubbles: true, clientX: 500 }));
+      for (const clientX of path) await fireEvent(bar(FORM), new MouseEvent('pointermove', { bubbles: true, clientX }));
+      await fireEvent(bar(FORM), new MouseEvent('lostpointercapture'));
+      await tick();
+      expect(paneWidths.form).toBe(1072);
+    }
+  });
+
+  it('tiré au-delà du bord puis retiré pendant le geste : une largeur utilisable est enregistrée', async () => {
+    open();
+    await fireEvent(bar(FORM), new MouseEvent('pointerdown', { bubbles: true, clientX: 500 }));
+    await fireEvent(bar(FORM), new MouseEvent('pointermove', { bubbles: true, clientX: 10 }));
+    showPlan();
+    await tick();
+    expect(loadPaneWidths().form).toBe(1);
+  });
+
   it('clavier : flèches ; double-clic ou Entrée remettent la largeur automatique', async () => {
     open();
     vi.mocked(HTMLElement.prototype.getBoundingClientRect).mockImplementation(() => ({ width: paneWidths.side ?? 300 }) as DOMRect);
@@ -73,7 +103,7 @@ describe('largeur des trois zones', () => {
   it('flèche gauche, Début et Fin ; clic droit ignoré', async () => {
     open();
     vi.mocked(HTMLElement.prototype.getBoundingClientRect).mockImplementation(() => ({ width: paneWidths.side ?? 300 }) as DOMRect);
-    for (const [key, width] of [['ArrowLeft', 284], ['Home', 1], ['End', window.innerWidth]] as const) {
+    for (const [key, width] of [['ArrowLeft', 284], ['Home', 0], ['End', window.innerWidth]] as const) {
       await fireEvent.keyDown(bar(SIDE), { key });
       expect(paneWidths.side).toBe(width);
     }

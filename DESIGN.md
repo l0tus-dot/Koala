@@ -209,7 +209,7 @@ Deux séparateurs (poignée discrète dans la marge, trait d'accent au survol) r
 
 Densité d'outil : zones à 1rem 1.25rem de marge, groupes de champs à 0.6rem 0.8rem, lignes répétées (ports, trunks, routes) en grille auto-fit de colonnes d'au moins 8.5rem. Le rail, le plan et le panneau de ports s'adaptent à leur propre largeur (requêtes de conteneur), pas à la fenêtre. Texte du plan limité à 60rem.
 
-Cibles d'au moins 24px, 44px sur écran tactile.
+Cibles d'au moins 24px, 44px sur écran tactile. Exception : les séparateurs (20px, 32px au doigt), limités aux marges pour ne couvrir aucun bouton.
 
 ### Named Rules
 **The Fixed Columns Rule.** La configuration générée a sa colonne et son défilement à elle ; elle ne passe sous le formulaire qu'en écran étroit.

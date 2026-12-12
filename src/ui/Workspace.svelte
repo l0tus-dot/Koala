@@ -190,8 +190,8 @@
   }
   .plan-link.current svg { color: var(--rail-on-ink); }
   /* Un brin par VLAN du plan (les mêmes couleurs que dans le plan et la configuration). */
-  .strands { display: flex; gap: 3px; margin-left: auto; align-self: center; }
-  .strands i { width: 4px; height: 1.1rem; border-radius: 2px; background: var(--strand); box-shadow: 0 0 0 1px color-mix(in srgb, var(--rail) 40%, transparent); }
+  .strands { display: flex; gap: 3px; min-width: 0; margin-left: auto; padding: 1px; overflow: hidden; align-self: center; }
+  .strands i { flex: none; width: 4px; height: 1.1rem; border-radius: 2px; background: var(--strand); box-shadow: 0 0 0 1px color-mix(in srgb, var(--rail) 40%, transparent); }
   /* Couleurs forcées (contraste élevé de Windows) : fonds et ombres disparaissent, un contour les remplace. */
   @media (forced-colors: active) {
     .plan-link.current:not(:focus-visible) { outline: 2px solid Highlight; outline-offset: -2px; }

@@ -11,7 +11,7 @@
   let handle = $state<HTMLElement>();
   /** Largeur de la zone, en pour cent de la fenêtre (annoncée par les lecteurs d'écran). */
   let percent = $state(0);
-  let drag = $state<{ x: number; width: number } | null>(null);
+  let drag = $state<{ x: number; width: number; before: number | null; moved: boolean } | null>(null);
 
   const paneWidth = () => handle?.previousElementSibling?.getBoundingClientRect().width ?? 0;
   const measure = () => (percent = Math.round((100 * paneWidth()) / window.innerWidth));
@@ -33,7 +33,7 @@
     if (!handle) return;
     // Masqué (écran devenu étroit) : les zones sont empilées, leur largeur ne veut rien dire.
     const hidden = getComputedStyle(handle).display === 'none';
-    if (paneWidths[pane] !== null && !hidden) paneWidths[pane] = paneWidth() || paneWidths[pane];
+    if (paneWidths[pane] !== null && !hidden) paneWidths[pane] = paneWidth();
     savePaneWidths();
     measure();
   }
@@ -46,27 +46,31 @@
   function onPointerDown(e: PointerEvent) {
     if (e.button !== 0) return;
     handle!.setPointerCapture(e.pointerId);
-    drag = { x: e.clientX, width: paneWidth() };
+    drag = { x: e.clientX, width: paneWidth(), before: paneWidths[pane], moved: false };
   }
 
   function onPointerMove(e: PointerEvent) {
-    // Un simple clic (ou le double-clic) ne fige pas la largeur automatique.
-    if (drag && e.clientX !== drag.x) paneWidths[pane] = Math.max(1, drag.width + e.clientX - drag.x);
+    if (!drag) return;
+    const by = e.clientX - drag.x;
+    // Tremblement, ou retour au point de départ : le réglage d'avant.
+    drag.moved = Math.abs(by) > 2;
+    paneWidths[pane] = drag.moved ? Math.max(1, drag.width + by) : drag.before;
   }
 
   function onPointerEnd() {
-    if (!drag) return;
+    // Un simple clic ne fige pas la largeur automatique, ni celle qu'une petite fenêtre a réduite.
+    const moved = drag?.moved;
     drag = null;
-    void keep();
+    if (moved) void keep();
   }
 
   function onKeydown(e: KeyboardEvent) {
     if (e.altKey || e.ctrlKey || e.metaKey) return;
-    const wanted = { ArrowLeft: paneWidth() - 16, ArrowRight: paneWidth() + 16, Home: 1, End: window.innerWidth }[e.key];
+    const wanted = { ArrowLeft: paneWidth() - 16, ArrowRight: paneWidth() + 16, Home: 0, End: window.innerWidth }[e.key];
     if (wanted === undefined && e.key !== 'Enter') return;
     e.preventDefault();
     if (wanted === undefined) return reset();
-    paneWidths[pane] = Math.max(1, wanted);
+    paneWidths[pane] = wanted;
     void keep();
   }
 </script>
@@ -84,15 +88,21 @@
 <style>
   /* Dans la marge de la zone suivante, juste après la barre de défilement de la zone réglée. Hors de la grille (absolu). */
   .splitter {
-    position: absolute; z-index: 5; top: 0; bottom: 0; left: 0; width: 0.75rem;
+    position: absolute; z-index: 5; top: 0; bottom: 0; left: 0; width: 1.25rem;
     cursor: col-resize; touch-action: none; user-select: none;
   }
-  /* Au doigt : toute la marge de la zone suivante. */
-  @media (pointer: coarse) { .splitter { width: 1.25rem; } }
   /* Poignée toujours visible ; trait sur toute la hauteur au survol, au focus et pendant le réglage. */
   .splitter::before {
     content: ''; position: absolute; left: 3px; top: calc(50% - 1.25rem); height: 2.5rem; width: 3px; border-radius: 2px;
     background: var(--field-border);
+  }
+  /*
+   * Au doigt : déborde aussi dans la marge de la zone réglée, sans couvrir de bouton. Une barre de défilement
+   * classique (tablette Windows) est couverte en partie : on y fait défiler en touchant le contenu.
+   */
+  @media (pointer: coarse) {
+    .splitter { left: -0.75rem; width: 2rem; }
+    .splitter::before { left: calc(0.75rem + 3px); }
   }
   .splitter:hover::before, .splitter:focus-visible::before, .dragging::before { top: 0; height: 100%; border-radius: 0; background: var(--accent); }
   .splitter:focus-visible { outline-offset: -2px; }

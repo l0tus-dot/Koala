@@ -150,7 +150,7 @@
   <div class="devices">
     {#each project.devices as d (d.id)}
       {@const out = !!excludedDevices[d.id]}
-      <section class="device" class:out aria-labelledby="{uid}-{d.id}">
+      <section class="device" class:out class:folded={folded[d.id]} aria-labelledby="{uid}-{d.id}">
         <div class="dhead">
           <h3 id="{uid}-{d.id}"><button type="button" class="fold" aria-expanded={!folded[d.id]} onclick={() => (folded[d.id] = !folded[d.id])}>
             <DeviceIcon kind={d.kind} /><span>{deviceName(d)}</span></button></h3>
@@ -179,6 +179,11 @@
   /* Écran large : équipements côte à côte, pour comparer. */
   .devices { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(36rem, 100%), 1fr)); align-items: start; gap: 1rem; margin-top: 1rem; }
   .device { min-width: 0; padding: 0.75rem 1rem 1rem; background: var(--surface); border: 1px solid var(--border); border-radius: 8px; }
+  /*
+   * Les équipements hors de l'écran ne sont pas recalculés (réglage des largeurs fluide sur un gros projet).
+   * Pas les repliés : la hauteur estimée laisserait la page longue et vide.
+   */
+  .device:not(.folded) { content-visibility: auto; contain-intrinsic-size: auto 40rem; }
   .device.out { border-style: dashed; }
   .dhead { display: flex; flex-wrap: wrap; align-items: center; gap: 0.4rem 0.75rem; margin-bottom: 0.6rem; }
   .out .dhead h3 { text-decoration: line-through; }

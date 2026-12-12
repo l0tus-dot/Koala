@@ -109,6 +109,8 @@ describe('page « Configurations »', () => {
     await open();
     await fireEvent.click(within(device('SW1')).getByRole('button', { name: 'SW1' }));
     expect(device('SW1').textContent).not.toContain('hostname SW1');
+    // Replié : pas de hauteur estimée (content-visibility), sinon la page reste longue et vide.
+    expect([device('SW1'), device('R1')].map((d) => d.classList.contains('folded'))).toEqual([true, false]);
     expect(device('R1').textContent).toContain('hostname R1');
     await fireEvent.click(screen.getByRole('button', { name: 'Replier tous les équipements' }));
     expect(device('R1').textContent).not.toContain('hostname R1');
