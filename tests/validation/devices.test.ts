@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import type { Alert } from '../../src/validation/types';
 import { generateDevice } from '../../src/generators/cisco-ios';
 import { newSwitchL3 } from '../../src/model/factories';
 import { validateProject } from '../../src/validation';
@@ -134,6 +135,56 @@ describe('VLAN d’administration (M5)', () => {
     expect(codes(a)).toEqual(['mgmt-ip-outside-vlan']);
     expect(a[0]).toMatchObject({ level: 'warning', field: 'mgmt.ip', deviceId: 'sw1' });
     expect(a[0].message).toContain('VLAN 10');
+  });
+
+  it('mgmt-mask-mismatch : adresse dans le VLAN, mais avec un autre masque que le plan', () => {
+    const a = withDefect((p) => { sw1(p).mgmt!.ip = '192.168.10.2/25'; });
+    expect(codes(a)).toEqual(['mgmt-mask-mismatch']);
+    expect(a[0]).toMatchObject({ level: 'warning', field: 'mgmt.ip', deviceId: 'sw1' });
+    expect(a[0].message).toBe("SW1 : l'adresse d'administration 192.168.10.2/25 n'a pas le masque du VLAN 10 (192.168.10.0/24) : écris 192.168.10.2/24.");
+  });
+
+  it('mgmt-gateway-outside : donne la passerelle du VLAN, sauf si l’adresse est elle-même hors du VLAN', () => {
+    const gateway = (ip: string) => withDefect((p) => { sw1(p).mgmt!.ip = ip; sw1(p).mgmt!.defaultGateway = '19.168.10.1'; })
+      .find((x) => x.code === 'mgmt-gateway-outside')!.message;
+    expect(gateway('192.168.10.2/24')).toMatch(/ La passerelle du VLAN 10 est 192\.168\.10\.1\.$/);
+    expect(gateway('192.168.77.2/24')).not.toContain('La passerelle du VLAN');
+  });
+
+  /** Plan en /27 : VLAN 10 = 192.168.10.128/27, passerelle .158. */
+  const mgmt27 = (ip: string, defaultGateway: string, plan: { network?: string; gateway?: string } = {}) => withDefect((p) => {
+    Object.assign(p.vlans.find((v) => v.id === 10)!, { network: '192.168.10.128/27', gateway: '192.168.10.158', ...plan });
+    Object.assign(sw1(p).mgmt!, { ip, defaultGateway });
+  });
+  const message = (a: Alert[], code: string) => a.find((x) => x.code === code)?.message;
+
+  it('mgmt-mask-mismatch : ne conseille jamais une adresse que l’IOS refuserait', () => {
+    for (const ip of ['192.168.10.128', '192.168.10.159']) {
+      expect(message(mgmt27(`${ip}/24`, ''), 'mgmt-mask-mismatch')).toMatch(/\(192\.168\.10\.128\/27\) : avec \/27, cette adresse est réservée, choisis-en une autre du VLAN\.$/);
+    }
+    expect(message(mgmt27('192.168.10.130/24', '', { network: '192.168.10.130/31' }), 'mgmt-mask-mismatch')).toMatch(/\(192\.168\.10\.130\/31\)\.$/);
+    expect(message(mgmt27('192.168.10.130/24', '', { network: ' 192.168.10.128/27 ' }), 'mgmt-mask-mismatch')).toContain('(192.168.10.128/27)');
+  });
+
+  it('mgmt-gateway-outside : passerelle déjà bonne, c’est le masque qui est désigné', () => {
+    const a = mgmt27('192.168.10.130/29', '192.168.10.158').find((x) => x.code === 'mgmt-gateway-outside')!;
+    expect(a).toMatchObject({ level: 'error', field: 'mgmt.ip' });
+    expect(a.message).toBe("SW1 : la passerelle par défaut 192.168.10.158 est bien celle du VLAN 10, mais le masque /29 de l'adresse d'administration la met hors du réseau : il faut /27.");
+  });
+
+  it('mgmt-gateway-outside : passerelle du plan inutilisable, pas conseillée', () => {
+    for (const gateway of ['192.168.10.128', '192.168.10.130']) {
+      expect(message(mgmt27('192.168.10.130/27', '19.168.10.158', { gateway }), 'mgmt-gateway-outside')).toMatch(/l'adresse d'administration\.$/);
+    }
+  });
+
+  it('switch de niveau 3, routage actif : masque signalé, pas la passerelle (ignorée)', () => {
+    const a = withDefect((p) => {
+      Object.assign(sw1(p), { model: '3560-24PS', l3: newSwitchL3() });
+      Object.assign(sw1(p).mgmt!, { ip: '192.168.10.2/25', defaultGateway: '19.168.10.1' });
+    });
+    expect(codes(a)).toContain('mgmt-mask-mismatch');
+    expect(codes(a)).not.toContain('mgmt-gateway-outside');
   });
 });
 

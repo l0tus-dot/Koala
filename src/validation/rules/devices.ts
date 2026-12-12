@@ -216,16 +216,22 @@ function vlanNotOnSwitch(p: Project): Alert[] {
   return out;
 }
 
-/** Adresse d'administration hors du réseau (plan) de son VLAN. */
+/** Adresse d'administration hors du réseau (plan) de son VLAN, ou dedans mais avec un autre masque. */
 function mgmtIpOutsideVlan(p: Project): Alert[] {
   return p.devices.flatMap((d) => {
     const ip = d.kind === 'switch' ? writtenMgmtCidr(p, d) : null;
     const vlan = d.kind === 'switch' && d.mgmt ? p.vlans.find((v) => v.id === d.mgmt!.vlanId) : undefined;
     const net = vlan?.network.trim() ? parseCidr(vlan.network) : null;
     // Adresse refusée, donc non écrite : ip-not-host.
-    return ip && vlan && net && isHostAddress(ip.ip, ip.prefix) && !inNetwork(ip.ip, net.ip, net.prefix)
-      ? [warning('mgmt-ip-outside-vlan',
-        `${label(d)} : l'adresse d'administration ${formatIp(ip.ip)} n'est pas dans le réseau du VLAN ${vlanNo(vlan.id)} (${vlan.network}).`, d.id, 'mgmt.ip')]
+    if (!ip || !vlan || !net || !isHostAddress(ip.ip, ip.prefix)) return [];
+    if (!inNetwork(ip.ip, net.ip, net.prefix)) return [warning('mgmt-ip-outside-vlan',
+      `${label(d)} : l'adresse d'administration ${formatIp(ip.ip)} n'est pas dans le réseau du VLAN ${vlanNo(vlan.id)} (${vlan.network.trim()}).`, d.id, 'mgmt.ip')];
+    // Avec le masque du plan, l'adresse peut devenir celle du réseau ou de diffusion : ne pas la conseiller.
+    const advice = isHostAddress(ip.ip, net.prefix) ? ` : écris ${formatIp(ip.ip)}/${net.prefix}.`
+      : net.prefix >= 1 && net.prefix <= 30 ? ` : avec /${net.prefix}, cette adresse est réservée, choisis-en une autre du VLAN.` : '.';
+    return ip.prefix !== net.prefix
+      ? [warning('mgmt-mask-mismatch',
+        `${label(d)} : l'adresse d'administration ${formatIp(ip.ip)}/${ip.prefix} n'a pas le masque du VLAN ${vlanNo(vlan.id)} (${vlan.network.trim()})${advice}`, d.id, 'mgmt.ip')]
       : [];
   });
 }
@@ -294,10 +300,18 @@ function mgmtGatewayOutside(p: Project): Alert[] {
     const ip = d.kind === 'switch' ? writtenMgmtCidr(p, d) : null;
     // Routage actif : la passerelle d'administration est ignorée (l3-mgmt-gateway-ignored).
     const gw = d.kind === 'switch' && !l3Active(d) && d.mgmt?.defaultGateway.trim() ? parseIp(d.mgmt.defaultGateway) : null;
-    return ip && gw !== null && !inNetwork(gw, ip.ip, ip.prefix)
-      ? [error('mgmt-gateway-outside',
-        `${label(d)} : la passerelle par défaut ${formatIp(gw)} n'est pas dans le réseau de l'adresse d'administration.`, d.id, 'mgmt.defaultGateway')]
-      : [];
+    if (!ip || gw === null || inNetwork(gw, ip.ip, ip.prefix)) return [];
+    // La bonne valeur est au plan : on la donne, si l'adresse est bien dans ce VLAN.
+    const vlan = d.kind === 'switch' ? p.vlans.find((v) => v.id === d.mgmt!.vlanId) : undefined;
+    const net = vlan ? parseCidr(vlan.network) : null;
+    const right = vlan?.gateway ? parseIp(vlan.gateway) : null;
+    const known = vlan && net && right !== null && right !== ip.ip && isHostAddress(right, net.prefix)
+      && inNetwork(ip.ip, net.ip, net.prefix) && inNetwork(right, net.ip, net.prefix);
+    if (known && gw === right) return [error('mgmt-gateway-outside',
+      `${label(d)} : la passerelle par défaut ${formatIp(gw)} est bien celle du VLAN ${vlanNo(vlan.id)}, mais le masque /${ip.prefix} de l'adresse d'administration la met hors du réseau : il faut /${net.prefix}.`, d.id, 'mgmt.ip')];
+    const hint = known ? ` La passerelle du VLAN ${vlanNo(vlan.id)} est ${formatIp(right)}.` : '';
+    return [error('mgmt-gateway-outside',
+      `${label(d)} : la passerelle par défaut ${formatIp(gw)} n'est pas dans le réseau de l'adresse d'administration.${hint}`, d.id, 'mgmt.defaultGateway')];
   });
 }
 
