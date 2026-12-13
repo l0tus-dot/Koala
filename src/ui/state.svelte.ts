@@ -137,10 +137,11 @@ let kept: Project | null = null;
 let erased: Project | null = null;
 
 /**
- * false si le navigateur refuse. Rien de nouveau depuis la dernière fois : on n'écrit pas, un autre onglet a pu
+ * false si le navigateur refuse, ou si tout a été effacé depuis un autre onglet. Rien de nouveau depuis la dernière fois : on n'écrit pas, un autre onglet a pu
  * garder un brouillon plus récent.
  */
 function keepDraft(snap: Project): boolean {
+  if (snap === erased) return false;
   if (snap === kept && loadDraft()) return true;
   if (!saveDraft(snap)) return false;
   kept = snap;
@@ -155,7 +156,9 @@ export async function confirmLeave(): Promise<boolean> {
   if (written && isDraft(snap)) return true;
   const why = written
     ? 'Un autre onglet de Koala a gardé un travail plus récent à la place de celui-ci : cette version sera perdue.'
-    : "Le navigateur refuse de garder ton travail (stockage plein ou bloqué) : ce qui n'a pas été gardé sera perdu, peut-être tout le projet.";
+    : snap === erased
+      ? "Koala a été effacé depuis un autre onglet : ce projet n'est plus gardé dans le navigateur."
+      : "Le navigateur refuse de garder ton travail (stockage plein ou bloqué) : ce qui n'a pas été gardé sera perdu, peut-être tout le projet.";
   return askConfirm({
     title: `Quitter « ${snap.name} » sans le garder ?`,
     detail: `${why} Reste, puis utilise « Enregistrer » pour le garder dans un fichier.`,
@@ -281,9 +284,9 @@ export function createDevice(kind: 'switch' | 'router', others: Device[] = []): 
   Object.assign(device, { noDomainLookup, loggingSync, save });
   device.security.encryptPasswords = encryptPasswords;
   const prefix = kind === 'switch' ? settings.switchPrefix : settings.routerPrefix;
-  const used = new Set(others.map((d) => d.hostname));
+  const used = new Set(others.map((d) => d.hostname.toLowerCase()));
   let n = 1;
-  while (used.has(`${prefix}${n}`)) n++;
+  while (used.has(`${prefix}${n}`.toLowerCase())) n++;
   device.hostname = `${prefix}${n}`;
   return device;
 }
@@ -463,16 +466,16 @@ export function initAutosave(): void {
     $effect(() => {
       const snap = snapshot;
       if (!snap) return;
-      const timer = setTimeout(() => snap !== erased && keepDraft(snap), 500);
+      const timer = setTimeout(() => keepDraft(snap), 500);
       return () => clearTimeout(timer);
     });
   });
   // Page fermée, rechargée ou passée en arrière-plan : la dernière frappe est enregistrée sans attendre.
   const saveNow = () => {
-    if (snapshot && snapshot !== erased) keepDraft(snapshot);
+    if (snapshot) keepDraft(snapshot);
   };
   window.addEventListener('storage', (e) => {
-    if (e.key === null || (e.key === DRAFT_KEY && e.newValue === null)) erased = snapshot;
+    if (e.key === null || (e.key === DRAFT_KEY && e.newValue === null)) erased = snapshot === kept ? snapshot : null;
   });
   window.addEventListener('pagehide', saveNow);
   document.addEventListener('visibilitychange', () => {

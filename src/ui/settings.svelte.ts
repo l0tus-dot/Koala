@@ -35,6 +35,10 @@ function save(s: Settings): void {
   try {
     if (Object.keys(out).length) localStorage.setItem(SETTINGS_KEY, JSON.stringify(out));
     else localStorage.removeItem(SETTINGS_KEY);
+    // Réglages de la 1.1 : oubliés une fois les nouveaux écrits, sinon ils reviendraient après « Tout rétablir ».
+    localStorage.removeItem(OLD_KEY);
+    const { side, ...panes } = parse(localStorage.getItem(OLD_PANES_KEY));
+    if (side !== undefined) localStorage.setItem(OLD_PANES_KEY, JSON.stringify(panes));
   } catch {
     // Stockage plein ou interdit : le réglage vaut pour cette visite seulement.
   }
@@ -45,17 +49,11 @@ export function loadSettings(): Settings {
   try {
     const text = localStorage.getItem(SETTINGS_KEY);
     const old = localStorage.getItem(OLD_KEY);
-    const { side, ...panes } = parse(localStorage.getItem(OLD_PANES_KEY));
+    const { side } = parse(localStorage.getItem(OLD_PANES_KEY));
     if (text !== null || (old === null && side === undefined)) return read(parse(text)).values;
     const { size, ...output } = parse(old);
     const { values } = read({ ...output, codeSize: size, sideWidth: side });
-    try {
-      localStorage.setItem(SETTINGS_KEY, JSON.stringify(changed(values)));
-      localStorage.removeItem(OLD_KEY);
-      localStorage.setItem(OLD_PANES_KEY, JSON.stringify(panes));
-    } catch {
-      // Stockage plein : repris quand même, les anciennes valeurs restent pour la prochaine visite.
-    }
+    save(values);
     return values;
   } catch {
     return defaultSettings();
@@ -71,7 +69,7 @@ export function resetSettings(): void {
   Object.assign(settings, defaultSettings());
 }
 
-export const exportSettings = (): string => JSON.stringify({ app: FILE_APP, version: 1, settings: changed(settings) }, null, 2);
+export const exportSettings = (): string => JSON.stringify({ app: FILE_APP, settings: changed(settings) }, null, 2);
 
 /** Remplace tous les réglages par ceux du fichier ; une valeur illisible ou inconnue est ignorée et comptée. */
 export function importSettings(text: string): { ok: true; ignored: number } | { ok: false } {

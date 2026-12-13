@@ -79,11 +79,11 @@
     :global(.collapsed) .line { justify-content: center; flex-wrap: nowrap; }
     :global(.collapsed) .host { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 0.72rem; }
     :global(.collapsed) .devices { margin-top: 0.75rem; }
-    /* Texte à taille nulle : toujours lu, remplacé à l'écran par « ✓ » ou « ! ». */
+    /* Texte à taille nulle : toujours lu, remplacé à l'écran par « ✓ » ou « ! » (non lu : / '', inconnu avant 2024). */
     :global(.collapsed) .card :global(.badge) { flex: none; width: 1.1rem; padding: 0; font-size: 0; }
     :global(.collapsed) .card :global(.badge > span) { display: none; }
-    :global(.collapsed) .card :global(.badge)::before { content: '!' / ''; font-size: 0.7rem; line-height: 1rem; }
-    :global(.collapsed) .card :global(.badge.ok)::before { content: '✓' / ''; }
+    :global(.collapsed) .card :global(.badge)::before { content: '!'; content: '!' / ''; font-size: 0.7rem; line-height: 1rem; }
+    :global(.collapsed) .card :global(.badge.ok)::before { content: '✓'; content: '✓' / ''; }
     :global(.collapsed) :is(.model, .hint) {
       position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap;
     }

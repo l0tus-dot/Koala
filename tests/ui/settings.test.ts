@@ -6,12 +6,14 @@ import { newProject, newRouter, newSwitch } from '../../src/model/factories';
 import type { Project } from '../../src/model/types';
 import { loadDraft, saveDraft } from '../../src/persistence/draft';
 import { configText } from '../../src/ui/config-export';
+import deviceConfig from '../../src/ui/DeviceConfig.svelte?raw';
+import deviceList from '../../src/ui/DeviceList.svelte?raw';
 import { maskSecret } from '../../src/ui/highlight';
 import { CATEGORIES, OPTIONS, defaultSettings, type OptionId } from '../../src/ui/settings-list';
 import {
   SETTINGS_KEY, exportSettings, importSettings, loadSettings, resetSettings, settings, settingsPage,
 } from '../../src/ui/settings.svelte';
-import { addDevice, app, eraseAll, launch, neighbourDevice, openProject, orderedDevices, removeDevice } from '../../src/ui/state.svelte';
+import { addDevice, app, closeProject, confirmLeave, eraseAll, launch, neighbourDevice, openProject, orderedDevices, removeDevice } from '../../src/ui/state.svelte';
 
 beforeEach(() => {
   localStorage.clear();
@@ -106,6 +108,19 @@ describe('chargement et sauvegarde', () => {
     expect(localStorage.getItem('koala:affichage')).not.toBeNull();
   });
 
+  it('reprise refusée par le navigateur, puis « Tout rétablir » : les anciens réglages ne reviennent pas', async () => {
+    localStorage.setItem('koala:affichage', '{"size":"l","split":true}');
+    localStorage.setItem('koala:largeurs', '{"side":300,"form":500}');
+    const full = vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => { throw new Error('plein'); });
+    Object.assign(settings, loadSettings());
+    await tick();
+    full.mockRestore();
+    resetSettings();
+    await tick();
+    expect(loadSettings()).toEqual(defaultSettings());
+    expect(localStorage.getItem('koala:largeurs')).toBe('{"form":500}');
+  });
+
   it('un autre onglet change un réglage : celui-ci le suit', async () => {
     localStorage.setItem(SETTINGS_KEY, '{"theme":"dark"}');
     window.dispatchEvent(new StorageEvent('storage', { key: SETTINGS_KEY }));
@@ -116,6 +131,10 @@ describe('chargement et sauvegarde', () => {
 });
 
 describe('export et import', () => {
+  it('le fichier ne contient que ce que l’import lit', () => {
+    expect(Object.keys(JSON.parse(exportSettings()))).toEqual(['app', 'settings']);
+  });
+
   it('aller-retour identique', () => {
     Object.assign(settings, { theme: 'dark', textSize: 120, switchPrefix: 'COEUR', sideWidth: 300 });
     const text = exportSettings();
@@ -151,7 +170,33 @@ describe('effet sur la page entière', () => {
   });
 });
 
+describe('taille du texte et écran étroit', () => {
+  it('les seuils des @media suivent la taille, puis reviennent', async () => {
+    const style = document.createElement('style');
+    style.textContent = '@media (max-width: 56.25rem) { a { color: red } } @media (pointer: coarse) { a { color: red } }';
+    document.head.append(style);
+    const texts = () => [...style.sheet!.cssRules].map((r) => (r as CSSMediaRule).media.mediaText);
+    try {
+      settings.textSize = 150;
+      await tick();
+      expect(texts()).toEqual(['(max-width: 84.375rem)', '(pointer: coarse)']);
+      settings.textSize = 120;
+      await tick();
+      expect(texts()[0]).toBe('(max-width: 67.5rem)');
+      resetSettings();
+      await tick();
+      expect(texts()).toEqual(['(max-width: 56.25rem)', '(pointer: coarse)']);
+    } finally {
+      style.remove();
+    }
+  });
+});
+
 describe('menu et navigation', () => {
+  it('signes du menu replié : écriture comprise de tous les navigateurs avant la récente', () => {
+    for (const sign of ['!', '✓']) expect(deviceList).toContain(`content: '${sign}'; content: '${sign}' / '';`);
+  });
+
   it('tri : ajout, nom, type, problèmes d’abord ; Alt + ↑/↓ suit le même ordre', () => {
     openProject(project());
     const names = () => orderedDevices().map((d) => d.hostname);
@@ -318,7 +363,7 @@ describe('configuration générée', () => {
 });
 
 describe('zone de copie à la main', () => {
-  it('presse-papiers refusé, mots de passe masqués : texte complet mais flouté', async () => {
+  it('presse-papiers refusé, mots de passe masqués : texte complet mais invisible', async () => {
     settings.hideSecrets = true;
     const p = project();
     p.devices[0].security.enableSecret = 'Azerty1!';
@@ -329,7 +374,9 @@ describe('zone de copie à la main', () => {
     if (confirm) await fireEvent.click(confirm);
     const area = await screen.findByLabelText<HTMLTextAreaElement>('Configuration à copier');
     expect(area.value).toContain('Azerty1!');
-    expect(area.classList.contains('blurred')).toBe(true);
+    expect(area.classList.contains('concealed')).toBe(true);
+    // Transparent, sélection comprise : un flou reste lisible en grand.
+    expect(deviceConfig).toMatch(/\.concealed, \.concealed::selection \{[^}]*color: transparent/);
   });
 });
 
@@ -356,6 +403,16 @@ describe('nouveaux équipements', () => {
     expect([sw.model, sw.hostname, r.model, r.hostname]).toEqual(['3560-24PS', 'ACCES-1', '4321', 'RT1']);
     expect([sw.noDomainLookup, sw.loggingSync, sw.save, sw.security.encryptPasswords]).toEqual([false, false, false, false]);
     expect(JSON.stringify(app.project!.devices.slice(0, 3))).toBe(before);
+  });
+
+  it('premier nom libre sans tenir compte des majuscules : pas de doublon', () => {
+    openProject(project()); // SW10, R1, SW2
+    settings.switchPrefix = 'sw';
+    settings.routerPrefix = 'r';
+    addDevice('router');
+    addDevice('switch');
+    addDevice('switch');
+    expect(app.project!.devices.slice(3).map((d) => d.hostname)).toEqual(['r2', 'sw1', 'sw3']);
   });
 
   it('un fichier ancien et incomplet garde les valeurs d’origine, pas mes préférences', async () => {
@@ -490,6 +547,39 @@ describe('page « Paramètres »', () => {
     window.dispatchEvent(new Event('pagehide'));
     expect(loadDraft()).toBeNull();
     app.project!.name = 'TP2';
+    window.dispatchEvent(new Event('pagehide'));
+    expect(loadDraft()?.name).toBe('TP2');
+  });
+
+  const erasedElsewhere = () => {
+    localStorage.removeItem('koala:draft');
+    window.dispatchEvent(new StorageEvent('storage', { key: 'koala:draft', newValue: null }));
+  };
+
+  it('effacé depuis un autre onglet, puis « Accueil » : question avec la vraie raison, rien n’est réécrit', async () => {
+    openProject(project());
+    render(App);
+    window.dispatchEvent(new Event('pagehide'));
+    erasedElsewhere();
+    const leave = confirmLeave();
+    await tick();
+    const dialog = document.querySelector<HTMLElement>('dialog.confirm[open]')!;
+    expect(dialog.textContent).toContain('effacé depuis un autre onglet');
+    await fireEvent.click(within(dialog).getByRole('button', { name: 'Quitter sans garder' }));
+    expect(await leave).toBe(true);
+    closeProject();
+    expect(loadDraft()).toBeNull();
+  });
+
+  it('effacé ailleurs alors qu’une modification n’avait pas pu être gardée : elle l’est dès que possible', async () => {
+    openProject(project());
+    render(App);
+    window.dispatchEvent(new Event('pagehide'));
+    app.project!.name = 'TP2';
+    const full = vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => { throw new Error('plein'); });
+    window.dispatchEvent(new Event('pagehide'));
+    full.mockRestore();
+    erasedElsewhere();
     window.dispatchEvent(new Event('pagehide'));
     expect(loadDraft()?.name).toBe('TP2');
   });

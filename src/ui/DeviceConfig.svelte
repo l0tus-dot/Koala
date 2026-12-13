@@ -86,7 +86,7 @@
     } catch {
       // Refus, ou presse-papiers absent (page non sécurisée) : texte complet sélectionné, prêt pour Ctrl+C.
       manual = text;
-      message = `Copie impossible : la configuration est sélectionnée ci-dessous${settings.hideSecrets ? ' (floutée, elle contient les mots de passe)' : ''}, copie-la avec Ctrl+C.`;
+      message = `Copie impossible : la configuration est sélectionnée ci-dessous${settings.hideSecrets ? ' (invisible, elle contient les mots de passe)' : ''}, copie-la avec Ctrl+C.`;
     }
   }
 
@@ -132,7 +132,7 @@
   {/if}
   <p class="msg" role="status">{message}</p>
   {#if manual !== null}
-    <textarea bind:this={manualArea} class="manual" class:blurred={settings.hideSecrets} readonly rows="10" aria-label={nested ? `Configuration de ${deviceName(device)} à copier` : 'Configuration à copier'} value={manual}></textarea>
+    <textarea bind:this={manualArea} class="manual" class:concealed={settings.hideSecrets} readonly rows="10" aria-label={nested ? `Configuration de ${deviceName(device)} à copier` : 'Configuration à copier'} value={manual}></textarea>
   {/if}
   {#if blocks === null}
     <p class="field-err" role="alert">{FAILED}</p>
@@ -174,8 +174,8 @@
   .view > button { flex: none; min-height: max(2.4rem, var(--target-size)); }
   .msg { margin: 0.2rem 0; min-height: 1.2rem; font-size: 0.9rem; }
   .manual { width: 100%; box-sizing: border-box; font-family: ui-monospace, 'Cascadia Mono', Consolas, monospace; font-size: 0.85rem; }
-  /* Mots de passe masqués (paramètres) : le vrai texte est là pour Ctrl+C, mais illisible à l'écran. */
-  .blurred { filter: blur(4px); }
+  /* Mots de passe masqués (paramètres) : le vrai texte est là pour Ctrl+C, mais invisible à l'écran, même sélectionné. */
+  .concealed, .concealed::selection { color: transparent; forced-color-adjust: none; }
   article { margin: 0.9rem 0; }
   .bhead { display: flex; flex-wrap: wrap; align-items: center; gap: 0.25rem 0.6rem; margin: 0 0 0.2rem; }
   .btitle { font-size: 0.95rem; margin: 0; flex: 1 1 8rem; }
