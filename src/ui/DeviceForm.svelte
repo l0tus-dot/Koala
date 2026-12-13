@@ -255,13 +255,13 @@
   .pager button { overflow-wrap: anywhere; }
   .pager .next { margin-left: auto; }
   /*
-   * Formulaire étroit (moins de 32 rem, par exemple à 1024 px de large) : Supprimer et le lien deviennent des
-   * icônes de 32 px sur la ligne du titre, l'en-tête reste bas. Leur texte reste lu (masqué visuellement
+   * Formulaire étroit (moins de 32 rem, par exemple à 1024 px de large) : Supprimer devient une
+   * icône de 32 px sur la ligne du titre, l'en-tête reste bas. Son texte reste lu (masqué visuellement
    * seulement) : le nom accessible ne change pas.
    */
   @container device-form (width < 32rem) {
     .remove { justify-content: center; width: 2rem; height: 2rem; padding: 0; }
-    .remove-text, .link-text {
+    .remove-text {
       position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap;
     }
   }

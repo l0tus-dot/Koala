@@ -252,7 +252,7 @@ function parkVlanUsed(p: Project): Alert[] {
   });
 }
 
-/** Noms de VLAN écrits identiques sur un même switch ; entre VLAN du plan, une seule alerte pour tout le projet. */
+/** Noms de VLAN identiques sur un même switch, noms donnés par l'IOS compris ; entre VLAN du plan, une seule alerte pour tout le projet. */
 function vlanNameDuplicate(p: Project): Alert[] {
   const out = new Map<string, Alert>();
   for (const d of p.devices) {
@@ -262,7 +262,12 @@ function vlanNameDuplicate(p: Project): Alert[] {
     for (const [name, list] of groups) {
       if (list.length < 2) continue;
       const ids = list.map((v) => v.id);
-      const text = `les VLAN ${enumerate(ids.map(String))} seront écrits avec le même nom (« ${name} ») : l'IOS refuse deux VLAN du même nom sur un switch. Donne un nom différent à chacun.`;
+      // Au plus un nom « auto » par groupe, en tête : celui-là ne vient pas de l'utilisateur.
+      const [auto, named] = list[0].source === 'auto' ? [list[0], ids.slice(1)] : [null, ids];
+      const same = `les VLAN ${enumerate(ids.map(String))} ${auto ? 'auront' : 'seront écrits avec'} le même nom (« ${name} ») : l'IOS refuse deux VLAN du même nom sur un switch`;
+      const text = auto
+        ? `${same}, et donne lui-même ce nom au VLAN ${auto.id}. Donne un autre nom ${named.length > 1 ? 'aux' : 'au'} VLAN ${enumerate(named.map(String))}.`
+        : `${same}. Donne un nom différent à chacun.`;
       const last = list[list.length - 1];
       const key = ids.join(',');
       if (last.source === 'plan') {

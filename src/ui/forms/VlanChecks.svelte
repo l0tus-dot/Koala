@@ -6,14 +6,15 @@
   import { fiberOf } from '../fibres';
 
   /** ids est modifié sur place (tableau réactif de l'équipement) ; onremove est appelé après un décochage ;
-   * also : autres listes (trunks choisis ensemble) qui suivent chaque changement. */
+   * also : autres listes (trunks choisis ensemble) qui suivent chaque changement ; un VLAN est coché s'il est dans toutes. */
   let { ids, also = [], vlans, legend, onremove, describedby, help }:
     { ids: number[]; also?: number[][]; vlans: Vlan[]; legend: string; onremove?: (id: number) => void; describedby?: string; help?: HelpKey } = $props();
 
-  const orphans = $derived(ids.filter((id) => !vlans.some((v) => v.id === id)));
+  const lists = $derived([ids, ...also]);
+  const orphans = $derived([...new Set(lists.flat())].filter((id) => !vlans.some((v) => v.id === id)));
 
   function toggle(id: number, on: boolean) {
-    for (const list of [ids, ...also]) {
+    for (const list of lists) {
       const i = list.findIndex((x) => Object.is(x, id));
       if (on) addSorted(list, id);
       else if (i >= 0) list.splice(i, 1);
@@ -28,7 +29,7 @@
     {#if help}<HelpTip {help} label={legend} />{/if}
     {#each vlans.filter((x) => !Number.isNaN(x.id)) as v (v)}
       {@const fiber = fiberOf(vlans, v.id)}
-      <label class="chip" data-vlan={v.id} style:--strand={fiber ? `var(--fiber-${fiber})` : null}><input type="checkbox" checked={ids.includes(v.id)}
+      <label class="chip" data-vlan={v.id} style:--strand={fiber ? `var(--fiber-${fiber})` : null}><input type="checkbox" checked={lists.every((l) => l.includes(v.id))}
         onchange={(e) => toggle(v.id, e.currentTarget.checked)} /><span class="dot" aria-hidden="true"></span>{vlanLabel(v)}</label>
     {/each}
     {#each orphans as id (String(id))}

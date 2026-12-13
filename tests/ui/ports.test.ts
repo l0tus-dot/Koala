@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { newProject, newRouter, newSwitch, newSwitchL3 } from '../../src/model/factories';
 import type { Project, RouterDevice, SwitchDevice } from '../../src/model/types';
 import { facePorts, moveRoas, portAlerts, portMode, setPortMode, setPortVlan, type Stash } from '../../src/ui/ports';
-import { removeVlanUsages } from '../../src/ui/state.svelte';
+import { app, openProject, portMemory, removeVlanUsages } from '../../src/ui/state.svelte';
 import { validateProject } from '../../src/validation';
 
 /** Modification des ports depuis la façade : les lignes du projet gardent le format des fichiers existants. */
@@ -88,7 +88,7 @@ describe('usage d’un port', () => {
     setPortMode(p, sw, ['Gi0/1'], 'routed', stash);
     expect(sw.l3!.routedPorts).toEqual([{ iface: 'Gi0/1', ip: '', description: '' }]);
     setPortMode(p, sw, ['Gi0/1', 'Fa0/1'], 'free', stash);
-    expect([sw.l3!.routedPorts, sw.trunks, access(sw)]).toEqual([[], [], ['Fa0/2-10=10']]);
+    expect([sw.l3, sw.trunks, access(sw)]).toEqual([undefined, [], ['Fa0/2-10=10']]);
   });
 });
 
@@ -234,4 +234,43 @@ it('supprimer un VLAN retire aussi les choix RIP et les ACL de son interface', (
   expect(r.rip.passive.map((x) => x.iface)).toEqual(['Gi0/0.110', 'Gi0/1']);
   expect(r.aclBindings.map((b) => b.iface)).toEqual(['Gi0/0.110']);
   expect(s.l3.rip!.passive.map((x) => x.iface)).toEqual(['Vlan110']);
+});
+
+describe('partie de niveau 3 créée par un essai', () => {
+  it('« Routé » puis « Libre » : le routage IP ne reste pas allumé', () => {
+    const { p, sw, stash } = project();
+    setPortMode(p, sw, ['Fa0/1', 'Fa0/2'], 'routed', stash);
+    expect(sw.l3?.ipRouting).toBe(true);
+    setPortMode(p, sw, ['Fa0/1'], 'free', stash);
+    expect(sw.l3?.routedPorts).toHaveLength(1);
+    setPortMode(p, sw, ['Fa0/2'], 'free', stash);
+    expect(sw.l3).toBeUndefined();
+  });
+  it('dans le projet ouvert : retirée en quittant « Routé », pas en réglant un autre port', () => {
+    openProject(project().p);
+    const open = app.project!;
+    const sw = open.devices[0] as SwitchDevice;
+    setPortMode(open, sw, ['Fa0/1'], 'routed', portMemory);
+    setPortMode(open, sw, ['Fa0/1'], 'free', portMemory);
+    expect(sw.l3).toBeUndefined();
+    setPortMode(open, sw, ['Fa0/1'], 'routed', portMemory);
+    // Ligne retirée depuis « Routage IP », où le routage reste coché.
+    sw.l3!.routedPorts.splice(0, 1);
+    setPortMode(open, sw, ['Fa0/15'], 'access', portMemory);
+    expect(sw.l3?.ipRouting).toBe(true);
+  });
+  it('gardée si elle existait avant', () => {
+    const { p, sw, stash } = project();
+    sw.l3 = newSwitchL3();
+    setPortMode(p, sw, ['Fa0/1'], 'routed', stash);
+    setPortMode(p, sw, ['Fa0/1'], 'free', stash);
+    expect(sw.l3).toEqual(newSwitchL3());
+  });
+  it('gardée si elle a servi depuis', () => {
+    const { p, sw, stash } = project();
+    setPortMode(p, sw, ['Fa0/1'], 'routed', stash);
+    sw.l3!.defaultRoute = '10.0.0.1';
+    setPortMode(p, sw, ['Fa0/1'], 'free', stash);
+    expect(sw.l3?.defaultRoute).toBe('10.0.0.1');
+  });
 });

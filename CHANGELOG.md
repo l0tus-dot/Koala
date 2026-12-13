@@ -12,6 +12,9 @@
 
 - **Boutons** : « Retirer la configuration de niveau 3 » et les autres libellés longs tiennent sur une ligne ; mêmes tailles de bouton partout, à la hauteur des champs.
 - **Router-on-a-stick** : le changer de port garde les choix RIP et les ACL de ses sous-interfaces.
+- **Nom de VLAN** : « default » ou « VLAN0030 », que le switch donne lui-même à un autre VLAN, est maintenant signalé.
+- **Port routé** : essayer « Routé » puis revenir en arrière ne laisse plus `ip routing` dans la configuration.
+- **Plusieurs trunks à la fois** : un VLAN est coché s'il passe sur tous ; un clic l'ajoute là où il manque.
 
 ## 1.1.0 (décembre 2026)
 

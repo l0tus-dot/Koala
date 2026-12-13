@@ -252,6 +252,19 @@ describe('vlan-name-duplicate', () => {
     expect(b[0]).toMatchObject({ deviceId: 'sw1', field: 'trunks' });
   });
 
+  it('nom que le switch donne de lui-même : « default » (VLAN 1), « VLAN0020 » (VLAN 20 sans nom)', () => {
+    const a = withDefect((p) => { p.vlans[0].name = 'default'; });
+    expect(codes(a)).toEqual(['vlan-name-duplicate']);
+    expect(a[0]).toMatchObject({ level: 'warning', field: 'vlans[0].name' });
+    expect(a[0].message).toBe('Les VLAN 1 et 10 auront le même nom (« default ») : l\'IOS refuse deux VLAN du même nom sur un switch, et donne lui-même ce nom au VLAN 1. Donne un autre nom au VLAN 10.');
+    const b = withDefect((p) => { p.vlans[0].name = 'VLAN0020'; p.vlans[1].name = ''; });
+    expect(codes(b)).toEqual(['vlan-name-duplicate']);
+    expect(b[0]).toMatchObject({ field: 'vlans[0].name' });
+    expect(b[0].message).toContain('donne lui-même ce nom au VLAN 20. Donne un autre nom au VLAN 10.');
+    // Son propre nom d'office : pas un doublon.
+    expect(codes(withDefect((p) => { p.vlans[0].name = 'VLAN0010'; }))).toEqual([]);
+  });
+
   it('noms vides, VLAN jamais ensemble sur un switch, VLAN 1 : rien', () => {
     expect(codes(withDefect((p) => { p.vlans[0].name = ''; p.vlans[1].name = ''; }))).toEqual([]);
     expect(codes(withDefect((p) => { p.vlans.push({ id: 30, name: 'Admin', network: '' }); }))).toEqual([]);

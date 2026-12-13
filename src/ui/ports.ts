@@ -139,10 +139,16 @@ export function setPortMode(project: Project, d: Device, ports: string[], mode: 
     }
     dropRows(d.trunks, gone);
     if (mode !== 'access') dropAccess(d, gone);
+    // Partie L3 créée par un essai de « Routé » et restée vierge : elle s'en va avec lui, « ip routing » compris.
+    const tried = `${d.id} l3`;
+    if (from === 'routed' && d.l3 && d.l3 === stash.get(tried) && JSON.stringify(d.l3) === JSON.stringify(newSwitchL3())) delete d.l3;
     if (mode === 'access') setPortVlan(d, [port], (kept as number) ?? defaultAccessVlan(project, d));
     else if (mode === 'trunk') d.trunks.push((kept as TrunkPort) ?? newTrunk(d, port));
     else if (mode === 'routed') {
-      if (!d.l3) d.l3 = newSwitchL3();
+      if (!d.l3) {
+        d.l3 = newSwitchL3();
+        stash.set(tried, d.l3);
+      }
       d.l3.routedPorts.push((kept as RoutedPort) ?? { iface: port, ip: '', description: '' });
     }
   }

@@ -32,7 +32,7 @@ export function configuredTrunks(sw: SwitchDevice): { iface: string; trunk: Swit
   return out;
 }
 
-type NamedVlan = { id: number; name: string; source: 'plan' | 'native' | 'park' };
+type NamedVlan = { id: number; name: string; source: 'plan' | 'native' | 'park' | 'auto' };
 
 /** VLAN du bloc vlans (plan puis natifs absents du plan), leurs lignes et leurs identifiants. */
 function vlansPlan(project: Project, sw: SwitchDevice): { vlans: NamedVlan[]; lines: string[]; created: Set<number> } {
@@ -141,12 +141,19 @@ export function parkNameWritten(project: Project, sw: SwitchDevice): boolean {
   return park !== null && !isBuiltinVlan(park) && !vlansPlan(project, sw).created.has(park);
 }
 
-/** VLAN créés avec un nom, tel qu'il est écrit (parking compris). */
+/** Noms des VLAN qui existent toujours sur un switch. */
+const BUILTIN_NAMES: NamedVlan[] = Object.entries({ 1: 'default', 1002: 'fddi-default', 1003: 'token-ring-default', 1004: 'fddinet-default', 1005: 'trnet-default' })
+  .map(([id, name]) => ({ id: Number(id), name, source: 'auto' }));
+
+/** VLAN du switch et leur nom : d'abord ceux que l'IOS nomme lui-même (« auto »), puis ceux dont le nom est écrit (parking compris). */
 export function namedVlans(project: Project, sw: SwitchDevice): NamedVlan[] {
   const { vlans, created } = vlansPlan(project, sw);
   const park = parkVlan(sw);
   const all: NamedVlan[] = park !== null && !created.has(park) ? [...vlans, { id: park, name: sw.parkUnused!.name, source: 'park' }] : vlans;
-  return all.filter((v) => !isBuiltinVlan(v.id)).map((v) => ({ ...v, name: vlanName(v.name) })).filter((v) => v.name);
+  const made = all.filter((v) => !isBuiltinVlan(v.id)).map((v) => ({ ...v, name: vlanName(v.name) }));
+  // Créé sans nom, le VLAN 20 s'appelle « VLAN0020 ».
+  const unnamed = made.filter((v) => !v.name).map((v): NamedVlan => ({ ...v, name: `VLAN${String(v.id).padStart(4, '0')}`, source: 'auto' }));
+  return [...BUILTIN_NAMES, ...unnamed, ...made.filter((v) => v.name)];
 }
 
 /** VLAN étendu (1006 à 4094) : sa création exige le mode VTP transparent. */

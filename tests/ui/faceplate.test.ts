@@ -188,6 +188,21 @@ describe('plusieurs ports à la fois', () => {
     await fireEvent.click(within(panel()).getByRole('checkbox', { name: /Admin/ }));
     expect(sw().trunks.map((t) => [t.nativeVlan, [...t.allowedVlans]])).toEqual([[99, []], [99, [20]]]);
   });
+  it('plusieurs trunks : un VLAN est coché s’il passe sur tous ; le premier clic l’ajoute partout', async () => {
+    open();
+    sw().trunks = [{ iface: 'Gi0/1', allowedVlans: [10], nativeVlan: 1 }, { iface: 'Gi0/2', allowedVlans: [20, 77], nativeVlan: 1 }];
+    await tick();
+    await fireEvent.click(port('Gi0/1'));
+    await fireEvent.click(port('Gi0/2'), { ctrlKey: true });
+    const box = (name: RegExp) => within(panel()).getByRole<HTMLInputElement>('checkbox', { name });
+    expect([box(/Admin/).checked, box(/Profs/).checked]).toEqual([false, false]);
+    await fireEvent.click(box(/Admin/));
+    expect(sw().trunks.map((t) => [...t.allowedVlans])).toEqual([[10], [10, 20, 77]]);
+    expect(box(/Admin/).checked).toBe(true);
+    // Un VLAN absent du plan se voit aussi s'il n'est que sur le second trunk.
+    await fireEvent.click(box(/^77/));
+    expect(sw().trunks.map((t) => [...t.allowedVlans])).toEqual([[10], [10, 20]]);
+  });
   it('VLAN différents : aucune pastille cochée', async () => {
     open();
     sw().access.push({ ports: 'Fa0/6', vlanId: 20 });

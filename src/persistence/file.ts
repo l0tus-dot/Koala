@@ -38,11 +38,6 @@ function normalize<T extends object>(raw: Record<string, unknown>, defaults: T):
   return out as T;
 }
 
-/** Point d'extension pour les futures versions du schéma. */
-function migrate(raw: Record<string, unknown>): Record<string, unknown> {
-  return raw;
-}
-
 /** Numéro absent ou illisible : NaN, que la validation signale (vlan-id-invalid) et que le générateur ignore. */
 const NO_ID = Number.NaN;
 
@@ -291,10 +286,9 @@ export function parseProjectFile(text: string): { ok: true; project: Project } |
   if (!Array.isArray(parsed.vlans) || !Array.isArray(parsed.devices)) {
     return { ok: false, error: NOT_KOALA };
   }
-  const raw = migrate(parsed);
   const devices: Device[] = [];
   const ids = new Set<string>();
-  for (const d of raw.devices as unknown[]) {
+  for (const d of parsed.devices) {
     const device = completeDevice(d, ids);
     if (!device) return { ok: false, error: NOT_KOALA };
     devices.push(device);
@@ -304,9 +298,9 @@ export function parseProjectFile(text: string): { ok: true; project: Project } |
     project: {
       app: 'koala',
       schemaVersion: 1,
-      name: typeof raw.name === 'string' ? raw.name : '',
-      mode: raw.mode === 'single' ? 'single' : 'project',
-      vlans: (raw.vlans as unknown[]).map(normalizeVlan).filter((v): v is Vlan => v !== null),
+      name: typeof parsed.name === 'string' ? parsed.name : '',
+      mode: parsed.mode === 'single' ? 'single' : 'project',
+      vlans: parsed.vlans.map(normalizeVlan).filter((v): v is Vlan => v !== null),
       devices,
     },
   };

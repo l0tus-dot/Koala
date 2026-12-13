@@ -73,7 +73,7 @@
       <VlanIdInput bind:value={() => trunks[0].nativeVlan, (v) => trunks.forEach((t) => (t.nativeVlan = v))} text="VLAN natif"
         label="VLAN natif de {names}" help="trunkNative" helpLabel="VLAN natif ({names})" describedby={desc} />
       {#if one}<LinkPicker owner={trunks[0]} {project} selfId={device.id} what="à {names}" />{/if}
-      {#if !sameTrunks}<p class="hint">Réglages affichés : ceux de {trunks[0].iface}. Un changement s'applique à tous.</p>{/if}
+      {#if !sameTrunks}<p class="hint">Réglages différents : VLAN natif de {trunks[0].iface} affiché, VLAN du plan cochés s'ils passent sur tous ces ports. Un VLAN absent du plan est montré dès qu'un port l'a. Un changement s'applique à tous.</p>{/if}
       <VlanChecks ids={trunks[0].allowedVlans} also={trunks.slice(1).map((t) => t.allowedVlans)} vlans={project.vlans}
         legend="VLANs autorisés sur {names}" help="trunkAllowed" />
     {:else if device.kind === 'router' && mode === 'trunk'}
