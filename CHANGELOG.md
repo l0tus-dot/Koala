@@ -1,5 +1,15 @@
 # Notes de version
 
+## 1.5.1 (décembre 2026)
+
+### Nouveau
+
+- **Barre du projet** : des mots à la place des boutons encadrés. Un trait de surligneur passe sur celui que tu vises ; « Enregistrer », l'action principale, est déjà surligné.
+
+### Corrigé
+
+- **« Accueil » puis « Reprendre »** : les mots de passe et la saisie de l'assistant VLSM reviennent avec le projet, tant que l'onglet n'est ni fermé ni rechargé. Les mots de passe ne sont toujours jamais écrits dans le navigateur.
+
 ## 1.5.0 (décembre 2026)
 
 ### Nouveau
