@@ -26,7 +26,7 @@
   <!-- Une seule zone d'annonce, toujours présente : seul son texte change. -->
   <p role="status">{summary}</p>
   {#if list.length > 0}
-    <button type="button" id="alert-toggle" class="toggle" aria-expanded={alertPanel.open}
+    <button type="button" id="alert-toggle" class="small" aria-expanded={alertPanel.open}
       aria-controls={alertPanel.open ? 'alert-list' : undefined} onclick={() => (alertPanel.open = !alertPanel.open)}>
       {alertPanel.open ? 'Masquer les alertes' : 'Afficher les alertes'}
     </button>
@@ -42,5 +42,4 @@
   .warning p { color: var(--warn); }
   .error .dot { background: var(--danger); }
   .error p { color: var(--danger); }
-  .toggle { padding: 0.25rem 0.6rem; font-size: 0.85rem; }
 </style>

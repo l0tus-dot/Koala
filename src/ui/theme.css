@@ -50,16 +50,21 @@ button {
   padding: 0.45rem 0.9rem; border: 1px solid var(--border); border-radius: 6px;
   background: var(--surface); cursor: pointer; transition: border-color 0.12s, background-color 0.12s;
 }
-button:hover { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 7%, var(--surface)); }
+button:hover:where(:not(:disabled)) { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 7%, var(--surface)); }
 button:active:not(:disabled) { translate: 0 1px; }
 /* Bouton d'ajout (« + Trunk ») : pointillés, comme un emplacement libre qu'on vient remplir. */
 button.add { border: 1.5px dashed var(--field-border); background: transparent; font-weight: 600; }
-button.add:hover { border-style: solid; border-color: var(--accent); background: color-mix(in srgb, var(--accent) 7%, transparent); }
+button.add:hover:where(:not(:disabled)) { border-style: solid; border-color: var(--accent); background: color-mix(in srgb, var(--accent) 7%, transparent); }
+/* Petite taille, à la hauteur d'un champ : action secondaire ou liée à une ligne, un bloc, un réglage. */
+button.small { padding: 0.4rem 0.6rem; font-size: 0.85rem; }
 /* Bouton icône carré (« ↑ », « ✕ ») : nom accessible par aria-label, même texte en title. */
 button.icon-btn { width: 1.9rem; height: 1.9rem; padding: 0; display: inline-grid; place-items: center; line-height: 1; }
 button:disabled { opacity: 0.45; cursor: default; }
 button.primary { background: var(--accent); color: var(--accent-text); border-color: var(--accent); }
-button.primary:hover { background: color-mix(in srgb, var(--accent) 86%, var(--text)); }
+button.primary:hover:where(:not(:disabled)) { background: color-mix(in srgb, var(--accent) 86%, var(--text)); }
+/* Retrait : discret au repos, rouge au survol. « danger » : la confirmation d'une suppression. */
+button.remove:hover { color: var(--danger); border-color: var(--danger); }
+button.danger { background: var(--danger); color: var(--surface); border-color: var(--danger); }
 /* Bordure des champs : contraste d'au moins 3:1 sur le fond et la surface, en clair comme en sombre. */
 /* Champs « encastrés » : fond du thème (plus creux que la surface), bordure contrastée. */
 input[type='text'] {
@@ -68,6 +73,7 @@ input[type='text'] {
 :focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
 label { display: inline-flex; align-items: center; gap: 0.4rem; }
 .banner { padding: 0.6rem 1rem; background: var(--danger-bg); color: var(--danger); display: flex; gap: 1rem; align-items: center; }
+.banner > button { flex: none; }
 select, textarea { font: inherit; color: inherit; }
 select, input[type='number'], input[type='password'], textarea {
   padding: 0.4rem 0.6rem; border: 1px solid var(--field-border); border-radius: 6px; background: var(--bg);
@@ -120,9 +126,10 @@ legend { font-weight: 600; padding: 0 0.3rem; }
 .entry input, .entry select { width: 100%; min-width: 0; }
 .checks { display: flex; flex-wrap: wrap; gap: 0.3rem 0.9rem; font-size: 0.9rem; grid-column: 1 / -1; margin-block: 0.6rem; }
 .entry > .checks { margin-block: 0; }
+.entry > .actions { grid-column: 1 / -1; margin: 0; }
 .entry > .hint { grid-column: 1 / -1; margin: 0; }
-/* Bouton « Retirer » d'une ligne : à la taille de son mot, pas de toute la colonne. */
-button.row-remove { justify-self: start; white-space: nowrap; }
+/* Bouton au bout d'une ligne de champs : à la taille de son mot, pas de toute la colonne. Un libellé long va dans .actions. */
+.entry > button { justify-self: start; }
 .hint { color: var(--muted); font-size: 0.85rem; margin: 0.2rem 0; }
 /* Sous-titre d'un groupe de lignes dans une section (applications d'ACL, SVI, ports routés). */
 .sub-title { display: flex; align-items: center; gap: 0.3rem; margin: 0.6rem 0 0.2rem; font-weight: 600; font-size: 0.9rem; }

@@ -78,7 +78,7 @@
         legend="VLANs autorisés sur {names}" help="trunkAllowed" />
     {:else if device.kind === 'router' && mode === 'trunk'}
       <p class="hint">Une sous-interface par VLAN, sur ce seul port.</p>
-      <button type="button" class="row-remove" onclick={() => ongoto('roas')}>Régler les sous-interfaces</button>
+      <div class="actions"><button type="button" class="small" onclick={() => ongoto('roas')}>Régler les sous-interfaces</button></div>
     {:else if row}
       <IfaceFields x={row} of="de {names}" to="à {names}" {project} selfId={device.id} describedby={desc} nat={device.kind === 'router'} example="10.0.0.1/30" />
     {:else if mode === 'routed'}

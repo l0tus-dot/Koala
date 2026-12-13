@@ -200,7 +200,6 @@
     mask: var(--icon-chevron) no-repeat center / contain; transition: transform 0.2s ease-out;
   }
   .fold[aria-expanded='true']::after { transform: rotate(180deg); }
-  .small { padding: 0.25rem 0.6rem; font-size: 0.85rem; }
   @media (prefers-reduced-motion: reduce) { .fold::after { transition: none; } }
   @media (forced-colors: active) { .fold::after { forced-color-adjust: none; background: CanvasText; } }
 </style>

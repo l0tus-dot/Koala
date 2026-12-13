@@ -19,8 +19,8 @@
 </script>
 
 {#if sw.l3 && !isLayer3(sw.model)}
-  <div class="entry">
-    <FieldAlerts {list} id="{uid}-alerts" />
-    <button type="button" aria-describedby={list.length ? `${uid}-alerts` : undefined} onclick={remove}>Retirer la configuration de niveau 3</button>
+  <FieldAlerts {list} id="{uid}-alerts" />
+  <div class="actions">
+    <button type="button" class="small remove" aria-describedby={list.length ? `${uid}-alerts` : undefined} onclick={remove}>Retirer la configuration de niveau 3</button>
   </div>
 {/if}

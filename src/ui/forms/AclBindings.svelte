@@ -68,7 +68,7 @@
           </select>
           {/snippet}
         </Field>
-        <button type="button" class="row-remove" aria-label="Retirer l'application {n}" onclick={() => remove(j)}>Retirer</button>
+        <button type="button" class="small remove" aria-label="Retirer l'application {n}" onclick={() => remove(j)}>Retirer</button>
         <FieldAlerts {list} id="{uid}-{j}" />
       </div>
     {/each}

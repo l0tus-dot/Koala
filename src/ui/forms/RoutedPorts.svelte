@@ -43,7 +43,7 @@
           {#snippet children(id)}<IfaceSelect {id} bind:value={x.iface} model={sw.model} label="Interface du port routé {n}" describedby={desc} />{/snippet}
         </Field>
         <IfaceFields {x} of="du port routé {n}" to="au port routé {n}" {project} selfId={sw.id} describedby={desc} example="10.0.0.2/30" />
-        <button type="button" class="row-remove" aria-label="Retirer le port routé {n}" onclick={() => remove(i)}>Retirer</button>
+        <button type="button" class="small remove" aria-label="Retirer le port routé {n}" onclick={() => remove(i)}>Retirer</button>
         <FieldAlerts {list} id="{uid}-{i}" />
       </div>
     {/each}

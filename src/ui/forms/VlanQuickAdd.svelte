@@ -66,7 +66,7 @@
     <Field label="Passerelle du VLAN">
       {#snippet children(fid)}<input id={fid} type="text" spellcheck="false" autocapitalize="off" bind:value={gateway} placeholder="192.168.10.1" />{/snippet}
     </Field>
-    <button type="button" onclick={add}>Ajouter le VLAN</button>
+    <button type="button" class="small" onclick={add}>Ajouter le VLAN</button>
     {#if error}<p class="field-err" id={errId}>{error}</p>{/if}
     <!-- Zone d'annonce toujours présente : seul son texte change. -->
     <p class="hint status" role="status">{status}</p>

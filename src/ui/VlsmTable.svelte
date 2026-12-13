@@ -45,7 +45,7 @@
   </table>
 </div>
 <div class="actions vlsm-actions">
-  <button type="button" onclick={copy}>Copier le tableau</button>
+  <button type="button" class="small" onclick={copy}>Copier le tableau</button>
   <!-- Zone d'annonce toujours présente : seul son texte change. -->
   <span role="status" class:failed>{copied ? 'Tableau copié.' : failed ? 'Copie impossible : sélectionne le tableau et copie-le à la main.' : ''}</span>
 </div>

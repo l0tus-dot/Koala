@@ -57,7 +57,7 @@
       {@const fiber = fiberOf(project.vlans, v.id)}
       <li style:--strand={fiber ? `var(--fiber-${fiber})` : null}>
         <strong>{vlanLabel(v)}{v.network ? ` (${v.network})` : ''}</strong>
-        <button type="button" class="row-remove" aria-label="Supprimer le VLAN {Number.isNaN(v.id) ? 'sans numéro' : v.id}" aria-describedby={desc} onclick={() => remove(i)}>Supprimer</button>
+        <button type="button" class="small remove" aria-label="Supprimer le VLAN {Number.isNaN(v.id) ? 'sans numéro' : v.id}" aria-describedby={desc} onclick={() => remove(i)}>Supprimer</button>
         {#if networkInfo(v.network)}<div class="wide"><VlanDetails vlan={v} gateway /></div>{/if}
         <FieldAlerts list={found} id="{uid}-v{i}" />
       </li>

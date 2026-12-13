@@ -209,7 +209,7 @@ Deux séparateurs (poignée discrète dans la marge, trait d'accent au survol) r
 
 Densité d'outil : zones à 1rem 1.25rem de marge, groupes de champs à 0.6rem 0.8rem, lignes répétées (ports, trunks, routes) en grille auto-fit de colonnes d'au moins 8.5rem. Le rail, le plan et le panneau de ports s'adaptent à leur propre largeur (requêtes de conteneur), pas à la fenêtre. Texte du plan limité à 60rem.
 
-Cibles d'au moins 24px, 44px sur écran tactile. Exception : les séparateurs (20px, 32px au doigt), limités aux marges pour ne couvrir aucun bouton.
+Cibles d'au moins 24px, 44px sur écran tactile. Exception : les séparateurs (20px, 32px au doigt), limités aux marges pour ne couvrir aucun bouton ; et les ports de la façade à 320px de large (32 à 40px de large, 47px de haut).
 
 ### Named Rules
 **The Fixed Columns Rule.** La configuration générée a sa colonne et son défilement à elle ; elle ne passe sous le formulaire qu'en écran étroit.
@@ -250,6 +250,14 @@ Entrée du formulaire d'un switch comme d'un routeur : un bouton par port, dans 
 
 ### Navigation par catégories
 Onglets verticaux à icônes (tuiles sur une à deux colonnes sous 36rem), une seule catégorie dans la page. À droite de chaque nom : coche (configuré), rond (vide), nombre et triangle (erreurs, avertissements), lus aussi par les lecteurs d'écran. Ouverte : plaque pleine accent. Au-dessus, la recherche d'un réglage par son nom ou sa commande Cisco. Aucune section dépliante dans le formulaire.
+
+### Boutons
+
+Tout est dans `theme.css` ; un composant ne redéfinit ni marge intérieure ni taille de texte.
+
+- **Tailles :** normale (40px) pour les actions d'écran et l'ajout d'une ligne ; `small` (34px, la hauteur d'un champ) pour ce qui touche une ligne, un bloc ou un réglage ; `icon-btn` (30px). Au doigt, 44px au moins. Deux exceptions : la corbeille d'un équipement réduite à son icône (32px, formulaire étroit) et « Tout déplier », à la hauteur de la ligne « Options » (38px).
+- **Variantes :** `primary`, `add` (pointillés), `remove` (neutre au repos, rouge au survol), `danger` (plein, seulement dans une confirmation).
+- Un libellé long ne va pas dans la grille `.entry`, qui le coince dans une colonne : `.actions`.
 
 ### Choix accolés
 Deux à quatre options courtes (modèle, usage d'un port, rôle NAT, taille de clé) : boutons radio accolés dans un cadre de 8px, plaque pleine et gras pour l'option choisie. Au-delà, ou si les libellés sont longs, une liste.

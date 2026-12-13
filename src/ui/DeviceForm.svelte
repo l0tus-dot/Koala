@@ -156,7 +156,7 @@
       </svg>
       <span class="link-text">Voir la configuration</span>
     </a>
-    <button type="button" class="remove" title="Supprimer {nameOf(device)}" onclick={remove}>
+    <button type="button" class="small remove" title="Supprimer {nameOf(device)}" onclick={remove}>
       <svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true" focusable="false">
         <path d="M2.5 4h11M6 4V2.5h4V4M4 4l.7 9.5h6.6L12 4" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round" />
       </svg>
@@ -227,8 +227,7 @@
   }
   /* Base de 8 rem : le titre se replie sur lui-même plutôt que de renvoyer les boutons à la ligne. */
   h2 { margin: 0; font-size: 1.15rem; flex: 1 1 8rem; min-width: 0; overflow-wrap: anywhere; }
-  .remove { display: inline-flex; align-items: center; gap: 0.35rem; padding: 0.25rem 0.6rem; font-size: 0.85rem; }
-  .remove:hover { color: var(--danger); border-color: var(--danger); }
+  .remove { display: inline-flex; align-items: center; gap: 0.35rem; }
   /* Lien vers la configuration : seulement quand elle est sous le formulaire (écran étroit). */
   .to-config { display: none; align-items: center; gap: 0.35rem; font-size: 0.85rem; color: var(--accent); }
   /* Châssis : modèle et façade, dans le même cadre. */
@@ -252,7 +251,8 @@
   .panel-box > :global(.section > fieldset) { border: none; margin: 0; padding: 0; }
   @keyframes section-in { from { opacity: 0; transform: translateY(4px); } }
   @media (prefers-reduced-motion: reduce) { .panel-box > :global(.section) { animation: none; } }
-  .pager { display: flex; gap: 0.5rem; margin-top: 1rem; }
+  .pager { display: flex; flex-wrap: wrap; gap: 0.5rem; margin-top: 1rem; }
+  .pager button { overflow-wrap: anywhere; }
   .pager .next { margin-left: auto; }
   /*
    * Formulaire étroit (moins de 32 rem, par exemple à 1024 px de large) : Supprimer et le lien deviennent des
@@ -278,6 +278,6 @@
       position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap;
     }
     /* La configuration est sous le formulaire : lien direct, en icône. */
-    .to-config { display: inline-grid; place-items: center; width: 2rem; height: 2rem; border: 1px solid var(--border); border-radius: 6px; }
+    .to-config { display: inline-grid; place-items: center; width: 2rem; height: 2rem; min-width: var(--target-size); min-height: var(--target-size); border: 1px solid var(--border); border-radius: 6px; }
   }
 </style>

@@ -69,7 +69,7 @@
       {#if single}
         <div class="single-note">
           <p>Mode équipement seul : les VLANs se saisissent dans le formulaire.</p>
-          <button type="button" onclick={toFullProject}>Passer en projet complet</button>
+          <button type="button" class="small" onclick={toFullProject}>Passer en projet complet</button>
         </div>
       {:else}
         <button bind:this={planLink} type="button" class="plan-link" class:current={planView} aria-current={planView ? 'true' : undefined}

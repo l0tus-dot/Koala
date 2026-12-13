@@ -51,7 +51,7 @@
   {#each extras as x (x.s)}
     <div class="extra">
       <span>{x.s}</span>
-      <button type="button" class="row-remove" aria-label="Retirer la source {x.i + 1}" onclick={() => remove(x.i)}>Retirer</button>
+      <button type="button" class="small remove" aria-label="Retirer la source {x.i + 1}" onclick={() => remove(x.i)}>Retirer</button>
     </div>
   {/each}
   <div class="actions">
@@ -60,7 +60,7 @@
         aria-describedby={duplicate ? `${uid}-dup` : undefined} oninput={() => (duplicate = false)}
         onkeydown={(e) => { if (e.key === 'Enter') { e.preventDefault(); add(); } }} />{/snippet}
     </Field>
-    <button type="button" aria-label="Ajouter le réseau" onclick={add}>Ajouter</button>
+    <button type="button" class="small" aria-label="Ajouter le réseau" onclick={add}>Ajouter</button>
   </div>
   {#if duplicate}<p class="field-warn" id="{uid}-dup">Ce réseau est déjà dans la liste.</p>{/if}
   <FieldAlerts {list} id="{uid}-src" />

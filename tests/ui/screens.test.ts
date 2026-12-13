@@ -92,7 +92,7 @@ describe('styles (points 15, 19, 25, 28)', () => {
     const long = files(join(process.cwd(), 'src', 'ui'))
       .filter((f) => /onclick=\{\(\) => remove\w*\([^)]*\)\}\s*>\s*(Retirer|Supprimer) /.test(readFileSync(f, 'utf8')));
     expect(long).toEqual([]);
-    expect(theme).toMatch(/button\.row-remove \{[^}]*justify-self: start/);
+    expect(theme).toMatch(/\.entry > button \{[^}]*justify-self: start/);
   });
   it('les interrupteurs ne collent pas aux champs du dessus, sans espace doublé', () => {
     // Marges (qui fusionnent entre voisins), pas de remplissage qui s'additionne.

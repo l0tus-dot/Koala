@@ -107,6 +107,6 @@
   dialog h1 { font-size: 1.05rem; }
   .desc { margin: 0; font-size: 0.9rem; color: var(--muted); }
   form { display: grid; gap: 0.8rem; }
-  .row { display: flex; gap: 0.6rem; }
+  .row { display: flex; flex-wrap: wrap; gap: 0.6rem; }
   .warn { margin: 0; padding: 0.5rem 0.7rem; background: var(--warn-bg); border-radius: 6px; }
 </style>

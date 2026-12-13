@@ -40,7 +40,7 @@
         title="Monter la règle {n}" onclick={() => onmove(k, -1)}>↑</button>
       <button type="button" class="icon-btn" data-move="down" disabled={k === acl.rules.length - 1} aria-label="Descendre la règle {n}"
         title="Descendre la règle {n}" onclick={() => onmove(k, 1)}>↓</button>
-      <button type="button" class="icon-btn" aria-label="Retirer la règle {n}" title="Retirer la règle {n}" onclick={() => onremove(k)}>✕</button>
+      <button type="button" class="icon-btn remove" aria-label="Retirer la règle {n}" title="Retirer la règle {n}" onclick={() => onremove(k)}>✕</button>
     </span>
   </div>
   <Field label="Action">

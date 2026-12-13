@@ -94,10 +94,8 @@
   </div>
   {#if typed}<AclBindings {d} {project} {all} />
   {:else if d.aclBindings}
-    <div class="entry">
-      <FieldAlerts list={ignoredList} />
-      <button type="button" onclick={removeBindings}>Retirer les applications d'ACL</button>
-    </div>
+    <FieldAlerts list={ignoredList} />
+    <div class="actions"><button type="button" class="small remove" onclick={removeBindings}>Retirer les applications d'ACL</button></div>
   {/if}
   <div class="entry">
     <Field label="ACL sur les lignes VTY" help="aclVty">

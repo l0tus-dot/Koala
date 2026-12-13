@@ -8,6 +8,10 @@
 - **Plusieurs ports à la fois** : Maj ou Ctrl + clic, ou le bouton « Plusieurs ports », puis un seul réglage pour tous.
 - **Recherche d'un réglage** par son nom ou sa commande Cisco (« natif », « helper-address », « Fa0/5 »…).
 
+### Corrigé
+
+- **Boutons** : « Retirer la configuration de niveau 3 » et les autres libellés longs tiennent sur une ligne ; mêmes tailles de bouton partout, à la hauteur des champs.
+
 ## 1.1.0 (décembre 2026)
 
 ### Nouveau

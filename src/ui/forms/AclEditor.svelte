@@ -66,7 +66,7 @@
 <div class="entry acl" role="group" aria-label="ACL {ref}">
   <div class="head">
     <span class="title">ACL {ref}</span>
-    <button type="button" class="icon-btn" aria-label="Supprimer l'ACL {ref}" title="Supprimer l'ACL {ref}" onclick={onremove}>✕</button>
+    <button type="button" class="icon-btn remove" aria-label="Supprimer l'ACL {ref}" title="Supprimer l'ACL {ref}" onclick={onremove}>✕</button>
   </div>
   <div class="ident">
     <Field label="Identification">
@@ -101,7 +101,7 @@
   </div>
   <FieldAlerts {list} id="{uid}-alerts" />
   {#if !typed && acl.type !== 'standard'}
-    <div class="actions"><button type="button" onclick={() => pickType('standard')}>Convertir en ACL standard</button></div>
+    <div class="actions"><button type="button" class="small" onclick={() => pickType('standard')}>Convertir en ACL standard</button></div>
   {/if}
   {#if ignored}<p class="hint">En standard, seule la source compte.</p>{/if}
   <div class="rules" bind:this={rows}>

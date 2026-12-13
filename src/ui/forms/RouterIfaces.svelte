@@ -38,7 +38,7 @@
           {#snippet children(id)}<IfaceSelect {id} bind:value={x.iface} model={r.model} label="Interface {i + 1}" describedby={desc} />{/snippet}
         </Field>
         <IfaceFields {x} of="de l'interface {i + 1}" to="à l'interface {i + 1}" {project} selfId={r.id} describedby={desc} nat example="10.0.0.1/30" />
-        <button type="button" class="row-remove" aria-label="Retirer l'interface {i + 1}" onclick={() => remove(i)}>Retirer</button>
+        <button type="button" class="small remove" aria-label="Retirer l'interface {i + 1}" onclick={() => remove(i)}>Retirer</button>
         <FieldAlerts {list} id="{uid}-{i}" />
       </div>
     {/each}

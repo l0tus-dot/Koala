@@ -110,8 +110,8 @@
     </div>
     {#if many}
       <div class="tools">
-        <button type="button" aria-pressed={adding} onclick={() => (adding = !adding)} title="Chaque clic ajoute ou retire un port. Aussi : Ctrl + clic, ou Maj + clic pour une plage.">Plusieurs ports</button>
-        <button type="button" disabled={!free.length} onclick={() => (picked = free)}>Ports libres ({free.length})</button>
+        <button type="button" class="small" aria-pressed={adding} onclick={() => (adding = !adding)} title="Chaque clic ajoute ou retire un port. Aussi : Ctrl + clic, ou Maj + clic pour une plage.">Plusieurs ports</button>
+        <button type="button" class="small" disabled={!free.length} onclick={() => (picked = free)}>Ports libres ({free.length})</button>
         <p class="hint">T trunk, R port routé, × éteint</p>
       </div>
     {/if}
@@ -153,7 +153,6 @@
   .flag { flex: none; fill: var(--danger-bg); stroke: var(--danger); stroke-width: 1.4; stroke-linecap: round; stroke-linejoin: round; }
   .flag.warning { fill: var(--warn-bg); stroke: var(--warn); }
   .tools { display: flex; flex-wrap: wrap; align-items: center; gap: 0.4rem 0.5rem; margin-top: 0.6rem; }
-  .tools button { padding: 0.2rem 0.6rem; font-size: 0.85rem; }
   .tools button[aria-pressed='true'] { background: var(--accent); color: var(--accent-text); border-color: var(--accent); font-weight: 600; }
   .tools p { margin: 0 0 0 auto; font-size: 0.8rem; }
   @media (forced-colors: active) {

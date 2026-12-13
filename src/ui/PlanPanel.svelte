@@ -153,7 +153,7 @@
           <td data-label="Passerelle"><input type="text" spellcheck="false" autocapitalize="off" aria-label="Passerelle du VLAN {n}" aria-describedby={desc} value={v.gateway ?? ''}
             oninput={(e) => (v.gateway = e.currentTarget.value || undefined)} placeholder={gatewayHint(v.network)} /></td>
           <td class="c-act">
-            <button type="button" class="icon-btn" aria-label="Supprimer le VLAN {n}" title="Supprimer le VLAN {n}"
+            <button type="button" class="icon-btn remove" aria-label="Supprimer le VLAN {n}" title="Supprimer le VLAN {n}"
               onclick={() => removeVlan(i)}>
               <svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true" focusable="false">
                 <path d="M3.5 3.5l9 9M12.5 3.5l-9 9" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" />
@@ -198,7 +198,6 @@
   td :global(input[type='number']) { width: 100%; }
   td :global(.field-err) { margin: 0.3rem 0 0; }
   .icon-btn { color: var(--muted); }
-  .icon-btn:hover { color: var(--danger); border-color: var(--danger); }
   /*
    * Zone du plan étroite (téléphone) : chaque VLAN devient une petite fiche à deux colonnes, libellés
    * au-dessus des champs. Requête sur la largeur de la zone (conteneur « plan » de Workspace), pas de la

@@ -122,7 +122,7 @@
           {#snippet children(id)}<input {id} type="number" min="1" max="4094" bind:value={n.vlanId} />{/snippet}
         </Field>
       {/if}
-      <button type="button" class="row-remove" aria-label="Retirer le besoin {i + 1}" onclick={() => removeNeed(i)}>Retirer</button>
+      <button type="button" class="small remove" aria-label="Retirer le besoin {i + 1}" onclick={() => removeNeed(i)}>Retirer</button>
     </div>
   {/each}
   </div>
@@ -138,7 +138,7 @@
           Réseau de départ illisible (format attendu : 192.168.1.0/24).
         {:else if e.code === 'base-misaligned'}
           Le réseau de départ n'est pas une adresse de réseau.
-          <button type="button" onclick={() => useSuggestion(e.suggestion)}>Utiliser {e.suggestion}</button>
+          <button type="button" class="small" onclick={() => useSuggestion(e.suggestion)}>Utiliser {e.suggestion}</button>
         {:else if e.code === 'hosts-invalid'}
           Indique au moins 1 hôte pour {e.label}.
         {:else}
@@ -174,5 +174,4 @@
   .row { display: flex; gap: 0.6rem; flex-wrap: wrap; }
   .warn { margin: 0; padding: 0.5rem 0.7rem; background: var(--warn-bg); border-radius: 6px; }
   .err { margin: 0; padding: 0.5rem 0.7rem; background: var(--danger-bg); color: var(--danger); border-radius: 6px; }
-  button:disabled { opacity: 0.5; cursor: not-allowed; }
 </style>

@@ -120,8 +120,8 @@
 
 <div class="output" class:numbered={outputPrefs.lineNumbers} data-size={outputPrefs.size}>
   <div class="toolbar" role="group" aria-label={nested ? `Actions sur ${deviceName(device)}` : 'Actions sur la configuration'}>
-    <button type="button" class:primary={!nested} onclick={copy}>Copier{@render whose()}</button>
-    <button type="button" onclick={download}>Télécharger .txt{@render whose()}</button>
+    <button type="button" class:small={nested} class:primary={!nested} onclick={copy}>Copier{@render whose()}</button>
+    <button type="button" class:small={nested} onclick={download}>Télécharger .txt{@render whose()}</button>
     {#if nested}{@render toggle()}{:else if errorCount}<span class="errors">{plural(errorCount, 'erreur')} sur cet équipement</span>{/if}
   </div>
   {#if !nested}
@@ -170,7 +170,6 @@
   /* Zone étroite : « Tout déplier » passe dessous, le panneau garde toute la largeur. */
   .view { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 0.5rem; margin: 0.4rem 0 0.2rem; }
   .view > button { flex: none; min-height: max(2.4rem, var(--target-size)); }
-  .small { padding: 0.25rem 0.6rem; font-size: 0.85rem; }
   .msg { margin: 0.2rem 0; min-height: 1.2rem; font-size: 0.9rem; }
   .manual { width: 100%; box-sizing: border-box; font-family: ui-monospace, 'Cascadia Mono', Consolas, monospace; font-size: 0.85rem; }
   article { margin: 0.9rem 0; }

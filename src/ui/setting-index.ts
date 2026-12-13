@@ -58,7 +58,7 @@ export function focusSetting(panel: HTMLElement, label: string): boolean {
   // Les vrais libellés d'abord : un .field-label entoure souvent le <label> du champ.
   const name = ['label, legend, .sub-title, button', '.field-label, .excl-title'].flatMap((q) => [...panel.querySelectorAll<HTMLElement>(q)])
     .find((x) => (x.textContent ?? '').trim().replace(/^\+ /, '').startsWith(label));
-  const controls = 'input:not(:disabled), select, button:not(.help-btn, .icon-btn, .row-remove)';
+  const controls = 'input:not(:disabled), select, button:not(.help-btn, .icon-btn, .remove)';
   const target = name instanceof HTMLButtonElement ? name
     : name instanceof HTMLLabelElement ? name.control
     : name?.closest('fieldset, [role="group"], .stack, .excl, .section')?.querySelector<HTMLElement>(controls);

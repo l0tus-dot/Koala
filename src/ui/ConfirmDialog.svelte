@@ -50,5 +50,4 @@
   h1 { font-size: 1.05rem; margin: 0 0 0.5rem; overflow-wrap: anywhere; }
   p { margin: 0 0 0.6rem; font-size: 0.9rem; color: var(--muted); }
   .row { display: flex; flex-wrap: wrap; gap: 0.6rem; margin-top: 0.8rem; }
-  .danger { background: var(--danger); color: var(--surface); border-color: var(--danger); }
 </style>

@@ -38,8 +38,8 @@
 {/if}
 {#if canAdd}
   <div class="actions">
-    <button type="button" class="add add-switch" onclick={() => addDevice('switch')}>+ Switch</button>
-    <button type="button" class="add add-router" onclick={() => addDevice('router')}>+ Routeur</button>
+    <button type="button" class="small add add-switch" onclick={() => addDevice('switch')}>+ Switch</button>
+    <button type="button" class="small add add-router" onclick={() => addDevice('router')}>+ Routeur</button>
   </div>
 {/if}
 
@@ -70,7 +70,7 @@
     .alt-hint { display: none; }
   }
   .actions { margin: 0.75rem 0 0; }
-  .actions button { flex: 1; padding: 0.4rem 0.5rem; font-size: 0.9rem; }
+  .actions button { flex: 1 0 auto; }
   /* Barre latérale large (écran étroit : elle passe au-dessus du formulaire) : cartes en grille. */
   @container side (width > 28rem) {
     .devices { display: grid; grid-template-columns: repeat(auto-fill, minmax(12rem, 1fr)); }
