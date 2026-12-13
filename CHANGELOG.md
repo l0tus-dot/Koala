@@ -1,22 +1,22 @@
 # Notes de version
 
-## À venir
+## 1.5.0 (décembre 2026)
 
 ### Nouveau
 
 - **Réglages d'un switch ou d'un routeur** : plus de sections à déplier. La façade de l'équipement est cliquable (VLAN, trunk, adresse IP ou erreur visibles sur chaque port) et un menu à icônes montre ce qui est configuré, vide ou en erreur.
-- **Plusieurs ports à la fois** : Maj ou Ctrl + clic, ou le bouton « Plusieurs ports », puis un seul réglage pour tous.
+- **Plusieurs ports à la fois** : Maj ou Ctrl + clic, ou le bouton « Plusieurs ports », puis un seul réglage pour tous. Un VLAN coché passe sur tous les trunks choisis.
+- **Changer l'usage d'un port** puis revenir en arrière retrouve ses réglages, tant que le projet reste ouvert. Si un port perd ainsi son adresse, les ACL qui lui étaient appliquées partent et reviennent avec elle.
 - **Page « Paramètres »** (accueil et barre du projet) : thème clair ou sombre, taille du texte, contraste, animations, menu replié, ordre des équipements, page d'ouverture, place de la configuration, valeurs de départ des nouveaux équipements, mots de passe masqués à l'écran… Recherche, retour à l'origine option par option ou en bloc, export et import, effacement de tout ce que Koala garde dans le navigateur. Tes réglages d'avant sont repris.
 - **Commentaires** : le choix est maintenant retenu d'une visite à l'autre.
-- **Recherche d'un réglage** par son nom ou sa commande Cisco (« natif », « helper-address », « Fa0/5 »…).
+- **Recherche d'un réglage** par son nom ou sa commande Cisco (« natif », « helper-address », « Fa0/5 »…) ; « Fa0/1-12 » choisit toute la plage.
 
 ### Corrigé
 
 - **Boutons** : « Retirer la configuration de niveau 3 » et les autres libellés longs tiennent sur une ligne ; mêmes tailles de bouton partout, à la hauteur des champs.
 - **Router-on-a-stick** : le changer de port garde les choix RIP et les ACL de ses sous-interfaces.
 - **Nom de VLAN** : « default » ou « VLAN0030 », que le switch donne lui-même à un autre VLAN, est maintenant signalé.
-- **Port routé** : essayer « Routé » puis revenir en arrière ne laisse plus `ip routing` dans la configuration.
-- **Plusieurs trunks à la fois** : un VLAN est coché s'il passe sur tous ; un clic l'ajoute là où il manque.
+- **VLAN supprimé** : ses choix RIP et ses ACL sur les sous-interfaces d'un routeur partent avec lui.
 
 ## 1.1.0 (décembre 2026)
 
