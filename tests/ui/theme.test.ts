@@ -92,6 +92,14 @@ describe('rail vert sapin et accent (direction « fibres »)', () => {
   }
 });
 
+describe('surligneur de la barre du projet', () => {
+  for (const [name, theme] of [['clair', light], ['sombre', dark]] as const) {
+    it(`mots lisibles (4,5:1) sur les deux couches, thème ${name}`, () => {
+      for (const layer of ['marker', 'marker-2']) expect(contrast(theme.text, theme[layer]), layer).toBeGreaterThanOrEqual(4.5);
+    });
+  }
+});
+
 describe('contraste renforcé (paramètres)', () => {
   for (const [name, theme] of [['clair', highLight], ['sombre', highDark]] as const) {
     it(`textes à 7:1, bordures des champs à 4,5:1, thème ${name}`, () => {
@@ -102,7 +110,7 @@ describe('contraste renforcé (paramètres)', () => {
         expect(contrast(theme['field-border'], theme[on])).toBeGreaterThanOrEqual(4.5);
       }
       for (const [ink, on] of [['accent-text', 'accent'], ['rail-ink', 'rail'], ['rail-muted', 'rail'], ['rail-on-ink', 'rail-on'], ['rail-on-muted', 'rail-on'],
-        ['danger', 'danger-bg'], ['warn', 'warn-bg'], ['ok', 'ok-bg']]) {
+        ['danger', 'danger-bg'], ['warn', 'warn-bg'], ['ok', 'ok-bg'], ['text', 'marker'], ['text', 'marker-2']]) {
         expect(contrast(theme[ink], theme[on]), `${ink} sur ${on}`).toBeGreaterThanOrEqual(7);
       }
     });

@@ -63,10 +63,10 @@ describe('barre du projet (points 8, 9, 17)', () => {
     expect(within(dialog).getByRole('button', { name: 'Télécharger le projet (.json)' })).toBeTruthy();
   });
 
-  it('le nom du projet rétrécit sous 1150 px ; les boutons de fichier passent à la ligne si besoin', () => {
+  it('le nom du projet rétrécit sous 1184 px ; les boutons de fichier passent à la ligne si besoin', () => {
     const css = source('src', 'ui', 'ProjectBar.svelte');
     expect(css).toMatch(/\.file \{[^}]*flex-wrap: wrap/);
-    expect(css).toMatch(/@media \(max-width: 71\.875rem\) \{[^@]*\.name input \{[^}]*width/);
+    expect(css).toMatch(/@media \(max-width: 74rem\) \{[^@]*\.name input \{[^}]*width/);
   });
 });
 

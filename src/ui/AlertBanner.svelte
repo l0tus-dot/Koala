@@ -1,5 +1,6 @@
 <script lang="ts">
   import { countLevels, plural } from './devices';
+  import MarkerButton from './MarkerButton.svelte';
   import { alertPanel, alerts } from './state.svelte';
 
   /** Résumé des alertes, dans la barre du projet ; la liste détaillée (AlertList) s'ouvre sous la barre. */
@@ -26,10 +27,10 @@
   <!-- Une seule zone d'annonce, toujours présente : seul son texte change. -->
   <p role="status">{summary}</p>
   {#if list.length > 0}
-    <button type="button" id="alert-toggle" class="small" aria-expanded={alertPanel.open}
+    <MarkerButton id="alert-toggle" aria-expanded={alertPanel.open}
       aria-controls={alertPanel.open ? 'alert-list' : undefined} onclick={() => (alertPanel.open = !alertPanel.open)}>
-      {alertPanel.open ? 'Masquer les alertes' : 'Afficher les alertes'}
-    </button>
+      <span class="words">{alertPanel.open ? 'Masquer les alertes' : 'Afficher les alertes'}</span>
+    </MarkerButton>
   {/if}
 </section>
 
@@ -37,6 +38,10 @@
   .alert-summary { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; min-width: 0; }
   p { margin: 0; font-size: 0.9rem; font-weight: 600; }
   .dot { width: 0.6rem; height: 0.6rem; border-radius: 50%; flex: none; background: var(--ok); }
+  .alert-summary > :global(.marker) { font-size: 0.9rem; font-weight: 600; }
+  /* La place du plus long des deux libellés : rien ne bouge autour quand il change. */
+  .words { display: inline-block; vertical-align: top; text-decoration: underline 2px var(--marker-2); text-underline-offset: 5px; }
+  .words::after { content: 'Afficher les alertes\A Masquer les alertes'; white-space: pre; display: block; height: 0; overflow: hidden; visibility: hidden; }
   .ok p { color: var(--ok); }
   .warning .dot { background: var(--warn); }
   .warning p { color: var(--warn); }

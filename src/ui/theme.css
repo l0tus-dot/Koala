@@ -9,6 +9,8 @@
   --danger: #b3261e; --danger-bg: #fdecea; --warn-bg: #fff4d6;
   --warn: #8a4b00; --ok: #1d6b34; --ok-bg: #e6f4ea;
   --switch-tint: #0b7285; --router-tint: var(--text);
+  /* Surligneur de la barre du projet : première et seconde couche. */
+  --marker: #bfe6d4; --marker-2: #93d3b6;
   font-family: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
   color-scheme: light dark;
   /* Cases à cocher et boutons radio aux couleurs de l'application (clair comme sombre). */
@@ -41,6 +43,7 @@
   --danger: #f2a29b; --danger-bg: #3a1f1d; --warn-bg: #3a3118;
   --warn: #f5c56b; --ok: #8fd6a1; --ok-bg: #1b3324;
   --switch-tint: #5cc8d8; --router-tint: var(--text);
+  --marker: #2c5a4b; --marker-2: #3a7562;
 }
 /* Contraste renforcé (paramètres) : textes à 7:1 au moins, bordures à 4,5:1. */
 :root[data-contrast='high'] {
@@ -52,6 +55,7 @@
   --bg: #000000; --surface: #0c1013; --text: #ffffff; --muted: #d3dae0; --border: #8b97a3; --field-border: #b9c3cc; --accent: #b6ead9;
   --rail: #0b1c17; --rail-ink: #ffffff; --rail-on: #e3f7f0; --rail-on-ink: #0b1c17; --rail-on-muted: #1c3830;
   --danger: #ffc2bc; --warn: #ffdb9a; --ok: #b5ecc3; --switch-tint: #9be6f1;
+  --marker: #1f4438; --marker-2: #306251;
 }
 /* Animations toujours réduites (paramètres) : partout, quel que soit le réglage de l'ordinateur. */
 :root[data-motion='reduced'] :is(*, ::before, ::after) { transition: none !important; animation: none !important; }

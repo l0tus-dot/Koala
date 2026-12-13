@@ -42,7 +42,7 @@ colors:
 typography:
   brand:
     fontFamily: "system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif"
-    fontSize: "1.05rem"
+    fontSize: "1.2rem"
     fontWeight: 700
     letterSpacing: "-0.01em"
   headline:
@@ -187,7 +187,7 @@ Neutres froids, un seul vert (le sapin) et huit brins de fibre qui ne servent qu
 **Character:** une seule famille système, sans police embarquée ni chargée ; la voix vient de la graisse (400, 600, 700) et de la casse, pas de la taille.
 
 ### Hierarchy
-- **Brand** (700, 1.05rem, -0.01em) : le nom « Koala » dans la barre du projet, couleur d'accent.
+- **Brand** (700, 1.2rem, -0.01em) : le symbole et le nom « Koala » dans la barre du projet, couleur d'accent.
 - **Headline** (600, 1.25rem) : titre du plan d'adressage.
 - **Title** (600, 1.15rem, 1.05rem en étroit) : nom de l'équipement en tête du formulaire.
 - **Body** (400, 1rem, interligne 1.45) : champs, libellés, texte courant.
@@ -244,6 +244,17 @@ Coins légers et réguliers : 2px pour les brins, 4px pour les cases de port, 6p
 - **Repos :** cartes transparentes, survol en filet et fond translucides.
 - **Affiché :** plaque claire, texte sapin, trait doublé (2px) : une forme pleine, pas une simple teinte. En couleurs forcées, un contour Highlight la remplace.
 - **Plan d'adressage :** bouton en tête du rail avec ses brins de VLAN en résumé à droite.
+
+### Barre du projet : le surligneur (signature)
+Les actions sont des mots en gras, sans boîte (`MarkerButton`). Un trait de surligneur vert pâle, au tracé irrégulier, les marque comme dans un cours.
+
+- **Survol, focus, ouvert (`aria-expanded`) :** le trait se tire de gauche à droite (0,26s). Focus : l'anneau d'accent en plus.
+- **Action principale (`main`, une seule : « Enregistrer ») :** déjà surlignée ; le survol repasse une seconde couche, plus soutenue.
+- **Appui :** seconde couche et descente d'1px.
+- **« Afficher les alertes » :** plus petit, souligné au repos pour se distinguer du résumé à sa gauche.
+- **Couleurs :** `--marker` et `--marker-2`, réservées à cette barre. Animations réduites : mêmes états, sans mouvement.
+
+Les boutons du contenu gardent le style « Boutons ».
 
 ### Façade (signature)
 Entrée du formulaire d'un switch comme d'un routeur : un bouton par port, dans l'état que la configuration écrit. Un clic ouvre ses réglages à la place de la catégorie ; Maj, Ctrl ou « Plusieurs ports » en choisissent plusieurs, flèches au clavier. Choisi : contour de 3px et fond teinté, plus `aria-pressed`. Erreur : triangle sous le port. Blocs de 12 ports sur deux rangées comme un 2960 (l'un sous l'autre si la zone est étroite), uplinks Gi à part ; un routeur écrit l'adresse IP sous chaque interface. Chaque case : numéro en haut, brin au milieu, marque dessous (ID du VLAN, T trunk, R port routé, × rangé éteint). Port libre : brin en pointillés et numéro en gris ; trunk : brin rayé encre ; port routé : brin creux ; port éteint : brin hachuré. Chaque case est lue en entier par les lecteurs d'écran.

@@ -3,6 +3,8 @@
   import AlertBanner from './AlertBanner.svelte';
   import AlertList from './AlertList.svelte';
   import { saveText } from './config-export';
+  import { KOALA } from './logo';
+  import MarkerButton from './MarkerButton.svelte';
   import OpenFile from './OpenFile.svelte';
   import SettingsButton from './SettingsButton.svelte';
   import { app, closeProject, confirmLeave, projectSnapshot } from './state.svelte';
@@ -56,15 +58,15 @@
 {#if app.project}
   <header class="top">
     <div class="bar">
-      <h1 class="brand">Koala</h1>
+      <h1 class="brand"><svg viewBox="0 0 256 190" aria-hidden="true" focusable="false"><path fill="currentColor" fill-rule="evenodd" d={KOALA} /></svg>Koala</h1>
       <label class="name"><span class="name-label">Nom du projet</span>
         <input type="text" bind:value={app.project.name} /></label>
       <AlertBanner />
       <div class="file">
-        <button onclick={(e) => opener?.open(e)} title="Ouvrir un fichier .json (tu peux aussi le glisser dans la fenêtre)">Ouvrir</button>
-        <button bind:this={saveButton} onclick={() => (saving = true)}>Enregistrer</button>
-        <button onclick={homeClick} title="Revenir à l'accueil : le projet est gardé dans ce navigateur, sauf les mots de passe">Accueil</button>
-        <SettingsButton />
+        <MarkerButton onclick={(e) => opener?.open(e)} title="Ouvrir un fichier .json (tu peux aussi le glisser dans la fenêtre)">Ouvrir</MarkerButton>
+        <MarkerButton main bind:element={saveButton} onclick={() => (saving = true)}>Enregistrer</MarkerButton>
+        <MarkerButton onclick={homeClick} title="Revenir à l'accueil : le projet est gardé dans ce navigateur ; ses mots de passe, seulement tant que cet onglet reste ouvert">Accueil</MarkerButton>
+        <SettingsButton marker />
       </div>
       <OpenFile bind:this={opener} />
     </div>
@@ -94,15 +96,21 @@
     display: flex; flex-wrap: wrap; gap: 0.5rem 1.25rem; align-items: center; padding: 0.5rem 1rem;
     background: var(--surface); border-bottom: 1px solid var(--border);
   }
-  .brand { font-weight: 700; font-size: 1.05rem; letter-spacing: -0.01em; color: var(--accent); }
+  .brand { display: flex; align-items: center; gap: 0.5rem; font-weight: 700; font-size: 1.2rem; letter-spacing: -0.01em; color: var(--accent); }
+  .brand svg { width: 2rem; height: 1.5rem; }
   .name-label { font-size: 0.8rem; color: var(--muted); }
   .name input { width: 16rem; max-width: 60vw; font-weight: 600; }
   /* flex-wrap : texte agrandi (espacement WCAG 1.4.12) à 320 px, les boutons passent à la ligne. */
   .file { display: flex; flex-wrap: wrap; gap: 0.5rem; margin-left: auto; }
-  /* 1024 px : la barre tient sur une ligne. */
-  @media (max-width: 71.875rem) {
+  /* Jusqu'à 1280 px, puis 1184 px : de plus en plus serré, la barre tient sur une ligne dès 1024 px. */
+  @media (max-width: 80rem) { .name input { width: 9rem; } }
+  @media (max-width: 74rem) {
     .bar { column-gap: 0.75rem; }
-    .name input { width: 10rem; }
+    .name input { width: 8rem; }
+    .brand svg { display: none; }
+    .file { gap: 0.2rem; }
+    .bar :global(.marker) { padding-inline: 0.5rem; }
+    .file > :global(.marker) { font-size: 1rem; }
   }
   dialog { position: fixed; z-index: 5; top: 20%; margin: 0 auto; padding: 1rem; border: 1px solid var(--border); border-radius: 8px; background: var(--surface); color: var(--text); }
   dialog::backdrop { background: rgb(0 0 0 / 0.3); }
