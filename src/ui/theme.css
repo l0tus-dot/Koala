@@ -157,12 +157,8 @@ p, li { text-wrap: pretty; }
 dialog:modal { overscroll-behavior: contain; }
 dialog::backdrop { overflow: hidden; overscroll-behavior: contain; }
 
-/* Sections du formulaire : ouverture et fermeture en douceur (navigateurs récents ; sinon instantané). */
-details.section { interpolate-size: allow-keywords; }
-details.section::details-content { block-size: 0; overflow: clip; overflow-clip-margin: 6px; transition: block-size 0.2s ease-out, content-visibility 0.2s allow-discrete; }
-details.section[open]::details-content { block-size: auto; }
 @media (prefers-reduced-motion: reduce) {
-  details.section::details-content, button, input[type='checkbox'] { transition: none; }
+  button, input[type='checkbox'] { transition: none; }
   button:active:not(:disabled) { translate: none; }
 }
 

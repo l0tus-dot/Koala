@@ -9,7 +9,8 @@ import { validateProject } from '../validation';
 import type { Alert } from '../validation/types';
 import { label as deviceLabel } from '../validation/util';
 import { askConfirm } from './confirm.svelte';
-import { renderedSections } from './devices';
+import { renderedSections, sectionFor, type SectionKey } from './devices';
+import type { Stash } from './ports';
 
 /** Ce que montre la zone centrale : le plan d'adressage, les configurations de tous les équipements, ou le formulaire de l'équipement sélectionné. */
 export type View = 'plan' | 'configs' | 'device';
@@ -65,6 +66,8 @@ export function openProject(p: Project): void {
   alertPanel.open = false;
   planUi.assistant = false;
   for (const k of Object.keys(sectionMemory)) delete sectionMemory[k];
+  portMemory.clear();
+  alertFocus.message = null;
   notice.error = '';
   // Changement d'écran : le focus ira sur le titre du plan ou de l'équipement affiché.
   formFocus.pending = true;
@@ -168,27 +171,36 @@ export function showConfigs(): void {
 /** Ligne du plan (index du VLAN) à montrer, consommée par le composant qui affiche le plan. */
 export const planFocus: { index: number | null } = $state({ index: null });
 
-/** Va à l'endroit d'une alerte : ligne du plan pour un champ « vlans[N] », sinon formulaire de l'équipement. */
+/** Message de l'alerte choisie, consommé par le formulaire : le focus va sur le champ qui la porte. */
+export const alertFocus: { message: string | null } = $state({ message: null });
+
+/** Va à l'endroit d'une alerte : ligne du plan pour un champ « vlans[N] », sinon champ de l'équipement. */
 export function goToAlert(a: Alert): void {
   const row = /^vlans\[(\d+)\]/.exec(a.field ?? '');
   if (!row || app.project?.mode === 'single') selectDevice(a.deviceId ?? app.selectedDeviceId);
-  if (!row) return;
-  showPlan();
   const device = selectedDevice();
+  if (!row) {
+    if (!device || !app.project || a.deviceId !== device.id) return;
+    sectionMemory[device.id] = sectionFor(a, renderedSections(device, app.project));
+    alertFocus.message = localMessage(a);
+    return;
+  }
+  showPlan();
   if (app.project?.mode === 'single') {
     if (!device) return;
     // Équipement seul : le plan est dans le formulaire (ROAS ou VLANs).
-    const key = renderedSections(device, app.project).includes('vlans') ? 'vlans' : 'roas';
-    sectionMemory[device.id] = { ...sectionMemory[device.id], [key]: true };
+    sectionMemory[device.id] = renderedSections(device, app.project).includes('vlans') ? 'vlans' : 'roas';
   }
   planFocus.index = Number(row[1]);
 }
 
 /**
- * Sections du formulaire ouvertes ou fermées à la main, par équipement puis par section.
+ * Catégorie du formulaire ouverte à la main, par équipement.
  * Mémoire de session seulement : jamais enregistrée dans le fichier projet.
  */
-export const sectionMemory: Record<string, Record<string, boolean>> = $state({});
+export const sectionMemory: Record<string, SectionKey> = $state({});
+/** Réglages quittés en changeant l'usage d'un port, gardés tant que ce projet est ouvert. */
+export const portMemory: Stash = new Map();
 
 /**
  * Demande de focus sur le titre du formulaire, consommée par le prochain formulaire affiché (ou par le plan,
@@ -243,6 +255,10 @@ export function removeDevice(id: string): void {
   // Les liens des autres équipements vers celui-ci ne mènent plus nulle part : retirés.
   for (const d of project.devices) {
     for (const h of linkHolders(d)) if (h.link?.deviceId === id) delete h.link;
+  }
+  for (const [key, v] of portMemory) {
+    if (key.startsWith(`${id} `)) portMemory.delete(key);
+    else if ((v as { link?: LinkRef }).link?.deviceId === id) delete (v as { link?: LinkRef }).link;
   }
   delete sectionMemory[id];
   if (app.selectedDeviceId === id) app.selectedDeviceId = project.devices[0]?.id ?? null;
@@ -462,6 +478,13 @@ export function removeVlanUsages(project: Project, id: number): void {
       if (d.roas?.nativeVlan === id) delete d.roas.nativeVlan;
       removeWhere(d.dhcp, (pool) => pool.vlanId === id);
     }
+  }
+  // Réglages quittés d'un port : le VLAN ne doit pas revenir avec eux.
+  for (const v of portMemory.values()) {
+    const kept = v as { allowedVlans?: number[]; vlanIds?: number[]; nativeVlan?: number };
+    removeWhere(kept.allowedVlans, (x) => x === id);
+    removeWhere(kept.vlanIds, (x) => x === id);
+    if (kept.vlanIds && kept.nativeVlan === id) delete kept.nativeVlan;
   }
 }
 

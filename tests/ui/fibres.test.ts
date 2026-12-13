@@ -3,6 +3,7 @@ import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { cleanup, fireEvent, render, screen, within } from '@testing-library/svelte';
 import App from '../../src/App.svelte';
+import { openTab, startAt } from './tab';
 import { app, closeProject, openProject, selectDevice } from '../../src/ui/state.svelte';
 import { outputPrefs } from '../../src/ui/output-prefs.svelte';
 import { FIBERS, fiberOf, lineVlans, portVlans } from '../../src/ui/fibres';
@@ -84,21 +85,25 @@ describe('panneau de ports', () => {
     const p = project();
     openProject(p);
     selectDevice(p.devices[0].id);
+    startAt('access');
     render(App);
-    const panel = await screen.findByRole('list', { name: 'Panneau de ports' });
-    expect(panel.querySelectorAll('li')).toHaveLength(26);
-    expect(panel.textContent).toContain('VLAN 20 Profs');
-    expect(panel.textContent).toContain('trunk');
+    const panel = await screen.findByRole('group', { name: /^Façade de/ });
+    const ports = [...panel.querySelectorAll('[data-port]')];
+    expect(ports).toHaveLength(26);
+    const said = ports.map((b) => b.getAttribute('aria-label')).join('\n');
+    expect(said).toContain('VLAN 20 Profs');
+    expect(said).toContain('trunk');
     // Le VLAN est écrit sous le brin, pas seulement porté par la couleur.
-    expect(panel.querySelector('li .vid')?.textContent).toBe('10');
+    expect(ports[0].querySelector('.mark')?.textContent).toBe('10');
   });
 
   it('la configuration générée porte les brins des VLAN quand les couleurs sont activées', async () => {
     const p = project();
     openProject(p);
     selectDevice(p.devices[0].id);
+    startAt('access');
     render(App);
-    await screen.findByRole('list', { name: 'Panneau de ports' });
+    await screen.findByRole('group', { name: /^Façade de/ });
     expect(document.querySelectorAll('pre .line[data-fiber="1"]').length).toBeGreaterThan(0);
     expect(document.querySelectorAll('pre .line[data-fiber="2"]').length).toBeGreaterThan(0);
   });
@@ -128,6 +133,7 @@ describe('choix du VLAN en pastilles de couleur', () => {
     const p = project();
     openProject(p);
     selectDevice(p.devices[0].id);
+    startAt('access');
     render(App);
     const group = await screen.findByRole('radiogroup', { name: 'VLAN des ports d’accès 1'.replace('’', "'") });
     const radios = within(group).getAllByRole('radio');
@@ -146,8 +152,9 @@ describe('choix du VLAN en pastilles de couleur', () => {
     for (let id = 30; id < 100; id += 10) p.vlans.push({ id, name: '', network: '' });
     openProject(p);
     selectDevice(p.devices[0].id);
+    startAt('access');
     render(App);
-    await screen.findByRole('list', { name: 'Panneau de ports' });
+    await screen.findByRole('group', { name: /^Façade de/ });
     expect(screen.queryByRole('radiogroup', { name: "VLAN des ports d'accès 1" })).toBeNull();
     expect(screen.getByRole('combobox', { name: "VLAN des ports d'accès 1" })).toBeTruthy();
   });
@@ -156,7 +163,9 @@ describe('choix du VLAN en pastilles de couleur', () => {
     const p = project();
     openProject(p);
     selectDevice(p.devices[0].id);
+    startAt('access');
     render(App);
+    await openTab('vlans');
     const set = await screen.findByRole('group', { name: 'VLANs créés sur ce switch' });
     const label = within(set).getByRole('checkbox', { name: /Profs/ }).closest('label')!;
     expect(label.classList.contains('chip')).toBe(true);

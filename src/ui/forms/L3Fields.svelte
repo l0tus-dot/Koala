@@ -48,7 +48,7 @@
   }
 </script>
 
-<Section key="routing" title="Routage IP">
+<Section key="routing">
 <fieldset>
   <legend class="visually-hidden">Routage IP</legend>
   <div class="checks">
@@ -79,7 +79,7 @@
           <FieldAlerts {list} id="{uid}-svi-{row.id}" />
         </div>
       {:else}
-        <p class="hint">Crée d'abord des VLANs sur ce switch (section VLANs).</p>
+        <p class="hint">Crée d'abord des VLANs sur ce switch (catégorie VLANs).</p>
       {/each}
     </div>
     <RoutedPorts {sw} {l3} {project} {all} />
@@ -89,6 +89,8 @@
 
 <style>
   .svi { grid-template-columns: minmax(12rem, 1fr) minmax(10rem, 1fr); align-items: center; }
+  /* Le nom du VLAN reste à côté de son interrupteur, même sur deux lignes. */
+  .svi > label:first-child { flex-direction: row; align-items: center; gap: 0.5rem; }
   /* Formulaire étroit (conteneur « device-form ») : une colonne sur téléphone ; trois gardées à 1024 px, barre de défilement comprise. */
   @container device-form (width < 25rem) { .svi { grid-template-columns: 1fr; } }
 </style>

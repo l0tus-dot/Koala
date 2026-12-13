@@ -9,6 +9,7 @@
   import { describedBy } from './helpers';
   import PasswordField from './PasswordField.svelte';
   import Section from './Section.svelte';
+  import Segmented from './Segmented.svelte';
 
   /** children : rendu en fin de section Général (avertissement d'une partie L3 ignorée). */
   let { device, all, children }: { device: Device; all: Alert[]; children?: Snippet } = $props();
@@ -21,7 +22,7 @@
   const pwList = $derived(at('security.passwordsEnabled'));
 </script>
 
-<Section key="general" title="Général">
+<Section key="general">
 <fieldset>
   <legend class="visually-hidden">Général</legend>
   <div class="entry">
@@ -50,7 +51,7 @@
 </fieldset>
 </Section>
 
-<Section key="passwords" title="Mots de passe">
+<Section key="passwords">
 <fieldset>
   <legend class="visually-hidden">Mots de passe</legend>
   <div class="checks">
@@ -76,7 +77,7 @@
 </fieldset>
 </Section>
 
-<Section key="ssh" title="SSH">
+<Section key="ssh">
 <fieldset>
   <legend class="visually-hidden">SSH</legend>
   <div class="checks">
@@ -90,14 +91,11 @@
           <input {id} type="text" spellcheck="false" autocapitalize="off" aria-describedby={describedBy(sshList, `${uid}-ssh`)} bind:value={s.ssh.domainName} />
         {/snippet}
       </Field>
-      <Field label="Taille de la clé RSA" help="sshModulus">
-        {#snippet children(id)}
-          <select {id} bind:value={s.ssh.modulus}>
-            <option value={1024}>1024 bits</option>
-            <option value={2048}>2048 bits</option>
-          </select>
-        {/snippet}
-      </Field>
+      <div class="stack">
+        <span class="field-label">Taille de la clé RSA <HelpTip help="sshModulus" label="Taille de la clé RSA" /></span>
+        <Segmented label="Taille de la clé RSA" options={[{ value: 1024, label: '1024 bits' }, { value: 2048, label: '2048 bits' }]}
+          bind:value={() => s.ssh.modulus, (v) => (s.ssh.modulus = v === 1024 ? 1024 : 2048)} />
+      </div>
       <Field label="Utilisateur SSH">
         {#snippet children(id)}
           <input {id} type="text" spellcheck="false" autocapitalize="off" aria-describedby={describedBy(sshList, `${uid}-ssh`)} bind:value={s.ssh.username} />

@@ -75,7 +75,7 @@
   }
 </script>
 
-<Section key="acl" title="ACL">
+<Section key="acl">
 <fieldset>
   <legend class="visually-hidden">ACL</legend>
   <p class="hint">Une ACL se lit de haut en bas ; tout ce qui n'est pas autorisé est refusé à la fin (deny implicite).</p>

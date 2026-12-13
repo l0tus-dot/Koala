@@ -7,13 +7,14 @@
   /**
    * Choix d'un VLAN du plan. Jusqu'à 8 VLAN : pastilles (boutons radio) aux couleurs des brins, flèches du
    * clavier comprises ; au-delà, ou si la valeur n'est pas dans le plan : liste déroulante. Une valeur absente
-   * du plan reste affichée (la validation la signale).
+   * du plan reste affichée (la validation la signale). mixed : plusieurs ports aux VLAN différents, aucun n'est coché.
    */
-  let { value = $bindable(), vlans, label, describedby, id }:
-    { value: number; vlans: Vlan[]; label?: string; describedby?: string; id?: string } = $props();
+  let { value = $bindable(), vlans, label, describedby, id, mixed = false }:
+    { value: number; vlans: Vlan[]; label?: string; describedby?: string; id?: string; mixed?: boolean } = $props();
   const name = $props.id();
   const list = $derived(vlans.filter((x) => !Number.isNaN(x.id)));
-  const chips = $derived(list.length > 0 && list.length <= FIBERS.length && list.some((v) => v.id === value));
+  const chips = $derived(list.length > 0 && list.length <= FIBERS.length && (mixed || list.some((v) => v.id === value)));
+  const picked = $derived(mixed ? undefined : value);
   let radios = $state<HTMLElement>();
 
   /** Valeur absente du plan remplacée : les pastilles prennent la place de la liste, et son focus. */
@@ -29,14 +30,15 @@
     {#each list as v (v)}
       {@const fiber = fiberOf(vlans, v.id)}
       <label class="chip" data-vlan={v.id} style:--strand={fiber ? `var(--fiber-${fiber})` : null}>
-        <input type="radio" id={value === v.id ? id : undefined} {name} value={v.id} checked={value === v.id} onchange={() => (value = v.id)} />
+        <input type="radio" id={picked === v.id ? id : undefined} {name} value={v.id} checked={picked === v.id} onchange={() => (value = v.id)} />
         <span class="dot" aria-hidden="true"></span>{vlanLabel(v)}
       </label>
     {/each}
   </div>
 {:else}
-  <select {id} data-vlan={value} aria-label={label} aria-describedby={describedby} bind:value onchange={keepFocus}>
-    {#if !vlans.some((v) => v.id === value)}
+  <select {id} data-vlan={value} aria-label={label} aria-describedby={describedby} bind:value={() => picked, (v) => v !== undefined && (value = v)} onchange={keepFocus}>
+    {#if mixed}<option value={undefined}>(VLAN différents)</option>{/if}
+    {#if !mixed && !vlans.some((v) => v.id === value)}
       <option value={value}>{Number.isNaN(value) ? '?' : value ?? '?'} (absent du plan)</option>
     {/if}
     {#each list as v (v)}

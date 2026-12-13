@@ -1,5 +1,13 @@
 # Notes de version
 
+## À venir
+
+### Nouveau
+
+- **Réglages d'un switch ou d'un routeur** : plus de sections à déplier. La façade de l'équipement est cliquable (VLAN, trunk, adresse IP ou erreur visibles sur chaque port) et un menu à icônes montre ce qui est configuré, vide ou en erreur.
+- **Plusieurs ports à la fois** : Maj ou Ctrl + clic, ou le bouton « Plusieurs ports », puis un seul réglage pour tous.
+- **Recherche d'un réglage** par son nom ou sa commande Cisco (« natif », « helper-address », « Fa0/5 »…).
+
 ## 1.1.0 (décembre 2026)
 
 ### Nouveau

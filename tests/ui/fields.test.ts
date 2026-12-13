@@ -4,6 +4,8 @@ import { readFileSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { tick } from 'svelte';
 import App from '../../src/App.svelte';
+import { openTab, startAt } from './tab';
+import { renderedSections } from '../../src/ui/devices';
 import { alerts, app, closeProject, fieldEdit, openProject } from '../../src/ui/state.svelte';
 import { HELP } from '../../src/ui/help';
 import { newProject, newRouter, newSwitch, newSwitchL3 } from '../../src/model/factories';
@@ -28,6 +30,7 @@ function mgmtSwitch() {
   sw.mgmt = { vlanId: 10, ip: '', defaultGateway: '' };
   p.devices.push(sw);
   openProject(p);
+  startAt('mgmt');
   render(App);
   return screen.getByLabelText('Adresse IP/CIDR') as HTMLInputElement;
 }
@@ -94,8 +97,9 @@ describe('mots de passe (points 6 et 10)', () => {
     render(App);
   }
 
-  it('le libellé VTY est court, la précision est dans l’aide', () => {
+  it('le libellé VTY est court, la précision est dans l’aide', async () => {
     router();
+    await openTab('passwords');
     expect(screen.getByLabelText('Mot de passe VTY')).toBeTruthy();
     expect(screen.queryByText(/VTY \(accès à distance\)/)).toBeNull();
     expect(HELP.vtyPassword).toMatch(/accès à distance/);
@@ -103,6 +107,7 @@ describe('mots de passe (points 6 et 10)', () => {
 
   it('le nom du bouton Afficher/Masquer suit le texte affiché', async () => {
     router();
+    await openTab('passwords');
     const button = screen.getByRole('button', { name: 'Afficher le mot de passe enable' });
     expect(button.textContent).toBe('Afficher');
     expect(button.hasAttribute('aria-pressed')).toBe(false);
@@ -112,7 +117,7 @@ describe('mots de passe (points 6 et 10)', () => {
     expect((screen.getByLabelText('Mot de passe enable') as HTMLInputElement).type).toBe('text');
   });
 
-  it('mots de passe et champs techniques : ni correcteur ni majuscule automatique', () => {
+  it('mots de passe et champs techniques : ni correcteur ni majuscule automatique', async () => {
     const p = newProject('TP', 'project');
     p.vlans.push({ id: 10, name: 'A', network: '192.168.10.0/24' });
     const r = newRouter() as RouterDevice;
@@ -126,9 +131,10 @@ describe('mots de passe (points 6 et 10)', () => {
     p.devices.push(r, sw);
     openProject(p);
     render(App);
+    let seen = 0;
     const check = () => {
       const fields = [...document.querySelectorAll<HTMLInputElement>('.device-form input[type="text"], .device-form input[type="password"]')];
-      expect(fields.length).toBeGreaterThan(5);
+      seen += fields.length;
       // Textes libres (bannière, description, remarque) : le correcteur reste utile.
       const free = /Bannière|Description|description|Remarque|remarque/;
       for (const f of fields) {
@@ -138,9 +144,15 @@ describe('mots de passe (points 6 et 10)', () => {
         expect([name, f.getAttribute('autocapitalize')]).toEqual([name, 'off']);
       }
     };
-    check();
-    app.selectedDeviceId = p.devices[1].id;
-    return tick().then(check);
+    for (const d of p.devices) {
+      app.selectedDeviceId = d.id;
+      await tick();
+      for (const key of renderedSections(d, p)) {
+        await openTab(key);
+        check();
+      }
+    }
+    expect(seen).toBeGreaterThan(20);
   });
 });
 
@@ -155,17 +167,18 @@ describe('consignes visibles, texte grisé réservé aux exemples (point 14)', (
     }
   });
 
-  it('route par défaut : la consigne est une aide visible reliée au champ', () => {
+  it('route par défaut : la consigne est une aide visible reliée au champ', async () => {
     const p = newProject('TP', 'project');
     p.devices.push(newRouter());
     openProject(p);
     render(App);
+    await openTab('routes');
     const input = screen.getByLabelText('Route par défaut (prochain saut)');
     const ids = (input.getAttribute('aria-describedby') ?? '').split(' ');
     expect(ids.map((id) => document.getElementById(id)?.textContent ?? '').join(' ')).toMatch(/vide si aucune/i);
   });
 
-  it('ROAS et SVI : l’aide « vide si … distribue » est visible et reliée', () => {
+  it('ROAS et SVI : l’aide « vide si … distribue » est visible et reliée', async () => {
     const p = newProject('TP', 'project');
     p.vlans.push({ id: 10, name: 'A', network: '192.168.10.0/24', gateway: '192.168.10.1' });
     const r = newRouter() as RouterDevice;
@@ -176,12 +189,16 @@ describe('consignes visibles, texte grisé réservé aux exemples (point 14)', (
     sw.l3.svis = [{ vlanId: 10, helperAddress: '' }];
     p.devices.push(r, sw);
     openProject(p);
+    startAt('mgmt');
     render(App);
     const described = (label: string) => (screen.getByLabelText(label).getAttribute('aria-describedby') ?? '').split(' ')
       .map((id) => document.getElementById(id)?.textContent ?? '').join(' ');
+    await openTab('roas');
     expect(described('Serveur DHCP (helper) du ROAS')).toMatch(/vide si le routeur distribue/i);
     app.selectedDeviceId = p.devices[1].id;
-    return tick().then(() => expect(described('Serveur DHCP (helper) de la SVI du VLAN 10')).toMatch(/vide si le switch distribue/i));
+    await tick();
+    await openTab('routing');
+    expect(described('Serveur DHCP (helper) de la SVI du VLAN 10')).toMatch(/vide si le switch distribue/i);
   });
 });
 
@@ -190,7 +207,9 @@ describe('ajout rapide de VLAN : erreur annoncée (point 23)', () => {
     const p = newProject('Seul', 'single');
     p.devices.push(newSwitch());
     openProject(p);
+    startAt('mgmt');
     render(App);
+    await openTab('vlans');
     const id = screen.getByLabelText('ID du VLAN') as HTMLInputElement;
     await fireEvent.input(id, { target: { value: '1003' } });
     await fireEvent.click(screen.getByRole('button', { name: 'Ajouter le VLAN' }));

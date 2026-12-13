@@ -18,7 +18,7 @@
 <RouterIfaces {r} {project} {all} />
 <RoasFields {r} {project} {all} />
 {#if showsPlanVlans(r, project)}
-  <Section key="vlans" title="VLANs du plan">
+  <Section key="vlans">
     <fieldset>
       <legend class="visually-hidden">VLANs du plan</legend>
       <PlanVlanList {project} />

@@ -59,7 +59,7 @@
   };
 </script>
 
-<Section key="dhcp" title="Pools DHCP">
+<Section key="dhcp">
 <fieldset>
   <legend class="visually-hidden">Pools DHCP</legend>
   <div bind:this={pools}>

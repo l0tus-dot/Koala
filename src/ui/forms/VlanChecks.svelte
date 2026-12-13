@@ -5,20 +5,20 @@
   import { addSorted, vlanLabel } from './helpers';
   import { fiberOf } from '../fibres';
 
-  /** ids est modifié sur place (tableau réactif de l'équipement) ; onremove est appelé après un décochage. */
-  let { ids, vlans, legend, onremove, describedby, help }:
-    { ids: number[]; vlans: Vlan[]; legend: string; onremove?: (id: number) => void; describedby?: string; help?: HelpKey } = $props();
+  /** ids est modifié sur place (tableau réactif de l'équipement) ; onremove est appelé après un décochage ;
+   * also : autres listes (trunks choisis ensemble) qui suivent chaque changement. */
+  let { ids, also = [], vlans, legend, onremove, describedby, help }:
+    { ids: number[]; also?: number[][]; vlans: Vlan[]; legend: string; onremove?: (id: number) => void; describedby?: string; help?: HelpKey } = $props();
 
   const orphans = $derived(ids.filter((id) => !vlans.some((v) => v.id === id)));
 
   function toggle(id: number, on: boolean) {
-    if (on) {
-      addSorted(ids, id);
-      return;
+    for (const list of [ids, ...also]) {
+      const i = list.findIndex((x) => Object.is(x, id));
+      if (on) addSorted(list, id);
+      else if (i >= 0) list.splice(i, 1);
     }
-    const i = ids.findIndex((x) => Object.is(x, id));
-    if (i >= 0) ids.splice(i, 1);
-    onremove?.(id);
+    if (!on) onremove?.(id);
   }
 </script>
 

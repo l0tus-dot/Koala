@@ -39,7 +39,7 @@
   }
 </script>
 
-<Section key="roas" title="Router-on-a-stick">
+<Section key="roas">
 <fieldset>
   <legend class="visually-hidden">Router-on-a-stick (sous-interfaces par VLAN)</legend>
   <div class="checks">

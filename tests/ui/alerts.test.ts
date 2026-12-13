@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, fireEvent, render, screen, within } from '@testing-library/svelte';
 import { tick } from 'svelte';
 import App from '../../src/App.svelte';
+import { openTab } from './tab';
 import { alertPanel, app, closeProject, openProject } from '../../src/ui/state.svelte';
 import { alertsByVlanRow, alertsBySection } from '../../src/ui/devices';
 import { newProject, newRouter, newSwitch } from '../../src/model/factories';
@@ -114,6 +115,7 @@ describe('zones d’annonce toujours présentes (point 24)', () => {
     p.devices.push(newSwitch());
     openProject(p);
     render(App);
+    await openTab('vlans');
     const editor = screen.getByRole('group', { name: 'VLANs' });
     const zone = within(editor).getByRole('status');
     expect(zone.textContent).toBe('');

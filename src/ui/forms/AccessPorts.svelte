@@ -8,10 +8,9 @@
   import FieldAlerts from './FieldAlerts.svelte';
   import { describedBy, focusRow } from './helpers';
   import { localError } from './local-error.svelte';
-  import { isVlanId } from '../../model/vlan';
   import VlanSelect from './VlanSelect.svelte';
-  import PortPanel from './PortPanel.svelte';
   import { fiberOf } from '../fibres';
+  import { defaultAccessVlan } from '../ports';
 
   let { sw, project, all }: { sw: SwitchDevice; project: Project; all: Alert[] } = $props();
   const uid = $props.id();
@@ -21,7 +20,7 @@
   const portsError = localError();
 
   function add() {
-    sw.access.push({ ports: '', vlanId: sw.vlanIds.find(isVlanId) ?? project.vlans[0]?.id ?? 1 });
+    sw.access.push({ ports: '', vlanId: defaultAccessVlan(project, sw) });
     focusRow(rows, sw.access.length - 1);
   }
 
@@ -31,10 +30,9 @@
   }
 </script>
 
-<Section key="access" title="Ports d'accès">
+<Section key="access">
 <fieldset>
   <legend class="visually-hidden">Ports d'accès</legend>
-  <PortPanel {sw} {project} />
   <div bind:this={rows}>
     {#each sw.access as a, i (a)}
       {@const list = fieldAlerts(all, sw.id, `access[${i}]`, true)}

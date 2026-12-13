@@ -3,6 +3,7 @@ import { cleanup, fireEvent, render, screen } from '@testing-library/svelte';
 import { answerDialog } from './dialog-helpers';
 import { tick } from 'svelte';
 import App from '../../src/App.svelte';
+import { openTab } from './tab';
 import { loadDraft, saveDraft } from '../../src/persistence/draft';
 import * as state from '../../src/ui/state.svelte';
 import { signalerMiseAJour } from '../../src/ui/UpdateBanner.svelte';
@@ -48,6 +49,7 @@ describe('validation différée pendant la frappe (point 29)', () => {
   it('frappe : alertes recalculées 150 ms après la dernière touche, configuration à jour tout de suite', async () => {
     vi.useFakeTimers();
     withMgmt();
+    await openTab('mgmt');
     const input = screen.getByLabelText('Adresse IP/CIDR') as HTMLInputElement;
     await fireEvent.input(input, { target: { value: 'x' } });
     await tick();
@@ -64,6 +66,7 @@ describe('validation différée pendant la frappe (point 29)', () => {
   it('quitter le champ recalcule aussitôt', async () => {
     vi.useFakeTimers();
     withMgmt();
+    await openTab('mgmt');
     const input = screen.getByLabelText('Adresse IP/CIDR') as HTMLInputElement;
     await fireEvent.input(input, { target: { value: 'x' } });
     expect(mgmtErrors()).toHaveLength(0);
@@ -86,6 +89,7 @@ describe('validation différée pendant la frappe (point 29)', () => {
   it('flushAlerts() calcule tout de suite les alertes en attente', async () => {
     vi.useFakeTimers();
     withMgmt();
+    await openTab('mgmt');
     await fireEvent.input(screen.getByLabelText('Adresse IP/CIDR'), { target: { value: 'x' } });
     expect(mgmtErrors()).toHaveLength(0);
     flushAlerts();

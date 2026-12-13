@@ -1,0 +1,180 @@
+import { getModel, isLayer3 } from '../catalog/models';
+import { expandPortSpec, groupContiguous, modelPorts, normalizePortSpec } from '../catalog/ports';
+import { newSwitchL3 } from '../model/factories';
+import type { Device, Project, RouterDevice, RouterIface, RoutedPort, SwitchDevice, TrunkPort } from '../model/types';
+import { isVlanId } from '../model/vlan';
+import type { Alert } from '../validation/types';
+import { plural } from './devices';
+import { portVlans } from './fibres';
+
+/**
+ * Ports d'un équipement vus depuis sa façade. Rien n'est enregistré par port : lire et modifier un port, c'est lire
+ * et modifier les lignes du projet (access, trunks, routedPorts, interfaces, roas), au format des fichiers existants.
+ */
+
+/** Usage d'un port. Routeur : routed = adresse IP, trunk = router-on-a-stick, pas d'accès. */
+export type PortMode = 'free' | 'access' | 'trunk' | 'routed';
+
+export type FacePort = { name: string; kind: PortMode | 'park'; mark: string; said: string; vlan?: number };
+
+const ifaceList = (d: Device): string[] => getModel(d.model)?.interfaces ?? [];
+const isPort = (iface: string, port: string): boolean => normalizePortSpec(iface) === port;
+/** Lignes à adresse IP : interfaces d'un routeur, ports routés d'un 3560 (ignorés sur un 2960). */
+const routedRows = (d: Device): (RoutedPort | RouterIface)[] =>
+  d.kind === 'router' ? d.interfaces : isLayer3(d.model) ? (d.l3?.routedPorts ?? []) : [];
+
+/** Ligne qui porte l'adresse d'un port, et son rang (les alertes le citent). */
+export const routedRow = (d: Device, port: string): number => routedRows(d).findIndex((x) => isPort(x.iface, port));
+export const trunkRow = (sw: SwitchDevice, port: string): number => sw.trunks.findIndex((t) => isPort(t.iface, port));
+/** Port en double : la dernière ligne compte, comme dans la configuration générée. */
+export const accessRow = (sw: SwitchDevice, port: string): number => sw.access.findLastIndex((a) => expandPortSpec(a.ports)?.includes(port));
+
+/** Champs du projet qui citent ce port, tels que les alertes les nomment : plusieurs si le port est en double. */
+export function portFields(d: Device, port: string): string[] {
+  const at = (key: string, rows: string[]) => rows.flatMap((spec, i) => (expandPortSpec(spec)?.includes(port) ? [`${key}[${i}]`] : []));
+  const ifaces = routedRows(d).map((x) => x.iface);
+  if (d.kind === 'router') return [...(d.roas && isPort(d.roas.iface, port) ? ['roas'] : []), ...at('interfaces', ifaces)];
+  return [...at('l3.routedPorts', ifaces), ...at('trunks', d.trunks.map((t) => t.iface)), ...at('access', d.access.map((a) => a.ports))];
+}
+
+/** Usage du port, avec les mêmes priorités que le générateur : port routé, trunk, puis accès. */
+export function portMode(d: Device, port: string): PortMode {
+  if (d.kind === 'router' && d.roas && isPort(d.roas.iface, port)) return 'trunk';
+  if (routedRow(d, port) >= 0) return 'routed';
+  if (d.kind === 'router') return 'free';
+  return trunkRow(d, port) >= 0 ? 'trunk' : accessRow(d, port) >= 0 ? 'access' : 'free';
+}
+
+/** VLAN proposé à un nouveau port d'accès. */
+export const defaultAccessVlan = (project: Project, sw: SwitchDevice): number => sw.vlanIds.find(isVlanId) ?? project.vlans[0]?.id ?? 1;
+/** Nouveau trunk : tous les VLAN du switch autorisés. */
+export const newTrunk = (sw: SwitchDevice, iface: string): TrunkPort => ({ iface, allowedVlans: sw.vlanIds.filter(isVlanId), nativeVlan: 1 });
+
+/** Retire sur place les lignes qui désignent un de ces ports. */
+function dropRows(rows: { iface: string }[], gone: Set<string>): void {
+  for (let i = rows.length - 1; i >= 0; i--) if (gone.has(normalizePortSpec(rows[i].iface))) rows.splice(i, 1);
+}
+
+/** Retire ces ports des ports d'accès : une plage est découpée autour d'eux. */
+function dropAccess(sw: SwitchDevice, gone: Set<string>): void {
+  for (let i = sw.access.length - 1; i >= 0; i--) {
+    const row = sw.access[i];
+    const all = expandPortSpec(row.ports);
+    if (!all?.some((p) => gone.has(p))) continue;
+    const [first, ...rest] = groupContiguous(all.filter((p) => !gone.has(p)));
+    if (first === undefined) sw.access.splice(i, 1);
+    else {
+      row.ports = first;
+      sw.access.splice(i + 1, 0, ...rest.map((ports) => ({ ports, vlanId: row.vlanId })));
+    }
+  }
+}
+
+/** Met ces ports dans un VLAN d'accès, regroupés avec leurs voisins du même VLAN. Les lignes illisibles ne bougent pas. */
+export function setPortVlan(sw: SwitchDevice, ports: string[], vlanId: number): void {
+  const moved = ports.filter((p) => sw.access.filter((a) => expandPortSpec(a.ports)?.includes(p)).some((a, i) => i > 0 || a.vlanId !== vlanId)
+    || accessRow(sw, p) < 0);
+  if (!moved.length) return;
+  dropAccess(sw, new Set(moved));
+  const rows = sw.access.filter((a) => a.vlanId === vlanId && modelPorts(sw.model, a.ports));
+  const pool = new Set([...moved, ...rows.flatMap((a) => expandPortSpec(a.ports) ?? [])]);
+  const specs = groupContiguous(ifaceList(sw).filter((p) => pool.has(p)));
+  specs.forEach((spec, i) => {
+    if (!rows[i]) sw.access.push({ ports: spec, vlanId });
+    else if (rows[i].ports !== spec) rows[i].ports = spec;
+  });
+  for (const extra of rows.slice(specs.length)) sw.access.splice(sw.access.indexOf(extra), 1);
+}
+
+/** Réglages quittés, par port et usage : changer d'usage puis revenir les retrouve. Mémoire de session. */
+export type Stash = Map<string, unknown>;
+
+/** Copie sans lien avec la ligne d'origine, qui peut passer ensuite sur un autre port. */
+const copy = <T>(v: T): T => (Array.isArray(v) ? v.map(copy) : v && typeof v === 'object' ? Object.fromEntries(Object.entries(v).map(([k, x]) => [k, copy(x)])) : v) as T;
+
+/** Un routeur n'a qu'un router-on-a-stick : sa mémoire ne dépend pas du port. */
+const stashKey = (d: Device, port: string, mode: PortMode): string => (d.kind === 'router' && mode === 'trunk' ? `${d.id} roas` : `${d.id} ${port} ${mode}`);
+
+/** Retient tous les usages présents : un port peut en avoir deux, et garder celui que l'on choisit. */
+function stashPort(d: Device, port: string, stash: Stash): void {
+  const keep = (mode: PortMode, v: unknown) => { if (v !== undefined) stash.set(stashKey(d, port, mode), copy(v)); };
+  keep('routed', routedRows(d)[routedRow(d, port)]);
+  if (d.kind === 'router') keep('trunk', d.roas && isPort(d.roas.iface, port) ? d.roas : undefined);
+  else {
+    keep('trunk', d.trunks[trunkRow(d, port)]);
+    keep('access', d.access[accessRow(d, port)]?.vlanId);
+  }
+}
+
+/** Donne un usage à ces ports ; ceux qui l'ont déjà gardent leur ligne. */
+export function setPortMode(project: Project, d: Device, ports: string[], mode: PortMode, stash: Stash): void {
+  for (const port of ports) {
+    const from = portMode(d, port);
+    if (from === mode) continue;
+    stashPort(d, port, stash);
+    const kept = copy(stash.get(stashKey(d, port, mode)));
+    const gone = new Set([port]);
+    dropRows(routedRows(d), gone);
+    if (d.kind === 'router') {
+      if (mode === 'trunk') {
+        // Un seul router-on-a-stick par routeur : déjà là sur un autre port, il déménage avec ses VLAN.
+        if (d.roas) d.roas.iface = port;
+        else d.roas = { vlanIds: [], helperAddress: '', ...(kept as RouterDevice['roas'] & object | undefined), iface: port };
+      } else if (from === 'trunk') delete d.roas;
+      if (mode === 'routed') d.interfaces.push((kept as RouterIface) ?? { iface: port, ip: '', description: '' });
+      continue;
+    }
+    dropRows(d.trunks, gone);
+    if (mode !== 'access') dropAccess(d, gone);
+    if (mode === 'access') setPortVlan(d, [port], (kept as number) ?? defaultAccessVlan(project, d));
+    else if (mode === 'trunk') d.trunks.push((kept as TrunkPort) ?? newTrunk(d, port));
+    else if (mode === 'routed') {
+      if (!d.l3) d.l3 = newSwitchL3();
+      d.l3.routedPorts.push((kept as RoutedPort) ?? { iface: port, ip: '', description: '' });
+    }
+  }
+}
+
+/** État de chaque port de la façade, tel que la configuration générée l'écrit. Toujours un texte, jamais la couleur seule. */
+export function facePorts(project: Project, d: Device): FacePort[] {
+  if (d.kind === 'router') {
+    return ifaceList(d).map((name): FacePort => {
+      const mode = portMode(d, name);
+      if (mode === 'trunk') {
+        const n = plural(d.roas!.vlanIds.length, 'VLAN');
+        return { name, kind: 'trunk', mark: n, said: `router-on-a-stick, ${n}` };
+      }
+      if (mode === 'free') return { name, kind: 'free', mark: 'éteint', said: 'non configuré, éteint' };
+      const { ip, nat } = d.interfaces[routedRow(d, name)];
+      return { name, kind: 'routed', mark: ip || 'sans IP', said: `${ip ? `adresse ${ip}` : 'adresse à compléter'}${nat ? `, NAT ${nat}` : ''}` };
+    });
+  }
+  const state = portVlans(project, d);
+  return ifaceList(d).map((name): FacePort => {
+    const u = state.get(name);
+    // Port réglé mais écarté par le générateur (VLAN absent du plan…) : pas « non configuré ».
+    if (u === undefined) return { name, kind: 'free', mark: '', said: portMode(d, name) === 'free' ? 'non configuré' : 'réglage ignoré, à corriger' };
+    if (u === 'trunk') return { name, kind: 'trunk', mark: 'T', said: 'trunk' };
+    if (u === 'routed') return { name, kind: 'routed', mark: 'R', said: 'port routé' };
+    if (u === 'park') return { name, kind: 'park', mark: '×', said: 'inutilisé, éteint' };
+    return { name, kind: 'access', mark: String(u), said: `VLAN ${u} ${project.vlans.find((v) => v.id === u)?.name ?? ''}`.trim(), vlan: u };
+  });
+}
+
+/** Ports dont une ligne porte une alerte, avec la plus grave. */
+export function portAlerts(d: Device, list: Alert[]): Map<string, Alert['level']> {
+  const map = new Map<string, Alert['level']>();
+  for (const a of list) {
+    if (a.deviceId !== d.id || !a.field) continue;
+    const m = /^(?:l3\.)?(access|trunks|routedPorts|interfaces)\[(\d+)\]/.exec(a.field);
+    let spec: string | undefined;
+    if (m) {
+      const i = Number(m[2]);
+      if (d.kind === 'switch' && m[1] === 'access') spec = d.access[i]?.ports;
+      else if (d.kind === 'switch' && m[1] === 'trunks') spec = d.trunks[i]?.iface;
+      else spec = routedRows(d)[i]?.iface;
+    } else if (d.kind === 'router' && /^roas\b/.test(a.field)) spec = d.roas?.iface;
+    for (const p of (spec && expandPortSpec(spec)) || []) if (map.get(p) !== 'error') map.set(p, a.level);
+  }
+  return map;
+}

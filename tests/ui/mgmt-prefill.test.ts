@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { cleanup, fireEvent, render, screen } from '@testing-library/svelte';
 import { tick } from 'svelte';
 import App from '../../src/App.svelte';
+import { startAt } from './tab';
 import { app, closeProject, openProject } from '../../src/ui/state.svelte';
 import { newNatConfig, newProject, newRouter, newSwitch, newSwitchL3 } from '../../src/model/factories';
 import type { Project, SwitchDevice } from '../../src/model/types';
@@ -24,6 +25,7 @@ function open(edit: (sw: SwitchDevice, p: Project) => void = () => {}) {
   p.devices.push(sw);
   edit(sw, p);
   openProject(p);
+  startAt('mgmt');
   render(App);
 }
 const toggle = () => fireEvent.click(screen.getByLabelText(/Donner une adresse IP au switch/));

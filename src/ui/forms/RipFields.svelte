@@ -48,7 +48,7 @@
   }
 </script>
 
-<Section key="rip" title="RIPv2">
+<Section key="rip">
 <fieldset>
   <legend class="visually-hidden">RIPv2</legend>
   <div class="checks">

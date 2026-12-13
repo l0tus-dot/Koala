@@ -35,7 +35,7 @@
   }
 </script>
 
-<Section key="nat" title="NAT / PAT">
+<Section key="nat">
 <fieldset>
   <legend class="visually-hidden">NAT / PAT</legend>
   {#if r.nat && !hasRole}

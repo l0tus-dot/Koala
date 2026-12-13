@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, fireEvent, render, screen, within } from '@testing-library/svelte';
 import App from '../../src/App.svelte';
+import { choose, openTab, panel, startAt, tabTitles as titles } from './tab';
 import { app, closeProject, openProject } from '../../src/ui/state.svelte';
 import { newAcl, newProject, newSwitch, newSwitchL3 } from '../../src/model/factories';
 import { HELP } from '../../src/ui/help';
@@ -29,14 +30,18 @@ function open(setup?: (sw: SwitchDevice) => void) {
   setup?.(sw);
   p.devices.push(sw);
   openProject(p);
+  startAt('routing');
   render(App);
 }
 
 const sw = () => app.project!.devices[0] as SwitchDevice;
-const titles = () => [...document.querySelectorAll('summary .title')].map((e) => e.textContent);
-const section = (title: string) => screen.getByText(title, { selector: 'summary .title' }).closest('details')!;
+/** Panneau ouvert, après avoir vérifié que c'est bien cette catégorie. */
+const section = (title: string) => {
+  expect(panel().querySelector('h3')!.textContent).toBe(title);
+  return panel();
+};
 const click = (name: string, root: HTMLElement = document.body) => fireEvent.click(within(root).getByRole('button', { name }));
-const pickModel = (key: string) => fireEvent.change(screen.getByLabelText('Modèle'), { target: { value: key } });
+const pickModel = (key: string) => choose('Modèle', key);
 const to3560 = (s: SwitchDevice) => {
   s.model = '3560-24PS';
   s.l3 = newSwitchL3();
@@ -46,6 +51,7 @@ describe('formulaire du 3560', () => {
   it('passer en 3560 crée l3 (routage actif) et ajoute les sections Routage IP, Routage statique, RIPv2 et Pools DHCP', async () => {
     open();
     await pickModel('3560-24PS');
+    await openTab('routing');
     expect(sw().model).toBe('3560-24PS');
     expect(sw().l3).toEqual(newSwitchL3());
     expect(titles()).toEqual(['Général', 'Mots de passe', 'SSH', 'VLANs', "Ports d'accès", 'Trunks',
@@ -72,6 +78,7 @@ describe('formulaire du 3560', () => {
     });
     await fireEvent.click(screen.getByRole('checkbox', { name: /numéro illisible/ }));
     expect(sw().l3!.svis).toEqual([]);
+    await openTab('acl');
     const dir = screen.getByLabelText("Sens de l'application 1") as HTMLSelectElement;
     expect(dir.selectedOptions[0].text).toBe('(choisir)');
     await fireEvent.change(dir, { target: { value: 'out' } });
@@ -95,6 +102,7 @@ describe('formulaire du 3560', () => {
 
   it('la route par défaut saisie sur le 3560 va dans l3.defaultRoute', async () => {
     open(to3560);
+    await openTab('routes');
     await fireEvent.input(within(section('Routage statique')).getByLabelText('Route par défaut (prochain saut)'), { target: { value: '10.0.0.1' } });
     expect(sw().l3!.defaultRoute).toBe('10.0.0.1');
     await click('+ Route statique');
@@ -103,6 +111,7 @@ describe('formulaire du 3560', () => {
 
   it('un pool DHCP créé avec les exclusions par défaut va dans l3.dhcp', async () => {
     open(to3560);
+    await openTab('dhcp');
     await click('+ Pool DHCP');
     expect(sw().l3!.dhcp).toEqual([{ vlanId: 10, dns: '', domainName: '',
       excluded: [{ from: '192.168.10.1', to: '192.168.10.10' }, { from: '192.168.10.254', to: '192.168.10.254' }] }]);
@@ -113,6 +122,7 @@ describe('formulaire du 3560', () => {
       to3560(s);
       s.l3!.svis = [{ vlanId: 20, helperAddress: '' }];
     });
+    await openTab('acl');
     const acl = section('ACL');
     expect(within(acl).getByRole('button', { name: '+ ACL standard' })).toBeTruthy();
     await click('+ ACL étendue', acl);
@@ -132,7 +142,7 @@ describe('formulaire du 3560', () => {
     expect(titles()).not.toContain('Routage statique');
     expect(screen.getByText(/la configuration de niveau 3 .* est ignorée/)).toBeTruthy();
     await click('Retirer la configuration de niveau 3');
-    await vi.waitFor(() => expect(document.activeElement).toBe(screen.getByLabelText('Modèle')));
+    await vi.waitFor(() => expect(document.activeElement).toBe(within(screen.getByRole('radiogroup', { name: 'Modèle' })).getByRole('radio', { checked: true })));
     expect(sw().l3).toBeUndefined();
     expect(sw().aclBindings).toBeUndefined();
     expect(screen.queryByText(/la configuration de niveau 3 .* est ignorée/)).toBeNull();
@@ -143,10 +153,12 @@ describe('formulaire du 3560', () => {
       s.acls = [newAcl('standard', [])];
       s.aclBindings = [{ aclId: s.acls[0].id, iface: 'Vlan10', direction: 'in' }];
     });
+    await openTab('acl');
     expect(screen.getByText(/les applications d'ACL sur interface sont ignorées/i)).toBeTruthy();
     await click("Retirer les applications d'ACL");
     expect(sw().aclBindings).toBeUndefined();
     await vi.waitFor(() => expect(document.activeElement).toBe(screen.getByRole('button', { name: '+ ACL standard (administration)' })));
+    await openTab('acl');
     expect(within(section('ACL')).queryByRole('button', { name: '+ ACL étendue' })).toBeNull();
   });
 
@@ -183,6 +195,7 @@ describe('formulaire du 3560', () => {
     s.l3.svis = [{ vlanId: 40, helperAddress: '' }];
     p.devices.push(s);
     openProject(p);
+    startAt('routing');
     render(App);
     expect(screen.getByRole('checkbox', { name: '30 – Wifi (pas de passerelle au plan)' })).toBeTruthy();
     expect((screen.getByRole('checkbox', { name: '40 (absent du plan, absent du switch)' }) as HTMLInputElement).checked).toBe(true);
@@ -199,6 +212,7 @@ describe('formulaire du 3560', () => {
     s.l3.defaultRoute = '10.0.0.1';
     p.devices.push(s);
     openProject(p);
+    startAt('routing');
     render(App);
     const svi = screen.getByRole('checkbox', { name: '30 – Wifi (pas de passerelle au plan)' });
     const sviAlert = document.getElementById(svi.getAttribute('aria-describedby')!)!;
@@ -218,6 +232,7 @@ describe('formulaire du 3560', () => {
     await pickModel('2960-24TT');
     await pickModel('3560-24PS');
     expect(sw().l3).toEqual(before);
+    await openTab('routing');
     expect((screen.getByLabelText('Serveur DHCP (helper) de la SVI du VLAN 20') as HTMLInputElement).value).toBe('192.168.99.10');
   });
 
@@ -255,10 +270,13 @@ describe('formulaire du 3560', () => {
 
 it('numéro illisible dans la liste des VLANs : affiché, décochable, pas recopié dans un nouveau trunk', async () => {
   open((s) => { s.vlanIds = [NaN, 10]; });
+  await openTab('trunks');
   await click('+ Trunk', section('Trunks'));
+  await openTab('access');
   await click("+ Ports d'accès", section("Ports d'accès"));
   expect(sw().trunks[0].allowedVlans).toEqual([10]);
   expect(sw().access[0].vlanId).toBe(10);
+  await openTab('vlans');
   await fireEvent.click(within(section('VLANs')).getByRole('checkbox', { name: '20 – Profs' }));
   expect(sw().vlanIds).toEqual([10, 20, NaN]);
   const box = within(section('VLANs')).getByRole('checkbox', { name: 'numéro illisible (décoche-le)' });
@@ -272,6 +290,7 @@ it('« + Trunk » ne prend ni un port routé ni un port d’accès (C6)', async 
     s.l3!.routedPorts.push({ iface: 'Gi0/1', ip: '10.0.0.1/30', description: '' });
     s.access.push({ ports: 'Gi0/2', vlanId: 10 }, { ports: 'Fa0/1-3', vlanId: 20 });
   });
+  await openTab('trunks');
   await click('+ Trunk', section('Trunks'));
   expect(sw().trunks[0].iface).toBe('Fa0/4');
 });

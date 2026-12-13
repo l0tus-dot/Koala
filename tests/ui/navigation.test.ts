@@ -5,7 +5,8 @@ import { tick } from 'svelte';
 import App from '../../src/App.svelte';
 import { app, closeProject, openProject } from '../../src/ui/state.svelte';
 import { newProject, newRouter, newSwitch } from '../../src/model/factories';
-import { alertsBySection, deviceStatus, renderedSections, sectionFor, sectionOf } from '../../src/ui/devices';
+import { alertsBySection, deviceStatus, renderedSections, sectionFor, sectionOf, changeModel } from '../../src/ui/devices';
+import { openTab, panel, tabOf } from './tab';
 import { validateProject } from '../../src/validation';
 import type { Alert } from '../../src/validation/types';
 import type { Device, RouterDevice, SwitchDevice } from '../../src/model/types';
@@ -42,9 +43,6 @@ function threeDevices() {
 
 const card = (name: string) => screen.getAllByRole('button').find((b) => b.classList.contains('card') && b.querySelector('.host')?.textContent === name)!;
 const header = () => document.querySelector<HTMLElement>('.device-head')!;
-const section = (title: string) =>
-  [...document.querySelectorAll<HTMLDetailsElement>('.device-form details.section')]
-    .find((d) => d.querySelector('summary .title')?.textContent === title)!;
 
 describe('état des équipements', () => {
   it('calcule Prêt, avertissements et erreurs', () => {
@@ -183,81 +181,150 @@ describe('navigation entre équipements', () => {
 
   it('Alt + ↓ sur une liste déroulante garde son comportement natif', async () => {
     threeDevices();
-    await fireEvent.keyDown(screen.getByLabelText('Modèle'), { key: 'ArrowDown', altKey: true });
+    await openTab('trunks');
+    await fireEvent.click(screen.getByRole('button', { name: '+ Trunk' }));
+    await fireEvent.keyDown(screen.getByLabelText('Interface du trunk 1'), { key: 'ArrowDown', altKey: true });
     expect(app.selectedDeviceId).toBe(app.project!.devices[0].id);
   });
 });
 
-describe('sections repliables', () => {
-  it('Général ouvert, les autres fermés sur un équipement sans erreur', () => {
+describe('catégories', () => {
+  it('une seule catégorie affichée, aucune section dépliante', async () => {
     threeDevices();
-    expect(section('Général').open).toBe(true);
-    expect(section('Mots de passe').open).toBe(false);
-    expect(section('Trunks').open).toBe(false);
-    expect(section('Ports inutilisés').open).toBe(false);
+    expect(document.querySelector('.device-form details')).toBeNull();
+    expect(panel().querySelector('h3')?.textContent).toBe('Général');
+    expect(screen.queryByRole('button', { name: '+ Trunk' })).toBeNull();
+    await openTab('trunks');
+    expect(panel().querySelector('h3')?.textContent).toBe('Trunks');
+    expect(tabOf('trunks').getAttribute('aria-selected')).toBe('true');
+    expect(panel().getAttribute('aria-labelledby')).toBe(tabOf('trunks').id);
+    expect(document.querySelectorAll('.device-form .section')).toHaveLength(1);
+    expect(screen.queryByLabelText('Nom (hostname)')).toBeNull();
   });
 
-  it('la première section contenant une erreur est ouverte, avec son compteur', async () => {
+  it('chaque équipement n’a que ses catégories', async () => {
+    threeDevices();
+    const keys = () => [...document.querySelectorAll<HTMLElement>('[data-cat]')].map((e) => e.dataset.cat);
+    expect(keys()).toEqual(renderedSections(app.project!.devices[0], app.project!));
+    expect(keys()).not.toContain('nat');
+    await fireEvent.click(card('R1'));
+    expect(keys()).toContain('nat');
+    expect(keys()).not.toContain('trunks');
+  });
+
+  it('l’onglet dit si la catégorie est vide, configurée ou en erreur', async () => {
     const p = newProject('TP', 'project');
     const sw = newSwitch() as SwitchDevice;
     secure(sw);
     sw.trunks.push({ iface: 'Fa9/9', allowedVlans: [], nativeVlan: 1 }, { iface: 'Fa8/8', allowedVlans: [], nativeVlan: 1 });
-    sw.access.push({ ports: 'Fa7/7', vlanId: 1 });
-    p.devices.push(sw);
+    p.devices.push(sw, newRouter('2911'));
     openProject(p);
     render(App);
-    expect(section('Général').open).toBe(true);
-    expect(section("Ports d'accès").open).toBe(true);
-    expect(section("Ports d'accès").querySelector('summary')?.textContent).toContain('1 erreur');
-    expect(section('Trunks').open).toBe(false);
-    expect(section('Trunks').querySelector('summary')?.textContent).toContain('2 erreurs');
-    expect(section('Mots de passe').querySelector('summary .count')).toBeNull();
+    expect(tabOf('trunks').textContent).toContain('2 erreurs');
+    expect(tabOf('passwords').textContent).toContain('configuré');
+    expect(tabOf('access').textContent).toContain('vide');
+    await fireEvent.click(card('R1'));
+    expect(tabOf('passwords').textContent).toContain('3 avertissements');
+    expect(tabOf('interfaces').textContent).toContain('vide');
   });
 
-  it('routeur sans mot de passe : de simples avertissements, Mots de passe reste fermé', () => {
+  it('s’ouvre sur la première catégorie en erreur, sinon Général', async () => {
     threeDevices();
-    app.selectedDeviceId = app.project!.devices[1].id;
-    return tick().then(() => {
-      expect(section('Mots de passe').open).toBe(false);
-      expect(section('Mots de passe').querySelector('summary')?.textContent).toContain('3 avertissements');
-      expect(section('Interfaces').open).toBe(false);
-    });
-  });
-
-  it('routeur en erreur : sa section en erreur est ouverte', async () => {
-    threeDevices();
+    expect(tabOf('general').getAttribute('aria-selected')).toBe('true');
     (app.project!.devices[1] as RouterDevice).defaultRoute = 'x';
     await tick();
-    app.selectedDeviceId = app.project!.devices[1].id;
-    return tick().then(() => {
-      expect(section('Routage statique').open).toBe(true);
-      expect(section('Mots de passe').open).toBe(false);
-      expect(section('Pools DHCP').open).toBe(false);
-    });
+    await fireEvent.click(card('R1'));
+    expect(tabOf('routes').getAttribute('aria-selected')).toBe('true');
   });
 
-  it('l’état ouvert/fermé est mémorisé par équipement pendant la session', async () => {
+  it('au clavier : un seul arrêt de tabulation, flèches, Début et Fin', async () => {
     threeDevices();
-    const gen = section('Général');
-    gen.open = false;
-    await fireEvent(gen, new Event('toggle'));
-    const trunks = section('Trunks');
-    trunks.open = true;
-    await fireEvent(trunks, new Event('toggle'));
+    expect(document.querySelectorAll('[data-cat][tabindex="0"]')).toHaveLength(1);
+    tabOf('general').focus();
+    await fireEvent.keyDown(tabOf('general'), { key: 'ArrowDown' });
+    expect(document.activeElement).toBe(tabOf('passwords'));
+    expect(tabOf('passwords').getAttribute('aria-selected')).toBe('true');
+    await fireEvent.keyDown(tabOf('passwords'), { key: 'End' });
+    expect(document.activeElement).toBe(tabOf('acl'));
+    await fireEvent.keyDown(tabOf('acl'), { key: 'ArrowRight' });
+    expect(document.activeElement).toBe(tabOf('general'));
+  });
+
+  it('la catégorie ouverte est retenue par équipement, pendant la session seulement', async () => {
+    threeDevices();
+    await openTab('trunks');
     await fireEvent.click(card('SW2'));
-    expect(section('Général').open).toBe(true);
-    expect(section('Trunks').open).toBe(false);
+    expect(tabOf('general').getAttribute('aria-selected')).toBe('true');
     await fireEvent.click(card('SW1'));
-    expect(section('Général').open).toBe(false);
-    expect(section('Trunks').open).toBe(true);
-    // Mémoire de session seulement : rien dans le projet ni dans le brouillon enregistré.
+    expect(tabOf('trunks').getAttribute('aria-selected')).toBe('true');
     const snap = JSON.parse(JSON.stringify(app.project)) as typeof app.project & object;
     expect(Object.keys(snap).sort()).toEqual(['app', 'devices', 'mode', 'name', 'schemaVersion', 'vlans']);
     expect(Object.keys(snap.devices[0]).sort()).toEqual(Object.keys(newSwitch()).sort());
     closeProject();
-    const draft = localStorage.getItem('koala:draft')!;
-    expect(Object.keys(JSON.parse(draft).devices[0]).sort()).toEqual(Object.keys(snap.devices[0]).sort());
-    expect(draft).not.toMatch(/"(general|trunks)":(true|false)/);
+    expect(Object.keys(JSON.parse(localStorage.getItem('koala:draft')!).devices[0]).sort()).toEqual(Object.keys(snap.devices[0]).sort());
+  });
+
+  it('une catégorie qui disparaît avec le modèle laisse la place à Général', async () => {
+    threeDevices();
+    const sw = app.project!.devices[0] as SwitchDevice;
+    changeModel(sw, '3560-24PS');
+    await tick();
+    await openTab('routing');
+    changeModel(sw, '2960-24TT');
+    await tick();
+    expect(panel().querySelector('h3')?.textContent).toBe('Général');
+  });
+
+  it('une alerte d’équipement mène à sa catégorie, sur le champ concerné', async () => {
+    threeDevices();
+    (app.project!.devices[1] as RouterDevice).defaultRoute = 'x';
+    await tick();
+    await fireEvent.click(screen.getByRole('button', { name: 'Afficher les alertes' }));
+    await fireEvent.click(screen.getByRole('button', { name: /^Erreur : R1.*défaut/ }));
+    await tick(); await tick();
+    expect(app.selectedDeviceId).toBe(app.project!.devices[1].id);
+    expect(tabOf('routes').getAttribute('aria-selected')).toBe('true');
+    expect(document.activeElement).toBe(screen.getByRole('textbox', { name: /Route par défaut/ }));
+  });
+});
+
+describe('recherche d’un réglage', () => {
+  const box = () => screen.getByRole<HTMLInputElement>('combobox', { name: 'Rechercher un réglage' });
+  const options = () => [...document.querySelectorAll('.found [role="option"]')];
+  const find = async (text: string) => {
+    await fireEvent.input(box(), { target: { value: text } });
+    return options().map((o) => o.textContent?.replace(/\s+/g, ' ').trim());
+  };
+  it('trouve sans accents, par mot du formulaire ou commande Cisco, et ouvre le champ', async () => {
+    threeDevices();
+    expect((await find('banniere'))[0]).toContain('Bannière (MOTD)');
+    expect((await find('enable secret'))[0]).toContain('Mot de passe enable');
+    await fireEvent.keyDown(box(), { key: 'Enter' });
+    await tick(); await tick();
+    expect(panel().querySelector('h3')?.textContent).toBe('Mots de passe');
+    expect(document.activeElement).toBe(screen.getByLabelText('Mot de passe enable'));
+    expect(box().value).toBe('');
+  });
+  it('flèches pour choisir, Échap pour fermer, rien trouvé : c’est dit', async () => {
+    threeDevices();
+    await find('ssh');
+    const first = box().getAttribute('aria-activedescendant');
+    await fireEvent.keyDown(box(), { key: 'ArrowDown' });
+    expect(box().getAttribute('aria-activedescendant')).not.toBe(first);
+    expect(document.getElementById(box().getAttribute('aria-activedescendant')!)?.getAttribute('aria-selected')).toBe('true');
+    await fireEvent.keyDown(box(), { key: 'Escape' });
+    expect(options()).toEqual([]);
+    expect(await find('zzz')).toEqual([]);
+    expect(screen.getByText('Aucun réglage trouvé.')).toBeTruthy();
+  });
+  it('ne propose que les réglages de l’équipement, et trouve un port', async () => {
+    threeDevices();
+    expect(await find('nat statique')).toEqual([]);
+    expect((await find('fa0/5'))[0]).toContain('Fa0/5');
+    await fireEvent.keyDown(box(), { key: 'Enter' });
+    await tick(); await tick();
+    expect(panel().querySelector('h3')?.textContent).toContain('Fa0/5');
+    expect((document.activeElement as HTMLElement).dataset.port).toBe('Fa0/5');
   });
 });
 
@@ -299,7 +366,7 @@ describe('alerte sur le plan : le clic y mène', () => {
   it('équipement seul : section des VLANs ouverte, focus sur le VLAN', async () => {
     plan('single');
     await open(/la passerelle 10\.0\.0\.1/);
-    expect(section('VLANs').open).toBe(true);
+    expect(tabOf('vlans').getAttribute('aria-selected')).toBe('true');
     expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Supprimer le VLAN 20' }));
   });
 

@@ -146,7 +146,7 @@ Tout est local : police système, aucune ressource distante, l'outil fonctionne 
 **Key Characteristics:**
 - Rail vert sapin plein à gauche, sélection en plaque claire.
 - Un brin de couleur par VLAN, toujours doublé de l'ID du VLAN écrit.
-- Panneau de ports du switch en rangées de 12, uplinks à part.
+- Façade cliquable de l'équipement en tête du formulaire, puis navigation par catégories à icônes.
 - Neutres froids, aplats, hiérarchie par graisse et casse.
 - Police système, chiffres tabulaires pour les numéros de port, aucune ressource distante.
 
@@ -245,8 +245,14 @@ Coins légers et réguliers : 2px pour les brins, 4px pour les cases de port, 6p
 - **Affiché :** plaque claire, texte sapin, trait doublé (2px) : une forme pleine, pas une simple teinte. En couleurs forcées, un contour Highlight la remplace.
 - **Plan d'adressage :** bouton en tête du rail avec ses brins de VLAN en résumé à droite.
 
-### Panneau de ports (signature)
-Façade du switch en lecture seule, telle que la configuration l'écrit. Rangées de 12 ports comme un 2960 (6 si la zone est étroite), uplinks Gi sur une rangée à part. Chaque case : numéro en haut, brin au milieu, marque dessous (ID du VLAN, T trunk, R port routé, × rangé éteint). Port libre : brin en pointillés et numéro en gris ; trunk : brin rayé encre ; port routé : brin creux ; port éteint : brin hachuré. Chaque case est lue en entier par les lecteurs d'écran.
+### Façade (signature)
+Entrée du formulaire d'un switch comme d'un routeur : un bouton par port, dans l'état que la configuration écrit. Un clic ouvre ses réglages à la place de la catégorie ; Maj, Ctrl ou « Plusieurs ports » en choisissent plusieurs, flèches au clavier. Choisi : contour de 3px et fond teinté, plus `aria-pressed`. Erreur : triangle sous le port. Blocs de 12 ports sur deux rangées comme un 2960 (l'un sous l'autre si la zone est étroite), uplinks Gi à part ; un routeur écrit l'adresse IP sous chaque interface. Chaque case : numéro en haut, brin au milieu, marque dessous (ID du VLAN, T trunk, R port routé, × rangé éteint). Port libre : brin en pointillés et numéro en gris ; trunk : brin rayé encre ; port routé : brin creux ; port éteint : brin hachuré. Chaque case est lue en entier par les lecteurs d'écran.
+
+### Navigation par catégories
+Onglets verticaux à icônes (tuiles sur une à deux colonnes sous 36rem), une seule catégorie dans la page. À droite de chaque nom : coche (configuré), rond (vide), nombre et triangle (erreurs, avertissements), lus aussi par les lecteurs d'écran. Ouverte : plaque pleine accent. Au-dessus, la recherche d'un réglage par son nom ou sa commande Cisco. Aucune section dépliante dans le formulaire.
+
+### Choix accolés
+Deux à quatre options courtes (modèle, usage d'un port, rôle NAT, taille de clé) : boutons radio accolés dans un cadre de 8px, plaque pleine et gras pour l'option choisie. Au-delà, ou si les libellés sont longs, une liste.
 
 ### Brin en marge
 Barre de 4px à gauche de la ligne (`inset 4px 0 0`) : cellule ID du plan, ligne de port d'accès, ligne de configuration. Sur la configuration, la strophe entière (ligne de tête et lignes indentées) prend le brin du VLAN qu'elle cite seul ; commentaires et trunks n'en ont pas. Le brin est continu d'une ligne à l'autre et ne change pas le texte copié.
@@ -255,7 +261,7 @@ Barre de 4px à gauche de la ligne (`inset 4px 0 0`) : cellule ID du plan, ligne
 Au survol ou au focus clavier de tout ce qui représente un VLAN dans le formulaire (attribut `data-vlan`) : nom, réseau, adresses, plage, passerelle, masque, diffusion. Fond surface, bordure de champ, brin du VLAN à gauche, sans ombre ; au-dessus de l'élément. Un nouveau contrôle qui montre un VLAN porte `data-vlan`.
 
 ### Options de la configuration
-Une seule ligne repliable « Options » (filet, 6px, flèche des sections) qui rappelle les options actives. Deux groupes : ce qui change le texte copié, ce qui ne change que l'écran. Une nouvelle option va dans l'un des deux, jamais en bouton à part ; une option sans effet sur l'équipement affiché n'apparaît pas.
+Une seule ligne repliable « Options » (filet, 6px, flèche de dépliage) qui rappelle les options actives. Deux groupes : ce qui change le texte copié, ce qui ne change que l'écran. Une nouvelle option va dans l'un des deux, jamais en bouton à part ; une option sans effet sur l'équipement affiché n'apparaît pas.
 
 La page « Configurations » (barre de gauche, projet complet) reprend ce panneau, ouvert, avec deux groupes de plus : les blocs à inclure partout (pastilles ; à moitié pleine quand le bloc est exclu sur une partie seulement des équipements qui l'ont) et le nombre de fichiers. Les équipements y sont côte à côte sur grand écran. « Tout télécharger » n'existe que là.
 

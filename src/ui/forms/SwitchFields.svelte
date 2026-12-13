@@ -75,7 +75,7 @@
   }
 </script>
 
-<Section key="vlans" title="VLANs">
+<Section key="vlans">
   {#if project.mode === 'single'}
     <VlanQuickAdd {project} legend="VLANs" hiddenLegend onadded={(id) => addSorted(sw.vlanIds, id)} onremoved={(id) => removeVlanUsages(project, id)} />
   {/if}
@@ -101,7 +101,7 @@
 <AccessPorts {sw} {project} {all} />
 <TrunkPorts {sw} {project} {all} />
 
-<Section key="mgmt" title="Administration à distance">
+<Section key="mgmt">
 <fieldset>
   <legend class="visually-hidden">Administration à distance</legend>
   <div class="checks">
@@ -127,7 +127,7 @@
 </fieldset>
 </Section>
 
-<Section key="park" title="Ports inutilisés">
+<Section key="park">
 <fieldset>
   <legend class="visually-hidden">Ports inutilisés</legend>
   <div class="checks">
@@ -160,7 +160,7 @@
 <AclFields d={sw} {project} {all} />
 
 <style>
-  .spaced { padding: 0 0.7rem 0.6rem; }
-  .vlan-list { list-style: none; margin: 0; padding: 0 0.7rem 0.6rem; display: grid; gap: 0.6rem; }
+  .spaced { margin-top: 0.8rem; }
+  .vlan-list { list-style: none; margin: 0.8rem 0 0; padding: 0; display: grid; gap: 0.6rem; }
   .vlan-list li { box-shadow: inset 4px 0 0 var(--strand, transparent); padding: 0.1rem 0 0.1rem 0.8rem; font-size: 0.9rem; }
 </style>

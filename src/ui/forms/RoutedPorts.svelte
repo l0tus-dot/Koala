@@ -8,7 +8,7 @@
   import FieldAlerts from './FieldAlerts.svelte';
   import { describedBy, firstFreeIface, focusRow } from './helpers';
   import IfaceSelect from './IfaceSelect.svelte';
-  import LinkPicker from './LinkPicker.svelte';
+  import IfaceFields from './IfaceFields.svelte';
 
   /** Ports routés d'un 3560 (« no switchport ») : interface, IP/CIDR, description et équipement relié. */
   let { sw, l3, project, all }: { sw: SwitchDevice; l3: SwitchL3; project: Project; all: Alert[] } = $props();
@@ -42,13 +42,7 @@
         <Field label="Interface">
           {#snippet children(id)}<IfaceSelect {id} bind:value={x.iface} model={sw.model} label="Interface du port routé {n}" describedby={desc} />{/snippet}
         </Field>
-        <Field label="IP/CIDR">
-          {#snippet children(id)}<input {id} type="text" spellcheck="false" autocapitalize="off" aria-label="IP/CIDR du port routé {n}" aria-describedby={desc} bind:value={x.ip} placeholder="10.0.0.2/30" />{/snippet}
-        </Field>
-        <Field label="Description">
-          {#snippet children(id)}<input {id} type="text" aria-label="Description du port routé {n}" aria-describedby={desc} bind:value={x.description} />{/snippet}
-        </Field>
-        <LinkPicker owner={x} {project} selfId={sw.id} what="au port routé {n}" />
+        <IfaceFields {x} of="du port routé {n}" to="au port routé {n}" {project} selfId={sw.id} describedby={desc} example="10.0.0.2/30" />
         <button type="button" class="row-remove" aria-label="Retirer le port routé {n}" onclick={() => remove(i)}>Retirer</button>
         <FieldAlerts {list} id="{uid}-{i}" />
       </div>

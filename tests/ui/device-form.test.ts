@@ -3,6 +3,7 @@ import { cleanup, fireEvent, render, screen, within } from '@testing-library/sve
 import { answerDialog } from './dialog-helpers';
 import { tick } from 'svelte';
 import App from '../../src/App.svelte';
+import { choose, openTab, startAt } from './tab';
 import { app, closeProject, openProject, upsertVlan } from '../../src/ui/state.svelte';
 import { newProject, newRouter, newSwitch } from '../../src/model/factories';
 import { defaultExclusions } from '../../src/generators/cisco-ios/router';
@@ -25,6 +26,7 @@ function routerProject() {
   );
   p.devices.push(newRouter('2911'));
   openProject(p);
+  startAt('interfaces');
   render(App);
 }
 
@@ -33,12 +35,14 @@ const router = () => app.project!.devices[0] as RouterDevice;
 describe('formulaire routeur', () => {
   it('ROAS sur VLAN 10 et 20 puis pool DHCP avec exclusions par défaut', async () => {
     routerProject();
+    await openTab('roas');
     await fireEvent.click(screen.getByLabelText('Activer le router-on-a-stick'));
     await fireEvent.change(screen.getByLabelText('Interface ROAS'), { target: { value: 'Gi0/1' } });
     const vlans = screen.getByRole('group', { name: 'VLANs du ROAS' });
     await fireEvent.click(within(vlans).getByLabelText('10 – Admin'));
     await fireEvent.click(within(vlans).getByLabelText('20 – Profs'));
     expect(router().roas).toMatchObject({ iface: 'Gi0/1', vlanIds: [10, 20] });
+await openTab('dhcp');
 
     await fireEvent.change(screen.getByLabelText('VLAN du nouveau pool'), { target: { value: '10' } });
     await fireEvent.click(screen.getByRole('button', { name: '+ Pool DHCP' }));
@@ -51,7 +55,7 @@ describe('formulaire routeur', () => {
 
   it("ne propose que les interfaces du modèle choisi", async () => {
     routerProject();
-    await fireEvent.change(screen.getByLabelText('Modèle'), { target: { value: '4321' } });
+    await choose('Modèle', '4321');
     expect(router().model).toBe('4321');
     await fireEvent.click(screen.getByRole('button', { name: '+ Interface' }));
     const select = screen.getByLabelText('Interface 1') as HTMLSelectElement;
@@ -62,7 +66,7 @@ describe('formulaire routeur', () => {
     routerProject();
     await fireEvent.click(screen.getByRole('button', { name: '+ Interface' }));
     await fireEvent.change(screen.getByLabelText('Interface 1'), { target: { value: 'Gi0/2' } });
-    await fireEvent.change(screen.getByLabelText('Modèle'), { target: { value: '4321' } });
+    await choose('Modèle', '4321');
     expect(router().interfaces[0].iface).toBe('Gi0/2');
     expect(screen.getByText(/l'interface « Gi0\/2 » n'existe pas sur ce modèle/i)).toBeTruthy();
   });
@@ -98,6 +102,7 @@ describe('formulaire switch', () => {
     p.devices.push(newSwitch());
     openProject(p);
     render(App);
+    await openTab('access');
     await fireEvent.click(screen.getByRole('button', { name: "+ Ports d'accès" }));
     await fireEvent.input(screen.getByLabelText("Ports d'accès 1"), { target: { value: 'Fa0/abc' } });
     await fireEvent.focusOut(screen.getByLabelText("Ports d'accès 1"));
@@ -111,6 +116,7 @@ describe('formulaire switch', () => {
     p.devices.push(newSwitch());
     openProject(p);
     render(App);
+    await openTab('passwords');
     const input = screen.getByLabelText('Mot de passe enable') as HTMLInputElement;
     expect(input.type).toBe('password');
     const toggle = screen.getByRole('button', { name: 'Afficher le mot de passe enable' });
@@ -127,10 +133,11 @@ describe('section Mots de passe', () => {
     const p = newProject('TP', 'project');
     p.devices.push(newSwitch());
     openProject(p);
+    startAt('passwords');
     render(App);
     expect(screen.queryByRole('button', { name: 'Aide : Mot de passe enable' })).toBeNull();
     expect(screen.queryByRole('button', { name: /^Aide : Chiffrer les mots de passe/ })).toBeNull();
-    const toggle = screen.getByLabelText('Activer les mots de passe') as HTMLInputElement;
+    let toggle = screen.getByLabelText('Activer les mots de passe') as HTMLInputElement;
     expect(toggle.checked).toBe(true);
     await fireEvent.click(toggle);
     expect(app.project!.devices[0].security.passwordsEnabled).toBe(false);
@@ -138,7 +145,10 @@ describe('section Mots de passe', () => {
     expect(screen.queryByLabelText('Mot de passe console')).toBeNull();
     expect(screen.queryByLabelText(/^Chiffrer les mots de passe/)).toBeNull();
     expect(screen.queryByLabelText(/^Mot de passe VTY/)).toBeNull();
+    await openTab('ssh');
     expect(screen.getByLabelText('Activer SSH (remplace le mot de passe VTY)')).toBeTruthy();
+    await openTab('passwords');
+    toggle = screen.getByLabelText('Activer les mots de passe') as HTMLInputElement;
     await fireEvent.click(toggle);
     // Case à cocher : aria-expanded n'y est pas autorisé par ARIA, l'état coché suffit.
     expect(toggle.hasAttribute('aria-expanded')).toBe(false);
@@ -169,6 +179,7 @@ describe('mode équipement seul', () => {
     openProject(p);
     render(App);
     expect(screen.queryByRole('button', { name: '+ VLAN' })).toBeNull();
+    await openTab('vlans');
     const editor = screen.getByRole('group', { name: 'VLANs' });
     await fireEvent.input(within(editor).getByLabelText('ID du VLAN'), { target: { value: '10' } });
     await fireEvent.input(within(editor).getByLabelText('Nom du VLAN'), { target: { value: 'Admin' } });
@@ -205,6 +216,7 @@ describe('mode équipement seul : plan dans l’éditeur de VLAN (M8)', () => {
 
   it('liste les VLAN du plan avec leurs alertes et permet de les supprimer', async () => {
     single('switch');
+    await openTab('vlans');
     const editor = screen.getByRole('group', { name: 'VLANs' });
     expect(within(editor).getByText(/se chevauchent/)).toBeTruthy();
     expect(within(editor).getByText(/« abc » est illisible/)).toBeTruthy();
@@ -222,6 +234,7 @@ describe('mode équipement seul : plan dans l’éditeur de VLAN (M8)', () => {
 
   it('aussi dans l’éditeur du ROAS d’un routeur seul', async () => {
     single('router');
+    await openTab('roas');
     await fireEvent.click(screen.getByLabelText('Activer le router-on-a-stick'));
     const editor = screen.getByRole('group', { name: 'Ajouter un VLAN au ROAS' });
     expect(within(editor).getByText(/se chevauchent/)).toBeTruthy();
@@ -234,6 +247,7 @@ describe('mode équipement seul : plan dans l’éditeur de VLAN (M8)', () => {
     single('switch');
     (app.project!.devices[0] as SwitchDevice).vlanIds = [10, 20];
     await tick();
+    await openTab('vlans');
     const editor = screen.getByRole('group', { name: 'VLANs' });
     await fireEvent.click(within(editor).getByRole('button', { name: 'Supprimer le VLAN 20' }));
     await answerDialog('Supprimer le VLAN 20');
@@ -245,6 +259,7 @@ describe('mode équipement seul : plan dans l’éditeur de VLAN (M8)', () => {
     const r = app.project!.devices[0] as RouterDevice;
     r.roas = { iface: 'Gi0/0', vlanIds: [10, 20], nativeVlan: 20, helperAddress: '' };
     await tick();
+    await openTab('roas');
     const editor = screen.getByRole('group', { name: 'Ajouter un VLAN au ROAS' });
     await fireEvent.click(within(editor).getByRole('button', { name: 'Supprimer le VLAN 20' }));
     await answerDialog('Supprimer le VLAN 20');
@@ -254,11 +269,13 @@ describe('mode équipement seul : plan dans l’éditeur de VLAN (M8)', () => {
 
   it('routeur seul sans ROAS : les VLAN du plan et leurs alertes restent visibles', async () => {
     single('router');
+    await openTab('vlans');
     const plan = screen.getByRole('group', { name: 'VLANs du plan' });
     expect(within(plan).getByText(/se chevauchent/)).toBeTruthy();
     await fireEvent.click(within(plan).getByRole('button', { name: 'Supprimer le VLAN 30' }));
     await answerDialog('Supprimer le VLAN 30');
     expect(app.project!.vlans.map((v) => v.id)).toEqual([10, 20]);
+    await openTab('roas');
     await fireEvent.click(screen.getByLabelText('Activer le router-on-a-stick'));
     expect(screen.queryByRole('group', { name: 'VLANs du plan' })).toBeNull();
   });
@@ -281,6 +298,7 @@ const sw = () => app.project!.devices[0] as SwitchDevice;
 describe('corrections de la revue', () => {
   it('trunk : ajout, VLANs autorisés, VLAN natif invalide refusé, retrait', async () => {
     switchProject();
+    await openTab('trunks');
     await fireEvent.click(screen.getByRole('button', { name: '+ Trunk' }));
     expect(sw().trunks[0]).toMatchObject({ iface: 'Gi0/1', allowedVlans: [10, 20], nativeVlan: 1 });
     expect(document.activeElement).toBe(screen.getByLabelText('Interface du trunk 1'));
@@ -305,6 +323,7 @@ describe('corrections de la revue', () => {
 
   it('retirer une ligne du milieu garde les bonnes données et place le focus', async () => {
     switchProject();
+    await openTab('access');
     for (let i = 0; i < 3; i++) await fireEvent.click(screen.getByRole('button', { name: "+ Ports d'accès" }));
     for (const [i, v] of ['Fa0/1', 'Fa0/2', 'Fa0/3'].entries()) {
       await fireEvent.input(screen.getByLabelText(`Ports d'accès ${i + 1}`), { target: { value: v } });
@@ -318,6 +337,7 @@ describe('corrections de la revue', () => {
 
   it('parking : un numéro hors plage est refusé', async () => {
     switchProject();
+    await openTab('park');
     await fireEvent.click(screen.getByLabelText('Ranger les ports inutilisés dans un VLAN et les éteindre'));
     await fireEvent.input(screen.getByLabelText('VLAN des ports inutilisés'), { target: { value: '0' } });
     expect(sw().parkUnused!.vlanId).toBe(999);
@@ -349,7 +369,9 @@ describe('corrections de la revue', () => {
     const p = newProject('Seul', 'single');
     p.devices.push(newRouter('2911'));
     openProject(p);
+    startAt('interfaces');
     render(App);
+    await openTab('roas');
     await fireEvent.click(screen.getByLabelText('Activer le router-on-a-stick'));
     const editor = screen.getByRole('group', { name: 'Ajouter un VLAN au ROAS' });
     await fireEvent.input(within(editor).getByLabelText('ID du VLAN'), { target: { value: '30' } });
@@ -367,8 +389,10 @@ describe('corrections de la revue', () => {
 
   it('nouveau pool : VLAN par défaut = premier VLAN du ROAS sans pool', async () => {
     routerProject();
+    await openTab('roas');
     await fireEvent.click(screen.getByLabelText('Activer le router-on-a-stick'));
     await fireEvent.click(within(screen.getByRole('group', { name: 'VLANs du ROAS' })).getByLabelText('20 – Profs'));
+    await openTab('dhcp');
     expect((screen.getByLabelText('VLAN du nouveau pool') as HTMLSelectElement).value).toBe('20');
     await fireEvent.click(screen.getByRole('button', { name: '+ Pool DHCP' }));
     expect(router().dhcp.map((d) => d.vlanId)).toEqual([20]);
@@ -377,6 +401,7 @@ describe('corrections de la revue', () => {
 
   it('ROAS : décocher le VLAN natif le retire comme natif', async () => {
     routerProject();
+    await openTab('roas');
     await fireEvent.click(screen.getByLabelText('Activer le router-on-a-stick'));
     const vlans = screen.getByRole('group', { name: 'VLANs du ROAS' });
     await fireEvent.click(within(vlans).getByLabelText('10 – Admin'));
@@ -393,7 +418,9 @@ describe('corrections de la revue', () => {
     r.roas = { iface: 'Gi0/0', vlanIds: [10], nativeVlan: 99, helperAddress: '' };
     p.devices.push(r);
     openProject(p);
+    startAt('interfaces');
     render(App);
+    await openTab('roas');
     const select = screen.getByLabelText('VLAN natif du ROAS') as HTMLSelectElement;
     expect(select.value).toBe('99');
     expect(select.selectedOptions[0].textContent).toContain('99');
@@ -406,7 +433,9 @@ describe('corrections de la revue', () => {
     r.roas = { iface: 'Gi0/0', vlanIds: [10, NaN], nativeVlan: NaN, helperAddress: '' };
     p.devices.push(r);
     openProject(p);
+    startAt('interfaces');
     render(App);
+    await openTab('roas');
     const select = screen.getByLabelText('VLAN natif du ROAS') as HTMLSelectElement;
     expect(select.selectedOptions[0].textContent).toBe('numéro illisible');
   });
@@ -486,6 +515,7 @@ describe('relecture : erreurs locales à la sortie du champ', () => {
 
   it("ports d'accès : rien pendant la frappe, erreur à la sortie du champ, retirée dès que la saisie est valide", async () => {
     switchProject();
+    await openTab('access');
     await fireEvent.click(screen.getByRole('button', { name: "+ Ports d'accès" }));
     const input = screen.getByLabelText("Ports d'accès 1");
     await fireEvent.focusIn(input);
@@ -506,6 +536,7 @@ describe('relecture : erreurs locales à la sortie du champ', () => {
 
   it('numéro de VLAN : rien pendant la frappe, erreur à la sortie du champ, retirée dès que la saisie est valide', async () => {
     switchProject();
+    await openTab('trunks');
     await fireEvent.click(screen.getByRole('button', { name: '+ Trunk' }));
     const native = screen.getByLabelText('VLAN natif du trunk 1');
     await fireEvent.focusIn(native);

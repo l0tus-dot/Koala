@@ -9,9 +9,9 @@
   import IfaceSelect from './IfaceSelect.svelte';
   import LinkPicker from './LinkPicker.svelte';
   import VlanChecks from './VlanChecks.svelte';
-  import { isVlanId } from '../../model/vlan';
   import { isLayer3 } from '../../catalog/models';
   import { expandPortSpec } from '../../catalog/ports';
+  import { newTrunk } from '../ports';
   import VlanIdInput from './VlanIdInput.svelte';
 
   let { sw, project, all }: { sw: SwitchDevice; project: Project; all: Alert[] } = $props();
@@ -27,8 +27,7 @@
   }
 
   function add() {
-    const iface = firstFreeIface(sw.model, usedIfaces(), 'Gi');
-    sw.trunks.push({ iface, allowedVlans: sw.vlanIds.filter(isVlanId), nativeVlan: 1 });
+    sw.trunks.push(newTrunk(sw, firstFreeIface(sw.model, usedIfaces(), 'Gi')));
     focusRow(rows, sw.trunks.length - 1);
   }
 
@@ -38,7 +37,7 @@
   }
 </script>
 
-<Section key="trunks" title="Trunks">
+<Section key="trunks">
 <fieldset>
   <legend class="visually-hidden">Trunks</legend>
   <div bind:this={rows}>

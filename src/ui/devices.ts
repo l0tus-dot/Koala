@@ -28,12 +28,15 @@ export type SectionKey =
   | 'general' | 'passwords' | 'ssh' | 'vlans' | 'access' | 'trunks' | 'mgmt' | 'park'
   | 'interfaces' | 'roas' | 'routing' | 'routes' | 'rip' | 'dhcp' | 'acl' | 'nat';
 
-/** Contexte fourni par DeviceForm aux sections : équipement et projet affichés, sections ouvertes par défaut. */
-export type SectionContext = {
-  device: () => Device; project: () => Project; defaults: Set<SectionKey>;
-  /** Alertes de l'équipement par section, regroupées une fois par DeviceForm. */
-  alerts: () => Map<SectionKey, Alert[]>;
+/** Nom de chaque catégorie, dans la navigation et en tête de son panneau. */
+export const SECTION_TITLES: Record<SectionKey, string> = {
+  general: 'Général', passwords: 'Mots de passe', ssh: 'SSH', vlans: 'VLANs', access: "Ports d'accès", trunks: 'Trunks',
+  mgmt: 'Administration à distance', park: 'Ports inutilisés', interfaces: 'Interfaces', roas: 'Router-on-a-stick', routing: 'Routage IP',
+  routes: 'Routage statique', rip: 'RIPv2', dhcp: 'Pools DHCP', acl: 'ACL', nat: 'NAT / PAT',
 };
+
+/** Contexte fourni par DeviceForm aux sections : seule la catégorie ouverte est rendue (null : réglages d'un port). */
+export type SectionContext = { tab: () => SectionKey | null };
 
 /** Ordre d'affichage des sections du formulaire, par type d'équipement (switch : routing, routes, rip et dhcp sur un 3560 seulement). */
 export const SECTION_ORDER: Record<Device['kind'], SectionKey[]> = {
@@ -132,11 +135,32 @@ export function alertsByVlanRow(list: Alert[]): Map<number, Alert[]> {
   return map;
 }
 
-/** Sections ouvertes par défaut : Général et la première section (dans l'ordre du formulaire) contenant une erreur. */
-export function defaultOpenSections(list: Alert[], device: Device, project: Project): Set<SectionKey> {
-  const open = new Set<SectionKey>(['general']);
+/** Catégorie ouverte à l'arrivée sur un équipement : la première contenant une erreur, sinon Général. */
+export function defaultSection(list: Alert[], device: Device, project: Project): SectionKey {
   const groups = alertsBySection(list, device, project);
-  const first = renderedSections(device, project).find((k) => groups.get(k)?.some((a) => a.level === 'error'));
-  if (first) open.add(first);
-  return open;
+  return renderedSections(device, project).find((k) => groups.get(k)?.some((a) => a.level === 'error')) ?? 'general';
+}
+
+/** La catégorie contient-elle quelque chose ? (pastille « configuré » ou « vide » de la navigation) */
+export function sectionFilled(d: Device, project: Project, key: SectionKey): boolean {
+  const s = d.security;
+  const l3 = d.kind === 'switch' ? d.l3 : d;
+  switch (key) {
+    case 'general': return d.hostname !== '';
+    case 'passwords': return s.passwordsEnabled && !!(s.enableSecret || s.consolePassword || s.vtyPassword);
+    case 'ssh': return s.ssh.enabled;
+    case 'vlans': return d.kind === 'switch' ? d.vlanIds.length > 0 : project.vlans.length > 0;
+    case 'routes': return !!l3 && (l3.staticRoutes.length > 0 || l3.defaultRoute !== '');
+    case 'rip': return !!l3?.rip;
+    case 'dhcp': return !!l3?.dhcp.length;
+    case 'acl': return !!d.acls?.length;
+  }
+  if (d.kind === 'router') return key === 'interfaces' ? d.interfaces.length > 0 : key === 'roas' ? !!d.roas : !!d.nat;
+  switch (key) {
+    case 'access': return d.access.length > 0;
+    case 'trunks': return d.trunks.length > 0;
+    case 'mgmt': return !!d.mgmt;
+    case 'park': return !!d.parkUnused;
+    default: return !!d.l3 && (d.l3.ipRouting || d.l3.svis.length > 0 || d.l3.routedPorts.length > 0);
+  }
 }

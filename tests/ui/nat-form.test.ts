@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, fireEvent, render, screen, within } from '@testing-library/svelte';
 import App from '../../src/App.svelte';
+import { choose, openTab, panel, startAt, tabOf } from './tab';
 import { app, closeProject, openProject } from '../../src/ui/state.svelte';
 import { newProject, newRouter } from '../../src/model/factories';
 import { HELP } from '../../src/ui/help';
@@ -29,12 +30,14 @@ function lycee() {
   r.defaultRoute = '203.0.113.1';
   p.devices.push(r);
   openProject(p);
+  startAt('nat');
   render(App);
 }
 
 const router = () => app.project!.devices[0] as RouterDevice;
 const enable = () => fireEvent.click(screen.getByLabelText('Activer le NAT'));
-const natSection = () => screen.getByText('NAT / PAT', { selector: 'summary .title' }).closest('details')!;
+const natSection = async () => { await openTab('nat'); return within(panel()); };
+const setRole = async (role: string) => { await openTab('interfaces'); await choose("Rôle NAT de l'interface 1", role); };
 
 describe('formulaire NAT / PAT', () => {
   it('activer le NAT préremplit les 3 réseaux privés, cochés', async () => {
@@ -50,16 +53,18 @@ describe('formulaire NAT / PAT', () => {
 
   it('rôle NAT par interface, « aucun » retire la clé', async () => {
     lycee();
-    const select = screen.getByLabelText("Rôle NAT de l'interface 1") as HTMLSelectElement;
-    expect([...select.options].map((o) => o.text)).toEqual(['aucun', 'inside (LAN)', 'outside (FAI)']);
-    await fireEvent.change(select, { target: { value: 'outside' } });
+    await openTab('interfaces');
+    const group = screen.getByRole('radiogroup', { name: "Rôle NAT de l'interface 1" });
+    expect(within(group).getAllByRole('radio').map((o) => o.closest('label')!.textContent)).toEqual(['aucun', 'inside (LAN)', 'outside (FAI)']);
+    await setRole('outside');
     expect(router().interfaces[0].nat).toBe('outside');
-    await fireEvent.change(select, { target: { value: '' } });
+    await setRole('');
     expect('nat' in router().interfaces[0]).toBe(false);
   });
 
   it('case ROAS : sous-interfaces inside', async () => {
     lycee();
+    await openTab('roas');
     const box = screen.getByLabelText('Sous-interfaces côté LAN (NAT inside)');
     await fireEvent.click(box);
     expect(router().roas!.natInside).toBe(true);
@@ -69,7 +74,8 @@ describe('formulaire NAT / PAT', () => {
 
   it('ajoute un NAT statique TCP, IP publique préremplie avec l’IP outside', async () => {
     lycee();
-    await fireEvent.change(screen.getByLabelText("Rôle NAT de l'interface 1"), { target: { value: 'outside' } });
+    await setRole('outside');
+    await openTab('nat');
     await enable();
     await fireEvent.click(screen.getByRole('button', { name: '+ NAT statique' }));
     expect((screen.getByLabelText('IP publique du NAT statique 1') as HTMLInputElement).value).toBe('203.0.113.2');
@@ -156,11 +162,11 @@ describe('formulaire NAT / PAT', () => {
 
   it('rôles NAT sans NAT : avertissement dans la section NAT', async () => {
     lycee();
-    await fireEvent.change(screen.getByLabelText("Rôle NAT de l'interface 1"), { target: { value: 'outside' } });
-    expect(within(natSection()).getByText(/des interfaces ont un rôle NAT, mais le NAT n'est pas activé/i)).toBeTruthy();
-    expect(within(natSection()).getByText('1 avertissement', { selector: 'summary .count' })).toBeTruthy();
+    await setRole('outside');
+    expect((await natSection()).getByText(/des interfaces ont un rôle NAT, mais le NAT n'est pas activé/i)).toBeTruthy();
+    expect(tabOf('nat').textContent).toContain('1 avertissement');
     await enable();
-    expect(within(natSection()).queryByText(/mais le NAT n'est pas activé/)).toBeNull();
+    expect((await natSection()).queryByText(/mais le NAT n'est pas activé/)).toBeNull();
   });
 
   it('décocher « Activer le NAT » supprime nat du projet', async () => {
@@ -174,19 +180,23 @@ describe('formulaire NAT / PAT', () => {
   it('rappel des rôles, puis compteur d’erreur nat-no-outside jusqu’au choix de l’outside', async () => {
     lycee();
     await enable();
-    expect(within(natSection()).getByText('Indique le rôle NAT des interfaces (inside côté LAN, outside côté FAI).')).toBeTruthy();
+    expect((await natSection()).getByText('Indique le rôle NAT des interfaces (inside côté LAN, outside côté FAI).')).toBeTruthy();
+    await openTab('roas');
     await fireEvent.click(screen.getByLabelText('Sous-interfaces côté LAN (NAT inside)'));
-    expect(within(natSection()).queryByText(/Indique le rôle NAT/)).toBeNull();
-    expect(within(natSection()).getByText('1 erreur', { selector: 'summary .count' })).toBeTruthy();
-    expect(within(natSection()).getByText(/n'a pas d'interface « outside »/)).toBeTruthy();
-    await fireEvent.change(screen.getByLabelText("Rôle NAT de l'interface 1"), { target: { value: 'outside' } });
-    expect(within(natSection()).queryByText(/erreur/, { selector: 'summary .count' })).toBeNull();
+    expect((await natSection()).queryByText(/Indique le rôle NAT/)).toBeNull();
+    expect(tabOf('nat').textContent).toContain('1 erreur');
+    expect((await natSection()).getByText(/n'a pas d'interface « outside »/)).toBeTruthy();
+    await setRole('outside');
+    expect(tabOf('nat').textContent).not.toContain('erreur');
   });
 
   it('les 3 aides NAT sont rendues', async () => {
     lycee();
     await enable();
-    const texts = [...document.querySelectorAll('.bubble')].map((el) => el.textContent);
+    const read = () => [...document.querySelectorAll('.bubble')].map((el) => el.textContent);
+    const texts = read();
+    await openTab('interfaces');
+    texts.push(...read());
     for (const k of ['natRole', 'natPat', 'natStatic'] as const) expect(texts).toContain(HELP[k]);
   });
 });

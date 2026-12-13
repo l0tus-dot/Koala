@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { cleanup, fireEvent, render, screen, within } from '@testing-library/svelte';
 import App from '../../src/App.svelte';
+import { openTab, startAt, tabTitles as titles } from './tab';
 import { app, closeProject, openProject } from '../../src/ui/state.svelte';
 import { newProject, newRouter, newSwitch, newSwitchL3 } from '../../src/model/factories';
 import { HELP } from '../../src/ui/help';
@@ -24,6 +25,7 @@ function show(d: Device, ...others: Device[]) {
   p.vlans.push(...VLANS);
   p.devices.push(d, ...others);
   openProject(p);
+  startAt('rip');
   render(App);
 }
 
@@ -55,7 +57,6 @@ const box = (name: string, root: HTMLElement = document.body) => within(root).ge
 const group = (name: string) => screen.getByRole('group', { name });
 const tick = (name: string, root?: HTMLElement) => fireEvent.click(box(name, root));
 const labels = (name: string) => within(group(name)).queryAllByRole('checkbox').map((e) => e.closest('label')!.textContent!.trim());
-const titles = () => [...document.querySelectorAll('summary .title')].map((e) => e.textContent);
 const described = (el: HTMLElement) => document.getElementById(el.getAttribute('aria-describedby')!)!.textContent;
 
 describe('formulaire RIPv2', () => {
@@ -142,7 +143,9 @@ describe('formulaire RIPv2', () => {
     await tick(NAME);
     const name = 'Annoncer la route par défaut';
     expect(screen.queryByRole('checkbox', { name })).toBeNull();
+    await openTab('routes');
     await fireEvent.input(screen.getByLabelText('Route par défaut (prochain saut)'), { target: { value: '10.0.0.1' } });
+    await openTab('rip');
     await tick(name);
     expect(sw().l3!.rip!.defaultOriginate).toBe(true);
     await tick(name);
@@ -162,13 +165,18 @@ describe('formulaire RIPv2', () => {
     openRouter();
     await tick(NAME);
     const name = 'Annoncer la route par défaut';
-    const route = screen.getByLabelText('Route par défaut (prochain saut)');
     expect(screen.queryByRole('checkbox', { name })).toBeNull();
+    await openTab('routes');
+    let route = screen.getByLabelText('Route par défaut (prochain saut)');
     await fireEvent.input(route, { target: { value: '203.0.113.1' } });
+    await openTab('rip');
     await tick(name);
     expect(router().rip!.defaultOriginate).toBe(true);
+    await openTab('routes');
+    route = screen.getByLabelText('Route par défaut (prochain saut)');
     await fireEvent.input(route, { target: { value: '' } });
     await fireEvent.focusOut(route);
+    await openTab('rip');
     expect(described(box(name))).toMatch(/default-information originate/);
     await tick(name);
     expect(screen.queryByRole('checkbox', { name })).toBeNull();
@@ -188,7 +196,7 @@ describe('formulaire RIPv2', () => {
     expect(described(group('Réseaux annoncés'))).toMatch(/le réseau du FAI serait annoncé/);
     for (const n of ['10.0.0.0 (Gi0/1)', '203.0.113.0 (Gi0/2)', '172.16.0.0 (Gi0/0.10, Gi0/0.20)']) await tick(n);
     expect(described(group('Réseaux annoncés'))).toMatch(/aucun réseau n'est annoncé/);
-    expect(group('Réseaux annoncés').closest('details')!.querySelector('[role="alert"]')).toBeNull();
+    expect(group('Réseaux annoncés').closest('.section')!.querySelector('[role="alert"]')).toBeNull();
   });
 
   it('alerte sur les interfaces passives : outside active sur un réseau partagé', async () => {

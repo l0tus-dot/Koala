@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, fireEvent, render, screen, within } from '@testing-library/svelte';
 import { tick } from 'svelte';
 import App from '../../src/App.svelte';
+import { openTab } from './tab';
 import { app, closeProject, openProject } from '../../src/ui/state.svelte';
 import { newAcl, newProject, newRouter, newSwitch } from '../../src/model/factories';
 import type { RouterDevice } from '../../src/model/types';
@@ -87,6 +88,7 @@ describe('fenêtre de confirmation (point 2)', () => {
     openProject(p);
     render(App);
     const ref = r.acls[0].number;
+    await openTab('acl');
     await fireEvent.click(screen.getByRole('button', { name: `Supprimer l'ACL ${ref}` }));
     expect(within(dialog()).getByRole('heading').textContent).toBe(`Supprimer l'ACL ${ref} ?`);
     expect((app.project!.devices[0] as RouterDevice).acls).toHaveLength(1);

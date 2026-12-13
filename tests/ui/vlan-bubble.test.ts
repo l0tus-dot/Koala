@@ -3,6 +3,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, fireEvent, render, screen } from '@testing-library/svelte';
 import { tick } from 'svelte';
 import App from '../../src/App.svelte';
+import type { SectionKey } from '../../src/ui/devices';
+import { openTab, startAt } from './tab';
 import { app, closeProject, openProject } from '../../src/ui/state.svelte';
 import { newProject, newRouter, newSwitch, newSwitchL3 } from '../../src/model/factories';
 import type { RouterDevice, SwitchDevice } from '../../src/model/types';
@@ -33,6 +35,7 @@ function open(edit?: (sw: SwitchDevice, r: RouterDevice) => void, show: 'switch'
   p.devices.push(sw, r);
   openProject(p);
   app.selectedDeviceId = show === 'switch' ? sw.id : r.id;
+  startAt('mgmt');
   render(App);
 }
 
@@ -110,6 +113,7 @@ describe('bulle de détails d’un VLAN', () => {
 
   it('un clic ou un toucher dans un champ n’ouvre rien, même si le navigateur dit :focus-visible', async () => {
     open((sw) => { sw.parkUnused = { vlanId: 15, name: 'P' }; });
+    await openTab('park');
     const field = screen.getByLabelText('VLAN des ports inutilisés');
     vi.spyOn(field, 'matches').mockReturnValue(true);
     await fireEvent.pointerDown(field);
@@ -120,6 +124,7 @@ describe('bulle de détails d’un VLAN', () => {
 
   it('autre VLAN choisi au clavier dans une liste : la bulle suit', async () => {
     open((_, r) => { r.roas = { iface: 'Gi0/0', vlanIds: [15, 30], nativeVlan: 15, helperAddress: '' } as RouterDevice['roas']; }, 'router');
+    await openTab('roas');
     const select = screen.getByLabelText('VLAN natif du ROAS') as HTMLSelectElement;
     await tabTo(select);
     expect(bubble()!.textContent).toContain('15 – Admin');
@@ -144,6 +149,7 @@ describe('bulle de détails d’un VLAN', () => {
 
   it('champ vidé ou VLAN absent du plan : ni bulle ni description', async () => {
     open((sw) => { sw.parkUnused = { vlanId: 15, name: 'P' }; });
+    await openTab('park');
     const field = screen.getByLabelText('VLAN des ports inutilisés') as HTMLInputElement;
     await tabTo(field);
     for (const value of ['', '999']) {
@@ -164,6 +170,7 @@ describe('bulle de détails d’un VLAN', () => {
     await hover(mgmtChip(/Doublon/));
     expect(bubble()!.textContent).toContain('Numéro de VLAN en double');
     expect(bubble()!.textContent).not.toContain('192.168.1.0');
+    await openTab('dhcp');
     await hover(document.querySelector('.pool-title')!);
     await wait();
     expect(bubble()).toBeNull();
@@ -199,21 +206,23 @@ describe('bulle de détails d’un VLAN', () => {
       sw.acls = [{ id: 'a', type: 'standard', naming: 'numbered', number: 10, name: '', rules: [{ action: 'permit', protocol: 'ip', src: { kind: 'net', cidr: '192.168.1.0/24' }, dst: { kind: 'any' } }] }] as unknown as SwitchDevice['acls'];
       sw.aclBindings = [{ aclId: 'a', iface: 'Vlan15', direction: 'in' }];
     });
-    const spots: [string, Element | null | undefined][] = [
-      ['VLANs créés', screen.getByRole('group', { name: 'VLANs créés sur ce switch', hidden: true }).querySelectorAll('.chip')[0]],
-      ['panneau de ports', document.querySelector('.ports li.access')],
-      ['ports d’accès', document.querySelector('[aria-label^="VLAN des ports d\'accès"] .chip')],
-      ['natif', screen.getByLabelText('VLAN natif du trunk 1')],
-      ['ports inutilisés', screen.getByLabelText('VLAN des ports inutilisés')],
-      ['SVI', screen.getByRole('checkbox', { name: /^15 – Admin \(passerelle/, hidden: true }).parentElement],
-      ['pool DHCP', [...document.querySelectorAll('.pool-title')][0]],
-      ['réseau d’une ACL', screen.getByLabelText('Réseau source de la règle 1')],
-      ['réseau RIP', screen.getByRole('checkbox', { name: '192.168.1.0 (Vlan15)', hidden: true }).parentElement],
-      ['interface passive RIP', screen.getByRole('checkbox', { name: 'Vlan15', hidden: true }).parentElement],
-      ['interface d’une ACL', screen.getByLabelText("Interface de l'application 1")],
+    const spots: [SectionKey, string, () => Element | null | undefined][] = [
+      ['vlans', 'VLANs créés', () => screen.getByRole('group', { name: 'VLANs créés sur ce switch', hidden: true }).querySelectorAll('.chip')[0]],
+      ['general', 'panneau de ports', () => document.querySelector('[data-port="Fa0/1"]')],
+      ['access', 'ports d’accès', () => document.querySelector('[aria-label^="VLAN des ports d\'accès"] .chip')],
+      ['trunks', 'natif', () => screen.getByLabelText('VLAN natif du trunk 1')],
+      ['park', 'ports inutilisés', () => screen.getByLabelText('VLAN des ports inutilisés')],
+      ['routing', 'SVI', () => screen.getByRole('checkbox', { name: /^15 – Admin \(passerelle/, hidden: true }).parentElement],
+      ['dhcp', 'pool DHCP', () => [...document.querySelectorAll('.pool-title')][0]],
+      ['acl', 'réseau d’une ACL', () => screen.getByLabelText('Réseau source de la règle 1')],
+      ['rip', 'réseau RIP', () => screen.getByRole('checkbox', { name: '192.168.1.0 (Vlan15)', hidden: true }).parentElement],
+      ['rip', 'interface passive RIP', () => screen.getByRole('checkbox', { name: 'Vlan15', hidden: true }).parentElement],
+      ['acl', 'interface d’une ACL', () => screen.getByLabelText("Interface de l'application 1")],
     ];
-    for (const [where, el] of spots) {
+    for (const [cat, where, find] of spots) {
       await hover(document.body);
+      await openTab(cat);
+      const el = find();
       expect(el, where).toBeTruthy();
       await hover(el!);
       expect(bubble()?.textContent, where).toContain('15 – Admin');
@@ -222,8 +231,15 @@ describe('bulle de détails d’un VLAN', () => {
 
   it('routeur : VLANs et natif du router-on-a-stick, nouveau pool', async () => {
     open((_, r) => { r.roas = { iface: 'Gi0/0', vlanIds: [15], nativeVlan: 15, helperAddress: '' } as RouterDevice['roas']; }, 'router');
-    for (const el of [document.querySelector('.vlan-checks .chip')!, screen.getByLabelText('VLAN natif du ROAS'), screen.getByLabelText('VLAN du nouveau pool')]) {
+    const spots: [SectionKey, () => Element][] = [
+      ['roas', () => document.querySelector('.vlan-checks .chip')!],
+      ['roas', () => screen.getByLabelText('VLAN natif du ROAS')],
+      ['dhcp', () => screen.getByLabelText('VLAN du nouveau pool')],
+    ];
+    for (const [cat, find] of spots) {
       await hover(document.body);
+      await openTab(cat);
+      const el = find();
       await hover(el);
       expect(bubble()?.textContent).toContain('15 – Admin');
     }

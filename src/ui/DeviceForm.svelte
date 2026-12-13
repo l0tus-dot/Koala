@@ -1,38 +1,103 @@
 <script lang="ts">
-  import Field from './forms/Field.svelte';
   import { onMount, setContext, tick, untrack } from 'svelte';
   import { getModel, MODELS } from '../catalog/models';
   import type { Device, Project } from '../model/types';
   import DeviceIcon from './DeviceIcon.svelte';
-  import { alertsBySection, changeModel, defaultOpenSections, deviceName as nameOf, type SectionContext } from './devices';
+  import { alertsBySection, changeModel, defaultSection, deviceName as nameOf, renderedSections, sectionOf, type SectionContext, type SectionKey } from './devices';
+  import Faceplate from './Faceplate.svelte';
   import CommonFields from './forms/CommonFields.svelte';
   import FieldAlerts from './forms/FieldAlerts.svelte';
   import { describedBy } from './forms/helpers';
   import L3Ignored from './forms/L3Ignored.svelte';
+  import PortSettings from './forms/PortSettings.svelte';
   import RouterFields from './forms/RouterFields.svelte';
+  import Segmented from './forms/Segmented.svelte';
   import SwitchFields from './forms/SwitchFields.svelte';
   import StatusBadge from './StatusBadge.svelte';
   import { askConfirm } from './confirm.svelte';
-  import { alerts, app, fieldAlerts, formFocus, neighbourDevice, removeDevice, selectDevice } from './state.svelte';
+  import SectionNav from './SectionNav.svelte';
+  import { focusSetting, type Found } from './setting-index';
+  import { alertFocus, alerts, app, fieldAlerts, formFocus, neighbourDevice, planFocus, removeDevice, sectionMemory, selectDevice } from './state.svelte';
 
   /** Formulaire d'un équipement ; recréé à chaque changement d'équipement (bloc {#key} de Workspace). */
   let { device, project }: { device: Device; project: Project } = $props();
 
   const all = $derived(alerts());
-  const models = $derived(MODELS.filter((m) => m.kind === device.kind));
+  /** Modèles du même type, sans « Switch Cisco » : l'en-tête le dit déjà. Modèle inconnu d'un fichier : montré tel quel. */
+  const models = $derived.by(() => {
+    const list = MODELS.filter((m) => m.kind === device.kind).map((m) => ({ value: m.key, label: m.label.replace(/^.* Cisco /, '') }));
+    return list.some((m) => m.value === device.model) ? list : [{ value: device.model, label: `${device.model} (inconnu)` }, ...list];
+  });
   const modelLabel = $derived(getModel(device.model)?.label ?? device.model);
   const uid = $props.id();
   const modelList = $derived(fieldAlerts(all, device.id, 'model'));
 
-  /** Alertes de l'équipement par section, regroupées une seule fois pour toutes les sections. */
+  /** Alertes de l'équipement par catégorie, regroupées une seule fois. */
   const bySection = $derived(alertsBySection(all, device, project));
+  const sections = $derived(renderedSections(device, project));
+  /** Comptées dans Général sans y avoir de champ (L3Ignored montre déjà « l3 ») : à lire quand même. */
+  const loose = $derived((bySection.get('general') ?? []).filter((a) => a.field !== 'l3' && sectionOf(a.field) !== 'general'));
+  // Catégorie d'arrivée décidée à l'affichage : elle ne change pas pendant la saisie.
+  const first = untrack(() => defaultSection(alerts(), device, project));
+  const wanted = $derived(sectionMemory[device.id] ?? first);
+  const tab = $derived(sections.includes(wanted) ? wanted : 'general');
 
-  // Sections ouvertes par défaut, décidées à l'affichage : elles ne se referment pas pendant la saisie.
-  setContext<SectionContext>('device-sections', {
-    device: () => device,
-    project: () => project,
-    alerts: () => bySection,
-    defaults: untrack(() => defaultOpenSections(alerts(), device, project)),
+  /** Ports choisis sur la façade : leurs réglages prennent la place de la catégorie. */
+  let picked = $state.raw<string[]>([]);
+  setContext<SectionContext>('device-sections', { tab: () => (picked.length ? null : tab) });
+
+  let settings = $state<HTMLElement>();
+  function openSection(key: SectionKey) {
+    picked = [];
+    sectionMemory[device.id] = key;
+  }
+  // Panneau ouvert hors de l'écran (formulaire étroit, où tout s'empile) : son début vient à l'écran.
+  let mounted = false;
+  $effect(() => {
+    const moved = [picked, tab];
+    if (mounted && moved) settings?.querySelector('.section h3')?.scrollIntoView?.({ block: 'nearest' });
+    mounted = true;
+  });
+
+  /** Ferme les réglages d'un port : le focus revient sur lui. */
+  function closePorts() {
+    const [port] = picked;
+    picked = [];
+    root?.querySelector<HTMLElement>(`[data-port="${port}"]`)?.focus();
+  }
+
+  // Équipement seul : une alerte du plan mène à une catégorie du formulaire, pas à un port.
+  $effect(() => { if (planFocus.index !== null) picked = []; });
+
+  /** Lien d'un port vers une catégorie : le bouton cliqué disparaît, le focus va sur l'onglet. */
+  async function goToTab(key: SectionKey) {
+    openSection(key);
+    await tick();
+    root?.querySelector<HTMLElement>(`[data-cat="${key}"]`)?.focus();
+  }
+
+  let panelBox = $state<HTMLElement>();
+  /** Réglage trouvé par la recherche : on y va, focus compris. */
+  async function goTo(f: Found) {
+    if ('port' in f) picked = [f.port];
+    else openSection(f.key);
+    await tick();
+    if ('port' in f) root?.querySelector<HTMLElement>(`[data-port="${f.port}"]`)?.focus();
+    else if (panelBox) focusSetting(panelBox, f.label);
+  }
+
+  // Alerte choisie dans la liste : sa catégorie est ouverte (goToAlert), le focus va sur le champ qui la porte.
+  $effect(() => {
+    const message = alertFocus.message;
+    if (message === null) return;
+    alertFocus.message = null;
+    picked = [];
+    tick().then(() => {
+      const found = [...(root?.querySelectorAll('.field-err, .field-warn') ?? [])].find((x) => x.textContent === message);
+      const id = found?.closest('[id]')?.id;
+      const field = id ? root?.querySelector<HTMLElement>(`[aria-describedby~="${id}"]`) : null;
+      (field?.matches('[role="radiogroup"], fieldset') ? field.querySelector<HTMLElement>('input[type="radio"]:checked, input:not([type="radio"])') ?? field.querySelector<HTMLElement>('input') : field ?? titleEl)?.focus();
+    });
   });
 
   const prev = $derived(app.selectedDeviceId === device.id ? neighbourDevice(-1) : undefined);
@@ -41,7 +106,7 @@
   let root = $state<HTMLElement>();
   let head = $state<HTMLElement>();
   let titleEl = $state<HTMLElement>();
-  let modelSelect = $state<HTMLSelectElement>();
+  let modelBox = $state<HTMLElement>();
 
   onMount(() => {
     if (!formFocus.pending) return;
@@ -98,29 +163,35 @@
       <span class="remove-text">Supprimer {nameOf(device)}</span>
     </button>
   </div>
-  <div class="actions model">
-    <Field label="Modèle">
-      {#snippet children(id)}
-      <select {id} aria-describedby={describedBy(modelList, `${uid}-model`)} bind:this={modelSelect} value={device.model} onchange={(e) => changeModel(device, e.currentTarget.value)}>
-        {#if !models.some((m) => m.key === device.model)}
-          <option value={device.model}>{device.model} (inconnu)</option>
-        {/if}
-        {#each models as m (m.key)}
-          <option value={m.key}>{m.label}</option>
-        {/each}
-      </select>
-      {/snippet}
-    </Field>
-    <FieldAlerts list={modelList} id="{uid}-model" />
+  <div class="chassis">
+    <div class="model" bind:this={modelBox}>
+      <span aria-hidden="true">Modèle</span>
+      <Segmented label="Modèle" options={models} describedby={describedBy(modelList, `${uid}-model`)}
+        bind:value={() => device.model, (key) => { if (key) { picked = []; changeModel(device, key); } }} />
+      <FieldAlerts list={modelList} id="{uid}-model" />
+    </div>
+    <Faceplate {device} {project} alerts={all} bind:picked />
   </div>
-  <CommonFields {device} {all}>
-    {#if device.kind === 'switch'}<L3Ignored sw={device} {all} onremoved={() => modelSelect?.focus()} />{/if}
-  </CommonFields>
-  {#if device.kind === 'switch'}
-    <SwitchFields sw={device} {project} {all} />
-  {:else}
-    <RouterFields r={device} {project} {all} />
-  {/if}
+  <div class="settings" bind:this={settings}>
+    <!-- Juste après la façade : sur écran étroit, les réglages d'un port restent près de lui. -->
+    {#if picked.length}
+      <div class="panel-box">
+        <PortSettings {device} {project} ports={picked} {all} onclose={closePorts} ongoto={goToTab} />
+      </div>
+    {/if}
+    <SectionNav {device} {project} {sections} last={tab} current={picked.length ? null : tab} alerts={bySection} onpick={openSection} onfound={goTo} />
+    <div class="panel-box" bind:this={panelBox}>
+      <CommonFields {device} {all}>
+        <FieldAlerts list={loose} id="{uid}-loose" />
+        {#if device.kind === 'switch'}<L3Ignored sw={device} {all} onremoved={() => modelBox?.querySelector<HTMLElement>('input:checked')?.focus()} />{/if}
+      </CommonFields>
+      {#if device.kind === 'switch'}
+        <SwitchFields sw={device} {project} {all} />
+      {:else}
+        <RouterFields r={device} {project} {all} />
+      {/if}
+    </div>
+  </div>
   {#if prev || next}
     <nav class="pager" aria-label="Autres équipements">
       {#if prev}
@@ -160,8 +231,27 @@
   .remove:hover { color: var(--danger); border-color: var(--danger); }
   /* Lien vers la configuration : seulement quand elle est sous le formulaire (écran étroit). */
   .to-config { display: none; align-items: center; gap: 0.35rem; font-size: 0.85rem; color: var(--accent); }
-  .model { margin: 0 0 0.75rem; }
-  .model :global(.field) { min-width: 14rem; }
+  /* Châssis : modèle et façade, dans le même cadre. */
+  .chassis { margin-bottom: 1rem; padding: 0.7rem 0.8rem; border: 1px solid var(--field-border); border-radius: 8px; background: var(--bg); }
+  .model { display: flex; flex-wrap: wrap; align-items: center; gap: 0.3rem 0.7rem; margin-bottom: 0.7rem; font-size: 0.85rem; }
+  .settings { display: grid; gap: 1rem; align-items: start; }
+  .panel-box { min-width: 0; }
+  .panel-box:empty { display: none; }
+  @container device-form (width >= 36rem) {
+    .settings { grid-template-columns: 12.5rem minmax(0, 1fr); gap: 1.25rem; }
+    .settings > :global(.nav) { grid-area: 1 / 1; }
+    .panel-box { grid-area: 1 / 2; }
+  }
+  /* Panneau de catégorie (Section) ou réglages d'un port (PortSettings) : le contenu arrive en glissant à peine. */
+  .panel-box > :global(.section) {
+    padding: 0.9rem 1rem 1rem; border: 1px solid var(--border); border-radius: 8px; background: var(--surface);
+    animation: section-in 0.16s ease-out;
+  }
+  .panel-box > :global(.section > h3), .panel-box > :global(.section > .head > h3) { margin: 0 0 0.6rem; font-size: 1.05rem; overflow-wrap: anywhere; scroll-margin-bottom: 14rem; }
+  /* Le titre visible est celui du panneau ; la légende du fieldset principal reste pour les lecteurs d'écran. */
+  .panel-box > :global(.section > fieldset) { border: none; margin: 0; padding: 0; }
+  @keyframes section-in { from { opacity: 0; transform: translateY(4px); } }
+  @media (prefers-reduced-motion: reduce) { .panel-box > :global(.section) { animation: none; } }
   .pager { display: flex; gap: 0.5rem; margin-top: 1rem; }
   .pager .next { margin-left: auto; }
   /*

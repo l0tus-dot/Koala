@@ -3,6 +3,7 @@ import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, fireEvent, render, screen } from '@testing-library/svelte';
 import App from '../../src/App.svelte';
+import { openTab } from './tab';
 import { ESSENTIAL_HELP_KEYS, HELP } from '../../src/ui/help';
 import { closeProject, openProject } from '../../src/ui/state.svelte';
 import { newAcl, newNatConfig, newProject, newRouter, newSwitch, newSwitchL3 } from '../../src/model/factories';
@@ -115,7 +116,10 @@ describe('textes d’aide', () => {
       p.devices.push(device);
       openProject(p);
       render(App);
-      collect();
+      for (const tab of document.querySelectorAll('[data-cat]')) {
+        await fireEvent.click(tab);
+        collect();
+      }
       cleanup();
     }
     const p = newProject('TP', 'project');
@@ -171,18 +175,18 @@ describe('infobulle HelpTip', () => {
       render(App);
       expect(document.querySelectorAll('summary').length).toBeGreaterThan(3);
       expect(document.querySelectorAll('.section-help').length).toBe(0);
-      expect(document.querySelectorAll('.has-help').length).toBe(0);
       cleanup();
     }
   });
 
-  it('les lignes répétées ont des boutons d’aide distincts', () => {
+  it('les lignes répétées ont des boutons d’aide distincts', async () => {
     const p = newProject('TP', 'project');
     const sw = newSwitch();
     sw.access.push({ ports: 'Fa0/1', vlanId: 1 }, { ports: 'Fa0/2', vlanId: 1 });
     p.devices.push(sw);
     openProject(p);
     render(App);
+    await openTab('access');
     expect(screen.getByRole('button', { name: 'Aide : Ports (ligne 1)' })).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Aide : Ports (ligne 2)' })).toBeTruthy();
   });

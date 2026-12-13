@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/svelte';
 import App from '../../src/App.svelte';
+import { openTab, startAt } from './tab';
 import { closeProject, openProject, selectDevice } from '../../src/ui/state.svelte';
 import { newProject, newRouter, newSwitch } from '../../src/model/factories';
 import type { Device, Project } from '../../src/model/types';
@@ -13,7 +14,7 @@ function open(mode: Project['mode'], device?: Device): Project {
   p.vlans.push({ id: 10, name: 'Admin', network: '192.168.10.0/24', gateway: '192.168.10.254' }, { id: 20, name: 'Profs', network: '' });
   if (device) p.devices.push(device);
   openProject(p);
-  if (device) selectDevice(device.id);
+  if (device) { selectDevice(device.id); startAt('vlans'); }
   render(App);
   return p;
 }
@@ -38,6 +39,7 @@ describe('détails des VLAN', () => {
     const sw = newSwitch();
     sw.vlanIds = [10];
     open('project', sw);
+    await openTab('vlans');
     const list = screen.getByRole('list', { name: 'Détails des VLANs du switch' });
     expect(within(list).getAllByRole('listitem')).toHaveLength(1);
     expect(text(list)).toContain('10 – Admin (192.168.10.0/24)');
@@ -55,6 +57,7 @@ describe('détails des VLAN', () => {
     p.vlans[1].network = '10.0.0.0/31';
     openProject(p);
     selectDevice(sw.id);
+    startAt('vlans');
     render(App);
     const list = screen.getByRole('list', { name: 'Détails des VLANs du switch' });
     expect(text(list)).toContain('Passerelle aucune');

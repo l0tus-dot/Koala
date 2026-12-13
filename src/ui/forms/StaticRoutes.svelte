@@ -26,7 +26,7 @@
   }
 </script>
 
-<Section key="routes" title="Routage statique">
+<Section key="routes">
 <fieldset>
   <legend class="visually-hidden">Routage statique</legend>
   <div bind:this={rows}>

@@ -133,10 +133,6 @@ describe('mise en page', () => {
     expect(css).toMatch(/min-block-size: var\(--target-size\)/);
   });
 
-  it('écran tactile : le titre d’une section laisse la place au « ? » de 44 px', () => {
-    expect(ui('forms/Section.svelte')).toMatch(/@media \(pointer: coarse\) \{[^}]*\.has-help summary \{[^}]*padding-right: calc\(var\(--target-size\)/);
-  });
-
   it('ports routés et SVI : une colonne sur téléphone, trois gardées à 1024 px (formulaire de moins de 25 rem)', () => {
     expect(ui('forms/L3Fields.svelte')).toMatch(/@container device-form \(width < 25rem\)/);
     expect(ui('forms/RoutedPorts.svelte')).toMatch(/@container device-form \(width < 25rem\)/);

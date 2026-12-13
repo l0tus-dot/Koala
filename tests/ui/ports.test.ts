@@ -1,0 +1,196 @@
+import { describe, expect, it } from 'vitest';
+import { newProject, newRouter, newSwitch, newSwitchL3 } from '../../src/model/factories';
+import type { Project, RouterDevice, SwitchDevice } from '../../src/model/types';
+import { facePorts, portAlerts, portMode, setPortMode, setPortVlan, type Stash } from '../../src/ui/ports';
+import { validateProject } from '../../src/validation';
+
+/** Modification des ports depuis la façade : les lignes du projet gardent le format des fichiers existants. */
+function project(model = '3560-24PS'): { p: Project; sw: SwitchDevice; stash: Stash } {
+  const p = newProject('TP', 'project');
+  p.vlans.push({ id: 10, name: 'Admin', network: '192.168.10.0/24' }, { id: 20, name: 'Profs', network: '192.168.20.0/24' });
+  const sw = newSwitch(model) as SwitchDevice;
+  sw.vlanIds = [10, 20];
+  sw.access = [{ ports: 'Fa0/1-10', vlanId: 10 }];
+  sw.trunks = [{ iface: 'gi0/1', allowedVlans: [10], nativeVlan: 99, link: { deviceId: 'x', iface: 'Gi0/0' } }];
+  p.devices.push(sw);
+  return { p, sw, stash: new Map() };
+}
+const access = (sw: SwitchDevice) => sw.access.map((a) => `${a.ports}=${a.vlanId}`);
+
+describe('VLAN de plusieurs ports', () => {
+  it('découpe la plage autour des ports changés', () => {
+    const { sw } = project();
+    setPortVlan(sw, ['Fa0/5', 'Fa0/6'], 20);
+    expect(access(sw)).toEqual(['Fa0/1-4=10', 'Fa0/7-10=10', 'Fa0/5-6=20']);
+  });
+  it('regroupe les ports voisins du même VLAN, sans toucher aux lignes illisibles ou hors du modèle', () => {
+    const { sw } = project();
+    sw.access.push({ ports: 'n’importe quoi', vlanId: 10 }, { ports: 'Fa0/40', vlanId: 10 });
+    setPortVlan(sw, ['Fa0/12', 'Fa0/11'], 10);
+    expect(access(sw)).toEqual(['Fa0/1-12=10', 'n’importe quoi=10', 'Fa0/40=10']);
+  });
+  it('remettre le VLAN déjà choisi ne change rien', () => {
+    const { sw } = project();
+    sw.access = [{ ports: 'Fa0/1', vlanId: 10 }, { ports: 'Fa0/2', vlanId: 10 }];
+    setPortVlan(sw, ['Fa0/1'], 10);
+    expect(access(sw)).toEqual(['Fa0/1=10', 'Fa0/2=10']);
+  });
+  it('un port présent dans deux lignes n’en garde qu’une', () => {
+    const { sw } = project();
+    sw.access.push({ ports: 'Fa0/10-11', vlanId: 20 });
+    setPortVlan(sw, ['Fa0/10'], 20);
+    expect(access(sw)).toEqual(['Fa0/1-9=10', 'Fa0/10-11=20']);
+  });
+});
+
+describe('usage d’un port', () => {
+  it('lit l’usage comme le générateur : le port routé passe avant le trunk et l’accès', () => {
+    const { sw } = project();
+    expect(['Fa0/1', 'Gi0/1', 'Gi0/2'].map((x) => portMode(sw, x))).toEqual(['access', 'trunk', 'free']);
+    sw.l3 = newSwitchL3();
+    sw.l3.routedPorts.push({ iface: 'Fa0/1', ip: '', description: '' });
+    expect(portMode(sw, 'Fa0/1')).toBe('routed');
+    sw.model = '2960-24TT'; // partie L3 gardée mais ignorée
+    expect(portMode(sw, 'Fa0/1')).toBe('access');
+  });
+  it('passe plusieurs ports en trunk, et les retire des ports d’accès', () => {
+    const { p, sw, stash } = project();
+    setPortMode(p, sw, ['Fa0/1', 'Fa0/2'], 'trunk', stash);
+    expect(access(sw)).toEqual(['Fa0/3-10=10']);
+    expect(sw.trunks.slice(1)).toEqual([
+      { iface: 'Fa0/1', allowedVlans: [10, 20], nativeVlan: 1 }, { iface: 'Fa0/2', allowedVlans: [10, 20], nativeVlan: 1 },
+    ]);
+    // Deux trunks, deux listes de VLAN : cocher l'un ne coche pas l'autre.
+    expect(sw.trunks[1].allowedVlans).not.toBe(sw.trunks[2].allowedVlans);
+  });
+  it('revenir à l’usage précédent retrouve ses réglages', () => {
+    const { p, sw, stash } = project();
+    const trunk = structuredClone(sw.trunks[0]);
+    setPortMode(p, sw, ['Gi0/1'], 'access', stash);
+    expect(sw.trunks).toEqual([]);
+    expect(access(sw)).toEqual(['Fa0/1-10=10', 'Gi0/1=10']);
+    setPortVlan(sw, ['Gi0/1'], 20);
+    setPortMode(p, sw, ['Gi0/1'], 'trunk', stash);
+    expect(sw.trunks).toEqual([trunk]);
+    setPortMode(p, sw, ['Gi0/1'], 'access', stash);
+    expect(access(sw)).toContain('Gi0/1=20');
+  });
+  it('l’usage déjà choisi garde la ligne telle quelle', () => {
+    const { p, sw, stash } = project();
+    const row = sw.trunks[0];
+    setPortMode(p, sw, ['Gi0/1', 'Gi0/2'], 'trunk', stash);
+    expect(sw.trunks[0]).toBe(row);
+    expect(sw.trunks).toHaveLength(2);
+  });
+  it('port routé puis libre', () => {
+    const { p, sw, stash } = project();
+    setPortMode(p, sw, ['Gi0/1'], 'routed', stash);
+    expect(sw.l3!.routedPorts).toEqual([{ iface: 'Gi0/1', ip: '', description: '' }]);
+    setPortMode(p, sw, ['Gi0/1', 'Fa0/1'], 'free', stash);
+    expect([sw.l3!.routedPorts, sw.trunks, access(sw)]).toEqual([[], [], ['Fa0/2-10=10']]);
+  });
+});
+
+describe('interfaces d’un routeur', () => {
+  function router() {
+    const p = newProject('TP', 'project');
+    const r = newRouter('2911') as RouterDevice;
+    r.interfaces = [{ iface: 'Gi0/0', ip: '10.0.0.1/30', description: 'FAI', nat: 'outside' }];
+    p.devices.push(r);
+    return { p, r, stash: new Map() as Stash };
+  }
+  it('adresse IP, router-on-a-stick, libre : l’usage suit les données', () => {
+    const { p, r, stash } = router();
+    expect([portMode(r, 'Gi0/0'), portMode(r, 'Gi0/1')]).toEqual(['routed', 'free']);
+    setPortMode(p, r, ['Gi0/1'], 'trunk', stash);
+    expect(r.roas).toEqual({ iface: 'Gi0/1', vlanIds: [], helperAddress: '' });
+    r.roas!.vlanIds.push(10);
+    // Un seul router-on-a-stick par routeur : il change de port avec ses VLAN.
+    setPortMode(p, r, ['Gi0/2'], 'trunk', stash);
+    expect(r.roas).toMatchObject({ iface: 'Gi0/2', vlanIds: [10] });
+    setPortMode(p, r, ['Gi0/2'], 'free', stash);
+    expect('roas' in r).toBe(false);
+    setPortMode(p, r, ['Gi0/2'], 'trunk', stash);
+    expect(r.roas).toMatchObject({ iface: 'Gi0/2', vlanIds: [10] });
+  });
+  it('la façade dit l’adresse, les sous-interfaces et les interfaces éteintes', () => {
+    const { p, r } = router();
+    r.roas = { iface: 'Gi0/1', vlanIds: [10, 20], helperAddress: '' };
+    expect(facePorts(p, r)).toEqual([
+      { name: 'Gi0/0', kind: 'routed', mark: '10.0.0.1/30', said: 'adresse 10.0.0.1/30, NAT outside' },
+      { name: 'Gi0/1', kind: 'trunk', mark: '2 VLANs', said: 'router-on-a-stick, 2 VLANs' },
+      { name: 'Gi0/2', kind: 'free', mark: 'éteint', said: 'non configuré, éteint' },
+    ]);
+  });
+});
+
+describe('façade d’un switch', () => {
+  it('chaque port porte son état en texte', () => {
+    const { p, sw } = project();
+    const face = new Map(facePorts(p, sw).map((x) => [x.name, x]));
+    expect(face.size).toBe(26);
+    expect(face.get('Fa0/1')).toEqual({ name: 'Fa0/1', kind: 'access', mark: '10', said: 'VLAN 10 Admin', vlan: 10 });
+    expect(face.get('Gi0/1')).toMatchObject({ kind: 'trunk', mark: 'T' });
+    expect(face.get('Gi0/2')).toMatchObject({ kind: 'free', mark: '', said: 'non configuré' });
+    sw.parkUnused = { vlanId: 999, name: 'X' };
+    expect(facePorts(p, sw).at(-1)).toMatchObject({ kind: 'park', mark: '×', said: 'inutilisé, éteint' });
+  });
+  it('repère les ports dont un réglage est en erreur', () => {
+    const { p, sw } = project();
+    sw.access = [{ ports: 'Fa0/1-2', vlanId: 77 }];
+    const found = portAlerts(sw, validateProject(p));
+    expect(found.get('Fa0/1')).toBe('error');
+    expect(found.get('Fa0/2')).toBe('error');
+    expect(found.has('Fa0/3')).toBe(false);
+  });
+});
+
+describe('port à deux usages, et mémoire des usages quittés', () => {
+  it('sortir d’un usage double garde les réglages de l’usage choisi', () => {
+    const a = project();
+    a.sw.l3 = { ...newSwitchL3(), routedPorts: [{ iface: 'Gi0/1', ip: '10.0.0.1/30', description: '' }] };
+    setPortMode(a.p, a.sw, ['Gi0/1'], 'trunk', a.stash);
+    expect(a.sw.trunks).toMatchObject([{ iface: 'gi0/1', allowedVlans: [10], nativeVlan: 99 }]);
+    expect(a.sw.l3.routedPorts).toEqual([]);
+
+    const b = project();
+    b.sw.access = [{ ports: 'Fa0/1', vlanId: 20 }];
+    b.sw.trunks = [{ iface: 'Fa0/1', allowedVlans: [], nativeVlan: 1 }];
+    setPortMode(b.p, b.sw, ['Fa0/1'], 'access', b.stash);
+    expect(access(b.sw)).toEqual(['Fa0/1=20']);
+    expect(b.sw.trunks).toEqual([]);
+
+    const r = newRouter('2911') as RouterDevice;
+    r.roas = { iface: 'Gi0/0', vlanIds: [10], helperAddress: '' };
+    r.interfaces = [{ iface: 'Gi0/0', ip: '10.0.0.1/30', description: 'vers R2' }];
+    setPortMode(b.p, r, ['Gi0/0'], 'routed', new Map());
+    expect(r.interfaces).toEqual([{ iface: 'Gi0/0', ip: '10.0.0.1/30', description: 'vers R2' }]);
+    expect(r.roas).toBeUndefined();
+  });
+
+  it('la mémoire est une copie : elle ne suit pas la ligne partie sur un autre port', () => {
+    const { p, sw, stash } = project();
+    setPortMode(p, sw, ['Gi0/1'], 'free', stash);
+    setPortMode(p, sw, ['Gi0/1'], 'trunk', stash);
+    sw.trunks[0].iface = 'Gi0/2';
+    sw.trunks[0].allowedVlans.push(20);
+    setPortMode(p, sw, ['Gi0/1'], 'trunk', stash);
+    expect(sw.trunks.map((t) => [t.iface, t.allowedVlans])).toEqual([['Gi0/2', [10, 20]], ['gi0/1', [10]]]);
+
+    const r = newRouter('2911') as RouterDevice;
+    r.roas = { iface: 'Gi0/0', vlanIds: [10], helperAddress: '' };
+    for (const [port, mode] of [['Gi0/0', 'free'], ['Gi0/0', 'trunk'], ['Gi0/1', 'trunk'], ['Gi0/1', 'free'], ['Gi0/0', 'trunk']] as const) setPortMode(p, r, [port], mode, stash);
+    expect(r.roas).toEqual({ iface: 'Gi0/0', vlanIds: [10], helperAddress: '' });
+  });
+});
+
+it('un routeur n’a qu’un router-on-a-stick : sa mémoire le suit d’un port à l’autre', () => {
+  const p = newProject('TP', 'project');
+  const r = newRouter('2911') as RouterDevice;
+  const stash: Stash = new Map();
+  r.roas = { iface: 'Gi0/0', vlanIds: [10], helperAddress: '10.0.0.9' };
+  for (const [port, mode] of [['Gi0/0', 'free'], ['Gi0/0', 'trunk'], ['Gi0/1', 'trunk']] as const) setPortMode(p, r, [port], mode, stash);
+  r.roas!.vlanIds.push(20);
+  for (const [port, mode] of [['Gi0/1', 'free'], ['Gi0/0', 'trunk']] as const) setPortMode(p, r, [port], mode, stash);
+  expect(r.roas).toEqual({ iface: 'Gi0/0', vlanIds: [10, 20], helperAddress: '10.0.0.9' });
+});

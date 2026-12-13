@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, fireEvent, render, screen, within } from '@testing-library/svelte';
 import { answerDialog } from './dialog-helpers';
 import App from '../../src/App.svelte';
+import { openTab, panel, startAt, tabOf } from './tab';
 import { app, closeProject, openProject } from '../../src/ui/state.svelte';
 import { newAcl, newNatConfig, newProject, newRouter, newSwitch } from '../../src/model/factories';
 import { HELP } from '../../src/ui/help';
@@ -32,6 +33,7 @@ function lycee(setup?: (r: RouterDevice) => void) {
   setup?.(r);
   p.devices.push(r);
   openProject(p);
+  startAt('acl');
   render(App);
 }
 
@@ -40,21 +42,22 @@ function oneSwitch() {
   p.vlans.push(...VLANS);
   p.devices.push(newSwitch());
   openProject(p);
+  startAt('acl');
   render(App);
 }
 
 const router = () => app.project!.devices[0] as RouterDevice;
 const sw = () => app.project!.devices[0] as SwitchDevice;
-const aclSection = () => screen.getByText('ACL', { selector: 'summary .title' }).closest('details')!;
 const acl = (ref: string) => screen.getByRole('group', { name: `ACL ${ref}` });
 const click = (name: string, root: HTMLElement = document.body) => fireEvent.click(within(root).getByRole('button', { name }));
 const pick = (label: string, value: string, root: HTMLElement = document.body) =>
   fireEvent.change(within(root).getByLabelText(label), { target: { value } });
 
 describe('formulaire ACL (routeur)', () => {
-  it('rappel du deny implicite en tête de section', () => {
+  it('rappel du deny implicite en tête de section', async () => {
     lycee();
-    expect(within(aclSection()).getByText("Une ACL se lit de haut en bas ; tout ce qui n'est pas autorisé est refusé à la fin (deny implicite).")).toBeTruthy();
+    await openTab('acl');
+    expect(within(panel()).getByText("Une ACL se lit de haut en bas ; tout ce qui n'est pas autorisé est refusé à la fin (deny implicite).")).toBeTruthy();
   });
 
   it('« + ACL étendue » crée l’ACL 100 avec permit ip any any', async () => {
@@ -336,10 +339,11 @@ describe('formulaire ACL (routeur)', () => {
     lycee();
     await click('+ ACL standard');
     await click('Retirer la règle 1', acl('10'));
-    expect(within(aclSection()).queryByText(/erreur/, { selector: 'summary .count' })).toBeNull();
+    await openTab('acl');
+    expect(tabOf('acl').textContent).not.toContain('erreur');
     await fireEvent.change(screen.getByLabelText('ACL sur les lignes VTY'), { target: { value: router().acls![0].id } });
-    expect(within(aclSection()).getByText('1 erreur', { selector: 'summary .count' })).toBeTruthy();
-    expect(within(aclSection()).getByText(/n'a aucune règle écrite/)).toBeTruthy();
+    expect(tabOf('acl').textContent).toContain('1 erreur');
+    expect(within(panel()).getByText(/n'a aucune règle écrite/)).toBeTruthy();
   });
 
   it('les champs ACL sont rangés dans la section acl', () => {
@@ -371,6 +375,7 @@ describe('formulaire ACL (switch 2960)', () => {
     s.acls = [newAcl('extended', [])];
     p.devices.push(s);
     openProject(p);
+    startAt('acl');
     render(App);
     expect(within(acl('100')).getByText(/ne gère que les ACL standard/)).toBeTruthy();
     await click('Convertir en ACL standard');
@@ -385,6 +390,7 @@ it('type illisible : le formulaire fait choisir le type', async () => {
   r.acls = [{ ...newAcl('standard', []), type: '', number: 110 }];
   p.devices.push(r);
   openProject(p);
+  startAt('acl');
   render(App);
   const select = within(acl('110')).getByLabelText('Type') as HTMLSelectElement;
   expect(select.value).toBe('');
@@ -400,6 +406,7 @@ it('type illisible sur un 2960 : « Convertir en ACL standard »', async () => {
   s.acls = [{ ...newAcl('standard', []), type: '', number: 110 }];
   p.devices.push(s);
   openProject(p);
+  startAt('acl');
   render(App);
   await click('Convertir en ACL standard');
   expect((app.project!.devices[0] as SwitchDevice).acls![0]).toMatchObject({ type: 'standard', number: 10 });
