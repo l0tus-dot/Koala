@@ -2,11 +2,14 @@
   import './ui/theme.css';
   import ConfirmDialog from './ui/ConfirmDialog.svelte';
   import ProjectBar from './ui/ProjectBar.svelte';
+  import SettingsPage from './ui/SettingsPage.svelte';
   import StartScreen from './ui/StartScreen.svelte';
   import UpdateBanner from './ui/UpdateBanner.svelte';
   import Workspace from './ui/Workspace.svelte';
-  import { app, confirmReplace, initAutosave, notice, openFile } from './ui/state.svelte';
+  import { settingsPage } from './ui/settings.svelte';
+  import { app, confirmReplace, initAutosave, launch, notice, openFile } from './ui/state.svelte';
 
+  launch();
   initAutosave();
 
   let depth = $state(0);
@@ -53,7 +56,10 @@
   {/if}
 {/snippet}
 
-{#if app.project}
+{#if settingsPage.open}
+  {@render error()}
+  <SettingsPage />
+{:else if app.project}
   <!-- Écran de travail : barre du projet en haut, puis trois zones qui défilent chacune à part. -->
   <div class="shell">
     {@render error()}

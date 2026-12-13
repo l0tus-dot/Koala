@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { onMount } from 'svelte';
   import { canDetailVlans } from '../generators/cisco-ios/vlan-details';
   import type { Block, BlockId } from '../generators/types';
   import type { Device, Project } from '../model/types';
@@ -9,13 +10,21 @@
   import DeviceConfig from './DeviceConfig.svelte';
   import DeviceIcon from './DeviceIcon.svelte';
   import { countLevels, deviceName, plural } from './devices';
-  import { configsOptionsPanel, excludedBlocks, excludedDevices, outputPrefs, setBlockIncluded } from './output-prefs.svelte';
+  import { configsOptionsPanel, excludedBlocks, excludedDevices, setBlockIncluded } from './output-prefs.svelte';
+  import { settings } from './settings.svelte';
   import StatusBadge from './StatusBadge.svelte';
-  import { app, formFocus, projectSnapshot, selectDevice } from './state.svelte';
+  import { app, formFocus, orderedDevices, projectSnapshot, selectDevice } from './state.svelte';
 
   /** Page « Configurations » : celles de tous les équipements, avec ce qui part dans les fichiers. */
   let { project }: { project: Project } = $props();
   const uid = $props.id();
+  let title = $state<HTMLElement>();
+  // Projet ouvert directement sur cette page (paramètres) : le focus y va, comme sur le plan ou un équipement.
+  onMount(() => {
+    if (!formFocus.pending) return;
+    formFocus.pending = false;
+    title?.focus();
+  });
 
   const configs = $derived.by((): Map<string, Block[] | null> => {
     const snap = projectSnapshot();
@@ -62,8 +71,8 @@
     void configs;
     void chosen;
     void kinds;
-    void app.comments;
-    void outputPrefs.split;
+    void settings.comments;
+    void settings.split;
     message = '';
   });
 
@@ -96,9 +105,9 @@
     if (!(await confirmDespiteErrors('Télécharger', chosen.length < project.devices.length ? 'La sélection' : 'Le projet', errors))) return;
     const snap = projectSnapshot();
     if (!snap) return;
-    const kept = snap.devices.filter((d) => ids.has(d.id));
+    const kept = orderedDevices(snap).filter((d) => ids.has(d.id));
     const texts = kept.map((d) => configText(snap, d, true) ?? `! ${FAILED}\n`);
-    if (!outputPrefs.split) {
+    if (!settings.split) {
       saveText(kept.map((d, i) => `! ==================== ${fileWord(d)} ====================\n${texts[i]}`).join('\n'),
         `${projectFileName(snap).replace(/\.json$/, '')}-configs.txt`);
       return;
@@ -117,7 +126,7 @@
 </script>
 
 <div class="head">
-  <h2>Configurations</h2>
+  <h2 tabindex="-1" bind:this={title}>Configurations</h2>
   {#if project.devices.length}
     <button type="button" onclick={foldAll}>{allFolded ? 'Afficher tous les équipements' : 'Replier tous les équipements'}</button>
     <button type="button" class="primary" onclick={downloadAll}>Tout télécharger</button>
@@ -132,7 +141,7 @@
   <p class="hint">À coller sur un équipement vierge (réponds « no » au dialogue initial). Sur un équipement déjà configuré, retire les lignes enable / crypto key.</p>
   <p class="msg" role="status">{message}</p>
   <ConfigOptions bind:open={configsOptionsPanel.open} vlanDetailable={[...configs.values()].some((b) => canDetailVlans(b ?? [], project.vlans))}
-    active={outputPrefs.split ? ['Un fichier par équipement'] : []}>
+    active={settings.split ? ['Un fichier par équipement'] : []}>
     <fieldset class="kinds">
       <legend>Blocs à inclure, sur tous les équipements</legend>
       <div class="chips">
@@ -144,12 +153,12 @@
     </fieldset>
     <fieldset>
       <legend>Fichiers de « Tout télécharger »</legend>
-      <span class="check"><label><input type="checkbox" bind:checked={outputPrefs.split} /> Un fichier par équipement</label></span>
+      <span class="check"><label><input type="checkbox" bind:checked={settings.split} /> Un fichier par équipement</label></span>
     </fieldset>
   </ConfigOptions>
 
   <div class="devices">
-    {#each project.devices as d (d.id)}
+    {#each orderedDevices(project) as d (d.id)}
       {@const out = !!excludedDevices[d.id]}
       <section class="device" class:out class:folded={folded[d.id]} aria-labelledby="{uid}-{d.id}">
         <div class="dhead">

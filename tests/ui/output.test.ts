@@ -7,11 +7,12 @@ import { app, closeProject, openProject } from '../../src/ui/state.svelte';
 import { newProject, newRouter, newSwitch } from '../../src/model/factories';
 import { generateDevice } from '../../src/generators/cisco-ios';
 import { renderConfig } from '../../src/generators/render';
+import { resetSettings } from '../../src/ui/settings.svelte';
 import type { Project, SwitchDevice } from '../../src/model/types';
 
 beforeEach(() => {
   closeProject();
-  app.comments = false; // valeur par défaut de l'application
+  resetSettings(); // valeurs par défaut de l'application
   localStorage.clear();
 });
 afterEach(() => {
@@ -49,8 +50,8 @@ async function downloadAll() {
 describe('panneau de configuration', () => {
   it('la case Commentaires est décochée au démarrage', async () => {
     vi.resetModules();
-    const fresh = await import('../../src/ui/state.svelte');
-    expect(fresh.app.comments).toBe(false);
+    const fresh = await import('../../src/ui/settings.svelte');
+    expect(fresh.settings.comments).toBe(false);
   });
 
   it('affiche vlan 10 sans lignes ! dans les blocs', async () => {

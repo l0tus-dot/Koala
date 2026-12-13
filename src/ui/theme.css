@@ -26,20 +26,36 @@
   /* Taille minimale des cibles (WCAG 2.5.8), relevée sur écran tactile plus bas. */
   --target-size: 24px;
 }
-@media (prefers-color-scheme: dark) {
-  :root {
-    --bg: #12161a; --surface: #1a2026; --text: #e7ecf0; --muted: #9aa6b2;
-    --border: #2c353e; --field-border: #737c8e; --accent: #8cc7b5; --accent-text: #0e1a16;
-    --rail: #1c3830; --rail-ink: #e3f1ec; --rail-muted: #a9c9be; --rail-on: #cfe8df; --rail-on-ink: #1c3830; --rail-on-muted: #2e5247;
-    --fiber-1: #4c9bea; --fiber-2: #f29a3d; --fiber-3: #a784db; --fiber-4: #b98557;
-    --chevron: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M4 6l4 4 4-4' fill='none' stroke='%239aa6b2' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
-    --check: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12'%3E%3Cpath d='M2.5 6.2l2.4 2.4 4.6-5' fill='none' stroke='%230e1a16' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
-    --fiber-5: #ec7aa6; --fiber-6: #95a3af; --fiber-7: #e8c440; --fiber-8: #e6e9ef;
-    --danger: #f2a29b; --danger-bg: #3a1f1d; --warn-bg: #3a3118;
-    --warn: #f5c56b; --ok: #8fd6a1; --ok-bg: #1b3324;
-    --switch-tint: #5cc8d8; --router-tint: var(--text);
-  }
+/* Avant que les paramètres soient lus (settings.svelte.ts pose data-theme) : fond sombre, sans éclair blanc. */
+@media (prefers-color-scheme: dark) { :root:not([data-theme]) { --bg: #12161a; } }
+:root[data-theme='light'] { color-scheme: light; }
+:root[data-theme='dark'] {
+  color-scheme: dark;
+  --bg: #12161a; --surface: #1a2026; --text: #e7ecf0; --muted: #9aa6b2;
+  --border: #2c353e; --field-border: #737c8e; --accent: #8cc7b5; --accent-text: #0e1a16;
+  --rail: #1c3830; --rail-ink: #e3f1ec; --rail-muted: #a9c9be; --rail-on: #cfe8df; --rail-on-ink: #1c3830; --rail-on-muted: #2e5247;
+  --fiber-1: #4c9bea; --fiber-2: #f29a3d; --fiber-3: #a784db; --fiber-4: #b98557;
+  --chevron: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M4 6l4 4 4-4' fill='none' stroke='%239aa6b2' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+  --check: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12'%3E%3Cpath d='M2.5 6.2l2.4 2.4 4.6-5' fill='none' stroke='%230e1a16' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+  --fiber-5: #ec7aa6; --fiber-6: #95a3af; --fiber-7: #e8c440; --fiber-8: #e6e9ef;
+  --danger: #f2a29b; --danger-bg: #3a1f1d; --warn-bg: #3a3118;
+  --warn: #f5c56b; --ok: #8fd6a1; --ok-bg: #1b3324;
+  --switch-tint: #5cc8d8; --router-tint: var(--text);
 }
+/* Contraste renforcé (paramètres) : textes à 7:1 au moins, bordures à 4,5:1. */
+:root[data-contrast='high'] {
+  --bg: #ffffff; --text: #000000; --muted: #333c45; --border: #66717c; --field-border: #3b444d; --accent: #1d4036;
+  --rail: #1d4036; --rail-muted: #ffffff; --rail-on-ink: #12291f; --rail-on-muted: #1d4036; --rail-edge: 70%;
+  --danger: #8c1610; --warn: #653600; --ok: #0f4a20; --switch-tint: #074a58;
+}
+:root[data-contrast='high'][data-theme='dark'] {
+  --bg: #000000; --surface: #0c1013; --text: #ffffff; --muted: #d3dae0; --border: #8b97a3; --field-border: #b9c3cc; --accent: #b6ead9;
+  --rail: #0b1c17; --rail-ink: #ffffff; --rail-on: #e3f7f0; --rail-on-ink: #0b1c17; --rail-on-muted: #1c3830;
+  --danger: #ffc2bc; --warn: #ffdb9a; --ok: #b5ecc3; --switch-tint: #9be6f1;
+}
+/* Animations toujours réduites (paramètres) : partout, quel que soit le réglage de l'ordinateur. */
+:root[data-motion='reduced'] :is(*, ::before, ::after) { transition: none !important; animation: none !important; }
+:root[data-motion='reduced'] button:active { translate: none; }
 * { box-sizing: border-box; }
 body { margin: 0; background: var(--bg); color: var(--text); line-height: 1.45; }
 /* Sélection de texte aux couleurs de l'application. */

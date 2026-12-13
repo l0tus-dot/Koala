@@ -5,7 +5,8 @@ import App from '../../src/App.svelte';
 import { newProject, newSwitch } from '../../src/model/factories';
 import workspace from '../../src/ui/Workspace.svelte?raw';
 import { closeProject, openProject, showPlan } from '../../src/ui/state.svelte';
-import { PANES_KEY, loadPaneWidths, paneWidths } from '../../src/ui/panes.svelte';
+import { PANES_KEY, loadFormWidth, paneWidths } from '../../src/ui/panes.svelte';
+import { loadSettings, settings } from '../../src/ui/settings.svelte';
 
 const SIDE = 'Largeur du menu';
 const FORM = 'Largeur du formulaire';
@@ -43,7 +44,7 @@ describe('largeur des trois zones', () => {
     expect(main().style.getPropertyValue('--form')).toContain('420px');
     expect(main().style.getPropertyValue('--side')).toBe('');
     await fireEvent(bar(FORM), new MouseEvent('lostpointercapture'));
-    await waitFor(() => expect(saved()).toEqual({ side: null, form: 300 }));
+    await waitFor(() => expect(saved()).toEqual({ form: 300 }));
     await fireEvent(bar(FORM), new MouseEvent('pointermove', { bubbles: true, clientX: 900 }));
     expect(paneWidths.form).toBe(300);
   });
@@ -84,7 +85,7 @@ describe('largeur des trois zones', () => {
     await fireEvent(bar(FORM), new MouseEvent('pointermove', { bubbles: true, clientX: 10 }));
     showPlan();
     await tick();
-    expect(loadPaneWidths().form).toBe(1);
+    expect(loadFormWidth()).toBe(1);
   });
 
   it('clavier : flèches ; double-clic ou Entrée remettent la largeur automatique', async () => {
@@ -96,7 +97,7 @@ describe('largeur des trois zones', () => {
       paneWidths.side = 250;
       await back();
       expect(main().style.getPropertyValue('--side')).toBe('');
-      await waitFor(() => expect(saved().side).toBeNull());
+      await waitFor(() => expect(settings.sideWidth).toBeNull());
     }
   });
 
@@ -132,7 +133,7 @@ describe('largeur des trois zones', () => {
     await fireEvent(bar(SIDE), new MouseEvent('pointermove', { bubbles: true, clientX: 220 }));
     bar(SIDE).style.display = 'none';
     await fireEvent(document.querySelector('[aria-label="Largeur du menu"]')!, new MouseEvent('lostpointercapture'));
-    await waitFor(() => expect(saved().side).toBe(320));
+    await waitFor(() => expect(loadSettings().sideWidth).toBe(320));
   });
 
   it('séparateur retiré pendant le réglage (passage au plan) : la largeur est enregistrée', async () => {
@@ -159,11 +160,11 @@ describe('largeur des trois zones', () => {
   });
 
   it('largeurs relues au démarrage ; valeurs absurdes ignorées', () => {
-    localStorage.setItem(PANES_KEY, '{"side":250,"form":"x"}');
-    expect(loadPaneWidths()).toEqual({ side: 250, form: null });
-    for (const bad of ['{', 'null', '3', '{"side":-5}']) {
+    localStorage.setItem(PANES_KEY, '{"form":250}');
+    expect(loadFormWidth()).toBe(250);
+    for (const bad of ['{', 'null', '3', '{"form":-5}', '{"form":"x"}']) {
       localStorage.setItem(PANES_KEY, bad);
-      expect(loadPaneWidths()).toEqual({ side: null, form: null });
+      expect(loadFormWidth()).toBeNull();
     }
   });
 });

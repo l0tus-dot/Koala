@@ -3,8 +3,9 @@
   import type { Project } from '../model/types';
   import DeviceIcon from './DeviceIcon.svelte';
   import { deviceName } from './devices';
+  import { settings } from './settings.svelte';
   import StatusBadge from './StatusBadge.svelte';
-  import { addDevice, selectDevice } from './state.svelte';
+  import { addDevice, orderedDevices, selectDevice } from './state.svelte';
 
   /** current : équipement marqué comme affiché (null en vue plan : aucun). */
   let { project, current: shown }: { project: Project; current: string | null } = $props();
@@ -16,11 +17,11 @@
 </script>
 
 <ul class="devices">
-  {#each project.devices as d (d.id)}
+  {#each orderedDevices(project) as d (d.id)}
     {@const current = d.id === shown}
     <li>
       <button type="button" class="card {d.kind}" class:current aria-current={current ? 'true' : undefined}
-        aria-keyshortcuts="Alt+ArrowUp Alt+ArrowDown" data-device-id={d.id} onclick={() => selectDevice(d.id)}>
+        aria-keyshortcuts="Alt+ArrowUp Alt+ArrowDown" data-device-id={d.id} title={settings.menuCollapsed ? `${deviceName(d)} (${modelOf(d.model)})` : undefined} onclick={() => selectDevice(d.id)}>
         <DeviceIcon kind={d.kind} />
         <span class="names">
           <span class="line"><strong class="host">{deviceName(d)}</strong><StatusBadge deviceId={d.id} /></span>
@@ -71,6 +72,23 @@
   }
   .actions { margin: 0.75rem 0 0; }
   .actions button { flex: 1 0 auto; }
+  /* Menu replié (paramètres) : pictogramme, nom court dessous, état réduit à son signe. Le reste est lu et dans l'infobulle. */
+  @media (min-width: 56.26rem) {
+    :global(.collapsed) .card { flex-direction: column; gap: 0.2rem; padding: 0.4rem 0.2rem; text-align: center; }
+    :global(.collapsed) .names { width: 100%; }
+    :global(.collapsed) .line { justify-content: center; flex-wrap: nowrap; }
+    :global(.collapsed) .host { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 0.72rem; }
+    :global(.collapsed) .devices { margin-top: 0.75rem; }
+    /* Texte à taille nulle : toujours lu, remplacé à l'écran par « ✓ » ou « ! ». */
+    :global(.collapsed) .card :global(.badge) { flex: none; width: 1.1rem; padding: 0; font-size: 0; }
+    :global(.collapsed) .card :global(.badge > span) { display: none; }
+    :global(.collapsed) .card :global(.badge)::before { content: '!' / ''; font-size: 0.7rem; line-height: 1rem; }
+    :global(.collapsed) .card :global(.badge.ok)::before { content: '✓' / ''; }
+    :global(.collapsed) :is(.model, .hint) {
+      position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap;
+    }
+    :global(.collapsed) .actions button { width: 100%; }
+  }
   /* Barre latérale large (écran étroit : elle passe au-dessus du formulaire) : cartes en grille. */
   @container side (width > 28rem) {
     .devices { display: grid; grid-template-columns: repeat(auto-fill, minmax(12rem, 1fr)); }

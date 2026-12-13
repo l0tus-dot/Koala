@@ -17,7 +17,7 @@
   import { askConfirm } from './confirm.svelte';
   import SectionNav from './SectionNav.svelte';
   import { focusSetting, type Found } from './setting-index';
-  import { alertFocus, alerts, app, fieldAlerts, formFocus, neighbourDevice, planFocus, removeDevice, sectionMemory, selectDevice } from './state.svelte';
+  import { alertFocus, alerts, app, fieldAlerts, formFocus, neighbourDevice, outputPosition, planFocus, removeDevice, sectionMemory, selectDevice } from './state.svelte';
 
   /** Formulaire d'un équipement ; recréé à chaque changement d'équipement (bloc {#key} de Workspace). */
   let { device, project }: { device: Device; project: Project } = $props();
@@ -150,12 +150,12 @@
     <h2 id="device-title" tabindex="-1" bind:this={titleEl}><span id="{uid}-title">{nameOf(device)}<span class="model-part">{` — ${modelLabel}`}</span></span></h2>
     <StatusBadge deviceId={device.id} />
     <!-- Écran étroit : la configuration est tout en bas de la page ; ce lien y mène directement. -->
-    <a class="to-config" href="#col-output" title="Voir la configuration">
+    {#if outputPosition() !== 'hidden'}<a class="to-config" href="#col-output" title="Voir la configuration">
       <svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true" focusable="false">
         <path d="M5 4L1.5 8 5 12M11 4l3.5 4-3.5 4" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" />
       </svg>
       <span class="link-text">Voir la configuration</span>
-    </a>
+    </a>{/if}
     <button type="button" class="small remove" title="Supprimer {nameOf(device)}" onclick={remove}>
       <svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true" focusable="false">
         <path d="M2.5 4h11M6 4V2.5h4V4M4 4l.7 9.5h6.6L12 4" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round" />

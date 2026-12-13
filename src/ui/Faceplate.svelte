@@ -127,7 +127,7 @@
   }
   .uplinks { flex: 1 1 auto; }
   /* Téléphone de 320 px : six ports de front tiennent dans le châssis. */
-  @container device-form (width < 21rem) { .block { grid-auto-columns: minmax(2rem, 1fr); } }
+  @container device-form (width < 21rem) { .block { grid-auto-columns: minmax(32px, 1fr); } }
   .router .block { grid-template-rows: auto; gap: 0.5rem; grid-auto-columns: minmax(0, 1fr); }
   .port {
     position: relative; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 0.2rem; min-width: 0;

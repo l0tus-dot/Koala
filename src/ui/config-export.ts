@@ -7,8 +7,9 @@ import type { Device, Project } from '../model/types';
 import type { Alert } from '../validation/types';
 import { askConfirm } from './confirm.svelte';
 import { plural } from './devices';
-import { excludedBlocks, outputPrefs } from './output-prefs.svelte';
-import { alerts, app, flushAlerts } from './state.svelte';
+import { excludedBlocks } from './output-prefs.svelte';
+import { settings } from './settings.svelte';
+import { alerts, flushAlerts } from './state.svelte';
 
 export const FAILED = 'Impossible de générer la configuration : vérifie les champs signalés.';
 
@@ -16,7 +17,7 @@ export const FAILED = 'Impossible de générer la configuration : vérifie les c
 export function deviceBlocks(project: Project, d: Device): Block[] | null {
   try {
     const b = generateDevice(project, d);
-    return (outputPrefs.vlanDetails ? withVlanDetails(b, project.vlans) : b).filter((x) => x.lines.length > 0);
+    return (settings.vlanDetails ? withVlanDetails(b, project.vlans) : b).filter((x) => x.lines.length > 0);
   } catch (e) {
     console.error('Génération impossible', e);
     return null;
@@ -37,7 +38,7 @@ export function configText(project: Project, d: Device, noteExcluded = false): s
   const kept = blocks.filter((b) => !out.includes(b.id));
   if (noteExcluded && blocks.length && !kept.length) return '! Aucun bloc inclus.\n';
   const gone = noteExcluded ? blocks.filter((b) => out.includes(b.id)).map((b) => b.title) : [];
-  return (gone.length ? `! Blocs exclus : ${gone.join(', ')}\n` : '') + renderConfig(kept, { comments: app.comments });
+  return (gone.length ? `! Blocs exclus : ${gone.join(', ')}\n` : '') + renderConfig(kept, { comments: settings.comments });
 }
 
 export function saveText(text: string, name: string, type = 'text/plain'): void {

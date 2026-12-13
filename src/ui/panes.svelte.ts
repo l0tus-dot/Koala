@@ -1,24 +1,36 @@
+import { settings } from './settings.svelte';
+
 /** Largeurs choisies à la main (pixels), retenues dans ce navigateur ; null : largeur automatique. */
 export type PaneWidths = { side: number | null; form: number | null };
 
+/** Celle du formulaire ; celle du menu est un réglage de la page « Paramètres ». */
 export const PANES_KEY = 'koala:largeurs';
 
-export function loadPaneWidths(): PaneWidths {
-  let saved: Partial<Record<keyof PaneWidths, unknown>> = {};
+export function loadFormWidth(): number | null {
   try {
-    saved = JSON.parse(localStorage.getItem(PANES_KEY) ?? '{}') ?? {};
+    const form: unknown = JSON.parse(localStorage.getItem(PANES_KEY) ?? '{}')?.form;
+    return typeof form === 'number' && form > 0 ? form : null;
   } catch {
-    // Valeur illisible : largeurs automatiques.
+    // Valeur illisible : largeur automatique.
+    return null;
   }
-  const width = (v: unknown) => (typeof v === 'number' && v > 0 ? v : null);
-  return { side: width(saved.side), form: width(saved.form) };
 }
 
-export const paneWidths: PaneWidths = $state(loadPaneWidths());
+let form = $state(loadFormWidth());
+const scale = () => settings.textSize / 100;
+
+export const paneWidths: PaneWidths = {
+  // Retenue pour un texte à 100 % : le menu s'élargit avec le texte.
+  get side() { return settings.sideWidth === null ? null : settings.sideWidth * scale(); },
+  set side(v) { settings.sideWidth = v === null ? null : v / scale(); },
+  get form() { return form; },
+  set form(v) { form = v; },
+};
 
 export function savePaneWidths(): void {
   try {
-    localStorage.setItem(PANES_KEY, JSON.stringify(paneWidths));
+    if (form === null) localStorage.removeItem(PANES_KEY);
+    else localStorage.setItem(PANES_KEY, JSON.stringify({ form }));
   } catch {
     // Stockage plein ou interdit : le réglage vaut pour cette visite seulement.
   }

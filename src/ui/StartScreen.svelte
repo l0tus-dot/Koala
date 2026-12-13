@@ -1,10 +1,11 @@
 <script lang="ts">
   import { onMount } from 'svelte';
-  import { newProject, newRouter, newSwitch } from '../model/factories';
+  import { newProject } from '../model/factories';
   import { loadDraft } from '../persistence/draft';
   import { APP_VERSION, BUILD_DATE } from '../version';
   import OpenFile from './OpenFile.svelte';
-  import { confirmReplace, openProject, startFocus } from './state.svelte';
+  import SettingsButton from './SettingsButton.svelte';
+  import { confirmReplace, createDevice, openProject, startFocus } from './state.svelte';
   import { plural } from './devices';
 
   /** Symbole Koala (le même que l'icône de l'application, public/favicon.svg). */
@@ -29,7 +30,7 @@
   async function startSingle(kind: 'switch' | 'router') {
     if (!(await confirmReplace())) return;
     const p = newProject('Équipement seul', 'single');
-    p.devices.push(kind === 'switch' ? newSwitch() : newRouter());
+    p.devices.push(createDevice(kind));
     openProject(p);
   }
 </script>
@@ -99,7 +100,7 @@
     <p class="steps"><strong>Plan d'adressage</strong><span class="strand f1" aria-hidden="true"></span><strong>Équipements</strong><span
       class="strand f2" aria-hidden="true"></span><strong>Configuration à coller</strong></p>
     <OpenFile bind:this={opener} />
-    <p class="version">Version {APP_VERSION} · construite le {BUILD_DATE}</p>
+    <div class="foot"><SettingsButton /><p class="version">Version {APP_VERSION} · construite le {BUILD_DATE}</p></div>
   </main>
 </div>
 
@@ -159,7 +160,8 @@
   .strand { flex: 1; min-width: 1.5rem; height: 4px; border-radius: 2px; }
   .strand.f1 { background: var(--fiber-1); }
   .strand.f2 { background: var(--fiber-2); }
-  .version { margin: 1.5rem 0 0; color: var(--muted); font-size: 0.8rem; }
+  .foot { display: flex; flex-wrap: wrap; align-items: center; gap: 0.6rem 1rem; margin-top: 1.5rem; }
+  .version { margin: 0; color: var(--muted); font-size: 0.8rem; }
   @media (prefers-reduced-motion: reduce) { .act, .chev { transition: none; } }
   /* Écran étroit : le panneau passe au-dessus, plus compact. */
   @media (max-width: 56.25rem) {

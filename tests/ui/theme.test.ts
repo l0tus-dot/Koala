@@ -5,12 +5,21 @@ import { describe, expect, it } from 'vitest';
 const css = readFileSync(join(process.cwd(), 'src', 'ui', 'theme.css'), 'utf8').replace(/\r\n/g, '\n');
 const assistant = readFileSync(join(process.cwd(), 'src', 'ui', 'VlsmAssistant.svelte'), 'utf8');
 
-/** Variables d'un bloc :root (clair : le premier ; sombre : celui du media prefers-color-scheme: dark). */
+/** Variables d'un bloc :root (clair : le premier ; sombre : data-theme='dark' ; contraste renforcé : data-contrast='high'). */
 function vars(block: string): Record<string, string> {
   return Object.fromEntries([...block.matchAll(/--([\w-]+):\s*(#[0-9a-f]{6})/gi)].map((m) => [m[1], m[2]]));
 }
 const light = vars(css.slice(0, css.indexOf('@media')));
-const dark = { ...light, ...vars(css.slice(css.indexOf('@media'), css.indexOf('}\n}') + 3)) };
+const block = (selector: string) => {
+  const at = css.indexOf(`${selector} {`);
+  expect(at, selector).toBeGreaterThan(-1);
+  return vars(css.slice(at, css.indexOf('\n}', at)));
+};
+const dark = { ...light, ...block(":root[data-theme='dark']") };
+const high = block(":root[data-contrast='high']");
+/** Même cascade que la page : en sombre, le contraste renforcé clair s'applique d'abord, puis le sombre. */
+const highLight = { ...light, ...high };
+const highDark = { ...dark, ...high, ...block(":root[data-contrast='high'][data-theme='dark']") };
 
 function luminance(hex: string): number {
   const [r, g, b] = [1, 3, 5].map((i) => {
@@ -79,6 +88,23 @@ describe('rail vert sapin et accent (direction « fibres »)', () => {
       expect(contrast(theme.accent, theme.surface)).toBeGreaterThanOrEqual(4.5);
       expect(contrast(theme['accent-text'], theme.accent)).toBeGreaterThanOrEqual(4.5);
       expect(contrast(theme.muted, theme.bg)).toBeGreaterThanOrEqual(4.5);
+    });
+  }
+});
+
+describe('contraste renforcé (paramètres)', () => {
+  for (const [name, theme] of [['clair', highLight], ['sombre', highDark]] as const) {
+    it(`textes à 7:1, bordures des champs à 4,5:1, thème ${name}`, () => {
+      for (const on of ['bg', 'surface']) {
+        for (const ink of ['text', 'muted', 'accent', 'danger', 'warn', 'ok', 'switch-tint']) {
+          expect(contrast(theme[ink], theme[on]), `${ink} sur ${on}`).toBeGreaterThanOrEqual(7);
+        }
+        expect(contrast(theme['field-border'], theme[on])).toBeGreaterThanOrEqual(4.5);
+      }
+      for (const [ink, on] of [['accent-text', 'accent'], ['rail-ink', 'rail'], ['rail-muted', 'rail'], ['rail-on-ink', 'rail-on'], ['rail-on-muted', 'rail-on'],
+        ['danger', 'danger-bg'], ['warn', 'warn-bg'], ['ok', 'ok-bg']]) {
+        expect(contrast(theme[ink], theme[on]), `${ink} sur ${on}`).toBeGreaterThanOrEqual(7);
+      }
     });
   }
 });

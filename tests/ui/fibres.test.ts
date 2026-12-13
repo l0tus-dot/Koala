@@ -5,7 +5,7 @@ import { cleanup, fireEvent, render, screen, within } from '@testing-library/sve
 import App from '../../src/App.svelte';
 import { openTab, startAt } from './tab';
 import { app, closeProject, openProject, selectDevice } from '../../src/ui/state.svelte';
-import { outputPrefs } from '../../src/ui/output-prefs.svelte';
+import { resetSettings, settings } from '../../src/ui/settings.svelte';
 import { FIBERS, fiberOf, lineVlans, portVlans } from '../../src/ui/fibres';
 import { newProject, newSwitch } from '../../src/model/factories';
 import type { Project, SwitchDevice } from '../../src/model/types';
@@ -13,9 +13,8 @@ import type { Project, SwitchDevice } from '../../src/model/types';
 /** Direction « code couleur des fibres » : chaque VLAN a son brin de couleur, du plan à la configuration. */
 beforeEach(() => {
   closeProject();
-  app.comments = false;
+  resetSettings();
   localStorage.clear();
-  Object.assign(outputPrefs, { colors: true, lineNumbers: false, size: 'm', vlanDetails: false });
 });
 afterEach(() => cleanup());
 

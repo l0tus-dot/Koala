@@ -273,6 +273,11 @@ Une seule ligne repliable « Options » (filet, 6px, flèche de dépliage) qui r
 
 La page « Configurations » (barre de gauche, projet complet) reprend ce panneau, ouvert, avec deux groupes de plus : les blocs à inclure partout (pastilles ; à moitié pleine quand le bloc est exclu sur une partie seulement des équipements qui l'ont) et le nombre de fichiers. Les équipements y sont côte à côte sur grand écran. « Tout télécharger » n'existe que là.
 
+### Page « Paramètres »
+Même découpe que l'écran de travail : barre en haut (retour, titre, recherche), rail vert des catégories, contenu à droite. Une carte à filet par catégorie, une ligne par option : libellé et aide à gauche, contrôle à droite. Interrupteur pour oui/non, choix accolés pour une liste (jamais de liste déroulante), curseur appliqué en relâchant. « Rétablir » n'apparaît que sur une option changée. L'effacement est à part, cadre rouge et confirmation. Une option nouvelle s'ajoute dans `settings-list.ts` ; la page en découle.
+
+Thème : `data-theme` sur la page, toujours posé (clair ou sombre). `data-contrast='high'` : textes à 7:1, bordures de champ à 4,5:1. La taille du texte change la taille de la racine et décale d'autant les seuils « écran étroit ».
+
 ### Bloc de configuration
 Titre du bloc, case « Inclure », bouton « Copier », explication repliable, puis le code sur fond `bg`, filet, 6px. Numéros de ligne en CSS (hors du texte copié). Bloc exclu : estompé, titre barré, trait pointillé à gauche.
 

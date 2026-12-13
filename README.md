@@ -15,6 +15,8 @@ Ensuite :
 4. **Enregistrer** garde ton projet dans un fichier `.json`, que tu rouvres avec **Ouvrir** ou en le glissant dans la fenêtre ;
 5. **Accueil** ramène à l'écran de départ ; ton travail en cours est gardé, **sauf les mots de passe**, et se reprend avec **Reprendre**.
 
+Le bouton **Paramètres** (accueil et barre du projet) règle le thème, la taille du texte, le menu, la configuration affichée et les valeurs de départ des nouveaux équipements. Tes choix restent dans ce navigateur ; **Exporter mes paramètres** les emporte sur un autre ordinateur, **Tout effacer** nettoie un ordinateur partagé. Les options pas encore ajoutées sont listées dans [docs/options-parametres.md](docs/options-parametres.md).
+
 La version de Koala est écrite en bas de l'écran d'accueil.
 
 Un exemple complet de TP est dans [docs/exemples/tp-lycee-koala.md](docs/exemples/tp-lycee-koala.md).

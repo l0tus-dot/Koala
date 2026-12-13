@@ -5,9 +5,10 @@
   import type { Device } from '../model/types';
   import { FAILED, configText, confirmDespiteErrors, fileWord, saveText } from './config-export';
   import { deviceName, deviceStatus, plural } from './devices';
-  import { highlightLine } from './highlight';
+  import { highlightLine, maskSecret } from './highlight';
   import { fiberOf, lineVlans } from './fibres';
-  import { excludedBlocks, outputPrefs, setBlockIncluded } from './output-prefs.svelte';
+  import { excludedBlocks, setBlockIncluded } from './output-prefs.svelte';
+  import { settings } from './settings.svelte';
   import { alerts, app, projectSnapshot } from './state.svelte';
 
   /**
@@ -30,9 +31,10 @@
   const sshWithoutBase = $derived(excluded.includes('base') && (blocks ?? []).some((b) => b.id === 'ssh' && !excluded.includes('ssh')));
   const NONE = 'Aucun bloc inclus : rien à copier ni à télécharger.';
 
-  /** Explications ouvertes, par identifiant de bloc : toutes repliées par défaut. */
+  /** Explications ouvertes ou repliées à la main, par identifiant de bloc ; sinon, le réglage des paramètres. */
   let opened = $state<Record<string, boolean>>({});
-  const allOpen = $derived((blocks ?? []).length > 0 && (blocks ?? []).every((b) => opened[b.id]));
+  const isOpen = (id: string) => opened[id] ?? settings.explanations;
+  const allOpen = $derived((blocks ?? []).length > 0 && (blocks ?? []).every((b) => isOpen(b.id)));
   function toggleAll() {
     const next = !allOpen;
     opened = Object.fromEntries((blocks ?? []).map((b) => [b.id, next]));
@@ -47,7 +49,7 @@
   // Autre équipement, commentaires ou toute modification : message et zone de copie deviennent périmés.
   $effect(() => {
     void device.id;
-    void app.comments;
+    void settings.comments;
     void blocks;
     void excluded;
     version++;
@@ -84,7 +86,7 @@
     } catch {
       // Refus, ou presse-papiers absent (page non sécurisée) : texte complet sélectionné, prêt pour Ctrl+C.
       manual = text;
-      message = 'Copie impossible : la configuration est sélectionnée ci-dessous, copie-la avec Ctrl+C.';
+      message = `Copie impossible : la configuration est sélectionnée ci-dessous${settings.hideSecrets ? ' (floutée, elle contient les mots de passe)' : ''}, copie-la avec Ctrl+C.`;
     }
   }
 
@@ -99,7 +101,7 @@
     if (!(await confirmErrors('Copier'))) return;
     // SSH seul : la clé RSA exige le nom d'équipement, qui est dans le bloc de base.
     const after = b.id === 'ssh' ? ' À coller après le bloc de base (nom de l’équipement).' : '';
-    await writeClipboard(renderConfig([b], { comments: app.comments }), `Bloc « ${b.title} » copié.${after}`);
+    await writeClipboard(renderConfig([b], { comments: settings.comments }), `Bloc « ${b.title} » copié.${after}`);
   }
 
   async function download() {
@@ -118,7 +120,7 @@
   {/if}
 {/snippet}
 
-<div class="output" class:numbered={outputPrefs.lineNumbers} data-size={outputPrefs.size}>
+<div class="output" class:numbered={settings.lineNumbers} data-size={settings.codeSize}>
   <div class="toolbar" role="group" aria-label={nested ? `Actions sur ${deviceName(device)}` : 'Actions sur la configuration'}>
     <button type="button" class:small={nested} class:primary={!nested} onclick={copy}>Copier{@render whose()}</button>
     <button type="button" class:small={nested} onclick={download}>Télécharger .txt{@render whose()}</button>
@@ -130,7 +132,7 @@
   {/if}
   <p class="msg" role="status">{message}</p>
   {#if manual !== null}
-    <textarea bind:this={manualArea} class="manual" readonly rows="10" aria-label={nested ? `Configuration de ${deviceName(device)} à copier` : 'Configuration à copier'} value={manual}></textarea>
+    <textarea bind:this={manualArea} class="manual" class:blurred={settings.hideSecrets} readonly rows="10" aria-label={nested ? `Configuration de ${deviceName(device)} à copier` : 'Configuration à copier'} value={manual}></textarea>
   {/if}
   {#if blocks === null}
     <p class="field-err" role="alert">{FAILED}</p>
@@ -143,7 +145,7 @@
       {#if sshWithoutBase}Sans le bloc de base, SSH échouera sur un équipement vierge (il faut le nom de l’équipement).{/if}</p>
   {/if}
   {#each blocks ?? [] as b (b.id)}
-    {@const fibers = outputPrefs.colors ? lineVlans(b.lines).map((id) => (id === null ? null : fiberOf(app.project?.vlans ?? [], id))) : []}
+    {@const fibers = settings.colors ? lineVlans(b.lines).map((id) => (id === null ? null : fiberOf(app.project?.vlans ?? [], id))) : []}
     {@const included = !excluded.includes(b.id)}
     <article data-block={b.id} class:excluded={!included}>
       <div class="bhead">
@@ -152,12 +154,12 @@
           Inclure{' '}<span class="visually-hidden">le bloc {b.title}</span>{@render whose()}</label>
         <button type="button" class="small" onclick={() => copyBlock(b)}>Copier{' '}<span class="visually-hidden">le bloc {b.title}</span>{@render whose()}</button>
       </div>
-      <details open={opened[b.id] ?? false} ontoggle={(e) => (opened[b.id] = e.currentTarget.open)}>
+      <details open={isOpen(b.id)} ontoggle={(e) => (opened[b.id] = e.currentTarget.open)}>
         <summary>Explication</summary>
         <p>{b.explanation}</p>
       </details>
       <!-- Une ligne par <span> (numérotées en CSS) ; le texte reste exactement celui de la configuration. -->
-      <pre>{#each b.lines as line, i}{#if i > 0}{'\n'}{/if}<span class="line" data-fiber={fibers[i] ?? undefined} style:--strand={fibers[i] ? `var(--fiber-${fibers[i]})` : null}>{#if outputPrefs.colors}{#each highlightLine(line) as t}{#if t.kind === 'plain'}{t.text}{:else}<span class="tok-{t.kind}">{t.text}</span>{/if}{/each}{:else}{line}{/if}</span>{/each}</pre>
+      <pre>{#each settings.hideSecrets ? b.lines.map(maskSecret) : b.lines as line, i}{#if i > 0}{'\n'}{/if}<span class="line" data-fiber={fibers[i] ?? undefined} style:--strand={fibers[i] ? `var(--fiber-${fibers[i]})` : null}>{#if settings.colors}{#each highlightLine(line) as t}{#if t.kind === 'plain'}{t.text}{:else}<span class="tok-{t.kind}">{t.text}</span>{/if}{/each}{:else}{line}{/if}</span>{/each}</pre>
     </article>
   {/each}
 </div>
@@ -172,6 +174,8 @@
   .view > button { flex: none; min-height: max(2.4rem, var(--target-size)); }
   .msg { margin: 0.2rem 0; min-height: 1.2rem; font-size: 0.9rem; }
   .manual { width: 100%; box-sizing: border-box; font-family: ui-monospace, 'Cascadia Mono', Consolas, monospace; font-size: 0.85rem; }
+  /* Mots de passe masqués (paramètres) : le vrai texte est là pour Ctrl+C, mais illisible à l'écran. */
+  .blurred { filter: blur(4px); }
   article { margin: 0.9rem 0; }
   .bhead { display: flex; flex-wrap: wrap; align-items: center; gap: 0.25rem 0.6rem; margin: 0 0 0.2rem; }
   .btitle { font-size: 0.95rem; margin: 0; flex: 1 1 8rem; }

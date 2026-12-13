@@ -3,7 +3,8 @@ import { cleanup, fireEvent, render, screen } from '@testing-library/svelte';
 import { tick } from 'svelte';
 import App from '../../src/App.svelte';
 import { app, closeProject, openProject } from '../../src/ui/state.svelte';
-import { excludedBlocks, loadOutputPrefs, optionsPanel, outputPrefs, PREFS_KEY } from '../../src/ui/output-prefs.svelte';
+import { excludedBlocks, optionsPanel } from '../../src/ui/output-prefs.svelte';
+import { SETTINGS_KEY, loadSettings, resetSettings, settings } from '../../src/ui/settings.svelte';
 import { highlightLine } from '../../src/ui/highlight';
 import { newProject, newSwitch } from '../../src/model/factories';
 import { closeProject as close2 } from '../../src/ui/state.svelte';
@@ -14,9 +15,8 @@ import type { Project, SwitchDevice } from '../../src/model/types';
 /** Personnalisation du panneau « Configuration générée » : couleurs, taille, numéros, blocs inclus, copie d'un bloc. */
 beforeEach(() => {
   closeProject();
-  app.comments = false;
+  resetSettings();
   localStorage.clear();
-  Object.assign(outputPrefs, { colors: true, lineNumbers: false, size: 'm', vlanDetails: false, split: false });
   optionsPanel.open = false;
   for (const k of Object.keys(excludedBlocks)) delete excludedBlocks[k];
 });
@@ -85,7 +85,7 @@ describe('coloration des commandes', () => {
     await fireEvent.click(screen.getByLabelText('Couleurs'));
     expect(document.querySelector('.output pre .tok-keyword')).toBeNull();
     await tick();
-    expect(JSON.parse(localStorage.getItem(PREFS_KEY)!).colors).toBe(false);
+    expect(JSON.parse(localStorage.getItem(SETTINGS_KEY)!).colors).toBe(false);
   });
 
   it('le texte affiché ne change pas avec les couleurs', async () => {
@@ -110,16 +110,7 @@ describe('taille du texte et numéros de ligne', () => {
     await fireEvent.change(screen.getByLabelText('Taille du texte'), { target: { value: 'l' } });
     expect(output.getAttribute('data-size')).toBe('l');
     await tick();
-    expect(JSON.parse(localStorage.getItem(PREFS_KEY)!)).toEqual({ colors: true, lineNumbers: true, size: 'l', vlanDetails: false, split: false });
-  });
-
-  it('préférences relues au démarrage ; valeurs absurdes ignorées', () => {
-    localStorage.setItem(PREFS_KEY, JSON.stringify({ colors: false, lineNumbers: true, size: 'l' }));
-    expect(loadOutputPrefs()).toEqual({ colors: false, lineNumbers: true, size: 'l', vlanDetails: false, split: false });
-    localStorage.setItem(PREFS_KEY, JSON.stringify({ colors: 'oui', size: 'xxl' }));
-    expect(loadOutputPrefs()).toEqual({ colors: true, lineNumbers: false, size: 'm', vlanDetails: false, split: false });
-    localStorage.setItem(PREFS_KEY, '{abîmé');
-    expect(loadOutputPrefs()).toEqual({ colors: true, lineNumbers: false, size: 'm', vlanDetails: false, split: false });
+    expect(JSON.parse(localStorage.getItem(SETTINGS_KEY)!)).toEqual({ lineNumbers: true, codeSize: 'l' });
   });
 });
 
@@ -328,8 +319,8 @@ describe('option « Détails des VLAN »', () => {
     expect(pre()).toBe('vlan 10\n name Admin\n exit');
     await fireEvent.click(option()!);
     expect(pre()).toBe(DETAILED);
-    expect(JSON.parse(localStorage.getItem(PREFS_KEY)!).vlanDetails).toBe(true);
-    expect(loadOutputPrefs().vlanDetails).toBe(true);
+    expect(JSON.parse(localStorage.getItem(SETTINGS_KEY)!).vlanDetails).toBe(true);
+    expect(loadSettings().vlanDetails).toBe(true);
     await withClipboard(async (writeText) => {
       await fireEvent.click(screen.getByRole('button', { name: 'Copier le bloc Création des VLAN' }));
       await vi.waitFor(() => expect(writeText).toHaveBeenCalled());
@@ -362,7 +353,7 @@ describe('option « Détails des VLAN »', () => {
   });
 
   it('présente dans « Télécharger .txt » et « Tout télécharger »', async () => {
-    outputPrefs.vlanDetails = true;
+    settings.vlanDetails = true;
     openProject(switchProject());
     render(App);
     const blobs: Blob[] = [];

@@ -6,6 +6,8 @@
 
 - **Réglages d'un switch ou d'un routeur** : plus de sections à déplier. La façade de l'équipement est cliquable (VLAN, trunk, adresse IP ou erreur visibles sur chaque port) et un menu à icônes montre ce qui est configuré, vide ou en erreur.
 - **Plusieurs ports à la fois** : Maj ou Ctrl + clic, ou le bouton « Plusieurs ports », puis un seul réglage pour tous.
+- **Page « Paramètres »** (accueil et barre du projet) : thème clair ou sombre, taille du texte, contraste, animations, menu replié, ordre des équipements, page d'ouverture, place de la configuration, valeurs de départ des nouveaux équipements, mots de passe masqués à l'écran… Recherche, retour à l'origine option par option ou en bloc, export et import, effacement de tout ce que Koala garde dans le navigateur. Tes réglages d'avant sont repris.
+- **Commentaires** : le choix est maintenant retenu d'une visite à l'autre.
 - **Recherche d'un réglage** par son nom ou sa commande Cisco (« natif », « helper-address », « Fa0/5 »…).
 
 ### Corrigé

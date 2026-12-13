@@ -6,11 +6,12 @@
   import VlanBubble from './forms/VlanBubble.svelte';
   import PaneSplitter from './PaneSplitter.svelte';
   import { paneWidths } from './panes.svelte';
+  import { settings } from './settings.svelte';
   import PlanPanel from './PlanPanel.svelte';
   import { tick } from 'svelte';
   import { plural } from './devices';
   import { FIBERS } from './fibres';
-  import { app, formFocus, neighbourDevice, selectedDevice, showConfigs, showPlan, stepDevice, switchToFullProject } from './state.svelte';
+  import { app, formFocus, neighbourDevice, outputPosition, selectedDevice, showConfigs, showPlan, stepDevice, switchToFullProject } from './state.svelte';
 
   let planLink = $state<HTMLButtonElement>();
 
@@ -29,12 +30,14 @@
   const configsView = $derived(!single && app.view === 'configs');
   const wide = $derived(planView || configsView);
 
+  const output = $derived(outputPosition());
+
   /**
    * Largeurs choisies à la main, bornées pour que la configuration garde au moins 18rem, même si la fenêtre
    * rétrécit ensuite. null : largeur automatique (feuille de style).
    */
-  const sideWidth = $derived(paneWidths.side === null ? null : `clamp(13rem, ${paneWidths.side}px, min(24rem, 100% - 38rem))`);
-  const formWidth = $derived(paneWidths.form === null ? null : `clamp(20rem, ${paneWidths.form}px, 100% - var(--side, var(--side-auto)) - 18rem)`);
+  const sideWidth = $derived(paneWidths.side === null || settings.menuCollapsed ? null : `clamp(13rem, ${paneWidths.side}px, min(24rem, 100% - 38rem))`);
+  const formWidth = $derived(paneWidths.form === null || output !== 'right' ? null : `clamp(20rem, ${paneWidths.form}px, 100% - var(--side, var(--side-auto)) - 18rem)`);
 
   /**
    * Alt + ↑/↓ dans la barre latérale ou le formulaire : équipement précédent / suivant. Depuis la liste, le
@@ -60,7 +63,8 @@
   }
 </script>
 
-<main class="workspace" class:plan-view={wide} style:--side={sideWidth} style:--form={formWidth} style:--pane-max={formWidth && 'none'}
+<main class="workspace" class:plan-view={wide} class:collapsed={settings.menuCollapsed}
+  class:output-below={!wide && output === 'below'} class:output-hidden={!wide && output === 'hidden'} style:--side={sideWidth} style:--form={formWidth} style:--pane-max={formWidth && 'none'}
   style:--gutter={formWidth && '1.25rem'}>
   {#if app.project}
     <!-- Raccourci délégué : les touches viennent des cartes (interactives) de la barre latérale. -->
@@ -73,7 +77,7 @@
         </div>
       {:else}
         <button bind:this={planLink} type="button" class="plan-link" class:current={planView} aria-current={planView ? 'true' : undefined}
-          onclick={showPlan}>
+          title={settings.menuCollapsed ? "Plan d'adressage" : undefined} onclick={showPlan}>
           <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" focusable="false">
             <path d="M4 5h16M4 10h16M4 15h16M4 20h10M9 5v15" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" />
           </svg>
@@ -83,7 +87,8 @@
           </span>{#if app.project.vlans.length}<span class="strands" aria-hidden="true">{#each app.project.vlans.slice(0, FIBERS.length) as v, i (v)}<i
             style:--strand="var(--fiber-{i + 1})"></i>{/each}</span>{/if}
         </button>
-        <button type="button" class="plan-link" class:current={configsView} aria-current={configsView ? 'true' : undefined} onclick={showConfigs}>
+        <button type="button" class="plan-link" class:current={configsView} aria-current={configsView ? 'true' : undefined}
+          title={settings.menuCollapsed ? 'Configurations' : undefined} onclick={showConfigs}>
           <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" focusable="false">
             <path d="M8 3h8l4 4v10H8zM16 3v4h4M8 7H4v14h12v-4M11.5 10.5h5M11.5 13.5h5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" />
           </svg>
@@ -96,7 +101,7 @@
       <h2 id="col-devices">Équipements</h2>
       <DeviceList project={app.project} current={wide ? null : app.selectedDeviceId} />
     </nav>
-    <PaneSplitter pane="side" label="Largeur du menu" column={2} />
+    {#if !settings.menuCollapsed}<PaneSplitter pane="side" label="Largeur du menu" column={2} />{/if}
 
     {#if planView}
       <!-- Le titre et le tableau du plan sont nommés dans PlanPanel : la zone elle-même ne l'est pas, pour ne pas l'annoncer deux fois. -->
@@ -116,19 +121,19 @@
         {#if device}
           {#key device.id}
             <DeviceForm {device} project={app.project} />
-            <VlanBubble project={app.project} />
+            {#if settings.vlanBubble}<VlanBubble project={app.project} />{/if}
           {/key}
         {:else}
           <p class="empty">Ajoute un équipement avec « + Switch » ou « + Routeur ».</p>
         {/if}
       </div>
-      <PaneSplitter pane="form" label="Largeur du formulaire" column={3} />
-      <section class="pane output" aria-labelledby="col-output">
+      {#if output === 'right'}<PaneSplitter pane="form" label="Largeur du formulaire" column={3} />{/if}
+      {#if output !== 'hidden'}<section class="pane output" aria-labelledby="col-output">
         <!-- tabindex=-1 : cible du lien « Voir la configuration » de l'en-tête (écran étroit). -->
         <h2 id="col-output" tabindex="-1">Configuration générée</h2>
         {#if device}<a class="back" href="#device-title">Revenir au formulaire</a>{/if}
         <OutputPanel />
-      </section>
+      </section>{/if}
     {/if}
   {/if}
 </main>
@@ -160,7 +165,7 @@
     background: var(--rail); color: var(--rail-ink);
     --text: var(--rail-ink); --muted: var(--rail-muted); --accent: var(--rail-ink); --surface: transparent;
     --switch-tint: currentColor; --router-tint: currentColor; --field-border: color-mix(in srgb, var(--rail-ink) 55%, transparent);
-    --border: color-mix(in srgb, var(--rail-ink) 32%, transparent); --bg: color-mix(in srgb, var(--rail-ink) 10%, transparent);
+    --border: color-mix(in srgb, var(--rail-ink) var(--rail-edge, 32%), transparent); --bg: color-mix(in srgb, var(--rail-ink) 10%, transparent);
   }
   .output { background: var(--surface); border-left: 1px solid var(--border); }
   /* Le défilement d'un formulaire long laisse l'en-tête collant de l'équipement en haut de la zone. */
@@ -220,6 +225,23 @@
   @media (max-width: 71.875rem) {
     .workspace { --side-auto: 13.5rem; grid-template-columns: var(--side, 13.5rem) var(--form, minmax(20rem, 1.35fr)) minmax(18rem, 1fr); }
     .workspace.plan-view { grid-template-columns: var(--side, 13.5rem) 1fr; }
+  }
+  /* Configuration sous le formulaire ou masquée (paramètres) : deux colonnes. Écran étroit : tout est déjà empilé. */
+  @media (min-width: 56.26rem) {
+    .workspace:is(.output-below, .output-hidden):not(.plan-view) { grid-template-columns: var(--side, minmax(13rem, 16rem)) 1fr; }
+    .workspace.output-below { grid-template-rows: minmax(0, 3fr) minmax(0, 2fr); }
+    .output-below .side { grid-row: 1 / -1; }
+    .output-below .output { border-left: none; border-top: 1px solid var(--border); }
+    /* Menu replié : icônes, et le nom court dessous pour distinguer deux switchs. */
+    .workspace.collapsed { --side: 6.25rem; }
+    .collapsed .side { padding-inline: 0.4rem; }
+    .collapsed .plan-link { justify-content: center; padding: 0.55rem 0.3rem; }
+    .collapsed :is(.plan-names, h2:not(.output h2), .single-note p) {
+      position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap;
+    }
+    .collapsed .strands { display: none; }
+    .collapsed .single-note { padding: 0.3rem; }
+    .collapsed .single-note button { width: 100%; }
   }
   /* Écran étroit : les zones s'empilent et la page défile d'un bloc. */
   @media (max-width: 56.25rem) {

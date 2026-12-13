@@ -1,7 +1,6 @@
 <script lang="ts">
   import type { Snippet } from 'svelte';
-  import { outputPrefs, saveOutputPrefs } from './output-prefs.svelte';
-  import { app } from './state.svelte';
+  import { settings } from './settings.svelte';
 
   /**
    * Options de la configuration générée, repliées sur une ligne qui rappelle celles qui sont actives.
@@ -13,14 +12,11 @@
 
   const reminder = $derived([
     ...active,
-    app.comments && 'Commentaires',
-    vlanDetailable && outputPrefs.vlanDetails && 'Détails des VLAN',
-    outputPrefs.colors && 'Couleurs',
-    outputPrefs.lineNumbers && 'Numéros de ligne',
+    settings.comments && 'Commentaires',
+    vlanDetailable && settings.vlanDetails && 'Détails des VLAN',
+    settings.colors && 'Couleurs',
+    settings.lineNumbers && 'Numéros de ligne',
   ].filter(Boolean));
-
-  // Réglages d'affichage retenus d'une visite à l'autre.
-  $effect(() => saveOutputPrefs({ ...outputPrefs }));
 </script>
 
 <details class="options" bind:open>
@@ -29,17 +25,17 @@
     {@render children?.()}
     <fieldset>
       <legend>Dans le texte copié et les fichiers</legend>
-      <span class="check"><label><input type="checkbox" bind:checked={app.comments} /> Commentaires</label></span>
+      <span class="check"><label><input type="checkbox" bind:checked={settings.comments} /> Commentaires</label></span>
       {#if vlanDetailable}
-        <span class="check"><label><input type="checkbox" bind:checked={outputPrefs.vlanDetails} /> Détails des VLAN</label></span>
+        <span class="check"><label><input type="checkbox" bind:checked={settings.vlanDetails} /> Détails des VLAN</label></span>
       {/if}
     </fieldset>
     <fieldset>
       <legend>À l’écran seulement</legend>
-      <span class="check"><label><input type="checkbox" bind:checked={outputPrefs.colors} /> Couleurs</label></span>
-      <span class="check"><label><input type="checkbox" bind:checked={outputPrefs.lineNumbers} /> Numéros de ligne</label></span>
+      <span class="check"><label><input type="checkbox" bind:checked={settings.colors} /> Couleurs</label></span>
+      <span class="check"><label><input type="checkbox" bind:checked={settings.lineNumbers} /> Numéros de ligne</label></span>
       <label class="size">Taille du texte
-        <select bind:value={outputPrefs.size}>
+        <select bind:value={settings.codeSize}>
           <option value="s">Petite</option>
           <option value="m">Moyenne</option>
           <option value="l">Grande</option>

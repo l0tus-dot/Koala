@@ -100,6 +100,8 @@ describe('fichier HTML unique, construit à neuf', () => {
 
   it('est construit et contient l’application', () => {
     expect(html).toMatch(/<script[^>]*>[\s\S]{1000,}<\/script>/i);
+    // Rien ne s'affiche avant les paramètres (thème, taille du texte) : pas d'éclair de l'ancien style.
+    expect(html).toMatch(/<script type="module" blocking="render"/);
   });
 
   it('ne référence aucun fichier ni URL externe', () => {

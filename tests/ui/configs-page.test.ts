@@ -3,7 +3,8 @@ import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-li
 import { tick } from 'svelte';
 import App from '../../src/App.svelte';
 import { app, closeProject, openProject } from '../../src/ui/state.svelte';
-import { configsOptionsPanel, excludedBlocks, excludedDevices, loadOutputPrefs, outputPrefs } from '../../src/ui/output-prefs.svelte';
+import { configsOptionsPanel, excludedBlocks, excludedDevices } from '../../src/ui/output-prefs.svelte';
+import { loadSettings, resetSettings, settings } from '../../src/ui/settings.svelte';
 import { newProject, newRouter, newSwitch } from '../../src/model/factories';
 import type { Project } from '../../src/model/types';
 import { answerDialog } from './dialog-helpers';
@@ -14,8 +15,7 @@ let files: { name: string; blob: Blob }[];
 beforeEach(() => {
   closeProject();
   localStorage.clear();
-  Object.assign(outputPrefs, { split: false, vlanDetails: false, colors: true, lineNumbers: false, size: 'm' });
-  app.comments = false;
+  resetSettings();
   configsOptionsPanel.open = true;
   files = [];
   let last: Blob;
@@ -111,7 +111,7 @@ describe('page « Configurations »', () => {
     await waitFor(() => expect(files.map((f) => f.name)).toEqual(['SW1.txt', 'R1.txt']));
     expect(await files[1].blob.text()).toMatch(/^enable\n/);
     await waitFor(() => expect(screen.getByText(/^2 fichiers envoyés/)).toBeTruthy());
-    expect(loadOutputPrefs().split).toBe(true);
+    expect(loadSettings().split).toBe(true);
   });
 
   it('replier un équipement, puis tous ; « Modifier » ouvre son formulaire', async () => {
@@ -152,7 +152,7 @@ describe('page « Configurations »', () => {
 
   it('un fichier par équipement : un second clic pendant l’envoi ne double pas les fichiers', async () => {
     await open();
-    outputPrefs.split = true;
+    settings.split = true;
     await all();
     await all();
     await waitFor(() => expect(screen.getByText(/^2 fichiers envoyés/)).toBeTruthy());
@@ -167,14 +167,14 @@ describe('page « Configurations »', () => {
       third.hostname = 'r1';
       p.devices.push(third);
     });
-    outputPrefs.split = true;
+    settings.split = true;
     await all();
     await waitFor(() => expect(files.map((f) => f.name)).toEqual(['R1.txt', 'R1-2.txt', 'r1-3.txt']));
   });
 
   it('commentaires ou blocs changés : l’annonce des fichiers envoyés disparaît', async () => {
     await open();
-    outputPrefs.split = true;
+    settings.split = true;
     for (const name of ['Commentaires', 'Configuration de base']) {
       await all();
       await waitFor(() => expect(screen.getByText(/^2 fichiers envoyés/)).toBeTruthy());

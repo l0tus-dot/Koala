@@ -37,7 +37,7 @@ export const SETTINGS: Record<SectionKey, [label: string, words?: string][]> = {
 
 export type Found = { key: SectionKey; label: string; where: string } | { port: string };
 
-const plain = (s: string) => s.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase();
+export const plain = (s: string) => s.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase();
 
 /** Réglages de l'équipement qui contiennent tous les mots cherchés, ceux dont le libellé commence ainsi d'abord ; 8 au plus. */
 export function findSettings(d: Device, shown: SectionKey[], query: string): Found[] {

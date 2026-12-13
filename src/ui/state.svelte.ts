@@ -1,24 +1,25 @@
 import { clearExcluded } from './output-prefs.svelte';
+import { paneWidths } from './panes.svelte';
+import { resetSettings, settings, settingsPage } from './settings.svelte';
 import type { VlsmRow } from '../addressing/vlsm';
 import { newRouter, newSwitch } from '../model/factories';
 import { untrack } from 'svelte';
 import type { Device, LinkRef, Project, Vlan } from '../model/types';
-import { isDraft, loadDraft, saveDraft } from '../persistence/draft';
+import { DRAFT_KEY, isDraft, loadDraft, saveDraft } from '../persistence/draft';
 import { parseProjectFile } from '../persistence/file';
 import { validateProject } from '../validation';
 import type { Alert } from '../validation/types';
 import { label as deviceLabel } from '../validation/util';
 import { askConfirm } from './confirm.svelte';
-import { renderedSections, sectionFor, type SectionKey } from './devices';
+import { deviceName, deviceStatus, renderedSections, sectionFor, type SectionKey } from './devices';
 import type { Stash } from './ports';
 
 /** Ce que montre la zone centrale : le plan d'adressage, les configurations de tous les équipements, ou le formulaire de l'équipement sélectionné. */
 export type View = 'plan' | 'configs' | 'device';
 
-export const app: { project: Project | null; selectedDeviceId: string | null; comments: boolean; view: View } = $state({
+export const app: { project: Project | null; selectedDeviceId: string | null; view: View } = $state({
   project: null,
   selectedDeviceId: null,
-  comments: false,
   view: 'device',
 });
 
@@ -60,9 +61,9 @@ export function openProject(p: Project): void {
   vlsmInput.gateway = 'last';
   vlsmInput.needs = null;
   app.project = p;
-  app.selectedDeviceId = p.devices[0]?.id ?? null;
-  // Projet sans équipement : on commence par le plan d'adressage.
-  app.view = p.mode === 'project' && p.devices.length === 0 ? 'plan' : 'device';
+  // Projet sans équipement : on commence par le plan d'adressage ; équipement seul : toujours son formulaire.
+  app.view = p.mode === 'single' ? 'device' : p.devices.length === 0 ? 'plan' : settings.openPage;
+  settingsPage.open = false;
   alertPanel.open = false;
   planUi.assistant = false;
   for (const k of Object.keys(sectionMemory)) delete sectionMemory[k];
@@ -75,6 +76,27 @@ export function openProject(p: Project): void {
   // Alertes du nouveau projet calculées tout de suite : le premier affichage n'en montre pas de périmées.
   fieldEdit.known = null;
   validateNow(snapshot);
+  app.selectedDeviceId = orderedDevices()[0]?.id ?? null;
+}
+
+/** Au démarrage : reprend le projet gardé dans ce navigateur si les paramètres le demandent. */
+export function launch(): void {
+  const draft = settings.start === 'resume' ? loadDraft() : null;
+  if (draft) openProject(draft);
+}
+
+/** Efface tout ce que Koala garde dans ce navigateur (projet, réglages, largeurs) et revient à l'accueil. */
+export function eraseAll(): void {
+  closeProject();
+  settingsPage.open = false;
+  startFocus.pending = true;
+  resetSettings();
+  paneWidths.form = null;
+  try {
+    for (const key of Object.keys(localStorage)) if (key.startsWith('koala:')) localStorage.removeItem(key);
+  } catch {
+    // Stockage interdit : rien n'y était gardé.
+  }
 }
 
 /** Le projet courant contient des VLAN ou des équipements. */
@@ -111,6 +133,8 @@ export async function confirmReplace(): Promise<boolean> {
 
 /** Dernière copie du projet que cet onglet a réussi à garder dans le brouillon. */
 let kept: Project | null = null;
+/** Projet affiché quand un autre onglet a tout effacé : gardé à nouveau seulement s'il est modifié ici. */
+let erased: Project | null = null;
 
 /**
  * false si le navigateur refuse. Rien de nouveau depuis la dernière fois : on n'écrit pas, un autre onglet a pu
@@ -156,6 +180,11 @@ export function closeProject(): void {
 export function selectDevice(id: string | null): void {
   app.selectedDeviceId = id;
   if (id !== null) app.view = 'device';
+}
+
+/** Place de la configuration générée. Équipement seul : jamais masquée, il n'a pas de page « Configurations » où la retrouver. */
+export function outputPosition(): 'right' | 'below' | 'hidden' {
+  return app.project?.mode === 'single' && settings.outputPosition === 'hidden' ? 'right' : settings.outputPosition;
 }
 
 /** Affiche le plan d'adressage (projet complet seulement). */
@@ -211,12 +240,28 @@ export const formFocus: { pending: boolean } = $state({ pending: false });
 /** Demande de focus sur le titre de l'accueil, consommée par l'écran d'accueil (retour par « Accueil »). */
 export const startFocus: { pending: boolean } = $state({ pending: false });
 
+const RANK = { error: 0, warning: 1, ok: 2 };
+
+/** Équipements dans l'ordre choisi dans les paramètres ; le projet garde l'ordre d'ajout. */
+export function orderedDevices(project: Project | null = app.project): Device[] {
+  const list = project?.devices ?? [];
+  switch (settings.deviceSort) {
+    case 'name': return [...list].sort((a, b) => deviceName(a).localeCompare(deviceName(b), 'fr', { numeric: true }));
+    case 'kind': return [...list].sort((a, b) => Number(a.kind === 'router') - Number(b.kind === 'router'));
+    case 'problems': {
+      const rank = new Map(list.map((d) => [d.id, RANK[deviceStatus(alerts(), d.id).level]]));
+      return [...list].sort((a, b) => rank.get(a.id)! - rank.get(b.id)!);
+    }
+    default: return list;
+  }
+}
+
 /**
  * Équipement voisin (delta -1 ou +1) de from, par défaut l'équipement sélectionné, sans boucler ;
  * undefined aux extrémités.
  */
 export function neighbourDevice(delta: number, from: string | null = app.selectedDeviceId): Device | undefined {
-  const list = app.project?.devices ?? [];
+  const list = orderedDevices();
   const i = list.findIndex((d) => d.id === from);
   return i < 0 ? undefined : list[i + delta];
 }
@@ -229,15 +274,24 @@ export function stepDevice(delta: number, from: string | null = app.selectedDevi
   return next.id;
 }
 
-export function addDevice(kind: 'switch' | 'router'): void {
-  const project = app.project;
-  if (!project) return;
-  const device: Device = kind === 'switch' ? newSwitch() : newRouter();
-  const prefix = kind === 'switch' ? 'SW' : 'R';
-  const used = new Set(project.devices.map((d) => d.hostname));
+/** Équipement neuf, avec les valeurs de départ des paramètres et le premier nom libre. */
+export function createDevice(kind: 'switch' | 'router', others: Device[] = []): Device {
+  const device: Device = kind === 'switch' ? newSwitch(settings.switchModel) : newRouter(settings.routerModel);
+  const { noDomainLookup, loggingSync, save, encryptPasswords } = settings;
+  Object.assign(device, { noDomainLookup, loggingSync, save });
+  device.security.encryptPasswords = encryptPasswords;
+  const prefix = kind === 'switch' ? settings.switchPrefix : settings.routerPrefix;
+  const used = new Set(others.map((d) => d.hostname));
   let n = 1;
   while (used.has(`${prefix}${n}`)) n++;
   device.hostname = `${prefix}${n}`;
+  return device;
+}
+
+export function addDevice(kind: 'switch' | 'router'): void {
+  const project = app.project;
+  if (!project) return;
+  const device = createDevice(kind, project.devices);
   project.devices.push(device);
   selectDevice(device.id);
 }
@@ -261,7 +315,7 @@ export function removeDevice(id: string): void {
     else if ((v as { link?: LinkRef }).link?.deviceId === id) delete (v as { link?: LinkRef }).link;
   }
   delete sectionMemory[id];
-  if (app.selectedDeviceId === id) app.selectedDeviceId = project.devices[0]?.id ?? null;
+  if (app.selectedDeviceId === id) app.selectedDeviceId = orderedDevices()[0]?.id ?? null;
   // Plus aucun équipement : retour au plan (projet complet).
   if (project.devices.length === 0) showPlan();
 }
@@ -409,14 +463,17 @@ export function initAutosave(): void {
     $effect(() => {
       const snap = snapshot;
       if (!snap) return;
-      const timer = setTimeout(() => keepDraft(snap), 500);
+      const timer = setTimeout(() => snap !== erased && keepDraft(snap), 500);
       return () => clearTimeout(timer);
     });
   });
   // Page fermée, rechargée ou passée en arrière-plan : la dernière frappe est enregistrée sans attendre.
   const saveNow = () => {
-    if (snapshot) keepDraft(snapshot);
+    if (snapshot && snapshot !== erased) keepDraft(snapshot);
   };
+  window.addEventListener('storage', (e) => {
+    if (e.key === null || (e.key === DRAFT_KEY && e.newValue === null)) erased = snapshot;
+  });
   window.addEventListener('pagehide', saveNow);
   document.addEventListener('visibilitychange', () => {
     if (document.visibilityState === 'hidden') saveNow();

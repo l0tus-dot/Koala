@@ -4,6 +4,7 @@
   import AlertList from './AlertList.svelte';
   import { saveText } from './config-export';
   import OpenFile from './OpenFile.svelte';
+  import SettingsButton from './SettingsButton.svelte';
   import { app, closeProject, confirmLeave, projectSnapshot } from './state.svelte';
 
   let opener = $state<ReturnType<typeof OpenFile>>();
@@ -63,6 +64,7 @@
         <button onclick={(e) => opener?.open(e)} title="Ouvrir un fichier .json (tu peux aussi le glisser dans la fenêtre)">Ouvrir</button>
         <button bind:this={saveButton} onclick={() => (saving = true)}>Enregistrer</button>
         <button onclick={homeClick} title="Revenir à l'accueil : le projet est gardé dans ce navigateur, sauf les mots de passe">Accueil</button>
+        <SettingsButton />
       </div>
       <OpenFile bind:this={opener} />
     </div>
@@ -99,7 +101,8 @@
   .file { display: flex; flex-wrap: wrap; gap: 0.5rem; margin-left: auto; }
   /* 1024 px : la barre tient sur une ligne. */
   @media (max-width: 71.875rem) {
-    .name input { width: 11rem; }
+    .bar { column-gap: 0.75rem; }
+    .name input { width: 10rem; }
   }
   dialog { position: fixed; z-index: 5; top: 20%; margin: 0 auto; padding: 1rem; border: 1px solid var(--border); border-radius: 8px; background: var(--surface); color: var(--text); }
   dialog::backdrop { background: rgb(0 0 0 / 0.3); }

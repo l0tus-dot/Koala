@@ -1,13 +1,13 @@
 import type { Project } from '../model/types';
 import { parseProjectFile, serializeProject } from './file';
 
-const KEY = 'koala:draft';
+export const DRAFT_KEY = 'koala:draft';
 
 /** Sauvegarde automatique, jamais de mots de passe ; false si le navigateur refuse (quota dépassé, stockage indisponible). */
 export function saveDraft(p: Project): boolean {
   const text = serializeProject(p, { includePasswords: false });
   try {
-    localStorage.setItem(KEY, text);
+    localStorage.setItem(DRAFT_KEY, text);
     return true;
   } catch {
     return false;
@@ -22,7 +22,7 @@ export function isDraft(p: Project): boolean {
 
 export function loadDraft(): Project | null {
   try {
-    const text = localStorage.getItem(KEY);
+    const text = localStorage.getItem(DRAFT_KEY);
     if (text === null) return null;
     const r = parseProjectFile(text);
     return r.ok ? r.project : null;

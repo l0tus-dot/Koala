@@ -27,3 +27,6 @@ export function highlightLine(line: string): Token[] {
   }
   return out;
 }
+
+/** Mot de passe d'une ligne remplacé par des points, à l'écran seulement (même longueur pour tous : elle ne dit rien). */
+export const maskSecret = (line: string): string => line.replace(/^(enable secret | password |username \S+ secret ).+$/, '$1••••••');

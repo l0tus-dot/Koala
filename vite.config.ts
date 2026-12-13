@@ -13,6 +13,7 @@ const TESTS_DOM = ['tests/ui/**/*.test.ts', 'tests/persistence/draft.test.ts'];
 /**
  * Ajuste la CSP d'index.html (connect-src 'none', script-src 'self') selon la sortie :
  * - serveur de dev : connect-src 'self' pour le rechargement à chaud (WebSocket de Vite, même adresse) ;
+ * - application construite : rien ne s'affiche avant que les paramètres (thème, taille) soient appliqués (blocking="render") ;
  * - fichier unique : le script est en ligne, donc 'unsafe-inline' ; pas d'icône Apple (aucun fichier à côté).
  */
 function koalaCsp(single: boolean): Plugin {
@@ -22,6 +23,7 @@ function koalaCsp(single: boolean): Plugin {
       const politique = (remplacer: (csp: string) => string) =>
         html.replace(/(<meta http-equiv="Content-Security-Policy" content=")([^"]*)/, (_, debut: string, csp: string) => debut + remplacer(csp));
       if (ctx.server) return politique((csp) => csp.replace("connect-src 'none'", "connect-src 'self'"));
+      html = html.replace('<script type="module"', '<script type="module" blocking="render"');
       if (single) {
         html = politique((csp) => csp.replace("script-src 'self';", "script-src 'self' 'unsafe-inline';"));
         return html.replace(/\s*<link rel="apple-touch-icon"[^>]*>/, '');
