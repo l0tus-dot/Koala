@@ -11,7 +11,7 @@ import { validateProject } from '../validation';
 import type { Alert } from '../validation/types';
 import { label as deviceLabel } from '../validation/util';
 import { askConfirm } from './confirm.svelte';
-import { deviceName, deviceStatus, renderedSections, sectionFor, type SectionKey } from './devices';
+import { changeModel, deviceName, deviceStatus, renderedSections, sectionFor, type SectionKey } from './devices';
 import type { Stash } from './ports';
 
 /** Ce que montre la zone centrale : le plan d'adressage, les configurations de tous les équipements, ou le formulaire de l'équipement sélectionné. */
@@ -280,6 +280,7 @@ export function stepDevice(delta: number, from: string | null = app.selectedDevi
 /** Équipement neuf, avec les valeurs de départ des paramètres et le premier nom libre. */
 export function createDevice(kind: 'switch' | 'router', others: Device[] = []): Device {
   const device: Device = kind === 'switch' ? newSwitch(settings.switchModel) : newRouter(settings.routerModel);
+  changeModel(device, device.model); // 3560 : avec sa partie L3, comme en le choisissant dans le formulaire
   const { noDomainLookup, loggingSync, save, encryptPasswords } = settings;
   Object.assign(device, { noDomainLookup, loggingSync, save });
   device.security.encryptPasswords = encryptPasswords;

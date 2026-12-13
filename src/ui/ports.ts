@@ -95,6 +95,13 @@ const copy = <T>(v: T): T => (Array.isArray(v) ? v.map(copy) : v && typeof v ===
 /** Un routeur n'a qu'un router-on-a-stick : sa mémoire ne dépend pas du port. */
 const stashKey = (d: Device, port: string, mode: PortMode): string => (d.kind === 'router' && mode === 'trunk' ? `${d.id} roas` : `${d.id} ${port} ${mode}`);
 
+/** Port de départ du router-on-a-stick essayé sur d'autres ports : il y retourne. Retiré puis recréé, c'en est un autre. */
+const homeKey = (r: RouterDevice): string => `${r.id} origine`;
+function roasHome(r: RouterDevice, stash: Stash): string | undefined {
+  const h = stash.get(homeKey(r)) as { port: string; roas: RouterDevice['roas'] } | undefined;
+  return h && h.roas === r.roas ? h.port : undefined;
+}
+
 /** Retient tous les usages présents : un port peut en avoir deux, et garder celui que l'on choisit. */
 function stashPort(d: Device, port: string, stash: Stash): void {
   const keep = (mode: PortMode, v: unknown) => { if (v !== undefined) stash.set(stashKey(d, port, mode), copy(v)); };
@@ -131,9 +138,17 @@ export function setPortMode(project: Project, d: Device, ports: string[], mode: 
     if (d.kind === 'router') {
       if (mode === 'trunk') {
         // Un seul router-on-a-stick par routeur : déjà là sur un autre port, il déménage avec ses VLAN.
+        const home = d.roas && (roasHome(d, stash) ?? normalizePortSpec(d.roas.iface));
         d.roas ??= (kept as RouterDevice['roas']) ?? { iface: port, vlanIds: [], helperAddress: '' };
         moveRoas(d, port);
-      } else if (from === 'trunk') delete d.roas;
+        if (home && home !== port) stash.set(homeKey(d), { port: home, roas: d.roas });
+        else stash.delete(homeKey(d));
+      } else if (from === 'trunk') {
+        const home = roasHome(d, stash);
+        stash.delete(homeKey(d));
+        if (home && ifaceList(d).includes(home) && portMode(d, home) === 'free') moveRoas(d, home);
+        else delete d.roas;
+      }
       if (mode === 'routed') d.interfaces.push((kept as RouterIface) ?? { iface: port, ip: '', description: '' });
       continue;
     }

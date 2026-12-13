@@ -212,7 +212,7 @@ Densité d'outil : zones à 1rem 1.25rem de marge, groupes de champs à 0.6rem 0
 Cibles d'au moins 24px, 44px sur écran tactile. Exception : les séparateurs (20px, 32px au doigt), limités aux marges pour ne couvrir aucun bouton ; et les ports de la façade à 320px de large (32 à 40px de large, 47px de haut).
 
 ### Named Rules
-**The Fixed Columns Rule.** La configuration générée a sa colonne et son défilement à elle ; elle ne passe sous le formulaire qu'en écran étroit.
+**The Fixed Columns Rule.** La configuration générée a sa colonne et son défilement à elle ; elle ne passe sous le formulaire qu'en écran étroit, ou si les Paramètres la placent dessous ou la masquent.
 
 ## Elevation & Depth
 

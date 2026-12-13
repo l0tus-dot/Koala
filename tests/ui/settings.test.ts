@@ -2,8 +2,8 @@ import { cleanup, fireEvent, render, screen, within } from '@testing-library/sve
 import { tick } from 'svelte';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import App from '../../src/App.svelte';
-import { newProject, newRouter, newSwitch } from '../../src/model/factories';
-import type { Project } from '../../src/model/types';
+import { newProject, newRouter, newSwitch, newSwitchL3 } from '../../src/model/factories';
+import type { Project, SwitchDevice } from '../../src/model/types';
 import { loadDraft, saveDraft } from '../../src/persistence/draft';
 import { configText } from '../../src/ui/config-export';
 import deviceConfig from '../../src/ui/DeviceConfig.svelte?raw';
@@ -401,6 +401,8 @@ describe('nouveaux équipements', () => {
     addDevice('router');
     const [sw, r] = app.project!.devices.slice(-2);
     expect([sw.model, sw.hostname, r.model, r.hostname]).toEqual(['3560-24PS', 'ACCES-1', '4321', 'RT1']);
+    // Comme en choisissant ce modèle dans le formulaire : sans elle, ni « ip routing » ni RIP, routes et DHCP.
+    expect((sw as SwitchDevice).l3).toEqual(newSwitchL3());
     expect([sw.noDomainLookup, sw.loggingSync, sw.save, sw.security.encryptPasswords]).toEqual([false, false, false, false]);
     expect(JSON.stringify(app.project!.devices.slice(0, 3))).toBe(before);
   });

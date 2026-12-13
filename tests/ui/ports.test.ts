@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { newProject, newRouter, newSwitch, newSwitchL3 } from '../../src/model/factories';
 import type { Project, RouterDevice, SwitchDevice } from '../../src/model/types';
-import { facePorts, moveRoas, portAlerts, portMode, setPortMode, setPortVlan, type Stash } from '../../src/ui/ports';
+import { facePorts, moveRoas, portAlerts, portMode, setPortMode, setPortVlan, type PortMode, type Stash } from '../../src/ui/ports';
 import { app, openProject, portMemory, removeVlanUsages } from '../../src/ui/state.svelte';
 import { validateProject } from '../../src/validation';
 
@@ -109,7 +109,10 @@ describe('interfaces d’un routeur', () => {
     // Un seul router-on-a-stick par routeur : il change de port avec ses VLAN.
     setPortMode(p, r, ['Gi0/2'], 'trunk', stash);
     expect(r.roas).toMatchObject({ iface: 'Gi0/2', vlanIds: [10] });
+    // Simple essai sur Gi0/2 : il retourne d'où il vient. « Libre » sur son propre port le retire, la mémoire le garde.
     setPortMode(p, r, ['Gi0/2'], 'free', stash);
+    expect(r.roas).toMatchObject({ iface: 'Gi0/1', vlanIds: [10] });
+    setPortMode(p, r, ['Gi0/1'], 'free', stash);
     expect('roas' in r).toBe(false);
     setPortMode(p, r, ['Gi0/2'], 'trunk', stash);
     expect(r.roas).toMatchObject({ iface: 'Gi0/2', vlanIds: [10] });
@@ -194,6 +197,51 @@ it('un routeur n’a qu’un router-on-a-stick : sa mémoire le suit d’un port
   r.roas!.vlanIds.push(20);
   for (const [port, mode] of [['Gi0/1', 'free'], ['Gi0/0', 'trunk']] as const) setPortMode(p, r, [port], mode, stash);
   expect(r.roas).toEqual({ iface: 'Gi0/0', vlanIds: [10, 20], helperAddress: '10.0.0.9' });
+});
+
+describe('router-on-a-stick essayé sur un autre port, puis quitté', () => {
+  const run = (steps: (readonly [string, PortMode])[], setup?: (r: RouterDevice) => void) => {
+    const r = newRouter('2911') as RouterDevice;
+    r.roas = { iface: 'Gi0/0', vlanIds: [10], helperAddress: '' };
+    r.rip = { networks: [], passive: [{ iface: 'Gi0/0.10' }] } as unknown as RouterDevice['rip'];
+    setup?.(r);
+    const stash: Stash = new Map();
+    for (const [port, mode] of steps) setPortMode(newProject('TP', 'project'), r, [port], mode, stash);
+    return r;
+  };
+
+  it.each(['free', 'routed'] as const)('il revient sur son port d’origine (%s), choix RIP compris', (mode) => {
+    const r = run([['Gi0/1', 'trunk'], ['Gi0/1', mode]]);
+    expect(r.roas).toEqual({ iface: 'Gi0/0', vlanIds: [10], helperAddress: '' });
+    expect(r.rip!.passive.map((x) => x.iface)).toEqual(['Gi0/0.10']);
+    expect(portMode(r, 'Gi0/1')).toBe(mode);
+  });
+
+  it('essayé sur plusieurs ports : il revient sur celui du départ, où « Libre » le retire', () => {
+    const there = [['Gi0/1', 'trunk'], ['Gi0/2', 'trunk']] as const;
+    expect(run([...there, ['Gi0/2', 'free']]).roas?.iface).toBe('Gi0/0');
+    expect(run([...there, ['Gi0/2', 'free'], ['Gi0/0', 'free']]).roas).toBeUndefined();
+    expect(run([...there, ['Gi0/0', 'trunk'], ['Gi0/0', 'free']]).roas).toBeUndefined();
+  });
+
+  it('retiré puis recréé ailleurs que par la façade : l’ancien départ est oublié', () => {
+    const p = newProject('TP', 'project');
+    const r = run([]);
+    const stash: Stash = new Map();
+    setPortMode(p, r, ['Gi0/1'], 'trunk', stash);
+    r.roas = { iface: 'Gi0/1', vlanIds: [], helperAddress: '' };
+    setPortMode(p, r, ['Gi0/1'], 'free', stash);
+    expect(r.roas).toBeUndefined();
+  });
+
+  it('remis à la main sur son port, puis « Libre » : il est bien retiré, pas renvoyé ailleurs', () => {
+    expect(run([['Gi0/1', 'trunk'], ['Gi0/0', 'trunk'], ['Gi0/0', 'free']]).roas).toBeUndefined();
+  });
+
+  it('port d’origine pris entre-temps, ou absent du nouveau modèle : il est retiré', () => {
+    expect(run([['Gi0/1', 'trunk'], ['Gi0/0', 'routed'], ['Gi0/1', 'free']]).roas).toBeUndefined();
+    expect(run([['Gi0/1', 'trunk'], ['Gi0/1', 'free']], (r) => { r.roas!.iface = 'Gi0/0/9'; }).roas).toBeUndefined();
+  });
 });
 
 it.each([['directement', false], ['en passant par « Libre »', true]])('déplacer le router-on-a-stick %s garde ses choix RIP et ses ACL', (_, freed) => {
