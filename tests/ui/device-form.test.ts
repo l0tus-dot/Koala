@@ -37,7 +37,11 @@ describe('formulaire routeur', () => {
     routerProject();
     await openTab('roas');
     await fireEvent.click(screen.getByLabelText('Activer le router-on-a-stick'));
+    const from = router().roas!.iface;
+    router().aclBindings = [{ aclId: 'a', iface: `${from}.10`, direction: 'in' }];
     await fireEvent.change(screen.getByLabelText('Interface ROAS'), { target: { value: 'Gi0/1' } });
+    expect(from).not.toBe('Gi0/1');
+    expect(router().aclBindings![0].iface).toBe('Gi0/1.10');
     const vlans = screen.getByRole('group', { name: 'VLANs du ROAS' });
     await fireEvent.click(within(vlans).getByLabelText('10 – Admin'));
     await fireEvent.click(within(vlans).getByLabelText('20 – Profs'));

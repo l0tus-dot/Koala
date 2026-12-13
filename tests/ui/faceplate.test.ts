@@ -250,9 +250,12 @@ describe('défauts trouvés en relecture', () => {
   it('un VLAN supprimé du plan ne revient pas avec les réglages quittés', async () => {
     open();
     sw().trunks[0].allowedVlans = [10, 20];
+    sw().access = [{ ports: 'Fa0/7', vlanId: 20 }];
     r().roas = { iface: 'Gi0/1', vlanIds: [10, 20], nativeVlan: 20, helperAddress: '' };
     await tick();
     await fireEvent.click(port('Gi0/1'));
+    await fireEvent.click(usage(/Libre/));
+    await fireEvent.click(port('Fa0/7'));
     await fireEvent.click(usage(/Libre/));
     selectDevice(r().id);
     await tick();
@@ -267,6 +270,9 @@ describe('défauts trouvés en relecture', () => {
     await fireEvent.click(port('Gi0/1'));
     await fireEvent.click(usage(/Trunk/));
     expect(sw().trunks[0].allowedVlans).toEqual([10]);
+    await fireEvent.click(port('Fa0/7'));
+    await fireEvent.click(usage(/Accès/));
+    expect(sw().access).toEqual([{ ports: 'Fa0/7', vlanId: 10 }]);
   });
 
   it('« Régler les sous-interfaces » ne perd pas le focus', async () => {

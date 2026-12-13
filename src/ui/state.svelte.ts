@@ -473,14 +473,19 @@ export function removeVlanUsages(project: Project, id: number): void {
       removeWhere(d.l3?.dhcp, (pool) => pool.vlanId === id);
       // La SVI disparaît : une ACL qui lui était appliquée ne désignerait plus aucune interface.
       removeWhere(d.aclBindings, (b) => b.iface.toLowerCase() === `vlan${id}`);
+      removeWhere(d.l3?.rip?.passive, (x) => x.iface.toLowerCase() === `vlan${id}`);
     } else {
       removeWhere(d.roas?.vlanIds, (x) => x === id);
       if (d.roas?.nativeVlan === id) delete d.roas.nativeVlan;
       removeWhere(d.dhcp, (pool) => pool.vlanId === id);
+      // Sa sous-interface (« Gi0/0.10 ») disparaît aussi, avec ses ACL et son choix RIP.
+      removeWhere(d.aclBindings, (b) => b.iface.trim().endsWith(`.${id}`));
+      removeWhere(d.rip?.passive, (x) => x.iface.trim().endsWith(`.${id}`));
     }
   }
   // Réglages quittés d'un port : le VLAN ne doit pas revenir avec eux.
-  for (const v of portMemory.values()) {
+  for (const [key, v] of portMemory) {
+    if (v === id) portMemory.delete(key);
     const kept = v as { allowedVlans?: number[]; vlanIds?: number[]; nativeVlan?: number };
     removeWhere(kept.allowedVlans, (x) => x === id);
     removeWhere(kept.vlanIds, (x) => x === id);

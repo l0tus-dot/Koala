@@ -5,6 +5,7 @@
   import type { Project, RouterDevice } from '../../model/types';
   import type { Alert } from '../../validation/types';
   import { fieldAlerts, removeVlanUsages } from '../state.svelte';
+  import { moveRoas } from '../ports';
   import FieldAlerts from './FieldAlerts.svelte';
   import { addSorted, describedBy, firstFreeIface, joinIds } from './helpers';
   import IfaceSelect from './IfaceSelect.svelte';
@@ -51,7 +52,7 @@
     {@const desc = describedBy(list, `${uid}-roas`)}
     <div class="entry">
       <Field label="Interface">
-        {#snippet children(id)}<IfaceSelect {id} bind:value={roas.iface} model={r.model} label="Interface ROAS" describedby={desc} />{/snippet}
+        {#snippet children(id)}<IfaceSelect {id} bind:value={() => roas.iface, (port) => moveRoas(r, port)} model={r.model} label="Interface ROAS" describedby={desc} />{/snippet}
       </Field>
       <Field label="VLAN natif" help="roasNative">
         {#snippet children(id)}

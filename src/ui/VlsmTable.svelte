@@ -56,5 +56,5 @@
   th, td { padding: 0.3rem 0.5rem; border-bottom: 1px solid var(--border); text-align: left; }
   tr.full td { background: var(--warn-bg); }
   .failed { color: var(--danger); }
-  .actions { display: flex; gap: 0.6rem; align-items: center; margin-top: 0.6rem; }
+  .actions { align-items: center; }
 </style>

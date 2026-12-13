@@ -11,6 +11,7 @@
 ### Corrigé
 
 - **Boutons** : « Retirer la configuration de niveau 3 » et les autres libellés longs tiennent sur une ligne ; mêmes tailles de bouton partout, à la hauteur des champs.
+- **Router-on-a-stick** : le changer de port garde les choix RIP et les ACL de ses sous-interfaces.
 
 ## 1.1.0 (décembre 2026)
 

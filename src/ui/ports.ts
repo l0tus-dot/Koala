@@ -106,6 +106,19 @@ function stashPort(d: Device, port: string, stash: Stash): void {
   }
 }
 
+/** Déplace le router-on-a-stick : les choix RIP et les ACL de ses sous-interfaces (« Gi0/0.10 ») suivent. */
+export function moveRoas(r: RouterDevice, port: string): void {
+  if (!r.roas) return;
+  const from = `${normalizePortSpec(r.roas.iface)}.`;
+  // Un vieux choix RIP resté sur le port d'arrivée ne doit pas l'emporter (une ACL en trop, elle, est signalée).
+  if (r.rip && from !== `${port}.`) r.rip.passive = r.rip.passive.filter((x) => !normalizePortSpec(x.iface).startsWith(`${port}.`));
+  for (const x of [...(r.rip?.passive ?? []), ...(r.aclBindings ?? [])]) {
+    const iface = normalizePortSpec(x.iface);
+    if (iface.startsWith(from)) x.iface = `${port}.${iface.slice(from.length)}`;
+  }
+  r.roas.iface = port;
+}
+
 /** Donne un usage à ces ports ; ceux qui l'ont déjà gardent leur ligne. */
 export function setPortMode(project: Project, d: Device, ports: string[], mode: PortMode, stash: Stash): void {
   for (const port of ports) {
@@ -118,8 +131,8 @@ export function setPortMode(project: Project, d: Device, ports: string[], mode: 
     if (d.kind === 'router') {
       if (mode === 'trunk') {
         // Un seul router-on-a-stick par routeur : déjà là sur un autre port, il déménage avec ses VLAN.
-        if (d.roas) d.roas.iface = port;
-        else d.roas = { vlanIds: [], helperAddress: '', ...(kept as RouterDevice['roas'] & object | undefined), iface: port };
+        d.roas ??= (kept as RouterDevice['roas']) ?? { iface: port, vlanIds: [], helperAddress: '' };
+        moveRoas(d, port);
       } else if (from === 'trunk') delete d.roas;
       if (mode === 'routed') d.interfaces.push((kept as RouterIface) ?? { iface: port, ip: '', description: '' });
       continue;

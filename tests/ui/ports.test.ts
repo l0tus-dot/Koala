@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { newProject, newRouter, newSwitch, newSwitchL3 } from '../../src/model/factories';
 import type { Project, RouterDevice, SwitchDevice } from '../../src/model/types';
-import { facePorts, portAlerts, portMode, setPortMode, setPortVlan, type Stash } from '../../src/ui/ports';
+import { facePorts, moveRoas, portAlerts, portMode, setPortMode, setPortVlan, type Stash } from '../../src/ui/ports';
+import { removeVlanUsages } from '../../src/ui/state.svelte';
 import { validateProject } from '../../src/validation';
 
 /** Modification des ports depuis la façade : les lignes du projet gardent le format des fichiers existants. */
@@ -193,4 +194,44 @@ it('un routeur n’a qu’un router-on-a-stick : sa mémoire le suit d’un port
   r.roas!.vlanIds.push(20);
   for (const [port, mode] of [['Gi0/1', 'free'], ['Gi0/0', 'trunk']] as const) setPortMode(p, r, [port], mode, stash);
   expect(r.roas).toEqual({ iface: 'Gi0/0', vlanIds: [10, 20], helperAddress: '10.0.0.9' });
+});
+
+it.each([['directement', false], ['en passant par « Libre »', true]])('déplacer le router-on-a-stick %s garde ses choix RIP et ses ACL', (_, freed) => {
+  const p = newProject('TP', 'project');
+  const r = newRouter('2911') as RouterDevice;
+  const stash: Stash = new Map();
+  r.roas = { iface: 'Gi0/0', vlanIds: [10], helperAddress: '' };
+  r.rip = { excluded: [], passive: [{ iface: 'gi0/0.10', passive: false }, { iface: 'Gi0/2', passive: true }], defaultOriginate: false };
+  r.aclBindings = [{ aclId: 'a', iface: 'Gi0/0.10', direction: 'in' }, { aclId: 'b', iface: 'Gi0/0', direction: 'in' }];
+  if (freed) setPortMode(p, r, ['Gi0/0'], 'free', stash);
+  setPortMode(p, r, ['Gi0/1'], 'trunk', stash);
+  expect(r.roas).toEqual({ iface: 'Gi0/1', vlanIds: [10], helperAddress: '' });
+  // Le port lui-même et les autres interfaces ne sont pas concernés.
+  expect(r.rip.passive.map((x) => x.iface)).toEqual(['Gi0/1.10', 'Gi0/2']);
+  expect(r.aclBindings.map((b) => b.iface)).toEqual(['Gi0/1.10', 'Gi0/0']);
+});
+
+it('un vieux choix RIP resté sur le port d’arrivée ne l’emporte pas', () => {
+  const r = newRouter('2911') as RouterDevice;
+  r.roas = { iface: 'Gi0/1', vlanIds: [10, 20], helperAddress: '' };
+  r.rip = { excluded: [], passive: [{ iface: 'Gi0/0.10', passive: false }, { iface: 'Gi0/1.20', passive: false }], defaultOriginate: false };
+  moveRoas(r, 'Gi0/0');
+  expect(r.rip.passive).toEqual([{ iface: 'Gi0/0.20', passive: false }]);
+  moveRoas(r, 'Gi0/0');
+  expect(r.rip.passive).toEqual([{ iface: 'Gi0/0.20', passive: false }]);
+});
+
+it('supprimer un VLAN retire aussi les choix RIP et les ACL de son interface', () => {
+  const p = newProject('TP', 'project');
+  const r = newRouter('2911') as RouterDevice;
+  const s = newSwitch('3560-24PS') as SwitchDevice;
+  p.devices.push(r, s);
+  r.roas = { iface: 'Gi0/0', vlanIds: [10, 110], helperAddress: '' };
+  r.rip = { excluded: [], passive: ['Gi0/0.10', 'Gi0/0.110', 'Gi0/1'].map((iface) => ({ iface, passive: false })), defaultOriginate: false };
+  r.aclBindings = [{ aclId: 'a', iface: 'Gi0/0.10', direction: 'in' }, { aclId: 'a', iface: 'Gi0/0.110', direction: 'in' }];
+  s.l3 = { ...newSwitchL3(), rip: { excluded: [], passive: ['Vlan10', 'Vlan110'].map((iface) => ({ iface, passive: false })), defaultOriginate: false } };
+  removeVlanUsages(p, 10);
+  expect(r.rip.passive.map((x) => x.iface)).toEqual(['Gi0/0.110', 'Gi0/1']);
+  expect(r.aclBindings.map((b) => b.iface)).toEqual(['Gi0/0.110']);
+  expect(s.l3.rip!.passive.map((x) => x.iface)).toEqual(['Vlan110']);
 });
