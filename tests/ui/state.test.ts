@@ -265,13 +265,100 @@ describe('quitter le projet quand le navigateur refuse de garder le brouillon', 
   });
 });
 
+describe('« Accueil » puis « Reprendre » dans le même onglet : les mots de passe reviennent', () => {
+  const clickHome = () => fireEvent.click(screen.getByRole('button', { name: 'Accueil' }));
+  const resume = () => fireEvent.click(screen.getByRole('button', { name: /^Reprendre/ }));
+  const passwords = () => {
+    const s = app.project!.devices[0].security;
+    return [s.enableSecret, s.consolePassword, s.vtyPassword, s.ssh.userSecret];
+  };
+  function withPasswords() {
+    withMgmt();
+    const s = app.project!.devices[0].security;
+    [s.enableSecret, s.consolePassword, s.vtyPassword, s.ssh.userSecret] = ['Ena1', 'Con1', 'Vty1', 'Ssh1'];
+  }
+
+  it('gardés en mémoire, jamais écrits dans le navigateur ; une seconde fois aussi', async () => {
+    withPasswords();
+    for (const enable of ['Ena1', 'Ena2']) {
+      app.project!.devices[0].security.enableSecret = enable;
+      await clickHome();
+      expect(localStorage.getItem('koala:draft')).not.toMatch(/Ena[12]|Con1|Vty1|Ssh1/);
+      expect(document.getElementById('start-resume-desc')!.textContent).toContain('mots de passe compris');
+      await resume();
+      expect(passwords()).toEqual([enable, 'Con1', 'Vty1', 'Ssh1']);
+    }
+  });
+
+  it('la saisie de l’assistant VLSM reste aussi ; un autre projet la remet à zéro', async () => {
+    withMgmt();
+    state.vlsmInput.base = '172.16.0.0/16';
+    await clickHome();
+    await resume();
+    expect(state.vlsmInput.base).toBe('172.16.0.0/16');
+    openProject(newProject('Autre', 'project'));
+    expect(state.vlsmInput.base).toBe('');
+  });
+
+  it('projet suivant refusé par le navigateur : sa saisie VLSM ne passe pas dans le projet repris', async () => {
+    withMgmt();
+    await clickHome();
+    openProject({ ...newProject('B', 'project'), devices: [newSwitch()] });
+    state.vlsmInput.base = '172.16.0.0/16';
+    vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => { throw new Error('plein'); });
+    await tick();
+    await clickHome();
+    await answerDialog('Quitter sans garder');
+    await resume();
+    expect(app.project?.name).toBe('TP');
+    expect(state.vlsmInput.base).toBe('');
+  });
+
+  it('un autre onglet a gardé un autre travail : c’est lui qui est repris', async () => {
+    withPasswords();
+    await clickHome();
+    const other = loadDraft()!;
+    other.name = 'Ailleurs';
+    saveDraft(other);
+    window.dispatchEvent(new StorageEvent('storage', { key: 'koala:draft' }));
+    await tick();
+    expect(document.getElementById('start-resume-desc')!.textContent).toContain('sauf les mots de passe');
+    await resume();
+    expect(app.project?.name).toBe('Ailleurs');
+    expect(passwords()).toEqual(['', '', '', '']);
+  });
+
+  it('depuis l’accueil, « Recharger » prévient encore : la mémoire sera vidée', async () => {
+    withPasswords();
+    signalerMiseAJour(() => {});
+    await clickHome();
+    expect(screen.getByText(/Nouvelle version disponible/).textContent).toContain('mots de passe ne seront pas gardés');
+    // Effacé depuis un autre onglet : plus rien à perdre.
+    localStorage.clear();
+    window.dispatchEvent(new StorageEvent('storage', { key: null }));
+    await tick();
+    expect(screen.getByText(/Nouvelle version disponible/).textContent).not.toContain('mots de passe');
+    signalerMiseAJour(null);
+  });
+
+  it('tout effacé depuis l’accueil : le bandeau ne parle plus de mots de passe', async () => {
+    withPasswords();
+    signalerMiseAJour(() => {});
+    await clickHome();
+    state.eraseAll();
+    await tick();
+    expect(screen.getByText(/Nouvelle version disponible/).textContent).not.toContain('mots de passe');
+    signalerMiseAJour(null);
+  });
+});
+
 describe('les mots de passe ne sont pas gardés : c’est dit avant de quitter et au retour', () => {
   it('bouton « Accueil », bandeau de mise à jour et « Reprendre »', async () => {
     withMgmt();
     signalerMiseAJour(() => {});
     await tick();
     const home = screen.getByRole('button', { name: 'Accueil' });
-    expect(home.title).toContain('sauf les mots de passe');
+    expect(home.title).toContain('mots de passe, seulement tant que cet onglet reste ouvert');
     expect(screen.getByText(/Nouvelle version disponible/).textContent).toContain('mots de passe ne seront pas gardés');
     await fireEvent.click(home);
     expect(document.getElementById('start-resume-desc')!.textContent).toContain('sauf les mots de passe');

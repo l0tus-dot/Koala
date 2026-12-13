@@ -41,7 +41,7 @@ export type VlsmNeed = { label: string; hosts: number | null; kind: 'vlan' | 'li
 /**
  * Saisie de l'assistant VLSM, gardée quand on le ferme. needs à null : besoins repris du plan à la prochaine ouverture.
  * planKey : clé du plan quand les besoins en ont été repris ; plan changé depuis, besoins repris à nouveau.
- * Remise à zéro à l'ouverture d'un autre projet ; mémoire de session seulement.
+ * Remise à zéro à l'ouverture d'un autre projet, gardée par « Accueil » puis « Reprendre » ; mémoire de session seulement.
  */
 export const vlsmInput: { base: string; gateway: 'first' | 'last'; needs: VlsmNeed[] | null; planKey: string } = $state({
   base: '',
@@ -55,11 +55,16 @@ export function vlsmPlanKey(p: Project): string {
   return JSON.stringify(p.vlans.map((v) => [v.id, v.name, v.hostsWanted ?? null]));
 }
 
-export function openProject(p: Project): void {
-  clearExcluded();
+function clearVlsm(): void {
   vlsmInput.base = '';
   vlsmInput.gateway = 'last';
   vlsmInput.needs = null;
+}
+
+export function openProject(p: Project): void {
+  clearExcluded();
+  // « Reprendre » dans le même onglet : la saisie de l'assistant VLSM reste.
+  if (p !== kept) clearVlsm();
   app.project = p;
   // Projet sans équipement : on commence par le plan d'adressage ; équipement seul : toujours son formulaire.
   app.view = p.mode === 'single' ? 'device' : p.devices.length === 0 ? 'plan' : settings.openPage;
@@ -88,6 +93,7 @@ export function launch(): void {
 /** Efface tout ce que Koala garde dans ce navigateur (projet, réglages, largeurs) et revient à l'accueil. */
 export function eraseAll(): void {
   closeProject();
+  kept = null;
   settingsPage.open = false;
   startFocus.pending = true;
   resetSettings();
@@ -132,7 +138,7 @@ export async function confirmReplace(): Promise<boolean> {
 }
 
 /** Dernière copie du projet que cet onglet a réussi à garder dans le brouillon. */
-let kept: Project | null = null;
+let kept = $state.raw<Project | null>(null);
 /** Projet affiché quand un autre onglet a tout effacé : gardé à nouveau seulement s'il est modifié ici. */
 let erased: Project | null = null;
 
@@ -146,6 +152,18 @@ function keepDraft(snap: Project): boolean {
   if (!saveDraft(snap)) return false;
   kept = snap;
   return true;
+}
+
+/**
+ * Projet quitté dans cet onglet, si c'est encore lui le brouillon : copie en mémoire avec ses mots de passe, qui ne
+ * sont jamais écrits dans le navigateur et disparaissent avec l'onglet.
+ */
+export function keptCopy(): Project | null {
+  return kept && isDraft(kept) ? kept : null;
+}
+
+export function hasPasswords(p: Project | null): boolean {
+  return !!p?.devices.some(({ security: s }) => s.enableSecret || s.consolePassword || s.vtyPassword || s.ssh.userSecret);
 }
 
 /** Avant « Accueil » ou « Recharger » : confirmation si le brouillon du navigateur n'est pas celui de ce projet non vide. */
@@ -170,7 +188,8 @@ export async function confirmLeave(): Promise<boolean> {
 
 export function closeProject(): void {
   const snap = projectSnapshot();
-  if (snap) keepDraft(snap);
+  // Projet non gardé : « Reprendre » rendra le précédent, sans la saisie VLSM de celui-ci.
+  if (snap && !keepDraft(snap)) clearVlsm();
   // Retour à l'accueil depuis un projet : le focus ira sur son titre.
   startFocus.pending = !!app.project;
   formFocus.pending = false;

@@ -12,12 +12,21 @@
 </script>
 
 <script lang="ts">
-  import { app, confirmLeave } from './state.svelte';
+  import { app, confirmLeave, hasPasswords, keptCopy } from './state.svelte';
+
+  /** Le brouillon change aussi depuis un autre onglet. */
+  let changes = $state(0);
+  const unsaved = $derived.by(() => {
+    void changes;
+    return !!app.project || hasPasswords(keptCopy());
+  });
 
   async function reload() {
     if (await confirmLeave()) recharger?.();
   }
 </script>
+
+<svelte:window onstorage={() => changes++} />
 
 <!--
   Le brouillon est enregistré automatiquement, sauf les mots de passe : « Recharger » prévient s'il n'a pas pu l'être.
@@ -26,7 +35,7 @@
 <div role="status">
   {#if recharger}
     <div class="update">
-      <span>Nouvelle version disponible.{#if app.project}{' '}Les mots de passe ne seront pas gardés : enregistre d'abord si besoin.{/if}</span>
+      <span>Nouvelle version disponible.{#if unsaved}{' '}Les mots de passe ne seront pas gardés : enregistre d'abord si besoin.{/if}</span>
       <button type="button" class="small primary" onclick={reload}>Recharger</button>
     </div>
   {/if}
