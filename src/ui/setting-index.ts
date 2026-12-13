@@ -35,7 +35,7 @@ export const SETTINGS: Record<SectionKey, [label: string, words?: string][]> = {
     ['Réseau à traduire', 'source inside'], ['NAT statique', 'redirection port ip publique']],
 };
 
-export type Found = { key: SectionKey; label: string; where: string } | { port: string };
+export type Found = { key: SectionKey; label: string; where: string } | { ports: string[] };
 
 export const plain = (s: string) => s.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase();
 
@@ -50,7 +50,9 @@ export function findSettings(d: Device, shown: SectionKey[], query: string): Fou
       .map(([label]) => ({ key, label, where }));
   });
   const rank = (h: { label: string }) => (words.every((w) => plain(h.label).includes(w)) ? 0 : 1);
-  return [...ports.slice(0, 1).map((port) => ({ port })), ...hits.sort((a, b) => rank(a) - rank(b))].slice(0, 8);
+  // Une plage (« Fa0/1-12 ») se règle d'un coup sur un switch ; un routeur se règle port par port.
+  const face = ports.length ? [{ ports: d.kind === 'switch' ? ports : ports.slice(0, 1) }] : [];
+  return [...face, ...hits.sort((a, b) => rank(a) - rank(b))].slice(0, 8);
 }
 
 /** Met le focus sur le réglage qui porte ce libellé ; champ absent (option éteinte, liste vide) : premier contrôle de la catégorie, et rend false. */

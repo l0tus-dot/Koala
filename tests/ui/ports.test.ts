@@ -284,6 +284,56 @@ it('supprimer un VLAN retire aussi les choix RIP et les ACL de son interface', (
   expect(s.l3.rip!.passive.map((x) => x.iface)).toEqual(['Vlan110']);
 });
 
+describe('ACL appliquées à un port qui n’a plus d’adresse', () => {
+  const acl = (id: string) => ({ id, type: 'standard', naming: 'numbered', ref: '10', rules: [] }) as unknown as NonNullable<SwitchDevice['acls']>[number];
+  const bind = (iface: string, aclId = 'a') => ({ aclId, iface, direction: 'in' as const });
+
+  it.each(['free', 'access', 'trunk'] as const)('port routé passé en %s : ses ACL partent, celles des autres restent', (mode) => {
+    const { p, sw, stash } = project();
+    sw.l3 = { ...newSwitchL3(), routedPorts: [{ iface: 'fa0/20', ip: '10.0.0.1/30', description: '' }, { iface: 'Fa0/2', ip: '', description: '' }] };
+    sw.acls = [acl('a')];
+    sw.aclBindings = [bind('Fa0/20'), bind('Fa0/2'), bind('Vlan10')];
+    setPortMode(p, sw, ['Fa0/20'], mode, stash);
+    expect(sw.aclBindings).toEqual([bind('Fa0/2'), bind('Vlan10')]);
+    // Retour en arrière : elles reviennent avec l'adresse.
+    setPortMode(p, sw, ['Fa0/20'], 'routed', stash);
+    expect(sw.aclBindings).toEqual([bind('Fa0/2'), bind('Vlan10'), bind('Fa0/20')]);
+  });
+
+  it('interface d’un routeur : de même ; une ACL supprimée entre-temps ne revient pas', () => {
+    const r = newRouter('2911') as RouterDevice;
+    const stash: Stash = new Map();
+    const p = newProject('TP', 'project');
+    r.interfaces = [{ iface: 'Gi0/0', ip: '10.0.0.1/30', description: '' }];
+    r.acls = [acl('a'), acl('b')];
+    r.aclBindings = [bind('Gi0/0', 'a'), bind('Gi0/0', 'b')];
+    setPortMode(p, r, ['Gi0/0'], 'free', stash);
+    expect('aclBindings' in r).toBe(false);
+    r.acls.shift();
+    setPortMode(p, r, ['Gi0/0'], 'routed', stash);
+    expect(r.aclBindings).toEqual([bind('Gi0/0', 'b')]);
+  });
+
+  it('remise à la main entre-temps : pas rendue en double', () => {
+    const { p, sw, stash } = project();
+    sw.l3 = { ...newSwitchL3(), routedPorts: [{ iface: 'Fa0/20', ip: '10.0.0.1/30', description: '' }] };
+    sw.acls = [acl('a')];
+    sw.aclBindings = [bind('Fa0/20')];
+    setPortMode(p, sw, ['Fa0/20'], 'free', stash);
+    sw.aclBindings = [bind('fa0/20')];
+    setPortMode(p, sw, ['Fa0/20'], 'routed', stash);
+    expect(sw.aclBindings).toEqual([bind('fa0/20')]);
+  });
+
+  it('2960 : les ACL gardées pour un éventuel retour en 3560 ne bougent pas', () => {
+    const { p, sw, stash } = project('2960-24TT');
+    sw.l3 = { ...newSwitchL3(), routedPorts: [{ iface: 'Fa0/5', ip: '10.0.0.1/30', description: '' }] };
+    sw.aclBindings = [bind('Fa0/5')];
+    setPortMode(p, sw, ['Fa0/5'], 'trunk', stash);
+    expect(sw.aclBindings).toEqual([bind('Fa0/5')]);
+  });
+});
+
 describe('partie de niveau 3 créée par un essai', () => {
   it('« Routé » puis « Libre » : le routage IP ne reste pas allumé', () => {
     const { p, sw, stash } = project();

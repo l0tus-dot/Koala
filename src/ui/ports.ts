@@ -1,7 +1,7 @@
 import { getModel, isLayer3 } from '../catalog/models';
 import { expandPortSpec, groupContiguous, modelPorts, normalizePortSpec } from '../catalog/ports';
 import { newSwitchL3 } from '../model/factories';
-import type { Device, Project, RouterDevice, RouterIface, RoutedPort, SwitchDevice, TrunkPort } from '../model/types';
+import type { AclBinding, Device, Project, RouterDevice, RouterIface, RoutedPort, SwitchDevice, TrunkPort } from '../model/types';
 import { isVlanId } from '../model/vlan';
 import type { Alert } from '../validation/types';
 import { plural } from './devices';
@@ -126,6 +126,29 @@ export function moveRoas(r: RouterDevice, port: string): void {
   r.roas.iface = port;
 }
 
+/**
+ * ACL appliquées à un port : retirées quand il perd son adresse (elles ne désigneraient plus aucune interface), rendues
+ * quand il la retrouve, sauf si l'ACL a été supprimée ou remise à la main entre-temps.
+ */
+function moveBindings(d: Device, port: string, mode: PortMode, stash: Stash): void {
+  const key = `${d.id} ${port} acl`;
+  const all = d.aclBindings ?? [];
+  let next = all;
+  if (mode === 'routed') {
+    const back = ((stash.get(key) as AclBinding[] | undefined) ?? []).filter((b) => d.acls?.some((a) => a.id === b.aclId)
+      && !all.some((x) => x.aclId === b.aclId && x.direction === b.direction && isPort(x.iface, port)));
+    stash.delete(key);
+    if (back.length) next = [...all, ...back];
+  } else if (routedRow(d, port) >= 0) {
+    const gone = all.filter((b) => isPort(b.iface, port));
+    stash.set(key, copy(gone));
+    if (gone.length) next = all.filter((b) => !gone.includes(b));
+  }
+  if (next === all) return;
+  if (next.length) d.aclBindings = next;
+  else delete d.aclBindings;
+}
+
 /** Donne un usage à ces ports ; ceux qui l'ont déjà gardent leur ligne. */
 export function setPortMode(project: Project, d: Device, ports: string[], mode: PortMode, stash: Stash): void {
   for (const port of ports) {
@@ -133,6 +156,7 @@ export function setPortMode(project: Project, d: Device, ports: string[], mode: 
     if (from === mode) continue;
     stashPort(d, port, stash);
     const kept = copy(stash.get(stashKey(d, port, mode)));
+    moveBindings(d, port, mode, stash);
     const gone = new Set([port]);
     dropRows(routedRows(d), gone);
     if (d.kind === 'router') {

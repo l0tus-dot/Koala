@@ -1,5 +1,6 @@
 <script lang="ts">
   import { tick } from 'svelte';
+  import { groupContiguous } from '../catalog/ports';
   import type { Device, Project } from '../model/types';
   import type { Alert } from '../validation/types';
   import { countLevels, plural, SECTION_TITLES, sectionFilled, type SectionKey } from './devices';
@@ -88,7 +89,7 @@
             <!-- Le clavier passe par le champ (aria-activedescendant) ; mousedown y garde le focus jusqu'au clic. -->
             <!-- svelte-ignore a11y_click_events_have_key_events -->
             <li id="{uid}-{i}" role="option" aria-selected={i === at} tabindex="-1" onmousedown={(e) => e.preventDefault()} onclick={() => choose(f)}>
-              {#if 'port' in f}Port {f.port} <small>Façade</small>{:else}{f.label} <small>{f.where}</small>{/if}
+              {#if 'ports' in f}{f.ports.length > 1 ? 'Ports' : 'Port'} {groupContiguous(f.ports).join(', ')} <small>Façade</small>{:else}{f.label} <small>{f.where}</small>{/if}
             </li>
           {/each}
         </ul>

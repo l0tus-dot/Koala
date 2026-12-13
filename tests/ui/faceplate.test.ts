@@ -224,6 +224,18 @@ describe('défauts trouvés en relecture', () => {
     await tick();
   };
 
+  it('chercher une plage choisit tous ses ports, focus sur le premier ; ce qui dépasse du switch est laissé', async () => {
+    open();
+    const box = screen.getByRole('combobox', { name: 'Rechercher un réglage' });
+    await fireEvent.input(box, { target: { value: 'fa0/5-8' } });
+    expect(screen.getAllByRole('option')[0].textContent).toContain('Ports Fa0/5-8');
+    await search('fa0/5-8');
+    expect(pressed()).toEqual(['Fa0/5', 'Fa0/6', 'Fa0/7', 'Fa0/8']);
+    expect(document.activeElement).toBe(port('Fa0/5'));
+    await search('Fa0/23-30');
+    expect(pressed()).toEqual(['Fa0/23', 'Fa0/24']);
+  });
+
   it('après une recherche, Maj + clic part du port trouvé', async () => {
     open();
     await fireEvent.click(port('Fa0/2'));

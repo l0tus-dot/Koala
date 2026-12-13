@@ -79,10 +79,10 @@
   let panelBox = $state<HTMLElement>();
   /** Réglage trouvé par la recherche : on y va, focus compris. */
   async function goTo(f: Found) {
-    if ('port' in f) picked = [f.port];
+    if ('ports' in f) picked = f.ports;
     else openSection(f.key);
     await tick();
-    if ('port' in f) root?.querySelector<HTMLElement>(`[data-port="${f.port}"]`)?.focus();
+    if ('ports' in f) root?.querySelector<HTMLElement>(`[data-port="${f.ports[0]}"]`)?.focus();
     else if (panelBox) focusSetting(panelBox, f.label);
   }
 
