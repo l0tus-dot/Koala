@@ -1,5 +1,20 @@
 # Notes de version
 
+## 1.5.2 (décembre 2026)
+
+### Modifié
+
+- **Affichage allégé** : chaque écran montre d'abord l'essentiel, le reste s'ouvre en un clic.
+  - **Plan d'adressage** : adresses utilisables, plage, masque et diffusion s'affichent avec « Détails des réseaux », et restent affichées quand tu changes d'écran et reviens. Un même avertissement sur plus de trois VLANs est écrit une seule fois.
+  - **Équipement** : la recherche est en haut, à côté du nom ; le modèle se choisit dans « Général » ; « Administration à distance » devient « Administration ».
+  - **Configuration** : les conseils sont dans « Avant de coller ». L'avertissement sur les mots de passe arrive après un téléchargement.
+  - **Page « Configurations »** : les équipements sont repliés à l'arrivée ; « Copier » et « Télécharger .txt » restent visibles.
+  - **Alertes** : rangées par endroit (plan, puis chaque équipement), erreurs d'abord.
+  - **Accueil** : « Reprendre » est l'action principale quand un projet est en cours.
+  - **Paramètres** : une catégorie à la fois ; la recherche cherche dans toutes.
+- **« Enregistrer »** n'est surligné que s'il y a un changement à enregistrer : il revient au repos après le téléchargement du fichier, ou si tu rétablis les valeurs d'origine.
+- **Changer d'équipement** se fait dans le menu de gauche, en un clic : les boutons « ← SW1 » et « R1 → » du bas du formulaire sont retirés. Le formulaire et la configuration repartent du haut, et le menu défile pour montrer l'équipement choisi. Alt + ↑/↓ marche toujours.
+
 ## 1.5.1 (décembre 2026)
 
 ### Nouveau
