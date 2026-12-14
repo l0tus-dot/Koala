@@ -256,7 +256,7 @@ describe('assistant VLSM : robustesse', () => {
     expect(screen.getByText('192.168.1.0/28')).toBeTruthy();
     await fireEvent.input(screen.getByLabelText('Hôtes du besoin 1'), { target: { value: '20' } });
     expect(screen.queryByText('192.168.1.0/28')).toBeNull();
-    expect((screen.getByRole('button', { name: 'Appliquer au plan' }) as HTMLButtonElement).disabled).toBe(true);
+    expect(screen.queryByRole('button', { name: 'Appliquer au plan' })).toBeNull();
   });
 
   it('refuse un VLAN en double ou hors plage', async () => {

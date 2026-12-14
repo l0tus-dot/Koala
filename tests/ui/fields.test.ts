@@ -84,8 +84,8 @@ describe('alertes sous un champ sans le nom de l’équipement (point 7)', () =>
     expect(under.textContent).toMatch(/^L'adresse d'administration « x » est illisible/);
     expect(under.textContent).not.toContain('SW1 :');
     await fireEvent.click(screen.getByRole('button', { name: 'Afficher les alertes' }));
-    const list = screen.getByRole('list', { name: 'Liste des alertes' });
-    expect(within(list).getByText(/SW1 : l'adresse d'administration « x »/)).toBeTruthy();
+    const list = screen.getByRole('group', { name: 'Liste des alertes' });
+    expect(within(list).getByText(/^L'adresse d'administration « x »/)).toBeTruthy();
   });
 });
 

@@ -3,7 +3,7 @@ import { cleanup, fireEvent, render, screen, within } from '@testing-library/sve
 import { answerDialog } from './dialog-helpers';
 import { tick } from 'svelte';
 import App from '../../src/App.svelte';
-import { choose, openTab, startAt } from './tab';
+import { choose, openTab, pickModel, startAt } from './tab';
 import { app, closeProject, openProject, upsertVlan } from '../../src/ui/state.svelte';
 import { newProject, newRouter, newSwitch } from '../../src/model/factories';
 import { defaultExclusions } from '../../src/generators/cisco-ios/router';
@@ -59,7 +59,7 @@ await openTab('dhcp');
 
   it("ne propose que les interfaces du modèle choisi", async () => {
     routerProject();
-    await choose('Modèle', '4321');
+    await pickModel('4321');
     expect(router().model).toBe('4321');
     await fireEvent.click(screen.getByRole('button', { name: '+ Interface' }));
     const select = screen.getByLabelText('Interface 1') as HTMLSelectElement;
@@ -70,7 +70,7 @@ await openTab('dhcp');
     routerProject();
     await fireEvent.click(screen.getByRole('button', { name: '+ Interface' }));
     await fireEvent.change(screen.getByLabelText('Interface 1'), { target: { value: 'Gi0/2' } });
-    await choose('Modèle', '4321');
+    await pickModel('4321');
     expect(router().interfaces[0].iface).toBe('Gi0/2');
     expect(screen.getByText(/l'interface « Gi0\/2 » n'existe pas sur ce modèle/i)).toBeTruthy();
   });

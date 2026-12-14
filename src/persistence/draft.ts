@@ -2,12 +2,14 @@ import type { Project } from '../model/types';
 import { parseProjectFile, serializeProject } from './file';
 
 export const DRAFT_KEY = 'koala:draft';
+/** Dernière version enregistrée dans un fichier, ou ouverte : sert à savoir si le brouillon a changé depuis. */
+export const SAVED_KEY = 'koala:enregistre';
 
 /** Sauvegarde automatique, jamais de mots de passe ; false si le navigateur refuse (quota dépassé, stockage indisponible). */
-export function saveDraft(p: Project): boolean {
+export function saveDraft(p: Project, key = DRAFT_KEY): boolean {
   const text = serializeProject(p, { includePasswords: false });
   try {
-    localStorage.setItem(DRAFT_KEY, text);
+    localStorage.setItem(key, text);
     return true;
   } catch {
     return false;
@@ -20,9 +22,9 @@ export function isDraft(p: Project): boolean {
   return r.ok && JSON.stringify(loadDraft()) === JSON.stringify(r.project);
 }
 
-export function loadDraft(): Project | null {
+export function loadDraft(key = DRAFT_KEY): Project | null {
   try {
-    const text = localStorage.getItem(DRAFT_KEY);
+    const text = localStorage.getItem(key);
     if (text === null) return null;
     const r = parseProjectFile(text);
     return r.ok ? r.project : null;

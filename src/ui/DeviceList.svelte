@@ -10,7 +10,8 @@
   /** current : équipement marqué comme affiché (null en vue plan : aucun). */
   let { project, current: shown }: { project: Project; current: string | null } = $props();
 
-  const modelOf = (key: string) => getModel(key)?.label ?? key;
+  /** « Switch 2960-24TT » : tous les modèles sont des Cisco. */
+  const modelOf = (key: string) => getModel(key)?.label.replace(' Cisco', '') ?? key;
 
   // Mode équipement seul : pas d'ajout, sauf s'il ne reste aucun équipement.
   const canAdd = $derived(project.mode !== 'single' || project.devices.length === 0);
@@ -21,19 +22,16 @@
     {@const current = d.id === shown}
     <li>
       <button type="button" class="card {d.kind}" class:current aria-current={current ? 'true' : undefined}
-        aria-keyshortcuts="Alt+ArrowUp Alt+ArrowDown" data-device-id={d.id} title={settings.menuCollapsed ? `${deviceName(d)} (${modelOf(d.model)})` : undefined} onclick={() => selectDevice(d.id)}>
+        aria-keyshortcuts="Alt+ArrowUp Alt+ArrowDown" data-device-id={d.id} title={[settings.menuCollapsed && `${deviceName(d)} (${modelOf(d.model)})`, project.devices.length > 1 && 'Alt + ↑/↓ pour changer d’équipement'].filter(Boolean).join('\n') || undefined} onclick={() => selectDevice(d.id)}>
         <DeviceIcon kind={d.kind} />
         <span class="names">
-          <span class="line"><strong class="host">{deviceName(d)}</strong><StatusBadge deviceId={d.id} /></span>
+          <span class="line"><strong class="host">{deviceName(d)}</strong><StatusBadge deviceId={d.id} compact /></span>
           <small class="model">{modelOf(d.model)}</small>
         </span>
       </button>
     </li>
   {/each}
 </ul>
-{#if project.devices.length > 1}
-  <p class="hint alt-hint">Alt + ↑/↓ pour changer d’équipement</p>
-{/if}
 {#if project.devices.length === 0}
   <p class="hint">Aucun équipement : ajoute un switch ou un routeur.</p>
 {/if}
@@ -56,34 +54,29 @@
   .card.current {
     border-color: var(--rail-on-ink); box-shadow: inset 0 0 0 1px var(--rail-on-ink);
     background: var(--rail-on); color: var(--rail-on-ink); --muted: var(--rail-on-muted);
+    --mark-ok: var(--rail-on-muted); --mark-warn: #6b4300; --mark-error: #8f1d14;
   }
   /* Couleurs forcées (contraste élevé de Windows) : fonds et ombres disparaissent, un contour les remplace. */
   @media (forced-colors: active) {
     .card.current:not(:focus-visible) { outline: 2px solid Highlight; outline-offset: -2px; }
   }
   .names { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 0.15rem; line-height: 1.2; }
-  .line { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.15rem 0.4rem; }
+  .line { display: flex; align-items: center; justify-content: space-between; gap: 0.15rem 0.4rem; }
   .host { overflow-wrap: anywhere; min-width: 3ch; }
   .model { color: var(--muted); font-size: 0.78rem; }
   .hint { margin: 0.5rem 0.25rem 0; font-size: 0.78rem; }
-  /* Pas de touche Alt sur un écran tactile seul. */
-  @media (hover: none) and (pointer: coarse) {
-    .alt-hint { display: none; }
-  }
   .actions { margin: 0.75rem 0 0; }
   .actions button { flex: 1 0 auto; }
   /* Menu replié (paramètres) : pictogramme, nom court dessous, état réduit à son signe. Le reste est lu et dans l'infobulle. */
   @media (min-width: 56.26rem) {
-    :global(.collapsed) .card { flex-direction: column; gap: 0.2rem; padding: 0.4rem 0.2rem; text-align: center; }
+    :global(.collapsed) .card { position: relative; flex-direction: column; gap: 0.2rem; padding: 0.4rem 0.2rem; text-align: center; }
     :global(.collapsed) .names { width: 100%; }
     :global(.collapsed) .line { justify-content: center; flex-wrap: nowrap; }
-    :global(.collapsed) .host { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 0.72rem; }
+    :global(.collapsed) .host { font-size: 0.72rem; }
+    /* À côté du pictogramme : le nom garde toute la largeur. */
+    :global(.collapsed) .line > :global(.state) { position: absolute; top: 0.3rem; right: 0.2rem; }
+    :global(.collapsed) .line > :global(.state span[aria-hidden]) { display: none; }
     :global(.collapsed) .devices { margin-top: 0.75rem; }
-    /* Texte à taille nulle : toujours lu, remplacé à l'écran par « ✓ » ou « ! » (non lu : / '', inconnu avant 2024). */
-    :global(.collapsed) .card :global(.badge) { flex: none; width: 1.1rem; padding: 0; font-size: 0; }
-    :global(.collapsed) .card :global(.badge > span) { display: none; }
-    :global(.collapsed) .card :global(.badge)::before { content: '!'; content: '!' / ''; font-size: 0.7rem; line-height: 1rem; }
-    :global(.collapsed) .card :global(.badge.ok)::before { content: '✓'; content: '✓' / ''; }
     :global(.collapsed) :is(.model, .hint) {
       position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap;
     }

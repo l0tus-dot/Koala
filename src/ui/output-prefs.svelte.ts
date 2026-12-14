@@ -2,8 +2,8 @@ import type { BlockId } from '../generators/types';
 
 /** Panneau « Options » ouvert : gardé ici pour survivre à un passage par le plan ; pour cette visite seulement. */
 export const optionsPanel = $state({ open: false });
-/** Même panneau sur la page « Configurations » : ouvert d'emblée, c'est là qu'on personnalise. */
-export const configsOptionsPanel = $state({ open: true });
+/** Même panneau sur la page « Configurations ». */
+export const configsOptionsPanel = $state({ open: false });
 
 /**
  * Blocs exclus de la copie et du téléchargement, par équipement (identifiant). Pour cette visite seulement :

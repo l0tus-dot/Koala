@@ -26,7 +26,7 @@ describe('accueil', () => {
     expect(screen.getByRole('heading', { name: 'Que veux-tu faire ?' })).toBeTruthy();
     const nouveau = screen.getByRole('button', { name: 'Nouveau projet' });
     expect(nouveau.getAttribute('aria-describedby')).toBeTruthy();
-    expect(document.getElementById(nouveau.getAttribute('aria-describedby')!)?.textContent).toMatch(/Plan d'adressage/);
+    expect(document.getElementById(nouveau.getAttribute('aria-describedby')!)?.textContent).toMatch(/VLANs/);
     expect(screen.getByRole('button', { name: 'Ouvrir un projet' })).toBeTruthy();
     expect(screen.getByText(/rien ne quitte ton ordinateur/)).toBeTruthy();
     // Le schéma (routeur, switch, VLAN) est décoratif : masqué aux lecteurs d'écran.
@@ -58,7 +58,7 @@ describe('accueil', () => {
     await fireEvent.click(screen.getByRole('button', { name: 'Un switch' }));
     expect(app.project?.mode).toBe('single');
     expect(app.project?.devices.map((d) => d.kind)).toEqual(['switch']);
-    expect(screen.getByRole('heading', { name: 'Configuration générée' })).toBeTruthy();
+    expect(screen.getByRole('heading', { name: 'Configuration de SW1' })).toBeTruthy();
   });
 
   it('propose Reprendre « nom » avec un brouillon', async () => {

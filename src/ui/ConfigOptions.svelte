@@ -3,7 +3,7 @@
   import { settings } from './settings.svelte';
 
   /**
-   * Options de la configuration générée, repliées sur une ligne qui rappelle celles qui sont actives.
+   * Options de la configuration générée, repliées sur une ligne qui rappelle celles qui sont actives (sauf les couleurs, d'origine).
    * vlanDetailable : l'option « Détails des VLAN » aurait un effet. children : groupes propres à une page,
    * placés en premier ; active : leurs options actives, à rappeler aussi.
    */
@@ -14,13 +14,12 @@
     ...active,
     settings.comments && 'Commentaires',
     vlanDetailable && settings.vlanDetails && 'Détails des VLAN',
-    settings.colors && 'Couleurs',
     settings.lineNumbers && 'Numéros de ligne',
   ].filter(Boolean));
 </script>
 
 <details class="options" bind:open>
-  <summary><span class="opt-title">Options</span> <span class="active">{reminder.join(', ') || 'aucune activée'}</span></summary>
+  <summary><span class="opt-title">Options</span> <span class="active">{reminder.join(', ')}</span></summary>
   <div class="groups">
     {@render children?.()}
     <fieldset>
@@ -46,7 +45,7 @@
 </details>
 
 <style>
-  .options { flex: 1 1 17rem; min-width: 0; border: 1px solid var(--border); border-radius: 6px; font-size: 0.9rem; color: var(--text); }
+  .options { flex: 1 1 12rem; min-width: 0; border: 1px solid var(--border); border-radius: 6px; font-size: 0.9rem; color: var(--text); }
   .options summary {
     display: flex; align-items: center; gap: 0.6rem; min-height: max(2.4rem, var(--target-size)); padding: 0.3rem 0.7rem; box-sizing: border-box;
     border-radius: 6px; cursor: pointer; list-style: none;

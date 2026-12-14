@@ -1,5 +1,5 @@
 import { cleanup, fireEvent, render, screen, within } from '@testing-library/svelte';
-import { tick } from 'svelte';
+import { flushSync, tick } from 'svelte';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import App from '../../src/App.svelte';
 import { newProject, newRouter, newSwitch, newSwitchL3 } from '../../src/model/factories';
@@ -7,7 +7,6 @@ import type { Project, SwitchDevice } from '../../src/model/types';
 import { loadDraft, saveDraft } from '../../src/persistence/draft';
 import { configText } from '../../src/ui/config-export';
 import deviceConfig from '../../src/ui/DeviceConfig.svelte?raw';
-import deviceList from '../../src/ui/DeviceList.svelte?raw';
 import { maskSecret } from '../../src/ui/highlight';
 import { CATEGORIES, OPTIONS, defaultSettings, type OptionId } from '../../src/ui/settings-list';
 import {
@@ -41,7 +40,16 @@ async function openPage() {
   render(App);
   await fireEvent.click(screen.getByRole('button', { name: 'Paramètres' }));
 }
-const row = (id: OptionId) => document.querySelector<HTMLElement>(`[data-option="${id}"]`)!;
+const pick = (title: string) => {
+  fireEvent.click(within(screen.getByRole('navigation', { name: 'Catégories de paramètres' })).getByRole('button', { name: title }));
+  flushSync();
+};
+/** Ligne d'une option ; ouvre sa catégorie s'il le faut : une seule est affichée. */
+const row = (id: OptionId) => {
+  const find = () => document.querySelector<HTMLElement>(`[data-option="${id}"]`)!;
+  if (!find()) pick(CATEGORIES.find((c) => c.key === OPTIONS[id].category)!.title);
+  return find();
+};
 
 describe('définition des options', () => {
   it('chaque option a une catégorie connue, un libellé unique et une valeur par défaut valide', () => {
@@ -193,9 +201,7 @@ describe('taille du texte et écran étroit', () => {
 });
 
 describe('menu et navigation', () => {
-  it('signes du menu replié : écriture comprise de tous les navigateurs avant la récente', () => {
-    for (const sign of ['!', '✓']) expect(deviceList).toContain(`content: '${sign}'; content: '${sign}' / '';`);
-  });
+
 
   it('tri : ajout, nom, type, problèmes d’abord ; Alt + ↑/↓ suit le même ordre', () => {
     openProject(project());
@@ -203,7 +209,7 @@ describe('menu et navigation', () => {
     expect(names()).toEqual(['SW10', 'R1', 'SW2']);
     settings.deviceSort = 'name';
     expect(names()).toEqual(['R1', 'SW2', 'SW10']);
-    expect(neighbourDevice(-1)?.hostname).toBe('SW2');
+    expect(neighbourDevice(-1, app.selectedDeviceId)?.hostname).toBe('SW2');
     settings.deviceSort = 'kind';
     expect(names()).toEqual(['SW10', 'SW2', 'R1']);
     expect(app.project!.devices.map((d) => d.hostname)).toEqual(['SW10', 'R1', 'SW2']);
@@ -289,13 +295,13 @@ describe('écran de travail', () => {
     expect(screen.queryByRole('separator', { name: 'Largeur du formulaire' })).toBeNull();
     settings.outputPosition = 'hidden';
     await tick();
-    expect(screen.queryByRole('heading', { name: 'Configuration générée' })).toBeNull();
+    expect(screen.queryByRole('heading', { name: /^Configuration/ })).toBeNull();
     expect(document.querySelector('.to-config')).toBeNull();
     const single = newProject('Seul', 'single');
     single.devices.push(newSwitch());
     openProject(single);
     await tick();
-    expect(screen.getByRole('heading', { name: 'Configuration générée' })).toBeTruthy();
+    expect(screen.getByRole('heading', { name: 'Configuration de SW1' })).toBeTruthy();
   });
 
   it('bulle des VLAN retirée sur demande', async () => {
@@ -326,7 +332,7 @@ describe('configuration générée', () => {
     const all = () => [...document.querySelectorAll<HTMLDetailsElement>('.output article details')];
     expect(all().length).toBeGreaterThan(0);
     expect(all().every((d) => d.open)).toBe(true);
-    await fireEvent.click(screen.getByRole('button', { name: 'Tout replier' }));
+    await fireEvent.click(screen.getByRole('button', { name: 'Explications' }));
     expect(all().some((d) => d.open)).toBe(false);
   });
 
@@ -479,12 +485,22 @@ describe('page « Paramètres »', () => {
     expect(field.getAttribute('aria-invalid')).toBeNull();
   });
 
+  it('une catégorie à la fois ; la recherche montre les réponses de toutes', async () => {
+    await openPage();
+    const titles = () => screen.getAllByRole('heading', { level: 2 }).map((h) => h.textContent);
+    expect(titles()).toEqual(['Apparence et lecture']);
+    pick('Nouveaux équipements');
+    expect(titles()).toEqual(['Nouveaux équipements']);
+    await fireEvent.input(screen.getByRole('searchbox'), { target: { value: 'equipement' } });
+    expect(titles().length).toBeGreaterThan(1);
+  });
+
   it('recherche sans accents, dans les libellés et les aides ; rien trouvé : annoncé', async () => {
     await openPage();
     const search = screen.getByRole('searchbox', { name: 'Rechercher un paramètre' });
     await fireEvent.input(search, { target: { value: 'theme' } });
     expect(row('theme')).toBeTruthy();
-    expect(row('split')).toBeNull();
+    expect(document.querySelector('[data-option="split"]')).toBeNull();
     await fireEvent.input(search, { target: { value: 'zzz' } });
     expect(screen.getByText('Aucun paramètre trouvé.')).toBeTruthy();
   });
@@ -500,6 +516,7 @@ describe('page « Paramètres »', () => {
   it('tout rétablir : demandé, puis toutes les options reviennent par défaut', async () => {
     Object.assign(settings, { theme: 'dark', split: true });
     await openPage();
+    pick('Confidentialité et données');
     await fireEvent.click(screen.getByRole('button', { name: 'Tout rétablir' }));
     const dialog = document.querySelector<HTMLElement>('dialog.confirm')!;
     await fireEvent.click(within(dialog).getByRole('button', { name: 'Tout rétablir' }));
@@ -520,11 +537,13 @@ describe('page « Paramètres »', () => {
     const shown = () => [(within(row('switchPrefix')).getByRole('textbox') as HTMLInputElement).value, !!row('switchPrefix').querySelector('.field-err')];
     await type();
     expect(shown()).toEqual(['é', true]);
+    pick('Confidentialité et données');
     await fireEvent.click(screen.getByRole('button', { name: 'Tout rétablir' }));
     await fireEvent.click(within(document.querySelector<HTMLElement>('dialog.confirm')!).getByRole('button', { name: 'Tout rétablir' }));
     await tick();
     expect(shown()).toEqual(['SW', false]);
     await type();
+    pick('Confidentialité et données');
     const file = document.querySelector<HTMLInputElement>('input[type="file"]')!;
     Object.defineProperty(file, 'files', { value: [new File([exportSettings()], 'k.json')] });
     await fireEvent.change(file);

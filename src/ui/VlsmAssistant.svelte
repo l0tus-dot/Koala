@@ -102,24 +102,24 @@
     <label><input type="radio" name="gw" value="last" bind:group={vlsmInput.gateway} /> Dernière adresse utilisable</label>
   </fieldset>
 
-  <div class="needs" bind:this={needRows}>
+  <div class="needs same-rows" bind:this={needRows}>
   {#each needs as n, i (i)}
     <div class="need" data-row>
-      <label>Nom du besoin {i + 1} <input type="text" spellcheck="false" autocapitalize="off" bind:value={n.label} /></label>
-      <Field label="Hôtes du besoin {i + 1}" help="vlsmHosts">
-        {#snippet children(id)}<input {id} type="number" min="1" bind:value={n.hosts} />{/snippet}
+      <label>Nom <input type="text" aria-label="Nom du besoin {i + 1}" spellcheck="false" autocapitalize="off" bind:value={n.label} /></label>
+      <Field label="Hôtes" help="vlsmHosts">
+        {#snippet children(id)}<input {id} aria-label="Hôtes du besoin {i + 1}" type="number" min="1" bind:value={n.hosts} />{/snippet}
       </Field>
-      <Field label="Type du besoin {i + 1}">
+      <Field label="Type">
         {#snippet children(id)}
-        <select {id} bind:value={n.kind}>
+        <select {id} aria-label="Type du besoin {i + 1}" bind:value={n.kind}>
           <option value="vlan">VLAN</option>
           <option value="link">Liaison</option>
         </select>
         {/snippet}
       </Field>
       {#if n.kind === 'vlan'}
-        <Field label="VLAN du besoin {i + 1}">
-          {#snippet children(id)}<input {id} type="number" min="1" max="4094" bind:value={n.vlanId} />{/snippet}
+        <Field label="VLAN">
+          {#snippet children(id)}<input {id} aria-label="VLAN du besoin {i + 1}" type="number" min="1" max="4094" bind:value={n.vlanId} />{/snippet}
         </Field>
       {/if}
       <button type="button" class="small remove" aria-label="Retirer le besoin {i + 1}" onclick={() => removeNeed(i)}>Retirer</button>
@@ -158,7 +158,7 @@
   {/if}
 
   <div class="row">
-    <button type="button" class="primary" disabled={!canApply} onclick={apply}>Appliquer au plan</button>
+    {#if result}<button type="button" class="primary" disabled={!canApply} onclick={apply}>Appliquer au plan</button>{/if}
     <button type="button" onclick={onclose}>Fermer l'assistant</button>
   </div>
 </form>

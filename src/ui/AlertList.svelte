@@ -1,9 +1,29 @@
 <script lang="ts">
   import type { Alert } from '../validation/types';
-  import { alertPanel, alerts, goToAlert } from './state.svelte';
+  import { countLevels, deviceName, plural } from './devices';
+  import { alertPanel, alerts, app, goToAlert, localMessage, orderedDevices } from './state.svelte';
 
-  /** Liste détaillée des alertes, dépliée sous la barre du projet ; une alerte cliquable mène au champ. */
+  /**
+   * Liste détaillée des alertes, dépliée sous la barre du projet ; une alerte cliquable mène au champ. Rangées par
+   * endroit à corriger (le plan, puis chaque équipement dans l'ordre du menu), erreurs d'abord.
+   */
   const list = $derived(alerts());
+  const groups = $derived.by(() => {
+    if (!app.project) return [];
+    const of = (id: string, title: string, items: Alert[]) => {
+      const { errors, warnings } = countLevels(items);
+      return { id, title, errors, warnings, items: items.toSorted((a, b) => Number(b.level === 'error') - Number(a.level === 'error')) };
+    };
+    const devices = orderedDevices(app.project);
+    const known = new Set(devices.map((d) => d.id));
+    return [of('', app.project.mode === 'single' ? 'Projet' : "Plan d'adressage", list.filter((a) => !a.deviceId || !known.has(a.deviceId))),
+      ...devices.map((d) => of(d.id, deviceName(d), list.filter((a) => a.deviceId === d.id)))].filter((g) => g.items.length);
+  });
+  /** Peu d'alertes : toutes visibles. Beaucoup : le premier endroit en erreur seulement. */
+  const opened = $derived(list.length <= 6 ? null : groups.find((g) => g.errors) ?? groups[0]);
+
+  /** Posé une seule fois, à l'affichage : une correction en cours ne doit ni ouvrir ni fermer un groupe. */
+  const startOpen = (node: HTMLDetailsElement, open: boolean) => { node.open = open; };
 
   /** Une alerte choisie : la liste se referme, le focus part vers le champ concerné. */
   function choose(a: Alert) {
@@ -20,27 +40,36 @@
 
 {#if alertPanel.open && list.length}
   <!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
-  <ul id="alert-list" aria-label="Liste des alertes" onkeydown={onKeydown}>
-    {#each list as a}
-      {@const label = `${a.level === 'error' ? 'Erreur' : 'Attention'} : ${a.message}`}
-      <li class={a.level === 'error' ? 'err' : 'warn'}>
-        {#if a.deviceId || a.field?.startsWith('vlans[')}
-          <button type="button" class="link" onclick={() => choose(a)}>{label}</button>
-        {:else}
-          <span>{label}</span>
-        {/if}
-      </li>
+  <div id="alert-list" role="group" aria-label="Liste des alertes" onkeydown={onKeydown}>
+    {#each groups as g (g.id)}
+      <details use:startOpen={!opened || opened.id === g.id}>
+        <summary><strong>{g.title}</strong> <span class="count">{[g.errors && plural(g.errors, 'erreur'), g.warnings && plural(g.warnings, 'avertissement')].filter(Boolean).join(', ')}</span></summary>
+        <ul>
+          {#each g.items as a}
+            <li class={a.level === 'error' ? 'err' : 'warn'}>
+              {#if a.deviceId || a.field?.startsWith('vlans[')}
+                <button type="button" class="link" onclick={() => choose(a)}><b>{a.level === 'error' ? 'Erreur' : 'Attention'}</b> {localMessage(a)}</button>
+              {:else}
+                <span><b>{a.level === 'error' ? 'Erreur' : 'Attention'}</b> {localMessage(a)}</span>
+              {/if}
+            </li>
+          {/each}
+        </ul>
+      </details>
     {/each}
-  </ul>
+  </div>
 {/if}
 
 <style>
-  ul {
-    list-style: none; margin: 0; padding: 0.5rem 1rem; display: grid; gap: 0.25rem; max-height: 14rem; overflow: auto;
-    background: var(--surface); border-bottom: 1px solid var(--border);
-  }
-  li { border-radius: 6px; font-size: 0.9rem; }
-  li > span, li > .link { display: block; width: 100%; text-align: left; padding: 0.35rem 0.6rem; border-radius: 6px; }
-  li.err > span, li.err > .link { background: var(--danger-bg); color: var(--danger); border-color: var(--danger); }
-  li.warn > span, li.warn > .link { background: var(--warn-bg); color: var(--warn); }
+  #alert-list { padding: 0.5rem 1rem; max-height: min(20rem, 45vh); overflow: auto; background: var(--surface); border-bottom: 1px solid var(--border); }
+  summary { padding: 0.35rem 0; cursor: pointer; }
+  .count { margin-left: 0.4rem; font-size: 0.85rem; color: var(--muted); }
+  ul { list-style: none; margin: 0 0 0.5rem; padding: 0 0 0 1rem; }
+  li { font-size: 0.9rem; }
+  /* La couleur est sur le mot seul : la liste reste lisible même longue. */
+  li > span, li > .link { display: block; width: 100%; padding: 0.3rem 0.5rem; border-radius: 6px; border-color: transparent; background: transparent; text-align: left; color: var(--text); font-weight: 400; }
+  li > .link:hover { background: color-mix(in srgb, var(--accent) 10%, transparent); }
+  b { margin-right: 0.3rem; }
+  .err b { color: var(--danger); }
+  .warn b { color: var(--warn); }
 </style>

@@ -9,6 +9,7 @@
   import { FAILED, configText, confirmDespiteErrors, deviceBlocks, fileWord, saveText } from './config-export';
   import DeviceConfig from './DeviceConfig.svelte';
   import DeviceIcon from './DeviceIcon.svelte';
+  import PasteNotes from './PasteNotes.svelte';
   import { countLevels, deviceName, plural } from './devices';
   import { configsOptionsPanel, excludedBlocks, excludedDevices, setBlockIncluded } from './output-prefs.svelte';
   import { settings } from './settings.svelte';
@@ -46,12 +47,13 @@
     return [...out].sort(([a], [b]) => Number(a === 'save') - Number(b === 'save')).map(([id, k]) => ({ id, ...k, gone: k.on.filter((d) => excludedBlocks[d]?.includes(id)).length }));
   });
 
-  /** Équipements repliés. */
-  let folded = $state<Record<string, boolean>>({});
+  /** Équipements dépliés ou repliés à la main ; sinon, seul un équipement unique montre sa configuration d'emblée. */
+  let changed = $state<Record<string, boolean>>({});
+  const folded = $derived(Object.fromEntries(project.devices.map((d) => [d.id, changed[d.id] ?? project.devices.length > 1])));
   const allFolded = $derived(project.devices.every((d) => folded[d.id]));
   function foldAll() {
     const next = !allFolded;
-    folded = Object.fromEntries(project.devices.map((d) => [d.id, next]));
+    changed = Object.fromEntries(project.devices.map((d) => [d.id, next]));
   }
 
   function include(id: string, on: boolean) {
@@ -91,6 +93,7 @@
     });
   }
 
+  const SECRET = 'Les mots de passe y sont en clair : ne les partage pas.';
   /** Envoi en plusieurs fichiers en cours : un second clic est ignoré. */
   let sending = false;
   async function downloadAll() {
@@ -110,6 +113,7 @@
     if (!settings.split) {
       saveText(kept.map((d, i) => `! ==================== ${fileWord(d)} ====================\n${texts[i]}`).join('\n'),
         `${projectFileName(snap).replace(/\.json$/, '')}-configs.txt`);
+      message = `Fichier téléchargé. ${SECRET}`;
       return;
     }
     sending = true;
@@ -120,15 +124,15 @@
       saveText(texts[i], `${name}.txt`);
     }
     sending = false;
-    message = kept.length > 1
-      ? `${kept.length} fichiers envoyés. S’il en manque, autorise plusieurs téléchargements dans le navigateur.` : '1 fichier envoyé.';
+    message = `${kept.length > 1
+      ? `${kept.length} fichiers téléchargés. S’il en manque, autorise plusieurs téléchargements dans le navigateur.` : 'Fichier téléchargé.'} ${SECRET}`;
   }
 </script>
 
 <div class="head">
   <h2 tabindex="-1" bind:this={title}>Configurations</h2>
   {#if project.devices.length}
-    <button type="button" onclick={foldAll}>{allFolded ? 'Afficher tous les équipements' : 'Replier tous les équipements'}</button>
+    <button type="button" onclick={foldAll}>{allFolded ? 'Tout déplier' : 'Tout replier'}</button>
     <button type="button" class="primary" onclick={downloadAll}>Tout télécharger</button>
   {/if}
 </div>
@@ -136,10 +140,9 @@
 {#if !project.devices.length}
   <p class="hint">Ajoute un switch ou un routeur pour voir sa configuration ici.</p>
 {:else}
-  <p class="hint">{chosen.length === project.devices.length ? plural(chosen.length, 'équipement') : `${chosen.length} sur ${plural(project.devices.length, 'équipement')}`}
-    dans « Tout télécharger ». Les fichiers contiennent les mots de passe en clair : ne les partage pas.</p>
-  <p class="hint">À coller sur un équipement vierge (réponds « no » au dialogue initial). Sur un équipement déjà configuré, retire les lignes enable / crypto key.</p>
-  <p class="msg" role="status">{message}</p>
+  {#if !message}<p class="hint">Copie la configuration d'un équipement, ou télécharge tout d'un coup{chosen.length === project.devices.length ? '' : ` (${chosen.length} sur ${plural(project.devices.length, 'équipement')})`}.</p>{/if}
+  <!-- À la place du conseil : rien ne descend. -->
+  <p class="msg" class:hint={message} role="status">{message}</p>
   <ConfigOptions bind:open={configsOptionsPanel.open} vlanDetailable={[...configs.values()].some((b) => canDetailVlans(b ?? [], project.vlans))}
     active={settings.split ? ['Un fichier par équipement'] : []}>
     <fieldset class="kinds">
@@ -156,22 +159,21 @@
       <span class="check"><label><input type="checkbox" bind:checked={settings.split} /> Un fichier par équipement</label></span>
     </fieldset>
   </ConfigOptions>
+  <PasteNotes />
 
   <div class="devices">
     {#each orderedDevices(project) as d (d.id)}
       {@const out = !!excludedDevices[d.id]}
       <section class="device" class:out class:folded={folded[d.id]} aria-labelledby="{uid}-{d.id}">
         <div class="dhead">
-          <h3 id="{uid}-{d.id}"><button type="button" class="fold" aria-expanded={!folded[d.id]} onclick={() => (folded[d.id] = !folded[d.id])}>
+          <h3 id="{uid}-{d.id}"><button type="button" class="fold" aria-expanded={!folded[d.id]} onclick={() => (changed[d.id] = !folded[d.id])}>
             <DeviceIcon kind={d.kind} /><span>{deviceName(d)}</span></button></h3>
           <StatusBadge deviceId={d.id} />
           <span class="check"><label><input type="checkbox" checked={!out} onchange={(e) => include(d.id, e.currentTarget.checked)} />
             Inclure{' '}<span class="visually-hidden">{deviceName(d)} dans « Tout télécharger »</span></label></span>
           <button type="button" class="small" onclick={() => edit(d.id)}>Modifier{' '}<span class="visually-hidden">{deviceName(d)}</span></button>
         </div>
-        {#if !folded[d.id]}
-          <DeviceConfig device={d} blocks={configs.get(d.id) ?? null} nested />
-        {/if}
+        <DeviceConfig device={d} blocks={configs.get(d.id) ?? null} nested folded={folded[d.id]} />
       </section>
     {/each}
   </div>
@@ -180,8 +182,8 @@
 <style>
   .head { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem 0.75rem; margin-bottom: 0.75rem; }
   h2 { flex: 1; margin: 0; font-size: 1.25rem; }
-  .hint { margin: 0.2rem 0; }
-  .msg { margin: 0.3rem 0; min-height: 1.2rem; font-size: 0.9rem; }
+  .hint { margin: 0 0 0.75rem; }
+  .msg:empty { margin: 0; }
   .kinds { grid-column: 1 / -1; }
   .chips { display: flex; flex-wrap: wrap; gap: 0.35rem; }
   /* Bloc gardé sur une partie des équipements : pastille à moitié pleine. */
@@ -195,7 +197,7 @@
    */
   .device:not(.folded) { content-visibility: auto; contain-intrinsic-size: auto 40rem; }
   .device.out { border-style: dashed; }
-  .dhead { display: flex; flex-wrap: wrap; align-items: center; gap: 0.4rem 0.75rem; margin-bottom: 0.6rem; }
+  .dhead { display: flex; flex-wrap: wrap; align-items: center; gap: 0.4rem 0.75rem; margin-bottom: 0.5rem; }
   .out .dhead h3 { text-decoration: line-through; }
   h3 { flex: 1 1 10rem; min-width: 0; margin: 0; font-size: 1rem; }
   .fold {

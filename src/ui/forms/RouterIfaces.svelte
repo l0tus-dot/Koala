@@ -29,7 +29,7 @@
 <Section key="interfaces">
 <fieldset>
   <legend class="visually-hidden">Interfaces</legend>
-  <div bind:this={rows}>
+  <div class="same-rows" bind:this={rows}>
     {#each r.interfaces as x, i (x)}
       {@const list = fieldAlerts(all, r.id, `interfaces[${i}]`, true)}
       {@const desc = describedBy(list, `${uid}-${i}`)}

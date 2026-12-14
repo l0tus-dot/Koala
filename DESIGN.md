@@ -191,7 +191,7 @@ Neutres froids, un seul vert (le sapin) et huit brins de fibre qui ne servent qu
 - **Headline** (600, 1.25rem) : titre du plan d'adressage.
 - **Title** (600, 1.15rem, 1.05rem en étroit) : nom de l'équipement en tête du formulaire.
 - **Body** (400, 1rem, interligne 1.45) : champs, libellés, texte courant.
-- **Label** (600, 0.8rem, capitales, 0.04em, gris d'aide) : titres de colonne (« Équipements », « Configuration générée ») et en-têtes de tableau (sans capitales).
+- **Label** (600, 0.8rem, capitales, 0.04em, gris d'aide) : titres de colonne (« Équipements ») et en-têtes de tableau (sans capitales).
 - **Hint** (400, 0.85rem ; 0.78rem pour les mentions secondaires) : aides, modèle d'équipement, notes.
 - **Port** (600, 0.75rem, chiffres tabulaires) : numéros de port ; ID sous le brin en 0.68rem.
 - **Code** (monospace, 0.85rem ; 0.78rem ou 1rem au choix de l'utilisateur) : configuration générée.
@@ -223,7 +223,7 @@ Plat. Aucune ombre portée : la profondeur vient du contraste des aplats (rail p
 
 ## Shapes
 
-Coins légers et réguliers : 2px pour les brins, 4px pour les cases de port, 6px pour boutons, champs, blocs de code et plaques, 8px pour les groupes de champs, pastille entière pour les badges d'état. Les brins sont des barres : 4px de large en marge des lignes (plan, ports d'accès, configuration) et dans le résumé du rail, 6px de haut sous les numéros de port.
+Coins légers et réguliers : 2px pour les brins, 4px pour les cases de port, 6px pour boutons, champs, blocs de code et plaques, 8px pour les groupes de champs, pastille entière pour les badges d'état. Les brins sont des barres : 4px de large en marge des lignes (plan, ports d'accès, configuration), 6px de haut sous les numéros de port.
 
 ## Components
 
@@ -243,13 +243,14 @@ Coins légers et réguliers : 2px pour les brins, 4px pour les cases de port, 6p
 - **Style :** fond sapin plein ; le rail redéfinit pour lui-même les variables du thème (texte clair, filets et survols translucides, focus clair), ses composants n'ont rien à savoir.
 - **Repos :** cartes transparentes, survol en filet et fond translucides.
 - **Affiché :** plaque claire, texte sapin, trait doublé (2px) : une forme pleine, pas une simple teinte. En couleurs forcées, un contour Highlight la remplace.
-- **Plan d'adressage :** bouton en tête du rail avec ses brins de VLAN en résumé à droite.
+- **Plan d'adressage :** bouton en tête du rail, avec le nombre de VLANs.
+- **État d'un équipement :** un signe (`StateMark`) : coche, ou triangle avec le nombre ; rien quand il n'y a rien à dire. Le détail est dans l'infobulle et lu par les lecteurs d'écran.
 
 ### Barre du projet : le surligneur (signature)
 Les actions sont des mots en gras, sans boîte (`MarkerButton`). Un trait de surligneur vert pâle, au tracé irrégulier, les marque comme dans un cours.
 
 - **Survol, focus, ouvert (`aria-expanded`) :** le trait se tire de gauche à droite (0,26s). Focus : l'anneau d'accent en plus.
-- **Action principale (`main`, une seule : « Enregistrer ») :** déjà surlignée ; le survol repasse une seconde couche, plus soutenue.
+- **Action en attente (`main`, une seule : « Enregistrer ») :** surlignée tant que le projet a changé depuis son dernier enregistrement, au repos sinon ; son infobulle le dit aussi. Le survol repasse une seconde couche, plus soutenue.
 - **Appui :** seconde couche et descente d'1px.
 - **« Afficher les alertes » :** plus petit, souligné au repos pour se distinguer du résumé à sa gauche.
 - **Couleurs :** `--marker` et `--marker-2`, réservées à cette barre. Animations réduites : mêmes états, sans mouvement.
@@ -257,7 +258,7 @@ Les actions sont des mots en gras, sans boîte (`MarkerButton`). Un trait de sur
 Les boutons du contenu gardent le style « Boutons ».
 
 ### Façade (signature)
-Entrée du formulaire d'un switch comme d'un routeur : un bouton par port, dans l'état que la configuration écrit. Un clic ouvre ses réglages à la place de la catégorie ; Maj, Ctrl ou « Plusieurs ports » en choisissent plusieurs, flèches au clavier. Choisi : contour de 3px et fond teinté, plus `aria-pressed`. Erreur : triangle sous le port. Blocs de 12 ports sur deux rangées comme un 2960 (l'un sous l'autre si la zone est étroite), uplinks Gi à part ; un routeur écrit l'adresse IP sous chaque interface. Chaque case : numéro en haut, brin au milieu, marque dessous (ID du VLAN, T trunk, R port routé, × rangé éteint). Port libre : brin en pointillés et numéro en gris ; trunk : brin rayé encre ; port routé : brin creux ; port éteint : brin hachuré. Chaque case est lue en entier par les lecteurs d'écran.
+Entrée du formulaire d'un switch comme d'un routeur : un bouton par port, dans l'état que la configuration écrit. Un clic ouvre ses réglages à la place de la catégorie ; Maj, Ctrl ou « Plusieurs ports » en choisissent plusieurs, flèches au clavier. Choisi : contour de 3px et fond teinté, plus `aria-pressed`. Erreur : triangle dans le coin du port. Légende limitée aux signes présents. Blocs de 12 ports sur deux rangées comme un 2960 (l'un sous l'autre si la zone est étroite), uplinks Gi à part ; un routeur écrit l'adresse IP sous chaque interface. Chaque case : numéro en haut, brin au milieu, marque dessous (ID du VLAN, T trunk, R port routé, × rangé éteint). Port libre : brin en pointillés et numéro en gris ; trunk : brin rayé encre ; port routé : brin creux ; port éteint : brin hachuré. Chaque case est lue en entier par les lecteurs d'écran.
 
 ### Navigation par catégories
 Onglets verticaux à icônes (tuiles sur une à deux colonnes sous 36rem), une seule catégorie dans la page. À droite de chaque nom : coche (configuré), rond (vide), nombre et triangle (erreurs, avertissements), lus aussi par les lecteurs d'écran. Ouverte : plaque pleine accent. Au-dessus, la recherche d'un réglage par son nom ou sa commande Cisco. Aucune section dépliante dans le formulaire.
@@ -280,20 +281,32 @@ Barre de 4px à gauche de la ligne (`inset 4px 0 0`) : cellule ID du plan, ligne
 Au survol ou au focus clavier de tout ce qui représente un VLAN dans le formulaire (attribut `data-vlan`) : nom, réseau, adresses, plage, passerelle, masque, diffusion. Fond surface, bordure de champ, brin du VLAN à gauche, sans ombre ; au-dessus de l'élément. Un nouveau contrôle qui montre un VLAN porte `data-vlan`.
 
 ### Options de la configuration
-Une seule ligne repliable « Options » (filet, 6px, flèche de dépliage) qui rappelle les options actives. Deux groupes : ce qui change le texte copié, ce qui ne change que l'écran. Une nouvelle option va dans l'un des deux, jamais en bouton à part ; une option sans effet sur l'équipement affiché n'apparaît pas.
+Une seule ligne repliable « Options » (filet, 6px, flèche de dépliage) qui rappelle les options changées. Deux groupes : ce qui change le texte copié, ce qui ne change que l'écran. Une nouvelle option va dans l'un des deux, jamais en bouton à part ; une option sans effet sur l'équipement affiché n'apparaît pas.
 
-La page « Configurations » (barre de gauche, projet complet) reprend ce panneau, ouvert, avec deux groupes de plus : les blocs à inclure partout (pastilles ; à moitié pleine quand le bloc est exclu sur une partie seulement des équipements qui l'ont) et le nombre de fichiers. Les équipements y sont côte à côte sur grand écran. « Tout télécharger » n'existe que là.
+La page « Configurations » (barre de gauche, projet complet) reprend ce panneau avec deux groupes de plus : les blocs à inclure partout (pastilles ; à moitié pleine quand le bloc est exclu sur une partie seulement des équipements qui l'ont) et le nombre de fichiers. Les équipements y sont côte à côte sur grand écran, repliés à l'arrivée dès qu'il y en a plusieurs ; copier et télécharger restent visibles. « Tout télécharger » n'existe que là.
 
 ### Page « Paramètres »
-Même découpe que l'écran de travail : barre en haut (retour, titre, recherche), rail vert des catégories, contenu à droite. Une carte à filet par catégorie, une ligne par option : libellé et aide à gauche, contrôle à droite. Interrupteur pour oui/non, choix accolés pour une liste (jamais de liste déroulante), curseur appliqué en relâchant. « Rétablir » n'apparaît que sur une option changée. L'effacement est à part, cadre rouge et confirmation. Une option nouvelle s'ajoute dans `settings-list.ts` ; la page en découle.
+Même découpe que l'écran de travail : barre en haut (retour, titre, recherche), rail vert des catégories, contenu à droite. Une catégorie à la fois (une recherche montre les réponses de toutes) : une carte à filet, une ligne par option : libellé et aide à gauche, contrôle à droite. Interrupteur pour oui/non, choix accolés pour une liste (jamais de liste déroulante), curseur appliqué en relâchant. « Rétablir » n'apparaît que sur une option changée. L'effacement est à part, cadre rouge et confirmation. Une option nouvelle s'ajoute dans `settings-list.ts` ; la page en découle.
 
 Thème : `data-theme` sur la page, toujours posé (clair ou sombre). `data-contrast='high'` : textes à 7:1, bordures de champ à 4,5:1. La taille du texte change la taille de la racine et décale d'autant les seuils « écran étroit ».
 
 ### Bloc de configuration
-Titre du bloc, case « Inclure », bouton « Copier », explication repliable, puis le code sur fond `bg`, filet, 6px. Numéros de ligne en CSS (hors du texte copié). Bloc exclu : estompé, titre barré, trait pointillé à gauche.
+Case « Inclure » (sans mot visible), titre du bloc, « Copier » discret, explication repliable, puis le code sur fond `bg`, filet, 6px. Numéros de ligne en CSS (hors du texte copié). Bloc exclu : estompé, titre barré, trait pointillé à gauche.
 
 ### Badges d'état
 Pastille entière, 0.78rem graisse 600, bordure de la couleur du texte, fond pâle de l'état (ok, warn, danger).
+
+## Ce qui se voit, ce qui se demande
+
+Chaque écran répond à une question, avec une seule action principale (bouton plein).
+
+- **Visible :** ce qu'on remplit, ce qu'on copie, ce qui bloque.
+- **À la demande, en un clic :** valeurs calculées (« Détails des réseaux »), conseils (« Avant de coller »), options, explications, catégories de réglages. Un message arrive au moment utile : l'avertissement sur les mots de passe suit le téléchargement.
+- **Une seule fois :** une erreur est comptée dans la barre, marquée à son endroit, expliquée sous son champ. Le même avertissement sur plus de trois VLANs est écrit une fois au-dessus du tableau, avec un triangle par ligne.
+- **Lignes répétées :** aide sur la première ligne (`.same-rows`), intitulés aussi quand les colonnes sont fixes (`.one-head`). Chaque champ garde son nom accessible complet.
+- **Alertes :** rangées par endroit, erreurs d'abord ; au-delà de six, seul le premier endroit en erreur est ouvert, et rien ne s'ouvre ni ne se ferme tout seul ensuite.
+- **Orange et rouge :** avertissement et erreur seulement, jamais une simple information.
+- **Mise en page stable :** place de la barre de défilement toujours réservée (`scrollbar-gutter`).
 
 ## Do's and Don'ts
 

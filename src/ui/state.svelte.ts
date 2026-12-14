@@ -5,8 +5,8 @@ import type { VlsmRow } from '../addressing/vlsm';
 import { newRouter, newSwitch } from '../model/factories';
 import { untrack } from 'svelte';
 import type { Device, LinkRef, Project, Vlan } from '../model/types';
-import { DRAFT_KEY, isDraft, loadDraft, saveDraft } from '../persistence/draft';
-import { parseProjectFile } from '../persistence/file';
+import { DRAFT_KEY, isDraft, loadDraft, SAVED_KEY, saveDraft } from '../persistence/draft';
+import { parseProjectFile, projectKey } from '../persistence/file';
 import { validateProject } from '../validation';
 import type { Alert } from '../validation/types';
 import { label as deviceLabel } from '../validation/util';
@@ -27,10 +27,11 @@ export const app: { project: Project | null; selectedDeviceId: string | null; vi
 export const alertPanel: { open: boolean } = $state({ open: false });
 
 /**
- * Assistant VLSM ouvert dans la vue plan. Gardé ici pour qu'un passage par un équipement ne le referme pas ;
+ * assistant : assistant VLSM ouvert dans la vue plan. Gardé ici pour qu'un passage par un équipement ne le referme pas ;
  * remis à zéro à l'ouverture d'un autre projet.
+ * details : « Détails des réseaux » ouverts, dans le plan comme dans les VLANs d'un switch ; gardé jusqu'à la fermeture de l'onglet.
  */
-export const planUi: { assistant: boolean } = $state({ assistant: false });
+export const planUi: { assistant: boolean; details: boolean } = $state({ assistant: false, details: false });
 
 /** Message d'erreur affiché dans le bandeau (ouverture de fichier). */
 export const notice: { error: string } = $state({ error: '' });
@@ -61,7 +62,14 @@ function clearVlsm(): void {
   vlsmInput.needs = null;
 }
 
-export function openProject(p: Project): void {
+/** resumed : brouillon repris, donc peut-être modifié depuis son dernier enregistrement ; sinon p est la version de départ. */
+export function openProject(p: Project, resumed = false): void {
+  if (!resumed) markSaved(p);
+  // Copie reprise dans le même onglet : la version enregistrée est encore en mémoire, mots de passe compris.
+  else if (p !== kept) {
+    const last = loadDraft(SAVED_KEY);
+    saved = last && projectKey(last);
+  }
   clearExcluded();
   // « Reprendre » dans le même onglet : la saisie de l'assistant VLSM reste.
   if (p !== kept) clearVlsm();
@@ -87,7 +95,7 @@ export function openProject(p: Project): void {
 /** Au démarrage : reprend le projet gardé dans ce navigateur si les paramètres le demandent. */
 export function launch(): void {
   const draft = settings.start === 'resume' ? loadDraft() : null;
-  if (draft) openProject(draft);
+  if (draft) openProject(draft, true);
 }
 
 /** Efface tout ce que Koala garde dans ce navigateur (projet, réglages, largeurs) et revient à l'accueil. */
@@ -141,6 +149,15 @@ export async function confirmReplace(): Promise<boolean> {
 let kept = $state.raw<Project | null>(null);
 /** Projet affiché quand un autre onglet a tout effacé : gardé à nouveau seulement s'il est modifié ici. */
 let erased: Project | null = null;
+/** Contenu de la dernière version enregistrée ou ouverte ; null : inconnue, tout est à enregistrer. */
+let saved = $state.raw<string | null>(null);
+
+/** Le projet vient d'être enregistré dans un fichier, ouvert ou créé : plus rien à enregistrer. */
+export function markSaved(p: Project): void {
+  saved = projectKey(p);
+  // Tout effacé depuis un autre onglet : ce projet ne revient pas dans le navigateur.
+  if (p !== erased) saveDraft(p, SAVED_KEY);
+}
 
 /**
  * false si le navigateur refuse, ou si tout a été effacé depuis un autre onglet. Rien de nouveau depuis la dernière fois : on n'écrit pas, un autre onglet a pu
@@ -279,17 +296,17 @@ export function orderedDevices(project: Project | null = app.project): Device[] 
 }
 
 /**
- * Équipement voisin (delta -1 ou +1) de from, par défaut l'équipement sélectionné, sans boucler ;
+ * Équipement voisin (delta -1 ou +1) de from, sans boucler ;
  * undefined aux extrémités.
  */
-export function neighbourDevice(delta: number, from: string | null = app.selectedDeviceId): Device | undefined {
+export function neighbourDevice(delta: number, from: string | null): Device | undefined {
   const list = orderedDevices();
   const i = list.findIndex((d) => d.id === from);
   return i < 0 ? undefined : list[i + delta];
 }
 
 /** Sélectionne l'équipement voisin de from ; renvoie son identifiant, ou null s'il n'y en a pas. */
-export function stepDevice(delta: number, from: string | null = app.selectedDeviceId): string | null {
+export function stepDevice(delta: number, from: string | null): string | null {
   const next = neighbourDevice(delta, from);
   if (!next) return null;
   selectDevice(next.id);
@@ -351,6 +368,13 @@ const snapshot: Project | null = $derived(app.project ? ($state.snapshot(app.pro
 
 export function projectSnapshot(): Project | null {
   return snapshot;
+}
+
+const changed = $derived(!!snapshot && projectKey(snapshot) !== saved);
+
+/** Le projet a changé depuis son dernier enregistrement dans un fichier (ou son ouverture). */
+export function hasChanges(): boolean {
+  return changed;
 }
 
 /** Délai de la validation pendant la frappe dans un champ texte. */

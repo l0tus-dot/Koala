@@ -322,7 +322,7 @@ describe('« Accueil » puis « Reprendre » dans le même onglet : les mots de 
     saveDraft(other);
     window.dispatchEvent(new StorageEvent('storage', { key: 'koala:draft' }));
     await tick();
-    expect(document.getElementById('start-resume-desc')!.textContent).toContain('sauf les mots de passe');
+    expect(document.getElementById('start-resume-desc')!.textContent).toContain('sans les mots de passe');
     await resume();
     expect(app.project?.name).toBe('Ailleurs');
     expect(passwords()).toEqual(['', '', '', '']);
@@ -361,7 +361,7 @@ describe('les mots de passe ne sont pas gardés : c’est dit avant de quitter e
     expect(home.title).toContain('mots de passe, seulement tant que cet onglet reste ouvert');
     expect(screen.getByText(/Nouvelle version disponible/).textContent).toContain('mots de passe ne seront pas gardés');
     await fireEvent.click(home);
-    expect(document.getElementById('start-resume-desc')!.textContent).toContain('sauf les mots de passe');
+    expect(document.getElementById('start-resume-desc')!.textContent).toContain('sans les mots de passe');
     // Aucun projet ouvert : rien à perdre, le bandeau n'en parle plus.
     expect(screen.getByText(/Nouvelle version disponible/).textContent).not.toContain('mots de passe');
     signalerMiseAJour(null);

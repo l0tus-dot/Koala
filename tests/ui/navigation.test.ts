@@ -103,11 +103,11 @@ describe('état des équipements', () => {
     threeDevices();
     const sw1 = card('SW1');
     expect(sw1.querySelector('svg')).toBeTruthy();
-    expect(sw1.textContent).toContain('Switch Cisco 2960-24TT');
+    expect(sw1.textContent).toContain('Switch 2960-24TT');
     expect(within(sw1).getByText('Prêt')).toBeTruthy();
     // Routeur neuf : mots de passe vides, des avertissements mais pas d'erreur.
     expect(within(card('R1')).getByText('3 avertissements')).toBeTruthy();
-    expect(card('R1').querySelector('.badge')?.classList.contains('warning')).toBe(true);
+    expect(card('R1').querySelector('.state')?.classList.contains('warning')).toBe(true);
   });
 
   it('un équipement en erreur porte un badge d’erreur', async () => {
@@ -115,7 +115,7 @@ describe('état des équipements', () => {
     (app.project!.devices[1] as RouterDevice).defaultRoute = 'x';
     await tick();
     expect(within(card('R1')).getByText('1 erreur')).toBeTruthy();
-    expect(card('R1').querySelector('.badge')?.classList.contains('error')).toBe(true);
+    expect(card('R1').querySelector('.state')?.classList.contains('error')).toBe(true);
   });
 
   it('la carte sélectionnée porte aria-current="true"', async () => {
@@ -134,8 +134,7 @@ describe('en-tête du formulaire', () => {
     await fireEvent.click(card('R1'));
     const head = header();
     expect(head.querySelector('svg')).toBeTruthy();
-    expect(head.textContent).toContain('R1 — Routeur Cisco 2911');
-    expect(within(head).getByText('3 avertissements')).toBeTruthy();
+    expect(head.textContent!.replace(/\s+/g, ' ')).toContain('R1 Routeur 2911');
     expect(head.classList.contains('router')).toBe(true);
     await fireEvent.click(within(head).getByRole('button', { name: 'Supprimer R1' }));
     expect(within(screen.getByRole('dialog')).getByRole('heading').textContent).toBe('Supprimer R1 ?');
@@ -145,23 +144,51 @@ describe('en-tête du formulaire', () => {
 });
 
 describe('navigation entre équipements', () => {
-  it('boutons précédent / suivant, masqués aux extrémités, focus sur l’en-tête', async () => {
+  it('un clic dans le menu suffit, même à la suite : menu, formulaire et sélection restent d’accord', async () => {
     threeDevices();
-    expect(screen.queryByRole('button', { name: /^Précédent/ })).toBeNull();
-    await fireEvent.click(screen.getByRole('button', { name: 'Suivant : R1' }));
-    expect(app.selectedDeviceId).toBe(app.project!.devices[1].id);
+    const menu = screen.getByRole('navigation', { name: 'Projet' });
+    for (const name of ['SW2', 'SW1', 'R1', 'R1', 'SW2']) {
+      await fireEvent.click(card(name));
+      expect(menu.querySelectorAll('.card[aria-current="true"]')).toHaveLength(1);
+      expect(card(name).getAttribute('aria-current')).toBe('true');
+      expect(header().textContent).toContain(name);
+      expect(app.project!.devices.find((d) => d.id === app.selectedDeviceId)!.hostname).toBe(name);
+    }
+    // Le menu est le seul sélecteur : plus de boutons voisins en bas du formulaire.
+    expect(screen.queryByRole('navigation', { name: 'Autres équipements' })).toBeNull();
+  });
+
+  it('autre équipement : formulaire et configuration repartent du haut ; même équipement : rien ne bouge', async () => {
+    threeDevices();
+    const panes = [...document.querySelectorAll('.pane.editor, .pane.output')];
+    expect(panes).toHaveLength(2);
+    for (const p of panes) p.scrollTop = 300;
+    await fireEvent.click(card('SW1'));
+    app.project!.devices[0].security.enableSecret = 'Autre1';
     await tick();
-    expect(document.activeElement).toBe(header().querySelector('h2'));
-    expect(header().textContent).toContain('R1');
-    await fireEvent.click(screen.getByRole('button', { name: 'Suivant : SW2' }));
-    expect(screen.queryByRole('button', { name: /^Suivant/ })).toBeNull();
-    await fireEvent.click(screen.getByRole('button', { name: 'Précédent : R1' }));
-    expect(app.selectedDeviceId).toBe(app.project!.devices[1].id);
+    expect(panes.map((p) => p.scrollTop)).toEqual([300, 300]);
+    await fireEvent.click(card('R1'));
+    expect(panes.map((p) => p.scrollTop)).toEqual([0, 0]);
+  });
+
+  it('équipement changé hors du menu : le menu défile juste assez pour le montrer', async () => {
+    threeDevices();
+    const menu = screen.getByRole('navigation', { name: 'Projet' });
+    const at = (top: number, bottom: number) => () => ({ top, bottom }) as DOMRect;
+    menu.getBoundingClientRect = at(0, 100);
+    card('R1').getBoundingClientRect = at(130, 180);
+    card('SW1').getBoundingClientRect = at(-40, 10);
+    await fireEvent.keyDown(header(), { key: 'ArrowDown', altKey: true });
+    await tick();
+    expect(menu.scrollTop).toBe(80);
+    await fireEvent.keyDown(header(), { key: 'ArrowUp', altKey: true });
+    await tick();
+    expect(menu.scrollTop).toBe(40);
   });
 
   it('Alt + ↑/↓ change d’équipement dans la colonne Équipements', async () => {
     threeDevices();
-    expect(screen.getByText('Alt + ↑/↓ pour changer d’équipement')).toBeTruthy();
+    expect(card('SW1').title).toContain('Alt + ↑/↓');
     card('SW1').focus();
     await fireEvent.keyDown(card('SW1'), { key: 'ArrowDown', altKey: true });
     expect(app.selectedDeviceId).toBe(app.project!.devices[1].id);
@@ -280,7 +307,7 @@ describe('catégories', () => {
     (app.project!.devices[1] as RouterDevice).defaultRoute = 'x';
     await tick();
     await fireEvent.click(screen.getByRole('button', { name: 'Afficher les alertes' }));
-    await fireEvent.click(screen.getByRole('button', { name: /^Erreur : R1.*défaut/ }));
+    await fireEvent.click(screen.getByRole('button', { name: /^Erreur.*défaut/ }));
     await tick(); await tick();
     expect(app.selectedDeviceId).toBe(app.project!.devices[1].id);
     expect(tabOf('routes').getAttribute('aria-selected')).toBe('true');

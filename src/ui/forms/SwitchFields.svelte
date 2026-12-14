@@ -4,7 +4,7 @@
   import Section from './Section.svelte';
   import type { Project, SwitchDevice } from '../../model/types';
   import type { Alert } from '../../validation/types';
-  import { fieldAlerts, removeVlanUsages } from '../state.svelte';
+  import { fieldAlerts, planUi, removeVlanUsages } from '../state.svelte';
   import AccessPorts from './AccessPorts.svelte';
   import AclFields from './AclFields.svelte';
   import { isLayer3 } from '../../catalog/models';
@@ -85,6 +85,8 @@
     <FieldAlerts list={vlanList} id="{uid}-vlans" />
   </div>
   {#if detailed.length}
+    <details class="nets" bind:open={planUi.details}>
+    <summary>Détails des réseaux</summary>
     <ul class="vlan-list" aria-label="Détails des VLANs du switch">
       {#each detailed as v (v)}
         {@const fiber = fiberOf(project.vlans, v.id)}
@@ -95,6 +97,7 @@
         </li>
       {/each}
     </ul>
+    </details>
   {/if}
 </Section>
 
@@ -103,7 +106,7 @@
 
 <Section key="mgmt">
 <fieldset>
-  <legend class="visually-hidden">Administration à distance</legend>
+  <legend class="visually-hidden">Administration</legend>
   <div class="checks">
     <span class="check"><label><input type="checkbox" checked={!!sw.mgmt} onchange={(e) => toggleMgmt(e.currentTarget.checked)} />
       Donner une adresse IP au switch (interface VLAN)</label></span>

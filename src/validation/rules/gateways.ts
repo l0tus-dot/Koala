@@ -111,8 +111,8 @@ function gatewayUnserved(p: Project): Alert[] {
     if (Number.isNaN(v.id) || !v.gateway?.trim() || seen.has(v.id) || candidates.has(v.id)) return [];
     seen.add(v.id);
     const text = l3
-      ? `Le VLAN ${vlanNo(v.id)} a une passerelle (${v.gateway}) mais aucun routeur ni switch de niveau 3 ne la porte : coche ce VLAN en SVI de routage du switch de niveau 3 ou sur le router-on-a-stick d'un routeur, ou donne cette adresse à une interface.`
-      : `Le VLAN ${vlanNo(v.id)} a une passerelle (${v.gateway}) mais aucun routeur ne la porte : coche ce VLAN sur le router-on-a-stick d'un routeur, ou donne cette adresse à une interface du routeur.`;
+      ? `Aucun routeur ni switch de niveau 3 ne porte la passerelle ${v.gateway} : coche le VLAN ${vlanNo(v.id)} en SVI de routage ou sur un router-on-a-stick, ou donne-la à une interface.`
+      : `Aucun routeur ne porte la passerelle ${v.gateway} : coche le VLAN ${vlanNo(v.id)} sur son router-on-a-stick, ou donne-la à une interface.`;
     return served.has(v.id) ? [] : [warning('gateway-unserved', text, undefined, `vlans[${i}].gateway`)];
   });
 }

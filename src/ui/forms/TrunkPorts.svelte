@@ -40,7 +40,7 @@
 <Section key="trunks">
 <fieldset>
   <legend class="visually-hidden">Trunks</legend>
-  <div bind:this={rows}>
+  <div class="same-rows" bind:this={rows}>
     {#each sw.trunks as t, i (t)}
       {@const list = fieldAlerts(all, sw.id, `trunks[${i}]`, true)}
       {@const desc = describedBy(list, `${uid}-${i}`)}

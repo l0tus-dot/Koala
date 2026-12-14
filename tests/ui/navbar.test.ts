@@ -18,11 +18,11 @@ afterEach(() => { cleanup(); closeProject(); });
 const bar = () => within(screen.getByRole('banner'));
 
 describe('barre du projet ', () => {
-  it('les quatre actions gardent leur nom et leur ordre ; une seule est principale', () => {
+  it('les quatre actions gardent leur nom et leur ordre ; aucune surlignée sans changement', () => {
     const group = bar().getByRole('button', { name: 'Ouvrir' }).parentElement!;
     const buttons = within(group).getAllByRole('button');
     expect(buttons.map((b) => b.textContent?.trim())).toEqual(['Ouvrir', 'Enregistrer', 'Accueil', 'Paramètres']);
-    expect(buttons.filter((b) => b.classList.contains('main')).map((b) => b.textContent?.trim())).toEqual(['Enregistrer']);
+    expect(buttons.filter((b) => b.classList.contains('main'))).toEqual([]);
   });
 
   it('« Afficher les alertes » devient « Masquer les alertes » et garde son état lu', async () => {

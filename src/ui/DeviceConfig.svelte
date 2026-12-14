@@ -7,16 +7,18 @@
   import { deviceName, deviceStatus, plural } from './devices';
   import { highlightLine, maskSecret } from './highlight';
   import { fiberOf, lineVlans } from './fibres';
+  import PasteNotes from './PasteNotes.svelte';
   import { excludedBlocks, setBlockIncluded } from './output-prefs.svelte';
   import { settings } from './settings.svelte';
   import { alerts, app, projectSnapshot } from './state.svelte';
 
   /**
    * Configuration d'un équipement : actions, puis blocs (null si la génération a échoué). options : panneau placé
-   * au-dessus des blocs. nested : sur la page « Configurations », où les actions portent le nom de l'équipement.
+   * au-dessus des blocs. nested : sur la page « Configurations », où les actions portent le nom de l'équipement ;
+   * folded : seulement ses actions, sans les blocs.
    */
-  let { device, blocks, nested = false, options }:
-    { device: Device; blocks: Block[] | null; nested?: boolean; options?: Snippet } = $props();
+  let { device, blocks, nested = false, folded = false, options }:
+    { device: Device; blocks: Block[] | null; nested?: boolean; folded?: boolean; options?: Snippet } = $props();
 
   /** Erreurs de l'équipement : rappelées à côté des boutons, confirmées avant de copier ou télécharger. */
   const errorCount = $derived(deviceStatus(alerts(), device.id).errors);
@@ -93,7 +95,7 @@
   async function copy() {
     if (!(await confirmErrors('Copier'))) return;
     const text = currentConfig();
-    if (text !== null) await writeClipboard(text, 'Configuration copiée.');
+    if (text !== null) await writeClipboard(text, 'Configuration copiée : colle-la sur un équipement vierge.');
   }
 
   /** Un bloc seul, prêt à coller : même rendu que la configuration entière (enable, puis configure terminal … end s'il le faut). */
@@ -107,7 +109,9 @@
   async function download() {
     if (!(await confirmErrors('Télécharger'))) return;
     const text = currentConfig();
-    if (text !== null) saveText(text, `${fileWord(device)}.txt`);
+    if (text === null) return;
+    saveText(text, `${fileWord(device)}.txt`);
+    message = `${fileWord(device)}.txt téléchargé, mots de passe en clair : ne le partage pas.`;
   }
 </script>
 
@@ -116,21 +120,21 @@
 
 {#snippet toggle()}
   {#if (blocks ?? []).length > 0}
-    <button type="button" class="small" onclick={toggleAll}>{allOpen ? 'Tout replier' : 'Tout déplier'}{@render whose()}</button>
+    <button type="button" class="small" aria-pressed={allOpen} title={allOpen ? 'Replier toutes les explications' : 'Déplier toutes les explications'} onclick={toggleAll}>Explications{@render whose()}</button>
   {/if}
 {/snippet}
+
+{#snippet status()}<p class="msg" role="status">{message}</p>{/snippet}
 
 <div class="output" class:numbered={settings.lineNumbers} data-size={settings.codeSize}>
   <div class="toolbar" role="group" aria-label={nested ? `Actions sur ${deviceName(device)}` : 'Actions sur la configuration'}>
     <button type="button" class:small={nested} class:primary={!nested} onclick={copy}>Copier{@render whose()}</button>
     <button type="button" class:small={nested} onclick={download}>Télécharger .txt{@render whose()}</button>
-    {#if nested}{@render toggle()}{:else if errorCount}<span class="errors">{plural(errorCount, 'erreur')} sur cet équipement</span>{/if}
+    {#if nested}{#if !folded}{@render toggle()}{/if}{:else if errorCount}<span class="errors">{plural(errorCount, 'erreur')} sur cet équipement</span>{/if}
+    {#if nested}{@render status()}{/if}
   </div>
-  {#if !nested}
-    <p class="hint secret">Le fichier .txt contient les mots de passe en clair : ne le partage pas.</p>
-    <p class="hint paste">À coller sur un équipement vierge (réponds « no » au dialogue initial). Sur un équipement déjà configuré, retire les lignes enable / crypto key.</p>
-  {/if}
-  <p class="msg" role="status">{message}</p>
+  {#if !nested}{@render status()}{/if}
+  {#if !nested}<PasteNotes />{/if}
   {#if manual !== null}
     <textarea bind:this={manualArea} class="manual" class:concealed={settings.hideSecrets} readonly rows="10" aria-label={nested ? `Configuration de ${deviceName(device)} à copier` : 'Configuration à copier'} value={manual}></textarea>
   {/if}
@@ -144,15 +148,15 @@
     <p class="excluded-note">{plural(excludedShown.length, 'bloc')} {excludedShown.length > 1 ? 'exclus' : 'exclu'} de la copie et du téléchargement.
       {#if sshWithoutBase}Sans le bloc de base, SSH échouera sur un équipement vierge (il faut le nom de l’équipement).{/if}</p>
   {/if}
-  {#each blocks ?? [] as b (b.id)}
+  {#each folded ? [] : blocks ?? [] as b (b.id)}
     {@const fibers = settings.colors ? lineVlans(b.lines).map((id) => (id === null ? null : fiberOf(app.project?.vlans ?? [], id))) : []}
     {@const included = !excluded.includes(b.id)}
     <article data-block={b.id} class:excluded={!included}>
       <div class="bhead">
+        <label class="incl" title="Inclure ce bloc dans la copie et le fichier"><input type="checkbox" checked={included} onchange={(e) => setBlockIncluded(device.id, b.id, e.currentTarget.checked)} />
+          <span class="visually-hidden">Inclure le bloc {b.title}</span>{@render whose()}</label>
         <svelte:element this={nested ? 'h4' : 'h3'} class="btitle">{b.title}</svelte:element>
-        <label class="incl"><input type="checkbox" checked={included} onchange={(e) => setBlockIncluded(device.id, b.id, e.currentTarget.checked)} />
-          Inclure{' '}<span class="visually-hidden">le bloc {b.title}</span>{@render whose()}</label>
-        <button type="button" class="small" onclick={() => copyBlock(b)}>Copier{' '}<span class="visually-hidden">le bloc {b.title}</span>{@render whose()}</button>
+        <button type="button" class="small quiet" onclick={() => copyBlock(b)}>Copier{' '}<span class="visually-hidden">le bloc {b.title}</span>{@render whose()}</button>
       </div>
       <details open={isOpen(b.id)} ontoggle={(e) => (opened[b.id] = e.currentTarget.open)}>
         <summary>Explication</summary>
@@ -167,18 +171,22 @@
 <style>
   .toolbar { display: flex; flex-wrap: wrap; gap: 0.5rem; }
   .errors { align-self: center; font-size: 0.85rem; font-weight: 600; color: var(--danger); }
-  .secret { margin: 0.5rem 0 0; font-size: 0.8rem; }
-  .paste { margin: 0.3rem 0 0; font-size: 0.8rem; }
-  /* Zone étroite : « Tout déplier » passe dessous, le panneau garde toute la largeur. */
-  .view { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 0.5rem; margin: 0.4rem 0 0.2rem; }
+  /* Zone étroite : « Explications » passe dessous, le panneau garde toute la largeur. */
+  .view { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 0.5rem; margin: 0.75rem 0 0.2rem; }
   .view > button { flex: none; min-height: max(2.4rem, var(--target-size)); }
-  .msg { margin: 0.2rem 0; min-height: 1.2rem; font-size: 0.9rem; }
+  /* Place toujours réservée, ou à droite des boutons sur la page « Configurations » : rien ne saute après « Copier ». */
+  .msg { margin: 0.3rem 0 0; min-height: 1.25rem; font-size: 0.85rem; }
+  .toolbar .msg { flex: 1 1 16rem; align-self: center; margin: 0; }
+  [aria-pressed='true'] { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 14%, var(--surface)); font-weight: 600; }
   .manual { width: 100%; box-sizing: border-box; font-family: ui-monospace, 'Cascadia Mono', Consolas, monospace; font-size: 0.85rem; }
   /* Mots de passe masqués (paramètres) : le vrai texte est là pour Ctrl+C, mais invisible à l'écran, même sélectionné. */
   .concealed, .concealed::selection { color: transparent; forced-color-adjust: none; }
-  article { margin: 0.9rem 0; }
+  article { margin: 1.4rem 0; }
   .bhead { display: flex; flex-wrap: wrap; align-items: center; gap: 0.25rem 0.6rem; margin: 0 0 0.2rem; }
   .btitle { font-size: 0.95rem; margin: 0; flex: 1 1 8rem; }
+  /* Discret au repos : « Copier » en haut reste l'action principale. */
+  .quiet { border-color: transparent; background: transparent; color: var(--accent); }
+  .quiet:hover { border-color: var(--accent); }
   .incl { display: inline-flex; align-items: center; gap: 0.3rem; font-size: 0.85rem; color: var(--muted); }
   .excluded-note { margin: 0.4rem 0 0; font-size: 0.85rem; color: var(--warn); }
   /* Bloc exclu : estompé et barré d'un trait à gauche, pas seulement par la couleur. */

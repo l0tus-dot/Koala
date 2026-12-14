@@ -74,7 +74,7 @@ describe('panneau de configuration', () => {
       await tick();
       expect(writeText).toHaveBeenCalledWith(expected(false));
       expect(expected(false).split('\n').some((l) => l.startsWith('!'))).toBe(false);
-      expect(await screen.findByText('Configuration copiée.')).toBeTruthy();
+      expect(await screen.findByText(/^Configuration copiée/)).toBeTruthy();
       await fireEvent.click(screen.getByLabelText('Commentaires'));
       await fireEvent.click(screen.getByRole('button', { name: 'Copier' }));
       await tick();
@@ -106,7 +106,7 @@ describe('panneau de configuration', () => {
     Object.defineProperty(navigator, 'clipboard', { value: { writeText: vi.fn().mockResolvedValue(undefined) }, configurable: true });
     try {
       await fireEvent.click(screen.getByRole('button', { name: 'Copier' }));
-      expect(await screen.findByText('Configuration copiée.')).toBeTruthy();
+      expect(await screen.findByText(/^Configuration copiée/)).toBeTruthy();
       app.project!.devices[0].hostname = 'SW9';
       await tick();
       expect(screen.queryByText('Configuration copiée.')).toBeNull();
@@ -155,11 +155,11 @@ describe('panneau de configuration', () => {
     openProject(switchProject());
     render(App);
     const open = () => [...document.querySelectorAll('article details')].map((d) => (d as HTMLDetailsElement).open);
-    await fireEvent.click(screen.getByRole('button', { name: 'Tout déplier' }));
+    await fireEvent.click(screen.getByRole('button', { name: 'Explications' }));
     expect(open().every(Boolean)).toBe(true);
-    await fireEvent.click(screen.getByRole('button', { name: 'Tout replier' }));
+    await fireEvent.click(screen.getByRole('button', { name: 'Explications' }));
     expect(open().some(Boolean)).toBe(false);
-    expect(screen.getByRole('button', { name: 'Tout déplier' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Explications' })).toBeTruthy();
   });
 
   it('une explication s’ouvre seule, sans ouvrir les autres', async () => {
@@ -176,7 +176,7 @@ describe('panneau de configuration', () => {
   it('la case Commentaires ne touche pas aux explications dépliées', async () => {
     openProject(switchProject());
     render(App);
-    await fireEvent.click(screen.getByRole('button', { name: 'Tout déplier' }));
+    await fireEvent.click(screen.getByRole('button', { name: 'Explications' }));
     await fireEvent.click(screen.getByLabelText('Commentaires'));
     await fireEvent.click(screen.getByLabelText('Commentaires'));
     expect([...document.querySelectorAll('article details')].every((d) => (d as HTMLDetailsElement).open)).toBe(true);
@@ -192,13 +192,15 @@ describe('panneau de configuration', () => {
     render(App);
     expect(screen.getByText('Impossible de générer la configuration : vérifie les champs signalés.')).toBeTruthy();
     expect(document.querySelectorAll('.output pre')).toHaveLength(0);
-    expect(screen.getByRole('heading', { name: 'Configuration générée' })).toBeTruthy();
+    expect(screen.getByRole('heading', { name: 'Configuration de R1' })).toBeTruthy();
   });
 
   it('rappelle de coller sur un équipement vierge (M6)', () => {
     openProject(switchProject());
     render(App);
-    expect(screen.getByText('À coller sur un équipement vierge (réponds « no » au dialogue initial). Sur un équipement déjà configuré, retire les lignes enable / crypto key.')).toBeTruthy();
+    expect(document.querySelector<HTMLDetailsElement>('.output .paste')!.open).toBe(false);
+    expect(screen.getByText(/^Équipement vierge : réponds « no »/)).toBeTruthy();
+    expect(screen.getByText(/mots de passe en clair/)).toBeTruthy();
   });
 
   it("état vide sans équipement", () => {
@@ -235,6 +237,7 @@ describe('panneau de configuration', () => {
       openProject(p);
       render(App);
       await fireEvent.click(screen.getByRole('button', { name: 'Télécharger .txt' }));
+      expect(screen.getByText(/\.txt téléchargé, mots de passe en clair : ne le partage pas/)).toBeTruthy();
       expect(names).toEqual(['Salle_profs.txt']);
       expect(await blobs[0].text()).toBe(expected(false));
       expect(URL.revokeObjectURL).not.toHaveBeenCalled();
@@ -308,15 +311,15 @@ describe('bandeau d alertes', () => {
     expect(toggle.getAttribute('aria-expanded')).toBe('true');
     app.selectedDeviceId = p.devices[1].id;
     await tick();
-    const item = screen.getAllByRole('button').find((b) => b.textContent?.startsWith('Erreur :'))!;
+    const item = screen.getAllByRole('button').find((b) => b.textContent?.startsWith('Erreur'))!;
     await fireEvent.click(item);
     expect(app.selectedDeviceId).toBe(app.project!.devices[0].id);
   });
 
-  it('affiche Aucune alerte.', () => {
+  it('affiche Aucune alerte', () => {
     const p = switchProject();
     openProject(p);
     render(App);
-    expect(screen.getByText('Aucune alerte.')).toBeTruthy();
+    expect(screen.getByText('Aucune alerte')).toBeTruthy();
   });
 });

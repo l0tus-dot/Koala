@@ -1,19 +1,18 @@
 <script lang="ts">
   import { tick } from 'svelte';
-  import { groupContiguous } from '../catalog/ports';
   import type { Device, Project } from '../model/types';
   import type { Alert } from '../validation/types';
   import { countLevels, plural, SECTION_TITLES, sectionFilled, type SectionKey } from './devices';
-  import { findSettings, type Found } from './setting-index';
+  import StateMark from './StateMark.svelte';
 
   /**
    * Catégories de réglages d'un équipement : onglets à icône (flèches, Début, Fin) qui disent si chacune est
-   * configurée, vide ou en erreur, et recherche d'un réglage. last : dernière catégorie ouverte (arrêt de
+   * configurée, vide ou en erreur. last : dernière catégorie ouverte (arrêt de
    * tabulation) ; current : null quand ce sont les réglages d'un port qui sont affichés.
    */
-  let { device, project, sections, last, current, alerts, onpick, onfound }: {
+  let { device, project, sections, last, current, alerts, onpick }: {
     device: Device; project: Project; sections: SectionKey[]; last: SectionKey; current: SectionKey | null;
-    alerts: Map<SectionKey, Alert[]>; onpick: (key: SectionKey) => void; onfound: (f: Found) => void;
+    alerts: Map<SectionKey, Alert[]>; onpick: (key: SectionKey) => void;
   } = $props();
 
   /** Dessins de 20 × 20, au trait, comme les autres icônes de l'application. */
@@ -38,7 +37,7 @@
 
   const items = $derived(sections.map((key) => {
     const { errors, warnings } = countLevels(alerts.get(key) ?? []);
-    const state = errors ? 'error' : warnings ? 'warning' : sectionFilled(device, project, key) ? 'set' : 'empty';
+    const state: 'error' | 'warning' | 'set' | 'empty' = errors ? 'error' : warnings ? 'warning' : sectionFilled(device, project, key) ? 'set' : 'empty';
     const said = errors ? plural(errors, 'erreur') : warnings ? plural(warnings, 'avertissement') : state === 'set' ? 'configuré' : 'vide';
     return { key, state, said, count: errors || warnings };
   }));
@@ -56,62 +55,16 @@
     list?.querySelector<HTMLElement>(`[data-cat="${sections[to]}"]`)?.focus();
   }
 
-  let query = $state('');
-  let at = $state(0);
-  const uid = $props.id();
-  const found = $derived(findSettings(device, sections, query));
-  function choose(f: Found | undefined) {
-    if (!f) return;
-    query = '';
-    onfound(f);
-  }
-  function onSearchKey(e: KeyboardEvent) {
-    if (e.altKey) return;
-    if (e.key === 'Escape') query = '';
-    else if (e.key === 'Enter') choose(found[at]);
-    else if (e.key === 'ArrowDown' && found.length) at = (at + 1) % found.length;
-    else if (e.key === 'ArrowUp' && found.length) at = (at - 1 + found.length) % found.length;
-    else return;
-    e.preventDefault();
-  }
 </script>
 
 <div class="nav">
-  <div class="search" onfocusout={(e) => { if (!e.currentTarget.contains(e.relatedTarget as Node | null)) query = ''; }}>
-    <svg viewBox="0 0 20 20" width="16" height="16" aria-hidden="true" focusable="false"><path d="M9 3.5a5.5 5.5 0 1 0 0 11 5.5 5.5 0 0 0 0-11zM13 13l4 4" /></svg>
-    <input type="text" role="combobox" aria-label="Rechercher un réglage" placeholder="Rechercher" autocomplete="off" spellcheck="false" autocapitalize="off"
-      aria-expanded={query.trim() !== ''} aria-controls="{uid}-found" aria-activedescendant={found[at] ? `${uid}-${at}` : undefined}
-      bind:value={query} oninput={() => (at = 0)} onkeydown={onSearchKey} />
-    {#if query.trim()}
-      <div class="found">
-        <ul id="{uid}-found" role="listbox" aria-label="Réglages trouvés">
-          {#each found as f, i}
-            <!-- Le clavier passe par le champ (aria-activedescendant) ; mousedown y garde le focus jusqu'au clic. -->
-            <!-- svelte-ignore a11y_click_events_have_key_events -->
-            <li id="{uid}-{i}" role="option" aria-selected={i === at} tabindex="-1" onmousedown={(e) => e.preventDefault()} onclick={() => choose(f)}>
-              {#if 'ports' in f}{f.ports.length > 1 ? 'Ports' : 'Port'} {groupContiguous(f.ports).join(', ')} <small>Façade</small>{:else}{f.label} <small>{f.where}</small>{/if}
-            </li>
-          {/each}
-        </ul>
-        <p role="status" class:visually-hidden={found.length > 0}>{found.length ? plural(found.length, 'réglage') : 'Aucun réglage trouvé.'}</p>
-      </div>
-    {/if}
-  </div>
-
   <div class="tabs" role="tablist" aria-label="Catégories de réglages" aria-orientation="vertical" tabindex="-1" bind:this={list} {onkeydown}>
     {#each items as t (t.key)}
       <button type="button" role="tab" id="tab-{t.key}" data-cat={t.key} class={t.state} tabindex={t.key === last ? 0 : -1}
         aria-selected={t.key === current} aria-controls={t.key === current ? 'section-panel' : undefined} onclick={() => onpick(t.key)}>
         <svg class="icon" viewBox="0 0 20 20" width="18" height="18" aria-hidden="true" focusable="false"><path d={ICONS[t.key]} /></svg>
         <span class="name">{SECTION_TITLES[t.key]}</span>
-        <!-- État : une forme (coche, rond vide, triangle), et le même en toutes lettres pour les lecteurs d'écran. -->
-        <span class="state" title={t.said}>
-          {#if t.count}<span aria-hidden="true">{t.count}</span>{/if}
-          <svg viewBox="0 0 14 14" width="13" height="13" aria-hidden="true" focusable="false">
-            <path d={t.count ? 'M7 1.5l6 10.5H1zM7 5.5v3M7 10.2v.1' : t.state === 'set' ? 'M2 7.5l3.2 3.2L12 3.5' : 'M7 4a3 3 0 1 0 0 6 3 3 0 0 0 0-6z'} />
-          </svg>
-          <span class="visually-hidden">{t.said}</span>
-        </span>
+        <StateMark state={t.state} count={t.count} said={t.said} />
       </button>
     {/each}
   </div>
@@ -119,23 +72,6 @@
 
 <style>
   svg { flex: none; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
-  .search { position: relative; margin-bottom: 0.5rem; }
-  .search > svg { position: absolute; left: 0.6rem; top: 50%; translate: 0 -50%; color: var(--muted); pointer-events: none; }
-  .search input { width: 100%; padding-left: 2rem; }
-  .found {
-    position: absolute; z-index: 3; top: calc(100% + 0.3rem); left: 0; width: max(100%, min(20rem, 90cqi)); padding: 0.25rem;
-    background: var(--surface); border: 1px solid var(--field-border); border-radius: 8px;
-  }
-  .found ul { list-style: none; margin: 0; padding: 0; }
-  .found li {
-    display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 0 0.75rem; padding: 0.3rem 0.5rem;
-    border-radius: 6px; font-size: 0.9rem; cursor: pointer; min-height: var(--target-size);
-  }
-  .found li:hover { background: color-mix(in srgb, var(--accent) 10%, transparent); }
-  .found li[aria-selected='true'] { background: var(--accent); color: var(--accent-text); }
-  .found small { color: var(--muted); }
-  .found li[aria-selected='true'] small { color: inherit; }
-  .found p { margin: 0; padding: 0.3rem 0.5rem; font-size: 0.9rem; color: var(--muted); }
   /* Formulaire étroit : tuiles sur plusieurs colonnes ; large : barre verticale à gauche du panneau. */
   .tabs { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(9.5rem, 100%), 1fr)); gap: 0.2rem; }
   .tabs button {
@@ -145,15 +81,12 @@
   .tabs button:hover { background: color-mix(in srgb, var(--accent) 10%, transparent); }
   .icon { color: var(--accent); }
   .name { flex: 1; min-width: 0; overflow-wrap: anywhere; }
-  .state { display: inline-flex; align-items: center; gap: 0.2rem; color: var(--muted); font-size: 0.8rem; font-weight: 600; }
-  .set .state { color: var(--ok); }
-  .warning .state { color: var(--warn); }
-  .error .state { color: var(--danger); }
   /* Ouverte : plaque pleine et gras, pas seulement une teinte. */
-  .tabs button[aria-selected='true'] { background: var(--accent); color: var(--accent-text); font-weight: 600; }
-  .tabs button[aria-selected='true'] :is(.icon, .state) { color: inherit; }
+  .tabs button[aria-selected='true'] { background: var(--accent); color: var(--accent-text); font-weight: 600; --mark-ok: currentColor; --mark-warn: currentColor; --mark-error: currentColor; }
+  .tabs button[aria-selected='true'] .icon { color: inherit; }
+  @container device-form (width < 36rem) { .tabs button { gap: 0.4rem; padding-inline: 0.5rem; font-size: 0.85rem; } }
   @container device-form (width >= 36rem) { .tabs { grid-template-columns: 1fr; } }
   @media (forced-colors: active) {
-    .tabs button[aria-selected='true'], .found li[aria-selected='true'] { outline: 2px solid Highlight; outline-offset: -2px; }
+    .tabs button[aria-selected='true'] { outline: 2px solid Highlight; outline-offset: -2px; }
   }
 </style>

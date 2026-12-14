@@ -13,22 +13,22 @@
   import RouterFields from './forms/RouterFields.svelte';
   import Segmented from './forms/Segmented.svelte';
   import SwitchFields from './forms/SwitchFields.svelte';
-  import StatusBadge from './StatusBadge.svelte';
   import { askConfirm } from './confirm.svelte';
   import SectionNav from './SectionNav.svelte';
+  import SettingSearch from './SettingSearch.svelte';
   import { focusSetting, type Found } from './setting-index';
-  import { alertFocus, alerts, app, fieldAlerts, formFocus, neighbourDevice, outputPosition, planFocus, removeDevice, sectionMemory, selectDevice } from './state.svelte';
+  import { alertFocus, alerts, fieldAlerts, formFocus, outputPosition, planFocus, removeDevice, sectionMemory } from './state.svelte';
 
   /** Formulaire d'un équipement ; recréé à chaque changement d'équipement (bloc {#key} de Workspace). */
   let { device, project }: { device: Device; project: Project } = $props();
 
   const all = $derived(alerts());
-  /** Modèles du même type, sans « Switch Cisco » : l'en-tête le dit déjà. Modèle inconnu d'un fichier : montré tel quel. */
+  /** Modèles du même type, sans « Switch Cisco » : l'en-tête dit déjà le type. Modèle inconnu d'un fichier : montré tel quel. */
   const models = $derived.by(() => {
     const list = MODELS.filter((m) => m.kind === device.kind).map((m) => ({ value: m.key, label: m.label.replace(/^.* Cisco /, '') }));
     return list.some((m) => m.value === device.model) ? list : [{ value: device.model, label: `${device.model} (inconnu)` }, ...list];
   });
-  const modelLabel = $derived(getModel(device.model)?.label ?? device.model);
+  const modelLabel = $derived(getModel(device.model)?.label.replace(' Cisco', '') ?? device.model);
   const uid = $props.id();
   const modelList = $derived(fieldAlerts(all, device.id, 'model'));
 
@@ -100,9 +100,6 @@
     });
   });
 
-  const prev = $derived(app.selectedDeviceId === device.id ? neighbourDevice(-1) : undefined);
-  const next = $derived(app.selectedDeviceId === device.id ? neighbourDevice(1) : undefined);
-
   let root = $state<HTMLElement>();
   let head = $state<HTMLElement>();
   let titleEl = $state<HTMLElement>();
@@ -127,12 +124,6 @@
     return () => observer.disconnect();
   });
 
-  /** Passe à un autre équipement : défilement en haut de son formulaire et focus sur son en-tête. */
-  function go(id: string) {
-    formFocus.pending = true;
-    selectDevice(id);
-  }
-
   async function remove() {
     const name = nameOf(device);
     const id = device.id;
@@ -147,8 +138,8 @@
 <section class="device-form" aria-labelledby="{uid}-title" bind:this={root}>
   <div class="device-head {device.kind}" bind:this={head}>
     <DeviceIcon kind={device.kind} />
-    <h2 id="device-title" tabindex="-1" bind:this={titleEl}><span id="{uid}-title">{nameOf(device)}<span class="model-part">{` — ${modelLabel}`}</span></span></h2>
-    <StatusBadge deviceId={device.id} />
+    <h2 id="device-title" tabindex="-1" bind:this={titleEl}><span id="{uid}-title">{nameOf(device)}<span class="model-part">{` ${modelLabel}`}</span></span></h2>
+    <SettingSearch {device} {sections} onfound={goTo} />
     <!-- Écran étroit : la configuration est tout en bas de la page ; ce lien y mène directement. -->
     {#if outputPosition() !== 'hidden'}<a class="to-config" href="#col-output" title="Voir la configuration">
       <svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true" focusable="false">
@@ -160,16 +151,10 @@
       <svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true" focusable="false">
         <path d="M2.5 4h11M6 4V2.5h4V4M4 4l.7 9.5h6.6L12 4" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round" />
       </svg>
-      <span class="remove-text">Supprimer {nameOf(device)}</span>
+      <span class="remove-text">Supprimer{' '}<span class="visually-hidden">{nameOf(device)}</span></span>
     </button>
   </div>
   <div class="chassis">
-    <div class="model" bind:this={modelBox}>
-      <span aria-hidden="true">Modèle</span>
-      <Segmented label="Modèle" options={models} describedby={describedBy(modelList, `${uid}-model`)}
-        bind:value={() => device.model, (key) => { if (key) { picked = []; changeModel(device, key); } }} />
-      <FieldAlerts list={modelList} id="{uid}-model" />
-    </div>
     <Faceplate {device} {project} alerts={all} bind:picked />
   </div>
   <div class="settings" bind:this={settings}>
@@ -179,9 +164,15 @@
         <PortSettings {device} {project} ports={picked} {all} onclose={closePorts} ongoto={goToTab} />
       </div>
     {/if}
-    <SectionNav {device} {project} {sections} last={tab} current={picked.length ? null : tab} alerts={bySection} onpick={openSection} onfound={goTo} />
+    <SectionNav {device} {project} {sections} last={tab} current={picked.length ? null : tab} alerts={bySection} onpick={openSection} />
     <div class="panel-box" bind:this={panelBox}>
       <CommonFields {device} {all}>
+        <div class="model stack" bind:this={modelBox}>
+          <span class="field-label">Modèle</span>
+          <Segmented label="Modèle" options={models} describedby={describedBy(modelList, `${uid}-model`)}
+            bind:value={() => device.model, (key) => { if (key) { picked = []; changeModel(device, key); } }} />
+          <FieldAlerts list={modelList} id="{uid}-model" />
+        </div>
         <FieldAlerts list={loose} id="{uid}-loose" />
         {#if device.kind === 'switch'}<L3Ignored sw={device} {all} onremoved={() => modelBox?.querySelector<HTMLElement>('input:checked')?.focus()} />{/if}
       </CommonFields>
@@ -192,18 +183,6 @@
       {/if}
     </div>
   </div>
-  {#if prev || next}
-    <nav class="pager" aria-label="Autres équipements">
-      {#if prev}
-        {@const id = prev.id}
-        <button type="button" aria-label="Précédent : {nameOf(prev)}" onclick={() => go(id)}>← {nameOf(prev)}</button>
-      {/if}
-      {#if next}
-        {@const id = next.id}
-        <button type="button" class="next" aria-label="Suivant : {nameOf(next)}" onclick={() => go(id)}>{nameOf(next)} →</button>
-      {/if}
-    </nav>
-  {/if}
 </section>
 
 <style>
@@ -226,13 +205,14 @@
     .device-head { position: sticky; }
   }
   /* Base de 8 rem : le titre se replie sur lui-même plutôt que de renvoyer les boutons à la ligne. */
-  h2 { margin: 0; font-size: 1.15rem; flex: 1 1 8rem; min-width: 0; overflow-wrap: anywhere; }
+  h2 { margin: 0 auto 0 0; font-size: 1.25rem; flex: 1 1 8rem; min-width: 0; overflow-wrap: anywhere; }
+  .model-part { margin-left: 0.3rem; font-size: 0.85rem; font-weight: 400; color: var(--muted); }
   .remove { display: inline-flex; align-items: center; gap: 0.35rem; }
   /* Lien vers la configuration : seulement quand elle est sous le formulaire (écran étroit). */
   .to-config { display: none; align-items: center; gap: 0.35rem; font-size: 0.85rem; color: var(--accent); }
-  /* Châssis : modèle et façade, dans le même cadre. */
+  /* Châssis : le cadre de la façade. */
   .chassis { margin-bottom: 1rem; padding: 0.7rem 0.8rem; border: 1px solid var(--field-border); border-radius: 8px; background: var(--bg); }
-  .model { display: flex; flex-wrap: wrap; align-items: center; gap: 0.3rem 0.7rem; margin-bottom: 0.7rem; font-size: 0.85rem; }
+  .model { display: grid; justify-items: start; gap: 0.25rem; margin-top: 0.9rem; }
   .settings { display: grid; gap: 1rem; align-items: start; }
   .panel-box { min-width: 0; }
   .panel-box:empty { display: none; }
@@ -251,9 +231,6 @@
   .panel-box > :global(.section > fieldset) { border: none; margin: 0; padding: 0; }
   @keyframes section-in { from { opacity: 0; transform: translateY(4px); } }
   @media (prefers-reduced-motion: reduce) { .panel-box > :global(.section) { animation: none; } }
-  .pager { display: flex; flex-wrap: wrap; gap: 0.5rem; margin-top: 1rem; }
-  .pager button { overflow-wrap: anywhere; }
-  .pager .next { margin-left: auto; }
   /*
    * Formulaire étroit (moins de 32 rem, par exemple à 1024 px de large) : Supprimer devient une
    * icône de 32 px sur la ligne du titre, l'en-tête reste bas. Son texte reste lu (masqué visuellement
@@ -270,7 +247,7 @@
     .device-form { max-width: none; }
     .device-head { top: 0; gap: 0.4rem 0.5rem; padding: 0.5rem 1rem; }
     h2 { font-size: 1.05rem; flex-basis: 3rem; }
-    /* Le modèle reste lu avec le titre ; il est déjà affiché juste dessous (liste « Modèle »). */
+    /* Le modèle reste lu avec le titre ; il se voit dans le menu et dans « Général ». */
     .model-part { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
     /* Formulaire en pleine largeur : Supprimer et le lien restent des icônes (sinon le texte déborde du carré). */
     .remove { justify-content: center; width: 2rem; height: 2rem; padding: 0; }

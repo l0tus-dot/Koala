@@ -29,7 +29,7 @@
 <Section key="routes">
 <fieldset>
   <legend class="visually-hidden">Routage statique</legend>
-  <div bind:this={rows}>
+  <div class="same-rows one-head" bind:this={rows}>
     {#each r.staticRoutes as route, i (route)}
       {@const list = fieldAlerts(all, deviceId, `${prefix}staticRoutes[${i}]`, true)}
       {@const desc = describedBy(list, `${uid}-${i}`)}

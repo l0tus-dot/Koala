@@ -31,7 +31,7 @@ afterEach(() => {
   Object.assign(URL, { createObjectURL, revokeObjectURL });
 });
 
-async function open(edit: (p: Project) => void = () => {}) {
+async function open(edit: (p: Project) => void = () => {}, folded = false) {
   const p = newProject('Mon TP', 'project');
   p.vlans.push({ id: 10, name: 'Admin', network: '192.168.10.0/24', gateway: '192.168.10.254' });
   const sw = newSwitch();
@@ -44,6 +44,9 @@ async function open(edit: (p: Project) => void = () => {}) {
   openProject(p);
   render(App);
   await fireEvent.click(screen.getByRole('button', { name: /^Configurations/ }));
+  // Plusieurs équipements : repliés à l'arrivée.
+  const all = screen.queryByRole('button', { name: 'Tout déplier' });
+  if (all && !folded) await fireEvent.click(all);
 }
 const device = (name: string) => screen.getByRole('region', { name });
 const all = () => fireEvent.click(screen.getByRole('button', { name: 'Tout télécharger' }));
@@ -110,8 +113,17 @@ describe('page « Configurations »', () => {
     await all();
     await waitFor(() => expect(files.map((f) => f.name)).toEqual(['SW1.txt', 'R1.txt']));
     expect(await files[1].blob.text()).toMatch(/^enable\n/);
-    await waitFor(() => expect(screen.getByText(/^2 fichiers envoyés/)).toBeTruthy());
+    await waitFor(() => expect(screen.getByText(/^2 fichiers téléchargés.*mots de passe y sont en clair/)).toBeTruthy());
     expect(loadSettings().split).toBe(true);
+  });
+
+  it('plusieurs équipements : repliés à l’arrivée, leurs actions restent là', async () => {
+    await open(undefined, true);
+    for (const n of ['SW1', 'R1']) {
+      expect(device(n).textContent).not.toContain(`hostname ${n}`);
+      expect(within(device(n)).getByRole('button', { name: new RegExp(`^Copier`) })).toBeTruthy();
+      expect(within(device(n)).getByRole('button', { name: /^Télécharger/ })).toBeTruthy();
+    }
   });
 
   it('replier un équipement, puis tous ; « Modifier » ouvre son formulaire', async () => {
@@ -121,9 +133,9 @@ describe('page « Configurations »', () => {
     // Replié : pas de hauteur estimée (content-visibility), sinon la page reste longue et vide.
     expect([device('SW1'), device('R1')].map((d) => d.classList.contains('folded'))).toEqual([true, false]);
     expect(device('R1').textContent).toContain('hostname R1');
-    await fireEvent.click(screen.getByRole('button', { name: 'Replier tous les équipements' }));
+    await fireEvent.click(screen.getByRole('button', { name: 'Tout replier' }));
     expect(device('R1').textContent).not.toContain('hostname R1');
-    await fireEvent.click(screen.getByRole('button', { name: 'Afficher tous les équipements' }));
+    await fireEvent.click(screen.getByRole('button', { name: 'Tout déplier' }));
     expect(device('SW1').textContent).toContain('hostname SW1');
     await fireEvent.click(screen.getByRole('button', { name: 'Modifier R1' }));
     await tick();
@@ -155,7 +167,7 @@ describe('page « Configurations »', () => {
     settings.split = true;
     await all();
     await all();
-    await waitFor(() => expect(screen.getByText(/^2 fichiers envoyés/)).toBeTruthy());
+    await waitFor(() => expect(screen.getByText(/^2 fichiers téléchargés/)).toBeTruthy());
     expect(files).toHaveLength(2);
   });
 
@@ -177,9 +189,9 @@ describe('page « Configurations »', () => {
     settings.split = true;
     for (const name of ['Commentaires', 'Configuration de base']) {
       await all();
-      await waitFor(() => expect(screen.getByText(/^2 fichiers envoyés/)).toBeTruthy());
+      await waitFor(() => expect(screen.getByText(/^2 fichiers téléchargés/)).toBeTruthy());
       await fireEvent.click(kind(name));
-      expect(screen.queryByText(/^2 fichiers envoyés/)).toBeNull();
+      expect(screen.queryByText(/^2 fichiers téléchargés/)).toBeNull();
     }
   });
 

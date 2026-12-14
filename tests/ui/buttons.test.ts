@@ -32,11 +32,9 @@ it('le lien-icône « Voir la configuration » suit la taille tactile, comme la 
   expect(read('src/ui/DeviceForm.svelte')).toMatch(/\.to-config \{ display: inline-grid;[^}]*min-width: var\(--target-size\); min-height: var\(--target-size\);/);
 });
 
-it('les bandeaux n’écrasent pas leur bouton, précédent et suivant passent à la ligne plutôt que de s’étirer', () => {
+it('les bandeaux n’écrasent pas leur bouton', () => {
   expect(read('src/ui/theme.css')).toMatch(/^\.banner > button \{ flex: none; \}/m);
   expect(read('src/ui/UpdateBanner.svelte')).toMatch(/button \{ flex: none; \}/);
-  expect(read('src/ui/DeviceForm.svelte')).toMatch(/\.pager \{ display: flex; flex-wrap: wrap;/);
-  expect(read('src/ui/DeviceForm.svelte')).toMatch(/\.pager button \{ overflow-wrap: anywhere; \}/);
 });
 
 describe('tailles de bouton partagées', () => {
@@ -48,8 +46,8 @@ describe('tailles de bouton partagées', () => {
   it('aucun composant ne redéfinit la taille d’un bouton d’action', () => {
     const own = components.flatMap(({ path, text }) =>
       [...(text.match(/<style>([\s\S]*)<\/style>/)?.[1] ?? '').replace(/\/\*[\s\S]*?\*\//g, '').matchAll(/([^{}]+)\{([^{}]*)\}/g)]
-        // Les onglets de catégorie ne sont pas des boutons d'action ; « padding: 0 » : bouton réduit à son icône.
-        .filter(([, sel, body]) => /(\bbutton|\.(small|icon-btn|remove|add|primary|danger))(?![\w-])/.test(sel) && !sel.includes('.tabs') && /padding: (?!0;)|font-size/.test(body))
+        // Les onglets et menus de catégorie ne sont pas des boutons d'action ; « padding: 0 » : bouton réduit à son icône.
+        .filter(([, sel, body]) => /(\bbutton|\.(small|icon-btn|remove|add|primary|danger))(?![\w-])/.test(sel) && !/\.tabs|nav button/.test(sel) && /padding: (?!0;)|font-size/.test(body))
         .map(([, sel]) => `${path} ${sel.trim()}`));
     expect(own).toEqual([]);
   });

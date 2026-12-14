@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, fireEvent, render, screen, within } from '@testing-library/svelte';
 import App from '../../src/App.svelte';
-import { choose, openTab, panel, startAt, tabTitles as titles } from './tab';
+import { openTab, panel, pickModel, startAt, tabTitles as titles } from './tab';
 import { app, closeProject, openProject } from '../../src/ui/state.svelte';
 import { newAcl, newProject, newSwitch, newSwitchL3 } from '../../src/model/factories';
 import { HELP } from '../../src/ui/help';
@@ -41,7 +41,6 @@ const section = (title: string) => {
   return panel();
 };
 const click = (name: string, root: HTMLElement = document.body) => fireEvent.click(within(root).getByRole('button', { name }));
-const pickModel = (key: string) => choose('Modèle', key);
 const to3560 = (s: SwitchDevice) => {
   s.model = '3560-24PS';
   s.l3 = newSwitchL3();
@@ -55,7 +54,7 @@ describe('formulaire du 3560', () => {
     expect(sw().model).toBe('3560-24PS');
     expect(sw().l3).toEqual(newSwitchL3());
     expect(titles()).toEqual(['Général', 'Mots de passe', 'SSH', 'VLANs', "Ports d'accès", 'Trunks',
-      'Administration à distance', 'Ports inutilisés', 'Routage IP', 'Routage statique', 'RIPv2', 'Pools DHCP', 'ACL']);
+      'Administration', 'Ports inutilisés', 'Routage IP', 'Routage statique', 'RIPv2', 'Pools DHCP', 'ACL']);
     expect((screen.getByRole('checkbox', { name: 'Activer le routage IP (ip routing)' }) as HTMLInputElement).checked).toBe(true);
   });
 
@@ -85,6 +84,7 @@ describe('formulaire du 3560', () => {
     expect(sw().aclBindings![0].direction).toBe('out');
     await pickModel('3560-24PS');
     sw().model = 'x';
+    await openTab('general');
     await vi.waitFor(() => expect(screen.getAllByText(/n'est pas un switch connu/).length).toBeGreaterThan(0));
   });
 
@@ -165,7 +165,7 @@ describe('formulaire du 3560', () => {
   it('le 2960 n’a aucune section L3', () => {
     open();
     expect(titles()).toEqual(['Général', 'Mots de passe', 'SSH', 'VLANs', "Ports d'accès", 'Trunks',
-      'Administration à distance', 'Ports inutilisés', 'ACL']);
+      'Administration', 'Ports inutilisés', 'ACL']);
     expect(screen.queryByRole('button', { name: '+ Port routé' })).toBeNull();
   });
 

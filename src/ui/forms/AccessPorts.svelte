@@ -33,7 +33,7 @@
 <Section key="access">
 <fieldset>
   <legend class="visually-hidden">Ports d'accès</legend>
-  <div bind:this={rows}>
+  <div class="same-rows one-head" bind:this={rows}>
     {#each sw.access as a, i (a)}
       {@const list = fieldAlerts(all, sw.id, `access[${i}]`, true)}
       {@const unreadable = !!a.ports && !expandPortSpec(a.ports)}

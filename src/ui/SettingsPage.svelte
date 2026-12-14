@@ -29,6 +29,15 @@
     }),
     actions: c.key === 'data' && matches('Exporter, importer, rétablir et effacer mes réglages, projet gardé'),
   })).filter((g) => g.ids.length || g.actions));
+  /** Une catégorie à la fois ; une recherche montre tout ce qu'elle trouve. */
+  let category = $state<string>(CATEGORIES[0].key);
+  const shown = $derived(words.length ? groups : groups.filter((g) => g.key === category));
+  let main = $state<HTMLElement>();
+  function pick(key: string) {
+    query = '';
+    category = key;
+    if (main) main.scrollTop = 0;
+  }
   const found = $derived(groups.reduce((n, g) => n + g.ids.length, 0));
 
   const said = $derived(!query.trim() ? '' : found ? plural(found, 'paramètre') : groups.length ? `Trouvé dans « ${groups[0].title} ».` : 'Aucun paramètre trouvé.');
@@ -92,13 +101,15 @@
   </header>
 
   <nav aria-label="Catégories de paramètres">
-    {#each groups as g (g.key)}<a href="#param-{g.key}">{g.title}</a>{/each}
+    {#each CATEGORIES as c (c.key)}
+      <button type="button" aria-current={!words.length && c.key === category ? 'true' : undefined} onclick={() => pick(c.key)}>{c.title}</button>
+    {/each}
   </nav>
 
-  <main>
-    {#each groups as g (g.key)}
+  <main bind:this={main}>
+    {#each shown as g (g.key)}
       <section aria-labelledby="param-{g.key}">
-        <h2 id="param-{g.key}" tabindex="-1">{g.title}</h2>
+        <h2 id="param-{g.key}">{g.title}</h2>
         {#if g.intro}<p class="hint">{g.intro}</p>{/if}
         {#if g.ids.length}<div class="group">{#key renewed}{#each g.ids as id (id)}<SettingRow {id} />{/each}{/key}</div>{/if}
         {#if g.actions}
@@ -134,13 +145,14 @@
     width: 16rem; max-width: 100%; margin-left: auto; padding: 0.4rem 0.6rem; border: 1px solid var(--field-border); border-radius: 6px; background: var(--bg);
   }
   nav { overflow: auto; padding: 1rem 0.75rem; display: flex; flex-direction: column; gap: 0.25rem; background: var(--rail); color: var(--rail-ink); }
-  nav a { padding: 0.5rem 0.6rem; border: 1px solid transparent; border-radius: 6px; color: inherit; text-decoration: none; min-block-size: var(--target-size); }
-  nav a:hover { border-color: color-mix(in srgb, var(--rail-ink) 45%, transparent); background: color-mix(in srgb, var(--rail-ink) 10%, transparent); }
-  nav a:focus-visible { outline-color: var(--rail-ink); outline-offset: -2px; }
+  nav button { padding: 0.5rem 0.6rem; border: 1px solid transparent; background: transparent; color: inherit; text-align: left; }
+  nav button[aria-current] { border-color: var(--rail-on-ink); background: var(--rail-on); color: var(--rail-on-ink); font-weight: 600; }
+  nav button:not([aria-current]):hover { border-color: color-mix(in srgb, var(--rail-ink) 45%, transparent); background: color-mix(in srgb, var(--rail-ink) 10%, transparent); }
+  nav button:focus-visible { outline-color: var(--rail-ink); outline-offset: -2px; }
   /* position : les textes réservés aux lecteurs d'écran (absolus) n'allongent pas la page. */
   main { position: relative; overflow: auto; padding: 1.25rem 2rem 3rem; }
   section { max-width: 52rem; margin-bottom: 2rem; }
-  h2 { margin-bottom: 0.5rem; font-size: 1.1rem; scroll-margin-top: 1rem; }
+  h2 { margin-bottom: 0.5rem; font-size: 1.1rem; }
   .group { border: 1px solid var(--border); border-radius: 8px; background: var(--surface); }
   .group + .hint { margin-top: 1rem; }
   .msg { margin: 0.3rem 0; min-height: 1.3rem; font-size: 0.9rem; }
@@ -152,7 +164,7 @@
   @media (max-width: 56.25rem) {
     .page { height: auto; grid-template: none / minmax(0, 1fr); }
     nav { flex-flow: row wrap; padding: 0.5rem; }
-    nav a { padding: 0.35rem 0.6rem; border-color: color-mix(in srgb, var(--rail-ink) 32%, transparent); font-size: 0.9rem; }
+    nav button { padding: 0.35rem 0.6rem; border-color: color-mix(in srgb, var(--rail-ink) 32%, transparent); font-size: 0.9rem; }
     main { overflow: visible; padding: 1rem; }
     input[type='search'] { margin-left: 0; flex: 1 1 10rem; }
   }

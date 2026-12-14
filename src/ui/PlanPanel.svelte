@@ -2,6 +2,7 @@
   import { fiberOf } from './fibres';
   import { formatIp, isHostAddress, networkInfo, networkOf, parseCidr } from '../addressing/ip';
   import type { Project, Vlan } from '../model/types';
+  import { switchL3 } from '../generators/cisco-ios/l3';
   import { onMount, tick } from 'svelte';
   import { askConfirm } from './confirm.svelte';
   import { alertsByVlanRow, plural } from './devices';
@@ -10,6 +11,7 @@
   import { describedBy, focusRow, VLAN_REMOVE_DETAIL, vlanLabel } from './forms/helpers';
   import VlanDetails from './forms/VlanDetails.svelte';
   import VlanIdInput from './forms/VlanIdInput.svelte';
+  import StateMark from './StateMark.svelte';
   import VlsmAssistant from './VlsmAssistant.svelte';
 
   let { project }: { project: Project } = $props();
@@ -103,13 +105,23 @@
 
   /** Alertes des lignes du plan, regroupées une seule fois par calcul des alertes. */
   const byRow = $derived(alertsByVlanRow(alerts()));
-  const vlanAlerts = (i: number) => byRow.get(i) ?? [];
+  const hasDetails = $derived(project.vlans.some((v) => networkInfo(v.network)));
+  /** Passerelle sans routeur sur plus de trois lignes : expliquée une fois au-dessus du tableau, un signe sur chaque ligne. */
+  const unserved = (i: number) => byRow.get(i)?.find((a) => a.code === 'gateway-unserved');
+  const unservedCount = $derived([...byRow.keys()].filter(unserved).length);
+  /** Curseur dans le tableau : le regroupement attend la sortie, sinon les lignes sautent pendant la frappe. */
+  let editing = $state(false);
+  let wasGrouped = false;
+  const grouped = $derived(editing ? wasGrouped : (wasGrouped = unservedCount > 3));
+  const vlanAlerts = (i: number) => (byRow.get(i) ?? []).filter((a) => !grouped || a.code !== 'gateway-unserved');
 </script>
 
-<div class="head">
+<div class="head" class:first={!assistant && !project.vlans.length}>
   <h2 id="col-plan" tabindex="-1">Plan d'adressage</h2>
   {#if !assistant}
+    {#if !project.vlans.length}<p class="empty">Commence par tes VLANs : ajoute-les un par un, ou laisse l'assistant VLSM calculer tout le plan.</p>{/if}
     <div class="row">
+      {#if hasDetails}<button aria-pressed={planUi.details} onclick={() => (planUi.details = !planUi.details)}>Détails des réseaux</button>{/if}
       <button bind:this={assistantButton} onclick={() => { status = ''; planUi.assistant = true; }}>Assistant VLSM</button>
       <button bind:this={addButton} class="primary" onclick={() => { status = ''; addVlan(); }}>+ VLAN</button>
     </div>
@@ -125,10 +137,11 @@
       onapplied={(n) => { closeAssistant(); status = `Plan mis à jour : ${plural(n, 'VLAN')}.`; }} />
   </div>
 {:else}
-  {#if project.vlans.length === 0}
-    <p class="empty">Aucun VLAN pour l'instant. Ajoute-les un par un avec « + VLAN », ou calcule tout le plan avec l'assistant VLSM.</p>
+  {#if grouped}
+    <p class="field-warn common" class:served={!unservedCount} id="{uid}-unserved">{plural(unservedCount, 'VLAN')} {unservedCount > 1 ? 'ont' : 'a'} une passerelle qu'aucun équipement ne porte : coche-les {project.devices.some((d) => d.kind === 'switch' && switchL3(d)) ? 'en SVI de routage ou ' : ''}sur un router-on-a-stick, ou donne ces adresses à des interfaces.</p>
   {/if}
-  <table aria-labelledby="col-plan" class:hidden={project.vlans.length === 0}>
+  <table aria-labelledby="col-plan" class:hidden={project.vlans.length === 0} onfocusin={() => (editing = true)}
+    onfocusout={(e) => (editing = e.currentTarget.contains(e.relatedTarget as Node | null))}>
     <thead>
       <tr>
         <th scope="col" class="c-id">ID</th>
@@ -141,10 +154,10 @@
     <tbody bind:this={rows}>
       {#each project.vlans as v, i (v)}
         {@const list = vlanAlerts(i)}
-        {@const desc = describedBy(list, `${uid}-${i}`)}
+        {@const desc = [describedBy(list, `${uid}-${i}`), grouped && unserved(i) && `${uid}-unserved`].filter(Boolean).join(' ') || undefined}
         {@const n = rowName(v, i)}
         {@const fiber = fiberOf(project.vlans, v.id)}
-        {@const detailed = networkInfo(v.network) !== null}
+        {@const detailed = planUi.details && networkInfo(v.network) !== null}
         <tr class="vlan" class:flagged={detailed || list.length > 0} data-row style:--strand={fiber ? `var(--fiber-${fiber})` : null}>
           <td data-label="ID" class="idcell" onfocusin={() => (idName = { v, name: `ID du VLAN ${n}` })} onfocusout={() => idFocusOut(v)}>
             <VlanIdInput bind:value={v.id} text={idName?.v === v ? idName.name : `ID du VLAN ${n}`} hideLabel describedby={desc} /></td>
@@ -153,6 +166,7 @@
           <td data-label="Passerelle"><input type="text" spellcheck="false" autocapitalize="off" aria-label="Passerelle du VLAN {n}" aria-describedby={desc} value={v.gateway ?? ''}
             oninput={(e) => (v.gateway = e.currentTarget.value || undefined)} placeholder={gatewayHint(v.network)} /></td>
           <td class="c-act">
+            {#if grouped && unserved(i)}<StateMark state="warning" count={1} said={unserved(i)!.message} bare />{/if}
             <button type="button" class="icon-btn remove" aria-label="Supprimer le VLAN {n}" title="Supprimer le VLAN {n}"
               onclick={() => removeVlan(i)}>
               <svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true" focusable="false">
@@ -175,8 +189,11 @@
 <style>
   .head { display: flex; flex-wrap: wrap; align-items: center; gap: 0.75rem 1rem; margin-bottom: 1rem; max-width: 60rem; }
   h2 { font-size: 1.25rem; flex: 1; }
+  /* Plan vide : la consigne puis ses deux boutons, sous le titre, là où l'œil arrive. */
+  .first > h2, .first > .empty { flex: 1 0 100%; max-width: none; margin: 0; }
+  .row button[aria-pressed='true'] { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 14%, var(--surface)); font-weight: 600; }
   .assistant-wrap { max-width: 60rem; }
-  .row { display: flex; gap: 0.5rem; }
+  .row { display: flex; flex-wrap: wrap; gap: 0.5rem; }
   .plan-status { margin: 0; max-width: 60rem; }
   .ok { margin: 0 0 0.75rem; padding: 0.4rem 0.6rem; background: var(--ok-bg); color: var(--ok); border-radius: 6px; font-size: 0.9rem; max-width: 60rem; }
   .empty { color: var(--muted); max-width: 40rem; }
@@ -193,7 +210,9 @@
   .c-id { width: 6.5rem; }
   /* Brin du VLAN, le même que sur les ports et dans la configuration générée. */
   .idcell { box-shadow: inset 4px 0 0 var(--strand, transparent); padding-left: 0.8rem; }
-  .c-act { width: 2.5rem; text-align: right; }
+  .c-act { width: 4rem; text-align: right; white-space: nowrap; }
+  .common { max-width: 60rem; margin: 0 0 1rem; }
+  .served { visibility: hidden; }
   td input { width: 100%; min-width: 0; }
   td :global(input[type='number']) { width: 100%; }
   td :global(.field-err) { margin: 0.3rem 0 0; }

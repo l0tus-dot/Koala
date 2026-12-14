@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/svelte';
 import App from '../../src/App.svelte';
 import { openTab, startAt } from './tab';
-import { closeProject, openProject, selectDevice } from '../../src/ui/state.svelte';
+import { app, closeProject, openProject, planUi, selectDevice } from '../../src/ui/state.svelte';
 import { newProject, newRouter, newSwitch } from '../../src/model/factories';
 import type { Device, Project } from '../../src/model/types';
 
@@ -24,6 +24,8 @@ const text = (el: Element) => el.textContent!.replace(/\s+/g, ' ');
 describe('détails des VLAN', () => {
   it('plan d’adressage : adresses, plage, masque et diffusion sous la ligne, recalculés à la saisie', async () => {
     open('project');
+    expect(document.querySelectorAll('.vlan-details')).toHaveLength(0);
+    await fireEvent.click(screen.getByRole('button', { name: 'Détails des réseaux' }));
     const details = document.querySelectorAll('.vlan-details');
     expect(details).toHaveLength(1);
     expect(text(details[0])).toContain('254, dont 253 pour les postes');
@@ -70,6 +72,7 @@ describe('détails des VLAN', () => {
     for (const id of [10, 20, 30]) p.vlans.push({ id, name: '', network: `192.168.${id}.0/24` });
     openProject(p);
     render(App);
+    if (!planUi.details) await fireEvent.click(screen.getByRole('button', { name: 'Détails des réseaux' }));
     await fireEvent.click(screen.getByRole('button', { name: 'Supprimer le VLAN 20' }));
     await fireEvent.click(within(document.querySelector('dialog')!).getByRole('button', { name: 'Supprimer le VLAN 20' }));
     await waitFor(() => expect(document.activeElement).toBe(screen.getByLabelText('ID du VLAN 30')));
@@ -86,5 +89,58 @@ describe('détails des VLAN', () => {
     sw.vlanIds = [10];
     open('single', sw);
     expect(document.querySelectorAll('.vlan-details')).toHaveLength(1);
+  });
+
+  it('plan : passerelles sans routeur nombreuses, expliquées une seule fois, un signe par ligne', async () => {
+    const plan = async (n: number) => {
+      const p = newProject('TP', 'project');
+      for (let i = 1; i <= n; i++) p.vlans.push({ id: i + 1, name: '', network: `192.168.${i}.0/24`, gateway: `192.168.${i}.254` });
+      p.devices.push(newRouter());
+      openProject(p);
+      render(App);
+      await fireEvent.click(screen.getByRole('button', { name: /^Plan d'adressage/ }));
+      const main = document.querySelector('.plan, main')!;
+      return main.textContent!;
+    };
+    expect(await plan(3)).toContain('Aucun routeur ne porte la passerelle 192.168.1.254');
+    cleanup();
+    expect(await plan(4)).toContain("4 VLANs ont une passerelle qu'aucun équipement ne porte");
+    expect(screen.getAllByTitle(/^Aucun routeur ne porte/)).toHaveLength(4);
+    // Le champ reste relié au texte commun ; une passerelle vidée ne fait pas sauter les lignes avant la sortie du tableau.
+    const field = screen.getByLabelText('Passerelle du VLAN 2') as HTMLInputElement;
+    expect(document.getElementById(field.getAttribute('aria-describedby')!)!.textContent).toContain('4 VLANs');
+    field.focus();
+    await fireEvent.input(field, { target: { value: '' } });
+    expect(screen.queryByText(/^Aucun routeur ne porte/, { selector: 'p, li, span:not(.visually-hidden)' })).toBeNull();
+    field.blur();
+    await waitFor(() => expect(screen.getAllByText(/^Aucun routeur ne porte/)).toHaveLength(3));
+    expect(screen.queryByText(/aucun équipement ne porte/)).toBeNull();
+  });
+
+  it('« Détails des réseaux » reste ouvert quand on part sur un autre équipement ou le plan et qu’on revient', async () => {
+    planUi.details = false;
+    const p = newProject('TP', 'project');
+    p.vlans.push({ id: 10, name: 'Admin', network: '192.168.10.0/24' });
+    const sw = newSwitch();
+    if (sw.kind === 'switch') sw.vlanIds = [10];
+    const r = newRouter();
+    p.devices.push(sw, r);
+    openProject(p);
+    render(App);
+    const nets = () => document.querySelector<HTMLDetailsElement>('details.nets')!;
+    const [swId, rId] = app.project!.devices.map((d) => d.id);
+    await openTab('vlans');
+    expect(nets().open).toBe(false);
+    nets().open = true;
+    await waitFor(() => expect(planUi.details).toBe(true));
+    selectDevice(rId);
+    await waitFor(() => expect(nets()).toBeNull());
+    selectDevice(swId);
+    await waitFor(() => expect(nets().open).toBe(true));
+    await fireEvent.click(screen.getByRole('button', { name: /^Plan d'adressage/ }));
+    expect(document.querySelectorAll('.vlan-details')).toHaveLength(1);
+    selectDevice(swId);
+    await waitFor(() => expect(nets().open).toBe(true));
+    planUi.details = false;
   });
 });

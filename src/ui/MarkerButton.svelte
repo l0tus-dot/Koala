@@ -4,7 +4,7 @@
 
   /**
    * Bouton de la barre du projet : un mot, sans boîte. Au survol, au focus ou ouvert (aria-expanded), un trait de
-   * surligneur passe dessus. main : action principale, déjà surlignée ; le survol repasse une seconde couche.
+   * surligneur passe dessus. main : action en attente, déjà surlignée ; le survol repasse une seconde couche.
    */
   let { main = false, element = $bindable(), children, ...rest }:
     HTMLButtonAttributes & { main?: boolean; element?: HTMLButtonElement; children: Snippet } = $props();

@@ -62,7 +62,7 @@
 <Section key="dhcp">
 <fieldset>
   <legend class="visually-hidden">Pools DHCP</legend>
-  <div bind:this={pools}>
+  <div class="same-rows" bind:this={pools}>
     {#each r.dhcp as pool, i (pool)}
       {@const list = [...at(`dhcp[${i}].vlanId`), ...at(`dhcp[${i}].dns`), ...at(`dhcp[${i}].excluded`)]}
       {@const desc = describedBy(list, `${uid}-${i}`)}

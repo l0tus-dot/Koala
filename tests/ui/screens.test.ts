@@ -36,7 +36,7 @@ describe('accès direct à la configuration sur téléphone (point 4)', () => {
     const head = document.querySelector<HTMLElement>('.device-head')!;
     const link = within(head).getByRole('link', { name: 'Voir la configuration' });
     const target = document.getElementById(link.getAttribute('href')!.slice(1))!;
-    expect(target.textContent).toBe('Configuration générée');
+    expect(target.textContent).toBe('Configuration de SW1');
     expect(target.getAttribute('tabindex')).toBe('-1');
     const back = screen.getByRole('link', { name: 'Revenir au formulaire' });
     const form = document.getElementById(back.getAttribute('href')!.slice(1))!;
@@ -163,10 +163,10 @@ describe('accueil (points 18, 22, 26)', () => {
       const b = screen.getByRole('button', { name });
       return document.getElementById(b.getAttribute('aria-describedby') ?? '')?.textContent ?? '';
     };
-    expect(describedText('Nouveau projet')).toMatch(/plan d'adressage/i);
+    expect(describedText('Nouveau projet')).toMatch(/VLANs/);
     expect(describedText('Un seul équipement')).toMatch(/switch ou un routeur/i);
     expect(main.textContent).toContain(`Version ${APP_VERSION}`);
-    expect(main.textContent).toContain(BUILD_DATE);
+    expect(main.querySelector('.version')!.getAttribute('title')).toContain(BUILD_DATE);
   });
 
   it('« Nouveau projet » : focus sur le titre du plan', async () => {

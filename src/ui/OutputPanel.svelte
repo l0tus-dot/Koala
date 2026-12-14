@@ -4,7 +4,6 @@
   import ConfigOptions from './ConfigOptions.svelte';
   import { deviceBlocks } from './config-export';
   import DeviceConfig from './DeviceConfig.svelte';
-  import { deviceName } from './devices';
   import { optionsPanel } from './output-prefs.svelte';
   import { projectSnapshot, selectedDevice } from './state.svelte';
 
@@ -19,14 +18,9 @@
 {#if !device}
   <p class="hint">Ajoute un équipement pour voir sa configuration.</p>
 {:else}
-  <p class="for"><strong>{deviceName(device)}</strong></p>
   <DeviceConfig {device} {blocks}>
     {#snippet options()}
       <ConfigOptions bind:open={optionsPanel.open} vlanDetailable={canDetailVlans(blocks ?? [], snapshot?.vlans ?? [])} />
     {/snippet}
   </DeviceConfig>
 {/if}
-
-<style>
-  .for { margin: 0 0 0.6rem; font-size: 1rem; overflow-wrap: anywhere; }
-</style>

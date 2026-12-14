@@ -12,7 +12,7 @@
   /** Seuls les comptes non nuls : « 1 erreur », « 2 avertissements », « 1 erreur, 2 avertissements ». */
   const summary = $derived(
     [errors ? plural(errors, 'erreur') : '', warnings ? plural(warnings, 'avertissement') : ''].filter(Boolean).join(', ')
-      || 'Aucune alerte.',
+      || 'Aucune alerte',
   );
   const level = $derived(errors > 0 ? 'error' : warnings > 0 ? 'warning' : 'ok');
 
@@ -25,7 +25,8 @@
 <section class="alert-summary {level}" aria-label="Alertes">
   <span class="dot" aria-hidden="true"></span>
   <!-- Une seule zone d'annonce, toujours présente : seul son texte change. -->
-  <p role="status">{summary}</p>
+  <!-- Des erreurs d'abord : le nombre d'avertissements attend dans la liste (et reste lu). -->
+  <p role="status" title={summary}>{#if errors && warnings}{plural(errors, 'erreur')}<span class="visually-hidden">{`, ${plural(warnings, 'avertissement')}`}</span>{:else}{summary}{/if}</p>
   {#if list.length > 0}
     <MarkerButton id="alert-toggle" aria-expanded={alertPanel.open}
       aria-controls={alertPanel.open ? 'alert-list' : undefined} onclick={() => (alertPanel.open = !alertPanel.open)}>

@@ -57,7 +57,7 @@ describe('bandeau des alertes (points 12 et 24)', () => {
   it('une seule zone d’annonce, toujours la même : seul son texte change', async () => {
     project();
     const zone = summary();
-    expect(zone.textContent).toBe('Aucune alerte.');
+    expect(zone.textContent).toBe('Aucune alerte');
     app.project!.devices[0].security.enableSecret = '';
     await tick();
     expect(summary()).toBe(zone);
@@ -66,13 +66,35 @@ describe('bandeau des alertes (points 12 et 24)', () => {
 });
 
 describe('liste des alertes (point 11)', () => {
+  it('beaucoup d’alertes : rangées par endroit, seul le premier en erreur est ouvert', async () => {
+    const p = newProject('Gros', 'project');
+    const bad = newSwitch();
+    bad.mgmt = { vlanId: 10, ip: 'x', defaultGateway: '' };
+    p.devices.push(newSwitch(), newSwitch(), bad);
+    p.devices.forEach((d, i) => { d.hostname = `SW${i + 1}`; });
+    openProject(p);
+    render(App);
+    await fireEvent.click(screen.getByRole('button', { name: 'Afficher les alertes' }));
+    const groups = [...document.querySelectorAll<HTMLDetailsElement>('#alert-list details')];
+    expect(groups.map((d) => [d.querySelector('summary strong')?.textContent, d.open])).toEqual([['SW1', false], ['SW2', false], ['SW3', true]]);
+    // Les erreurs passent avant les avertissements.
+    expect(within(groups[2]).getAllByRole('button')[0].textContent).toMatch(/^Erreur/);
+    // Deux équipements du même nom : deux groupes, et ce qui est ouvert le reste.
+    groups[0].open = true;
+    groups[2].open = false;
+    app.project!.devices[1].hostname = 'SW1';
+    await tick();
+    expect([...document.querySelectorAll<HTMLDetailsElement>('#alert-list details')].map((d) => d.open)).toEqual([true, false, false]);
+  });
+
+
   it('se referme quand on clique une alerte', async () => {
     project((sw) => { sw.security.enableSecret = ''; });
     await fireEvent.click(screen.getByRole('button', { name: 'Afficher les alertes' }));
     expect(alertPanel.open).toBe(true);
-    await fireEvent.click(within(screen.getByRole('list', { name: 'Liste des alertes' })).getByRole('button'));
+    await fireEvent.click(within(screen.getByRole('group', { name: 'Liste des alertes' })).getByRole('button'));
     expect(alertPanel.open).toBe(false);
-    expect(screen.queryByRole('list', { name: 'Liste des alertes' })).toBeNull();
+    expect(screen.queryByRole('group', { name: 'Liste des alertes' })).toBeNull();
   });
 });
 
@@ -156,11 +178,10 @@ describe('alertes regroupées une seule fois (point 35)', () => {
 describe('copier ou télécharger avec des erreurs (point 20)', () => {
   const withError = () => project((sw) => { sw.mgmt = { vlanId: 10, ip: 'x', defaultGateway: '' }; });
 
-  it('affiche le nombre d’erreurs à côté des boutons et le rappel sur les mots de passe', () => {
+  it('affiche le nombre d’erreurs à côté des boutons', () => {
     withError();
     const output = document.querySelector<HTMLElement>('.output')!;
     expect(within(output).getByText('1 erreur sur cet équipement')).toBeTruthy();
-    expect(within(output).getByText('Le fichier .txt contient les mots de passe en clair : ne le partage pas.')).toBeTruthy();
   });
 
   it('sans erreur : pas de compteur, pas de question', async () => {

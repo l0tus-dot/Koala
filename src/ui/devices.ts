@@ -31,7 +31,7 @@ export type SectionKey =
 /** Nom de chaque catégorie, dans la navigation et en tête de son panneau. */
 export const SECTION_TITLES: Record<SectionKey, string> = {
   general: 'Général', passwords: 'Mots de passe', ssh: 'SSH', vlans: 'VLANs', access: "Ports d'accès", trunks: 'Trunks',
-  mgmt: 'Administration à distance', park: 'Ports inutilisés', interfaces: 'Interfaces', roas: 'Router-on-a-stick', routing: 'Routage IP',
+  mgmt: 'Administration', park: 'Ports inutilisés', interfaces: 'Interfaces', roas: 'Router-on-a-stick', routing: 'Routage IP',
   routes: 'Routage statique', rip: 'RIPv2', dhcp: 'Pools DHCP', acl: 'ACL', nat: 'NAT / PAT',
 };
 

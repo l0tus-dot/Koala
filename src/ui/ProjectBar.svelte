@@ -7,7 +7,7 @@
   import MarkerButton from './MarkerButton.svelte';
   import OpenFile from './OpenFile.svelte';
   import SettingsButton from './SettingsButton.svelte';
-  import { app, closeProject, confirmLeave, projectSnapshot } from './state.svelte';
+  import { app, closeProject, confirmLeave, hasChanges, markSaved, projectSnapshot } from './state.svelte';
 
   let opener = $state<ReturnType<typeof OpenFile>>();
   let saving = $state(false);
@@ -51,6 +51,8 @@
     const project = projectSnapshot();
     if (!project) return;
     saveText(serializeProject(project, { includePasswords }), projectFileName(project), 'application/json');
+    // Le navigateur ne dit pas si le fichier a bien été écrit : téléchargement lancé vaut enregistré.
+    markSaved(project);
     closeSave();
   }
 </script>
@@ -59,12 +61,13 @@
   <header class="top">
     <div class="bar">
       <h1 class="brand"><svg viewBox="0 0 256 190" aria-hidden="true" focusable="false"><path fill="currentColor" fill-rule="evenodd" d={KOALA} /></svg>Koala</h1>
-      <label class="name"><span class="name-label">Nom du projet</span>
-        <input type="text" bind:value={app.project.name} /></label>
+      <label class="name"><span class="visually-hidden">Nom du projet</span>
+        <input type="text" title="Nom du projet" bind:value={app.project.name} /></label>
       <AlertBanner />
       <div class="file">
         <MarkerButton onclick={(e) => opener?.open(e)} title="Ouvrir un fichier .json (tu peux aussi le glisser dans la fenêtre)">Ouvrir</MarkerButton>
-        <MarkerButton main bind:element={saveButton} onclick={() => (saving = true)}>Enregistrer</MarkerButton>
+        <MarkerButton main={hasChanges()} title={hasChanges() ? 'Changements à enregistrer dans un fichier' : 'Aucun changement à enregistrer'}
+          bind:element={saveButton} onclick={() => (saving = true)}>Enregistrer</MarkerButton>
         <MarkerButton onclick={homeClick} title="Revenir à l'accueil : le projet est gardé dans ce navigateur ; ses mots de passe, seulement tant que cet onglet reste ouvert">Accueil</MarkerButton>
         <SettingsButton marker />
       </div>
@@ -98,15 +101,14 @@
   }
   .brand { display: flex; align-items: center; gap: 0.5rem; font-weight: 700; font-size: 1.2rem; letter-spacing: -0.01em; color: var(--accent); }
   .brand svg { width: 2rem; height: 1.5rem; }
-  .name-label { font-size: 0.8rem; color: var(--muted); }
-  .name input { width: 16rem; max-width: 60vw; font-weight: 600; }
+  .name input { width: 20rem; max-width: 60vw; font-weight: 600; }
   /* flex-wrap : texte agrandi (espacement WCAG 1.4.12) à 320 px, les boutons passent à la ligne. */
   .file { display: flex; flex-wrap: wrap; gap: 0.5rem; margin-left: auto; }
   /* Jusqu'à 1280 px, puis 1184 px : de plus en plus serré, la barre tient sur une ligne dès 1024 px. */
-  @media (max-width: 80rem) { .name input { width: 9rem; } }
+  @media (max-width: 80rem) { .name input { width: 18rem; } }
   @media (max-width: 74rem) {
     .bar { column-gap: 0.75rem; }
-    .name input { width: 8rem; }
+    .name input { width: 11rem; }
     .brand svg { display: none; }
     .file { gap: 0.2rem; }
     .bar :global(.marker) { padding-inline: 0.5rem; }

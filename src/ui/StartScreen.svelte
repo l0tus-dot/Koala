@@ -64,24 +64,24 @@
   <main class="side">
     <h2>Que veux-tu faire ?</h2>
     {#if draft}
-      <button class="act resume" aria-labelledby="start-resume" aria-describedby="start-resume-desc" onclick={() => draft && openProject(copy ?? draft)}>
+      <button class="act main" title={hasPasswords(copy) ? 'Les mots de passe restent tant que cet onglet est ouvert.' : 'Gardé dans ce navigateur, sauf les mots de passe.'} aria-labelledby="start-resume" aria-describedby="start-resume-desc" onclick={() => draft && openProject(copy ?? draft, true)}>
         <svg class="ic" viewBox="0 0 28 28" aria-hidden="true" focusable="false"><g fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M5 14a9 9 0 1 0 3-6.7" /><path d="M5 5v4h4" /></g></svg>
         <span class="txt"><strong id="start-resume">Reprendre « {draft.name} »</strong>
-          <span class="desc" id="start-resume-desc">{plural(draft.vlans.length, 'VLAN')} · {plural(draft.devices.length, 'équipement')} · {hasPasswords(copy) ? 'mots de passe compris, tant que cet onglet reste ouvert' : 'gardé dans ce navigateur, sauf les mots de passe'}</span></span>
+          <span class="desc" id="start-resume-desc">{plural(draft.vlans.length, 'VLAN')} · {plural(draft.devices.length, 'équipement')} · {hasPasswords(copy) ? 'mots de passe compris jusqu’à la fermeture de l’onglet' : 'sans les mots de passe'}</span></span>
         {@render chevron()}
       </button>
     {/if}
-    <button class="act main" aria-labelledby="start-project" aria-describedby="start-project-desc" onclick={startProject}>
+    <button class="act" class:main={!draft} aria-labelledby="start-project" aria-describedby="start-project-desc" onclick={startProject}>
       <svg class="ic" viewBox="0 0 28 28" aria-hidden="true" focusable="false"><g fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><rect x="3" y="4" width="22" height="7" rx="2" /><rect x="3" y="17" width="9" height="7" rx="2" /><rect x="16" y="17" width="9" height="7" rx="2" /><path d="M8 11v6M20 11v6" /></g></svg>
       <span class="txt"><strong id="start-project">Nouveau projet</strong>
-        <span class="desc" id="start-project-desc">Plan d'adressage (VLANs, réseaux), puis switchs et routeurs reliés entre eux</span></span>
+        <span class="desc" id="start-project-desc">Des VLANs, des switchs et des routeurs reliés entre eux</span></span>
       {@render chevron()}
     </button>
     <button class="act" aria-labelledby="start-single" aria-describedby="start-single-desc" aria-expanded={singleChoice}
       aria-controls={singleChoice ? 'single-choice' : undefined} onclick={() => (singleChoice = !singleChoice)}>
       <svg class="ic" viewBox="0 0 28 28" aria-hidden="true" focusable="false"><g fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><rect x="3" y="9" width="22" height="10" rx="2" /><path d="M7 14h2M11 14h2M15 14h2M19 14h2" /></g></svg>
       <span class="txt"><strong id="start-single">Un seul équipement</strong>
-        <span class="desc" id="start-single-desc">Un switch ou un routeur seul, pour un exercice rapide</span></span>
+        <span class="desc" id="start-single-desc">Un switch ou un routeur, pour un exercice rapide</span></span>
       {@render chevron(singleChoice)}
     </button>
     {#if singleChoice}
@@ -93,14 +93,11 @@
     <button class="act" aria-labelledby="start-open" aria-describedby="start-open-desc" onclick={(e) => opener?.open(e)}>
       <svg class="ic" viewBox="0 0 28 28" aria-hidden="true" focusable="false"><path d="M4 7h7l2 2h11v12H4z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" /></svg>
       <span class="txt"><strong id="start-open">Ouvrir un projet</strong>
-        <span class="desc" id="start-open-desc">Fichier .json enregistré avec Koala ; tu peux aussi le glisser dans la fenêtre</span></span>
+        <span class="desc" id="start-open-desc">Un fichier .json, à choisir ou à glisser dans la fenêtre</span></span>
       {@render chevron()}
     </button>
-    <!-- Le parcours, du plan à la configuration : les brins reprennent les couleurs des VLAN. -->
-    <p class="steps"><strong>Plan d'adressage</strong><span class="strand f1" aria-hidden="true"></span><strong>Équipements</strong><span
-      class="strand f2" aria-hidden="true"></span><strong>Configuration à coller</strong></p>
     <OpenFile bind:this={opener} />
-    <div class="foot"><SettingsButton /><p class="version">Version {APP_VERSION} · construite le {BUILD_DATE}</p></div>
+    <div class="foot"><SettingsButton /><p class="version" title="Construite le {BUILD_DATE}">Version {APP_VERSION}<span class="visually-hidden">, construite le {BUILD_DATE}</span></p></div>
   </main>
 </div>
 
@@ -152,14 +149,7 @@
   .act.main { background: var(--accent); border-color: var(--accent); color: var(--accent-text); }
   .act.main .ic, .act.main .desc, .act.main .chev { color: var(--accent-text); }
   .act.main:hover { border-color: var(--text); }
-  /* Brouillon gardé : brin bleu en marge, comme un VLAN qu'on reprend. */
-  .act.resume { box-shadow: inset 4px 0 0 var(--fiber-1); }
   .kinds { display: flex; flex-wrap: wrap; gap: 0.6rem; padding-left: 3.4rem; }
-  .steps { display: flex; align-items: center; gap: 0.6rem; margin: 0.8rem 0 0; font-size: 0.85rem; color: var(--muted); }
-  .steps strong { color: var(--text); font-weight: 600; white-space: nowrap; }
-  .strand { flex: 1; min-width: 1.5rem; height: 4px; border-radius: 2px; }
-  .strand.f1 { background: var(--fiber-1); }
-  .strand.f2 { background: var(--fiber-2); }
   .foot { display: flex; flex-wrap: wrap; align-items: center; gap: 0.6rem 1rem; margin-top: 1.5rem; }
   .version { margin: 0; color: var(--muted); font-size: 0.8rem; }
   @media (prefers-reduced-motion: reduce) { .act, .chev { transition: none; } }
@@ -170,7 +160,6 @@
     .topo { max-width: 22rem; }
     .pill { margin-top: 0.5rem; }
     .side { justify-content: flex-start; }
-    .steps { flex-wrap: wrap; }
   }
   /* Téléphone : le schéma (décoratif) laisse la place aux actions dès le premier écran. */
   @media (max-width: 600px) {

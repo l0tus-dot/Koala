@@ -9,8 +9,7 @@
   import { settings } from './settings.svelte';
   import PlanPanel from './PlanPanel.svelte';
   import { tick } from 'svelte';
-  import { plural } from './devices';
-  import { FIBERS } from './fibres';
+  import { deviceName, plural } from './devices';
   import { app, formFocus, neighbourDevice, outputPosition, selectedDevice, showConfigs, showPlan, stepDevice, switchToFullProject } from './state.svelte';
 
   let planLink = $state<HTMLButtonElement>();
@@ -31,6 +30,19 @@
   const wide = $derived(planView || configsView);
 
   const output = $derived(outputPosition());
+
+  let root = $state<HTMLElement>();
+  const shownId = $derived(wide ? null : device?.id);
+  // Autre équipement affiché : formulaire et configuration repartent du haut, et sa carte reste visible dans le menu.
+  $effect(() => {
+    if (!shownId || !root) return;
+    for (const pane of root.querySelectorAll('.editor, .output')) pane.scrollTop = 0;
+    const menu = root.querySelector('.side');
+    const card = menu?.querySelector('.card.current')?.getBoundingClientRect();
+    if (!menu || !card) return;
+    const { top, bottom } = menu.getBoundingClientRect();
+    menu.scrollTop += Math.min(0, card.top - top) + Math.max(0, card.bottom - bottom);
+  });
 
   /**
    * Largeurs choisies à la main, bornées pour que la configuration garde au moins 18rem, même si la fenêtre
@@ -63,7 +75,7 @@
   }
 </script>
 
-<main class="workspace" class:plan-view={wide} class:collapsed={settings.menuCollapsed}
+<main bind:this={root} class="workspace" class:plan-view={wide} class:collapsed={settings.menuCollapsed}
   class:output-below={!wide && output === 'below'} class:output-hidden={!wide && output === 'hidden'} style:--side={sideWidth} style:--form={formWidth} style:--pane-max={formWidth && 'none'}
   style:--gutter={formWidth && '1.25rem'}>
   {#if app.project}
@@ -84,8 +96,7 @@
           <span class="plan-names">
             <strong>Plan d'adressage</strong>
             <small>{plural(app.project.vlans.length, 'VLAN')}</small>
-          </span>{#if app.project.vlans.length}<span class="strands" aria-hidden="true">{#each app.project.vlans.slice(0, FIBERS.length) as v, i (v)}<i
-            style:--strand="var(--fiber-{i + 1})"></i>{/each}</span>{/if}
+          </span>
         </button>
         <button type="button" class="plan-link" class:current={configsView} aria-current={configsView ? 'true' : undefined}
           title={settings.menuCollapsed ? 'Configurations' : undefined} onclick={showConfigs}>
@@ -94,7 +105,6 @@
           </svg>
           <span class="plan-names">
             <strong>Configurations</strong>
-            <small>Tous les équipements</small>
           </span>
         </button>
       {/if}
@@ -130,7 +140,7 @@
       {#if output === 'right'}<PaneSplitter pane="form" label="Largeur du formulaire" column={3} />{/if}
       {#if output !== 'hidden'}<section class="pane output" aria-labelledby="col-output">
         <!-- tabindex=-1 : cible du lien « Voir la configuration » de l'en-tête (écran étroit). -->
-        <h2 id="col-output" tabindex="-1">Configuration générée</h2>
+        <h2 id="col-output" tabindex="-1">{device ? `Configuration de ${deviceName(device)}` : 'Configuration'}</h2>
         {#if device}<a class="back" href="#device-title">Revenir au formulaire</a>{/if}
         <OutputPanel />
       </section>{/if}
@@ -154,7 +164,7 @@
   }
   .workspace.plan-view { grid-template-columns: var(--side, minmax(13rem, 16rem)) 1fr; }
   /* position: relative : les textes réservés aux lecteurs d'écran (.visually-hidden, absolus) restent dans leur zone au lieu d'allonger la page. */
-  .pane { position: relative; min-width: 0; min-height: 0; overflow: auto; padding: 1rem 1.25rem 2rem; }
+  .pane { position: relative; min-width: 0; min-height: 0; overflow: auto; scrollbar-gutter: stable; padding: 1rem 1.25rem 2rem; }
   /* Conteneurs nommés : la liste des équipements et le plan s'adaptent à leur propre largeur (@container). */
   /*
    * Rail vert sapin : les variables du thème sont redéfinies pour ce fond (texte clair, bordures et survol
@@ -165,6 +175,7 @@
     background: var(--rail); color: var(--rail-ink);
     --text: var(--rail-ink); --muted: var(--rail-muted); --accent: var(--rail-ink); --surface: transparent;
     --switch-tint: currentColor; --router-tint: currentColor; --field-border: color-mix(in srgb, var(--rail-ink) 55%, transparent);
+    --mark-ok: var(--rail-muted); --mark-warn: #ffe0a3; --mark-error: #ffd3cd;
     --border: color-mix(in srgb, var(--rail-ink) var(--rail-edge, 32%), transparent); --bg: color-mix(in srgb, var(--rail-ink) 10%, transparent);
   }
   .output { background: var(--surface); border-left: 1px solid var(--border); }
@@ -178,7 +189,7 @@
   .editor.plan { container: plan / inline-size; padding: 1.25rem 2rem 2rem; }
   h2 { font-size: 0.8rem; font-weight: 600; color: var(--muted); text-transform: uppercase; letter-spacing: 0.04em; }
   .side h2 { margin: 1.25rem 0.25rem 0.5rem; }
-  .output h2 { margin: 0 0 0.75rem; }
+  .output h2 { margin: 0 0 0.75rem; font-size: 1.15rem; color: inherit; text-transform: none; letter-spacing: normal; overflow-wrap: anywhere; }
   /* Retour au formulaire : seulement quand la configuration est sous lui (écran étroit). */
   .back { display: none; margin: -0.4rem 0 0.75rem; font-size: 0.85rem; color: var(--accent); }
   .plan-link {
@@ -194,9 +205,6 @@
     background: var(--rail-on); color: var(--rail-on-ink); --muted: var(--rail-on-muted);
   }
   .plan-link.current svg { color: var(--rail-on-ink); }
-  /* Un brin par VLAN du plan (les mêmes couleurs que dans le plan et la configuration). */
-  .strands { display: flex; gap: 3px; min-width: 0; margin-left: auto; padding: 1px; overflow: hidden; align-self: center; }
-  .strands i { flex: none; width: 4px; height: 1.1rem; border-radius: 2px; background: var(--strand); box-shadow: 0 0 0 1px color-mix(in srgb, var(--rail) 40%, transparent); }
   /* Couleurs forcées (contraste élevé de Windows) : fonds et ombres disparaissent, un contour les remplace. */
   @media (forced-colors: active) {
     .plan-link.current:not(:focus-visible) { outline: 2px solid Highlight; outline-offset: -2px; }
@@ -205,8 +213,7 @@
   .plan-names { display: flex; flex-direction: column; line-height: 1.2; }
   .plan-names small { color: var(--muted); font-size: 0.78rem; }
   /* Note sur fond clair dans le rail : focus et survol reprennent la couleur de la note (l'accent du rail est clair). */
-  .single-note { padding: 0.6rem 0.7rem; background: var(--warn-bg); color: var(--warn); --accent: var(--warn); border-radius: 6px; font-size: 0.85rem; }
-  .single-note button { background: var(--warn-bg); border-color: currentColor; }
+  .single-note { padding: 0 0.25rem; color: var(--muted); font-size: 0.85rem; }
   .single-note p { margin: 0 0 0.5rem; }
   .empty { color: var(--muted); margin: 1rem 0; }
   /*
@@ -239,7 +246,6 @@
     .collapsed :is(.plan-names, h2:not(.output h2), .single-note p) {
       position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap;
     }
-    .collapsed .strands { display: none; }
     .collapsed .single-note { padding: 0.3rem; }
     .collapsed .single-note button { width: 100%; }
   }

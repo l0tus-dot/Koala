@@ -398,19 +398,19 @@ describe('panneau « Options »', () => {
     openProject(p);
     render(App);
     expect(panel().open).toBe(false);
-    expect(active()).toBe('Couleurs');
+    expect(active()).toBe('');
     await fireEvent.click(screen.getByLabelText('Commentaires'));
     await fireEvent.click(screen.getByLabelText('Détails des VLAN'));
-    expect(active()).toBe('Commentaires, Détails des VLAN, Couleurs');
+    expect(active()).toBe('Commentaires, Détails des VLAN');
     (app.project!.devices[0] as SwitchDevice).vlanIds = [];
     await tick();
-    expect(active()).toBe('Commentaires, Couleurs');
+    expect(active()).toBe('Commentaires');
     await fireEvent.click(screen.getByLabelText('Numéros de ligne'));
-    expect(active()).toBe('Commentaires, Couleurs, Numéros de ligne');
+    expect(active()).toBe('Commentaires, Numéros de ligne');
     await fireEvent.click(screen.getByLabelText('Numéros de ligne'));
     await fireEvent.click(screen.getByLabelText('Commentaires'));
     await fireEvent.click(screen.getByLabelText('Couleurs'));
-    expect(active()).toBe('aucune activée');
+    expect(active()).toBe('');
   });
 
   it('reste ouvert quand la configuration ou l’équipement change, et après un passage par le plan', async () => {

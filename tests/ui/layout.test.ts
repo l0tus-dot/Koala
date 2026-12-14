@@ -48,7 +48,7 @@ describe('organisation : barre latérale, éditeur, configuration', () => {
     twoDevices();
     expect(app.view).toBe('device');
     expect(screen.queryByRole('heading', { name: "Plan d'adressage" })).toBeNull();
-    expect(screen.getByRole('heading', { name: 'Configuration générée' })).toBeTruthy();
+    expect(screen.getByRole('heading', { name: 'Configuration de SW1' })).toBeTruthy();
     expect(document.querySelector('.device-form')).not.toBeNull();
   });
 
@@ -68,7 +68,7 @@ describe('organisation : barre latérale, éditeur, configuration', () => {
     expect(heads).toEqual(['ID', 'Nom', 'Réseau', 'Passerelle', 'Actions']);
     expect(table.querySelectorAll('tr.vlan')).toHaveLength(2);
     expect(document.querySelector('.device-form')).toBeNull();
-    expect(screen.queryByRole('heading', { name: 'Configuration générée' })).toBeNull();
+    expect(screen.queryByRole('heading', { name: 'Configuration de SW1' })).toBeNull();
   });
 
   it('les champs du plan gardent leur nom complet pour les lecteurs d’écran', async () => {
@@ -162,7 +162,7 @@ describe('barre du projet', () => {
     await tick();
     expect(app.view).toBe('device');
     await fireEvent.click(screen.getByRole('button', { name: 'Afficher les alertes' }));
-    await fireEvent.click(screen.getByRole('button', { name: /la passerelle 10\.0\.0\.1/ }));
+    await fireEvent.click(screen.getByRole('button', { name: /^Erreur.*passerelle 10\.0\.0\.1/ }));
     await tick();
     await tick();
     expect(app.view).toBe('plan');
@@ -173,8 +173,8 @@ describe('barre du projet', () => {
 describe('configuration générée', () => {
   it('nomme l’équipement dont elle montre la configuration', () => {
     twoDevices();
-    const out = screen.getByRole('region', { name: 'Configuration générée' });
-    expect(within(out).getByText('SW1', { selector: '.for strong' })).toBeTruthy();
+    const out = screen.getByRole('region', { name: 'Configuration de SW1' });
+    expect(out).toBeTruthy();
   });
 
   it('regroupe les actions sur une seule ligne', () => {
@@ -238,7 +238,7 @@ describe('relecture : navigation et cas limites', () => {
     await tick();
     await fireEvent.click(planButton());
     await fireEvent.click(screen.getByRole('button', { name: 'Afficher les alertes' }));
-    await fireEvent.click(screen.getAllByRole('button', { name: /^Erreur : R1/ })[0]);
+    await fireEvent.click(screen.getAllByRole('button', { name: /^Erreur/ })[0]);
     await tick();
     expect(app.view).toBe('device');
     expect(screen.getByRole('heading', { name: /^R1/ })).toBeTruthy();
@@ -266,7 +266,7 @@ describe('relecture : navigation et cas limites', () => {
     app.project!.devices[0].hostname = 'SW1';
     await tick();
     await tick();
-    expect(screen.getByText('Aucune alerte.')).toBeTruthy();
+    expect(screen.getByText('Aucune alerte')).toBeTruthy();
     expect(alertPanel.open).toBe(false);
   });
 
@@ -284,7 +284,7 @@ describe('relecture : navigation et cas limites', () => {
     openProject(newProject('Vide', 'project'));
     render(App);
     expect(document.querySelector('.device-form')).toBeNull();
-    expect(screen.queryByRole('heading', { name: 'Configuration générée' })).toBeNull();
+    expect(screen.queryByRole('heading', { name: 'Configuration de SW1' })).toBeNull();
   });
 
   it('l’assistant VLSM reste ouvert quand on passe par un équipement', async () => {
@@ -302,11 +302,10 @@ describe('relecture : navigation et cas limites', () => {
     expect(screen.getAllByText(/Aucun équipement/)).toHaveLength(1);
   });
 
-  it('écran de travail : un titre de niveau 1 et le nom du projet libellé à l’écran', () => {
+  it('écran de travail : un titre de niveau 1 et le nom du projet libellé', () => {
     twoDevices();
     expect(screen.getByRole('heading', { level: 1, name: 'Koala' })).toBeTruthy();
-    const label = screen.getByText('Nom du projet');
-    expect(label.classList.contains('visually-hidden')).toBe(false);
+    expect(screen.getByLabelText('Nom du projet').getAttribute('title')).toBe('Nom du projet');
   });
 
   it('l’en-tête du formulaire n’est pas une seconde région au même nom', () => {

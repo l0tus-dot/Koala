@@ -20,6 +20,13 @@ export function serializeProject(p: Project, opts: { includePasswords: boolean }
   return JSON.stringify(opts.includePasswords ? p : stripPasswords(p), null, 2);
 }
 
+/** Contenu d'un projet, à comparer : ni l'ordre des champs, ni un champ vide plutôt qu'absent n'y changent rien. */
+export function projectKey(p: Project): string {
+  return JSON.stringify(p, (_, v) => (isObject(v)
+    ? Object.fromEntries(Object.keys(v).sort().filter((k) => v[k] !== '' && v[k] !== null).map((k) => [k, v[k]]))
+    : v));
+}
+
 export function projectFileName(p: Project): string {
   return (toIosWord(p.name, 60).replace(/^\.+/, '') || 'projet') + '.json';
 }

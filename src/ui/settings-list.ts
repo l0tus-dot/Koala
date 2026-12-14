@@ -7,7 +7,7 @@ import { toHostname } from '../generators/sanitize';
  */
 export const CATEGORIES = [
   { key: 'look', title: 'Apparence et lecture' },
-  { key: 'menu', title: 'Menu et navigation' },
+  { key: 'menu', title: 'Menu et navigation', intro: 'Alt + ↑ ou ↓ passe d’un équipement à l’autre, depuis le menu ou le formulaire.' },
   { key: 'work', title: 'Écran de travail' },
   { key: 'output', title: 'Configuration générée' },
   { key: 'devices', title: 'Nouveaux équipements', intro: 'Pour les équipements que tu ajoutes ensuite. Ceux de tes projets ne changent pas.' },
@@ -41,10 +41,10 @@ export const OPTIONS = {
   },
   textSize: {
     category: 'look', type: 'range', default: 100, min: 90, max: 150, step: 10, unit: '%', label: 'Taille du texte',
-    help: 'Agrandit tout Koala. Le texte de la configuration a aussi sa propre taille, plus bas.',
+    help: 'Agrandit tout Koala.',
   },
   contrast: {
-    category: 'look', type: 'toggle', default: false, label: 'Contraste renforcé', help: 'Textes plus foncés et bordures plus marquées, en clair comme en sombre.',
+    category: 'look', type: 'toggle', default: false, label: 'Contraste renforcé', help: 'Textes et bordures plus marqués.',
   },
   motion: {
     category: 'look', type: 'choice', default: 'system', label: 'Animations', help: '« Système » suit le réglage de ton ordinateur.',
@@ -52,11 +52,11 @@ export const OPTIONS = {
   },
 
   menuCollapsed: {
-    category: 'menu', type: 'toggle', default: false, label: 'Menu replié', help: 'Grand écran : une colonne étroite avec les icônes et les noms courts.',
+    category: 'menu', type: 'toggle', default: false, label: 'Menu replié', help: 'Une colonne étroite, avec les icônes et les noms.',
   },
   sideWidth: {
     category: 'menu', type: 'range', default: null, min: 208, max: 384, step: 8, unit: 'px', label: 'Largeur du menu',
-    help: 'Grand écran. Se règle aussi en glissant le bord du menu.', idle: (s) => s.menuCollapsed === true && 'Sans effet tant que le menu est replié.',
+    help: 'Se règle aussi en glissant le bord du menu.', idle: (s) => s.menuCollapsed === true && 'Sans effet tant que le menu est replié.',
   },
   deviceSort: {
     category: 'menu', type: 'choice', default: 'added', label: 'Ordre des équipements',
@@ -79,7 +79,7 @@ export const OPTIONS = {
 
   outputPosition: {
     category: 'work', type: 'choice', default: 'right', label: 'Place de la configuration générée',
-    help: 'Grand écran : à droite du formulaire ou dessous. Masquée, elle reste sur la page « Configurations » ; un équipement seul la montre toujours.',
+    help: 'Masquée, elle reste sur la page « Configurations ». Un équipement seul la montre toujours.',
     options: [{ value: 'right', label: 'À droite' }, { value: 'below', label: 'Dessous' }, { value: 'hidden', label: 'Masquée' }],
   },
   vlanBubble: {

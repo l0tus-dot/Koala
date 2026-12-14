@@ -33,7 +33,7 @@
 
 <div role="group" aria-labelledby="{uid}-title">
   <p class="sub-title"><span id="{uid}-title">Ports routés</span> <HelpTip help="routedPort" label="Ports routés" /></p>
-  <div bind:this={rows}>
+  <div class="same-rows" bind:this={rows}>
     {#each l3.routedPorts as x, i (x)}
       {@const list = fieldAlerts(all, sw.id, `l3.routedPorts[${i}]`, true)}
       {@const desc = describedBy(list, `${uid}-${i}`)}
