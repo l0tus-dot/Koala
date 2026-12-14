@@ -47,10 +47,10 @@ export default defineConfig(({ mode }) => {
     base: './',
     // Cache dédié possible (tests/no-network.test.ts), pour ne pas croiser un « npm run dev » lancé en même temps.
     cacheDir: process.env.KOALA_CACHE_DIR,
-    // Version et date de construction, exportées par src/version.ts.
+    // Version et date de construction (heure locale ; sv-SE : AAAA-MM-JJ), exportées par src/version.ts.
     define: {
       __APP_VERSION__: JSON.stringify(VERSION),
-      __BUILD_DATE__: JSON.stringify(new Date().toISOString().slice(0, 10)),
+      __BUILD_DATE__: JSON.stringify(new Date().toLocaleDateString('sv-SE')),
     },
     plugins: [
       svelte(),
