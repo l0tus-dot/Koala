@@ -1,4 +1,4 @@
-import { isLayer3 } from '../catalog/models';
+import { getModel, isLayer3 } from '../catalog/models';
 import { newSwitchL3 } from '../model/factories';
 import type { Device, Project, RouterDevice } from '../model/types';
 import type { Alert } from '../validation/types';
@@ -7,6 +7,9 @@ export const plural = (n: number, word: string): string => `${n} ${word}${n > 1 
 
 /** Nom affiché d'un équipement (cartes, en-tête, listes). */
 export const deviceName = (d: Pick<Device, 'hostname'>): string => d.hostname || '(sans nom)';
+
+/** « Switch 2960-24TT » : tous les modèles sont des Cisco. */
+export const modelName = (key: string): string => getModel(key)?.label.replace(' Cisco', '') ?? key;
 
 /** Nombre d'erreurs et d'avertissements d'une liste d'alertes. */
 export function countLevels(list: Alert[]): { errors: number; warnings: number } {

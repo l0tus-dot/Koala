@@ -7,7 +7,7 @@
   import MarkerButton from './MarkerButton.svelte';
   import OpenFile from './OpenFile.svelte';
   import SettingsButton from './SettingsButton.svelte';
-  import { app, closeProject, confirmLeave, hasChanges, markSaved, projectSnapshot } from './state.svelte';
+  import { app, closeProject, confirmLeave, hasChanges, hasPasswords, markSaved, projectSnapshot } from './state.svelte';
 
   let opener = $state<ReturnType<typeof OpenFile>>();
   let saving = $state(false);
@@ -77,13 +77,15 @@
   </header>
 
   <!-- closedby="any" : un clic à côté la ferme aussi (navigateurs qui le gèrent ; sinon Échap suffit). -->
-  <dialog bind:this={dialog} class="save" closedby="any" aria-labelledby="save-title" aria-describedby="save-desc" onclose={() => { if (dialog && !dialog.open) closeSave(); }}>
+  <dialog bind:this={dialog} class="save" closedby="any" aria-labelledby="save-title" aria-describedby="save-desc save-lost" onclose={() => { if (dialog && !dialog.open) closeSave(); }}>
     <form onsubmit={(e) => { e.preventDefault(); download(); }}>
       <h1 id="save-title">Enregistrer le projet</h1>
       <p id="save-desc" class="desc">Le projet est téléchargé dans un fichier .json, à rouvrir plus tard avec « Ouvrir » (ou en le glissant dans la fenêtre).</p>
       <label><input bind:this={passwordBox} type="checkbox" bind:checked={includePasswords} /> Inclure les mots de passe</label>
       {#if includePasswords}
         <p class="warn" role="alert">Le fichier contiendra les mots de passe en clair. Ne le partage pas.</p>
+      {:else if hasPasswords(app.project)}
+        <p id="save-lost" class="desc" role="status">Les mots de passe ne seront pas dans le fichier : il faudra les ressaisir.</p>
       {/if}
       <div class="row">
         <button type="submit" class="primary">Télécharger le projet (.json)</button>

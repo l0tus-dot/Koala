@@ -71,6 +71,8 @@ button {
   background: var(--surface); cursor: pointer; transition: border-color 0.12s, background-color 0.12s;
 }
 button:hover:where(:not(:disabled)) { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 7%, var(--surface)); }
+/* Bouton enfoncé ; les ports de la façade ont leur propre marque. */
+button[aria-pressed='true']:not(.port) { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 14%, var(--surface)); font-weight: 600; }
 button:active:not(:disabled) { translate: 0 1px; }
 /* Bouton d'ajout (« + Trunk ») : pointillés, comme un emplacement libre qu'on vient remplir. */
 button.add { border: 1.5px dashed var(--field-border); background: transparent; font-weight: 600; }

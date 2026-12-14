@@ -67,6 +67,21 @@ describe('« Enregistrer » : surligné seulement s’il y a un changement à en
     expect(await pending()).toBe(true);
   });
 
+  it('fenêtre : prévient que les mots de passe manqueront au fichier, seulement s’il y en a', async () => {
+    const warning = () => screen.queryByText(/mots de passe ne seront pas dans le fichier/);
+    render(App);
+    await openFile(file());
+    await fireEvent.click(button());
+    expect(warning()).toBeNull();
+    app.project!.devices[0].security.enableSecret = 'Lycee2026';
+    await tick();
+    expect(warning()).not.toBeNull();
+    // Lu à l'ouverture, avec la description de la fenêtre.
+    expect(screen.getByRole('dialog').getAttribute('aria-describedby')!.split(' ')).toContain(warning()!.id);
+    await fireEvent.click(screen.getByRole('checkbox', { name: 'Inclure les mots de passe' }));
+    expect(warning()).toBeNull();
+  });
+
   it('fenêtre annulée : toujours à enregistrer', async () => {
     render(App);
     await openFile(file());

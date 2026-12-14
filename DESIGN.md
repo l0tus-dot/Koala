@@ -205,7 +205,7 @@ Neutres froids, un seul vert (le sapin) et huit brins de fibre qui ne servent qu
 
 Trois colonnes, chacune avec son propre défilement : rail (13 à 16rem), formulaire (au moins 22rem, 1.35fr), configuration (au moins 18rem, 1fr). La configuration reste visible pendant la saisie. Vue plan : le plan remplace formulaire et configuration. À partir de 111rem (1776px), la colonne du formulaire s'arrête au formulaire (52rem) et à ses deux marges, qui passent de 1.25 à 2.5rem, et la configuration prend le reste, contenu limité à 60rem : pas de vide entre les deux. Les seuils sont en rem, pour suivre la taille de police du navigateur. Vers 71.875rem (1150px) le rail passe à 13.5rem ; sous 56.25rem (900px) les zones s'empilent (rail, formulaire, configuration) et la page défile d'un bloc, avec un lien de retour au formulaire.
 
-Deux séparateurs (poignée discrète dans la marge, trait d'accent au survol) règlent la largeur du rail (13 à 24rem) et du formulaire (au moins 20rem) ; la configuration prend le reste, jamais moins de 18rem. Formulaire réglé à la main : les contenus remplissent leur zone (plus de limite à 52 et 60rem) et la marge reste à 1.25rem. Double-clic ou Entrée : largeur automatique. Le réglage est retenu dans le navigateur ; en écran étroit, les séparateurs disparaissent.
+Deux séparateurs (poignée discrète dans la marge, trait d'accent au survol) règlent la largeur du rail (13 à 24rem) et du formulaire (au moins 20rem) ; la configuration prend le reste, jamais moins de 18rem. Formulaire réglé à la main : les contenus remplissent leur zone (plus de limite à 52 et 60rem) et la marge reste à 1.25rem. Double-clic ou Entrée : largeur automatique. Le réglage est retenu dans le navigateur ; en écran étroit, ou avec « Barres de largeur » désactivé (Paramètres), les séparateurs disparaissent.
 
 Densité d'outil : zones à 1rem 1.25rem de marge, groupes de champs à 0.6rem 0.8rem, lignes répétées (ports, trunks, routes) en grille auto-fit de colonnes d'au moins 8.5rem. Le rail, le plan et le panneau de ports s'adaptent à leur propre largeur (requêtes de conteneur), pas à la fenêtre. Texte du plan limité à 60rem.
 
@@ -219,7 +219,9 @@ Cibles d'au moins 24px, 44px sur écran tactile. Exception : les séparateurs (2
 Plat. Aucune ombre portée : la profondeur vient du contraste des aplats (rail plein, surface blanche, fond gris froid) et des filets d'1px. Les seules `box-shadow` sont des traits intérieurs : le trait doublé de la plaque sélectionnée (`inset 0 0 0 1px`) et le brin en marge (`inset 4px 0 0`).
 
 ### Named Rules
-**The Flat Plates Rule.** Aplats sans dégradé ni ombre. Le seul motif est fonctionnel : brin rayé du trunk, brin hachuré du port éteint.
+**The Flat Plates Rule.** Aplats sans dégradé ni ombre. Les motifs du contenu sont fonctionnels : brin rayé du trunk, brin hachuré du port éteint.
+
+**The Background Nature Rule.** Seule exception : les décorations (`Decor.svelte`, paramètre « Décorations »). Gravées ou découpées dans la couleur du fond, en bas à droite, au pied du rail et à côté du titre ; toujours derrière le contenu, sans animation, absentes sur écran étroit et en contraste renforcé. Si l'œil les voit avant le contenu, elles sont trop fortes.
 
 ## Shapes
 
@@ -319,8 +321,8 @@ Chaque écran répond à une question, avec une seule action principale (bouton 
 - **Do** rester sur la pile système et les ressources locales.
 
 ### Don't:
-- **Don't** utiliser le vert ou l'aqua pour un brin, un code ou une décoration : le vert est au rail et aux succès.
+- **Don't** utiliser le vert ou l'aqua pour un brin ou un code : le vert est au rail et aux succès.
 - **Don't** reprendre une teinte de brin pour la coloration de la configuration ou pour un autre sens.
 - **Don't** laisser un brin sans ID écrit à côté.
-- **Don't** ajouter dégradé, ombre portée ou texture décorative.
+- **Don't** ajouter dégradé, ombre portée ou texture décorative ailleurs que dans `Decor.svelte`.
 - **Don't** charger une police, une image ou un script distant.

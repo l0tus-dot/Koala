@@ -5,6 +5,7 @@
   import { askConfirm } from './confirm.svelte';
   import { plural } from './devices';
   import { plain } from './setting-index';
+  import Decor from './Decor.svelte';
   import SettingRow from './SettingRow.svelte';
   import { CATEGORIES, OPTIONS, OPTION_IDS, type Option } from './settings-list';
   import { exportSettings, importSettings, resetSettings, settingsPage } from './settings.svelte';
@@ -90,6 +91,8 @@
     });
     if (ok) eraseAll();
   }
+  let rail = $state<HTMLElement>();
+  let cats = $state<HTMLElement>();
 </script>
 
 <div class="page">
@@ -100,16 +103,20 @@
     <p role="status" class:visually-hidden={!query.trim() || groups.length > 0}>{said}</p>
   </header>
 
-  <nav aria-label="Catégories de paramètres">
-    {#each CATEGORIES as c (c.key)}
-      <button type="button" aria-current={!words.length && c.key === category ? 'true' : undefined} onclick={() => pick(c.key)}>{c.title}</button>
-    {/each}
+  <nav aria-label="Catégories de paramètres" bind:this={rail}>
+    <div class="cats" bind:this={cats}>
+      {#each CATEGORIES as c (c.key)}
+        <button type="button" aria-current={!words.length && c.key === category ? 'true' : undefined} onclick={() => pick(c.key)}>{c.title}</button>
+      {/each}
+    </div>
   </nav>
+  <Decor zone="rail" area="2 / 1 / 3 / 2" host={rail} after={cats} />
+  <Decor zone="page" area="2 / 2 / 3 / 3" />
 
   <main bind:this={main}>
-    {#each shown as g (g.key)}
+    {#each shown as g, i (g.key)}
       <section aria-labelledby="param-{g.key}">
-        <h2 id="param-{g.key}">{g.title}</h2>
+        <h2 id="param-{g.key}">{g.title}{#if i === 0}<Decor zone="title" />{/if}</h2>
         {#if g.intro}<p class="hint">{g.intro}</p>{/if}
         {#if g.ids.length}<div class="group">{#key renewed}{#each g.ids as id (id)}<SettingRow {id} />{/each}{/key}</div>{/if}
         {#if g.actions}
@@ -133,7 +140,7 @@
 
 <style>
   /* Même découpe que l'écran de travail : barre en haut, rail vert à gauche, contenu qui défile. */
-  .page { height: 100dvh; display: grid; grid-template: auto minmax(0, 1fr) / minmax(13rem, 16rem) 1fr; }
+  .page { position: relative; height: 100dvh; display: grid; grid-template: auto minmax(0, 1fr) / minmax(13rem, 16rem) 1fr; }
   header {
     grid-column: 1 / -1; display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem 1.25rem; padding: 0.5rem 1rem;
     background: var(--surface); border-bottom: 1px solid var(--border);
@@ -144,7 +151,8 @@
   input[type='search'] {
     width: 16rem; max-width: 100%; margin-left: auto; padding: 0.4rem 0.6rem; border: 1px solid var(--field-border); border-radius: 6px; background: var(--bg);
   }
-  nav { overflow: auto; padding: 1rem 0.75rem; display: flex; flex-direction: column; gap: 0.25rem; background: var(--rail); color: var(--rail-ink); }
+  nav { overflow: auto; padding: 1rem 0.75rem; background: var(--rail); color: var(--rail-ink); }
+  .cats { display: flex; flex-direction: column; gap: 0.25rem; }
   nav button { padding: 0.5rem 0.6rem; border: 1px solid transparent; background: transparent; color: inherit; text-align: left; }
   nav button[aria-current] { border-color: var(--rail-on-ink); background: var(--rail-on); color: var(--rail-on-ink); font-weight: 600; }
   nav button:not([aria-current]):hover { border-color: color-mix(in srgb, var(--rail-ink) 45%, transparent); background: color-mix(in srgb, var(--rail-ink) 10%, transparent); }
@@ -163,7 +171,8 @@
   /* Écran étroit : tout s'empile et la page défile ; les catégories passent en ligne. */
   @media (max-width: 56.25rem) {
     .page { height: auto; grid-template: none / minmax(0, 1fr); }
-    nav { flex-flow: row wrap; padding: 0.5rem; }
+    nav { padding: 0.5rem; }
+    .cats { flex-flow: row wrap; }
     nav button { padding: 0.35rem 0.6rem; border-color: color-mix(in srgb, var(--rail-ink) 32%, transparent); font-size: 0.9rem; }
     main { overflow: visible; padding: 1rem; }
     input[type='search'] { margin-left: 0; flex: 1 1 10rem; }

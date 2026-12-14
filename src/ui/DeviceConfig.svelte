@@ -177,7 +177,6 @@
   /* Place toujours réservée, ou à droite des boutons sur la page « Configurations » : rien ne saute après « Copier ». */
   .msg { margin: 0.3rem 0 0; min-height: 1.25rem; font-size: 0.85rem; }
   .toolbar .msg { flex: 1 1 16rem; align-self: center; margin: 0; }
-  [aria-pressed='true'] { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 14%, var(--surface)); font-weight: 600; }
   .manual { width: 100%; box-sizing: border-box; font-family: ui-monospace, 'Cascadia Mono', Consolas, monospace; font-size: 0.85rem; }
   /* Mots de passe masqués (paramètres) : le vrai texte est là pour Ctrl+C, mais invisible à l'écran, même sélectionné. */
   .concealed, .concealed::selection { color: transparent; forced-color-adjust: none; }

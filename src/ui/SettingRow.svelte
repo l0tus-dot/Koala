@@ -1,5 +1,6 @@
 <script lang="ts">
   import { tick } from 'svelte';
+  import DecorChoice from './DecorChoice.svelte';
   import Segmented from './forms/Segmented.svelte';
   import { OPTIONS, defaultSettings, isValid, type Option, type OptionId } from './settings-list';
   import { settings } from './settings.svelte';
@@ -38,7 +39,7 @@
   }
 </script>
 
-<div class="row" data-option={id} bind:this={row}>
+<div class="row" class:wide={option.type === 'choice' && option.preview} data-option={id} bind:this={row}>
   <div class="text">
     {#if option.type === 'choice'}<span class="name">{option.label}</span>{:else}<label class="name" for={uid}>{option.label}</label>{/if}
     {#if option.help}<p class="hint" id="{uid}-help">{option.help}</p>{/if}
@@ -52,6 +53,8 @@
     {#if option.type === 'toggle'}
       <span class="check"><input type="checkbox" id={uid} aria-describedby={option.help && `${uid}-help`}
         checked={store[id] === true} onchange={(e) => (store[id] = e.currentTarget.checked)} /></span>
+    {:else if option.type === 'choice' && option.preview}
+      <DecorChoice bind:value={() => store[id] as string, (v) => (store[id] = v)} label={option.label} describedby={option.help && `${uid}-help`} />
     {:else if option.type === 'choice'}
       <Segmented bind:value={() => store[id] as string, (v) => (store[id] = v)} options={[...option.options]} label={option.label}
         describedby={option.help && `${uid}-help`} />
@@ -75,6 +78,11 @@
   .row { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem 1.5rem; padding: 0.75rem 1rem; }
   .row:not(:first-child) { border-top: 1px solid var(--border); }
   .text { flex: 1 1 16rem; min-width: 0; }
+  .wide { position: relative; }
+  .wide .text { padding-right: 6rem; }
+  .wide .control { flex: 1 0 100%; }
+  /* En haut à droite : son arrivée ne déplace pas les vignettes. */
+  .wide .small { position: absolute; top: 0.75rem; right: 1rem; }
   .name { font-weight: 600; }
   label.name { cursor: pointer; }
   .hint { margin: 0.1rem 0 0; max-width: 60ch; }

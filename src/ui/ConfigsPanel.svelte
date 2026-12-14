@@ -7,6 +7,7 @@
   import type { Alert } from '../validation/types';
   import ConfigOptions from './ConfigOptions.svelte';
   import { FAILED, configText, confirmDespiteErrors, deviceBlocks, fileWord, saveText } from './config-export';
+  import Decor from './Decor.svelte';
   import DeviceConfig from './DeviceConfig.svelte';
   import DeviceIcon from './DeviceIcon.svelte';
   import PasteNotes from './PasteNotes.svelte';
@@ -130,7 +131,7 @@
 </script>
 
 <div class="head">
-  <h2 tabindex="-1" bind:this={title}>Configurations</h2>
+  <h2 tabindex="-1" bind:this={title}>Configurations<Decor zone="title" /></h2>
   {#if project.devices.length}
     <button type="button" onclick={foldAll}>{allFolded ? 'Tout déplier' : 'Tout replier'}</button>
     <button type="button" class="primary" onclick={downloadAll}>Tout télécharger</button>
@@ -181,7 +182,8 @@
 
 <style>
   .head { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem 0.75rem; margin-bottom: 0.75rem; }
-  h2 { flex: 1; margin: 0; font-size: 1.25rem; }
+  /* Coupe la décoration du titre avant les boutons. */
+  h2 { position: relative; overflow-x: clip; flex: 1; margin: 0; font-size: 1.25rem; }
   .hint { margin: 0 0 0.75rem; }
   .msg:empty { margin: 0; }
   .kinds { grid-column: 1 / -1; }

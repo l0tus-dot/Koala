@@ -1,5 +1,6 @@
 <script lang="ts">
   import ConfigsPanel from './ConfigsPanel.svelte';
+  import Decor from './Decor.svelte';
   import DeviceForm from './DeviceForm.svelte';
   import DeviceList from './DeviceList.svelte';
   import OutputPanel from './OutputPanel.svelte';
@@ -32,6 +33,8 @@
   const output = $derived(outputPosition());
 
   let root = $state<HTMLElement>();
+  let rail = $state<HTMLElement>();
+  let content = $state<HTMLElement>();
   const shownId = $derived(wide ? null : device?.id);
   // Autre équipement affiché : formulaire et configuration repartent du haut, et sa carte reste visible dans le menu.
   $effect(() => {
@@ -81,37 +84,43 @@
   {#if app.project}
     <!-- Raccourci délégué : les touches viennent des cartes (interactives) de la barre latérale. -->
     <!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
-    <nav class="side pane" aria-label="Projet" onkeydown={onKeydown}>
-      {#if single}
-        <div class="single-note">
-          <p>Mode équipement seul : les VLANs se saisissent dans le formulaire.</p>
-          <button type="button" class="small" onclick={toFullProject}>Passer en projet complet</button>
-        </div>
-      {:else}
-        <button bind:this={planLink} type="button" class="plan-link" class:current={planView} aria-current={planView ? 'true' : undefined}
-          title={settings.menuCollapsed ? "Plan d'adressage" : undefined} onclick={showPlan}>
-          <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" focusable="false">
-            <path d="M4 5h16M4 10h16M4 15h16M4 20h10M9 5v15" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" />
-          </svg>
-          <span class="plan-names">
-            <strong>Plan d'adressage</strong>
-            <small>{plural(app.project.vlans.length, 'VLAN')}</small>
-          </span>
-        </button>
-        <button type="button" class="plan-link" class:current={configsView} aria-current={configsView ? 'true' : undefined}
-          title={settings.menuCollapsed ? 'Configurations' : undefined} onclick={showConfigs}>
-          <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" focusable="false">
-            <path d="M8 3h8l4 4v10H8zM16 3v4h4M8 7H4v14h12v-4M11.5 10.5h5M11.5 13.5h5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" />
-          </svg>
-          <span class="plan-names">
-            <strong>Configurations</strong>
-          </span>
-        </button>
-      {/if}
-      <h2 id="col-devices">Équipements</h2>
-      <DeviceList project={app.project} current={wide ? null : app.selectedDeviceId} />
+    <nav class="side pane" aria-label="Projet" onkeydown={onKeydown} bind:this={rail}>
+      <div bind:this={content}>
+        {#if single}
+          <div class="single-note">
+            <p>Mode équipement seul : les VLANs se saisissent dans le formulaire.</p>
+            <button type="button" class="small" onclick={toFullProject}>Passer en projet complet</button>
+          </div>
+        {:else}
+          <button bind:this={planLink} type="button" class="plan-link" class:current={planView} aria-current={planView ? 'true' : undefined}
+            title={settings.menuCollapsed ? "Plan d'adressage" : undefined} onclick={showPlan}>
+            <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" focusable="false">
+              <path d="M4 5h16M4 10h16M4 15h16M4 20h10M9 5v15" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" />
+            </svg>
+            <span class="plan-names">
+              <strong>Plan d'adressage</strong>
+              <small>{plural(app.project.vlans.length, 'VLAN')}</small>
+            </span>
+          </button>
+          <button type="button" class="plan-link" class:current={configsView} aria-current={configsView ? 'true' : undefined}
+            title={settings.menuCollapsed ? 'Configurations' : undefined} onclick={showConfigs}>
+            <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" focusable="false">
+              <path d="M8 3h8l4 4v10H8zM16 3v4h4M8 7H4v14h12v-4M11.5 10.5h5M11.5 13.5h5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" />
+            </svg>
+            <span class="plan-names">
+              <strong>Configurations</strong>
+            </span>
+          </button>
+        {/if}
+        <h2 id="col-devices">Équipements</h2>
+        <DeviceList project={app.project} current={wide ? null : app.selectedDeviceId} />
+      </div>
     </nav>
-    {#if !settings.menuCollapsed}<PaneSplitter pane="side" label="Largeur du menu" column={2} />{/if}
+    <!-- Chaque barre mesure la zone juste avant elle : rien entre les deux. -->
+    {#if settings.paneBars && !settings.menuCollapsed}<PaneSplitter pane="side" label="Largeur du menu" column={2} />{/if}
+    <Decor zone="rail" area="1 / 1 / -1 / 2" host={rail} after={content} />
+    <!-- Avant la zone de travail, donc derrière elle ; elle ne défile pas avec. -->
+    <Decor zone="page" area="1 / 2 / 2 / 3" />
 
     {#if planView}
       <!-- Le titre et le tableau du plan sont nommés dans PlanPanel : la zone elle-même ne l'est pas, pour ne pas l'annoncer deux fois. -->
@@ -137,7 +146,7 @@
           <p class="empty">Ajoute un équipement avec « + Switch » ou « + Routeur ».</p>
         {/if}
       </div>
-      {#if output === 'right'}<PaneSplitter pane="form" label="Largeur du formulaire" column={3} />{/if}
+      {#if settings.paneBars && output === 'right'}<PaneSplitter pane="form" label="Largeur du formulaire" column={3} />{/if}
       {#if output !== 'hidden'}<section class="pane output" aria-labelledby="col-output">
         <!-- tabindex=-1 : cible du lien « Voir la configuration » de l'en-tête (écran étroit). -->
         <h2 id="col-output" tabindex="-1">{device ? `Configuration de ${deviceName(device)}` : 'Configuration'}</h2>

@@ -1,9 +1,9 @@
 <script lang="ts">
   import { onMount, setContext, tick, untrack } from 'svelte';
-  import { getModel, MODELS } from '../catalog/models';
+  import { MODELS } from '../catalog/models';
   import type { Device, Project } from '../model/types';
   import DeviceIcon from './DeviceIcon.svelte';
-  import { alertsBySection, changeModel, defaultSection, deviceName as nameOf, renderedSections, sectionOf, type SectionContext, type SectionKey } from './devices';
+  import { alertsBySection, changeModel, defaultSection, deviceName as nameOf, modelName, renderedSections, sectionOf, type SectionContext, type SectionKey } from './devices';
   import Faceplate from './Faceplate.svelte';
   import CommonFields from './forms/CommonFields.svelte';
   import FieldAlerts from './forms/FieldAlerts.svelte';
@@ -28,7 +28,6 @@
     const list = MODELS.filter((m) => m.kind === device.kind).map((m) => ({ value: m.key, label: m.label.replace(/^.* Cisco /, '') }));
     return list.some((m) => m.value === device.model) ? list : [{ value: device.model, label: `${device.model} (inconnu)` }, ...list];
   });
-  const modelLabel = $derived(getModel(device.model)?.label.replace(' Cisco', '') ?? device.model);
   const uid = $props.id();
   const modelList = $derived(fieldAlerts(all, device.id, 'model'));
 
@@ -138,7 +137,7 @@
 <section class="device-form" aria-labelledby="{uid}-title" bind:this={root}>
   <div class="device-head {device.kind}" bind:this={head}>
     <DeviceIcon kind={device.kind} />
-    <h2 id="device-title" tabindex="-1" bind:this={titleEl}><span id="{uid}-title">{nameOf(device)}<span class="model-part">{` ${modelLabel}`}</span></span></h2>
+    <h2 id="device-title" tabindex="-1" bind:this={titleEl}><span id="{uid}-title">{nameOf(device)}<span class="model-part">{` ${modelName(device.model)}`}</span></span></h2>
     <SettingSearch {device} {sections} onfound={goTo} />
     <!-- Écran étroit : la configuration est tout en bas de la page ; ce lien y mène directement. -->
     {#if outputPosition() !== 'hidden'}<a class="to-config" href="#col-output" title="Voir la configuration">

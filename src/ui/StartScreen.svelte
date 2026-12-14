@@ -4,6 +4,7 @@
   import { loadDraft } from '../persistence/draft';
   import { APP_VERSION, BUILD_DATE } from '../version';
   import { KOALA } from './logo';
+  import Decor from './Decor.svelte';
   import OpenFile from './OpenFile.svelte';
   import SettingsButton from './SettingsButton.svelte';
   import { confirmReplace, createDevice, hasPasswords, keptCopy, openProject, startFocus } from './state.svelte';
@@ -33,6 +34,8 @@
     p.devices.push(createDevice(kind));
     openProject(p);
   }
+  let hero = $state<HTMLElement>();
+  let schema = $state<SVGElement>();
 </script>
 
 <!-- Un autre onglet a gardé son travail : « Reprendre » propose celui-là, pas une ancienne copie. -->
@@ -40,14 +43,15 @@
 
 <!-- Deux zones : à gauche ce que fait Koala (marque, phrase, schéma décoratif), à droite les actions. -->
 <div class="start">
-  <section class="hero" aria-labelledby="start-title">
+  <section class="hero" aria-labelledby="start-title" bind:this={hero}>
+    <Decor zone="hero" host={hero} after={schema} />
     <div class="brand">
       <svg class="logo" viewBox="0 0 256 256" aria-hidden="true" focusable="false"><path fill="currentColor" fill-rule="evenodd" transform="translate(-5.25 -1.09) scale(1.041)" d={KOALA} /></svg>
       <h1 id="start-title" tabindex="-1" bind:this={title}>Koala</h1>
     </div>
     <p class="lead">Ton plan d'adressage devient une configuration Cisco prête à coller, expliquée ligne par ligne.</p>
     <!-- Schéma décoratif : un routeur, un switch et trois VLAN, chacun avec son brin de fibre. -->
-    <svg class="topo" viewBox="0 0 420 210" fill="none" aria-hidden="true" focusable="false">
+    <svg class="topo" bind:this={schema} viewBox="0 0 420 210" fill="none" aria-hidden="true" focusable="false">
       <rect x="170" y="8" width="80" height="34" rx="6" stroke="currentColor" stroke-width="2" />
       <text x="210" y="30" fill="currentColor" text-anchor="middle" font-weight="700">R1</text>
       <path d="M210 42v34" stroke="currentColor" stroke-width="2" stroke-dasharray="5 4" />
@@ -61,8 +65,9 @@
     <p class="pill"><span class="dot" aria-hidden="true"></span>Hors ligne · rien ne quitte ton ordinateur</p>
   </section>
 
+  <Decor zone="page" area="1 / 2 / 2 / 3" />
   <main class="side">
-    <h2>Que veux-tu faire ?</h2>
+    <h2>Que veux-tu faire ?<Decor zone="title" /></h2>
     {#if draft}
       <button class="act main" title={hasPasswords(copy) ? 'Les mots de passe restent tant que cet onglet est ouvert.' : 'Gardé dans ce navigateur, sauf les mots de passe.'} aria-labelledby="start-resume" aria-describedby="start-resume-desc" onclick={() => draft && openProject(copy ?? draft, true)}>
         <svg class="ic" viewBox="0 0 28 28" aria-hidden="true" focusable="false"><g fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M5 14a9 9 0 1 0 3-6.7" /><path d="M5 5v4h4" /></g></svg>
@@ -107,8 +112,10 @@
 
 <style>
   /* Accueil en deux zones : panneau vert sapin (le rail élargi) et actions sur le fond neutre. */
-  .start { min-height: 100dvh; display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 6fr); }
+  .start { position: relative; min-height: 100dvh; display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 6fr); }
   .hero {
+    /* Le dessin reste derrière le texte (isolation), même s'ils se touchent. */
+    position: relative; isolation: isolate;
     background: var(--rail); color: var(--rail-ink); padding: clamp(2rem, 6vh, 4rem) clamp(1.5rem, 4vw, 3.5rem) 2rem;
     display: flex; flex-direction: column; gap: 1.4rem;
     /* Brins plus clairs que dans l'application : ils se lisent sur le vert. */
@@ -130,7 +137,7 @@
   }
   .dot { width: 0.5rem; height: 0.5rem; border-radius: 50%; background: var(--rail-ink); }
   .side {
-    padding: clamp(2rem, 6vh, 4rem) clamp(1.5rem, 4vw, 4rem); display: flex; flex-direction: column; justify-content: center;
+    position: relative; padding: clamp(2rem, 6vh, 4rem) clamp(1.5rem, 4vw, 4rem); display: flex; flex-direction: column; justify-content: center;
     gap: 0.85rem; max-width: 44rem;
   }
   h2 { font-size: 1.6rem; letter-spacing: -0.01em; margin-bottom: 0.4rem; }

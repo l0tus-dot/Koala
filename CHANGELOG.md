@@ -1,5 +1,13 @@
 # Notes de version
 
+## À venir
+
+### Ajouté
+
+- **Décorations** (Paramètres, « Apparence et lecture ») : des dessins discrets de nature derrière ton travail. Cinq choix, chacun montré en miniature : « Bois et collines » (au départ), « Feuillage », « Feuillage et sous-bois », « Filet d'eau » ou « Aucune ». Masquées sur un écran étroit et avec « Contraste renforcé ».
+- **Barres de largeur** (Paramètres, « Écran de travail ») : peuvent être masquées. Les largeurs déjà choisies restent.
+- **Enregistrer** : la fenêtre prévient quand les mots de passe ne seront pas dans le fichier.
+
 ## 1.5.2 (décembre 2026)
 
 ### Modifié

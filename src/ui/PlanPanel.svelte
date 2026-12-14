@@ -11,6 +11,7 @@
   import { describedBy, focusRow, VLAN_REMOVE_DETAIL, vlanLabel } from './forms/helpers';
   import VlanDetails from './forms/VlanDetails.svelte';
   import VlanIdInput from './forms/VlanIdInput.svelte';
+  import Decor from './Decor.svelte';
   import StateMark from './StateMark.svelte';
   import VlsmAssistant from './VlsmAssistant.svelte';
 
@@ -117,7 +118,7 @@
 </script>
 
 <div class="head" class:first={!assistant && !project.vlans.length}>
-  <h2 id="col-plan" tabindex="-1">Plan d'adressage</h2>
+  <h2 id="col-plan" tabindex="-1">Plan d'adressage<Decor zone="title" /></h2>
   {#if !assistant}
     {#if !project.vlans.length}<p class="empty">Commence par tes VLANs : ajoute-les un par un, ou laisse l'assistant VLSM calculer tout le plan.</p>{/if}
     <div class="row">
@@ -191,7 +192,6 @@
   h2 { font-size: 1.25rem; flex: 1; }
   /* Plan vide : la consigne puis ses deux boutons, sous le titre, là où l'œil arrive. */
   .first > h2, .first > .empty { flex: 1 0 100%; max-width: none; margin: 0; }
-  .row button[aria-pressed='true'] { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 14%, var(--surface)); font-weight: 600; }
   .assistant-wrap { max-width: 60rem; }
   .row { display: flex; flex-wrap: wrap; gap: 0.5rem; }
   .plan-status { margin: 0; max-width: 60rem; }

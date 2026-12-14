@@ -1,8 +1,7 @@
 <script lang="ts">
-  import { getModel } from '../catalog/models';
   import type { Project } from '../model/types';
   import DeviceIcon from './DeviceIcon.svelte';
-  import { deviceName } from './devices';
+  import { deviceName, modelName } from './devices';
   import { settings } from './settings.svelte';
   import StatusBadge from './StatusBadge.svelte';
   import { addDevice, orderedDevices, selectDevice } from './state.svelte';
@@ -10,8 +9,6 @@
   /** current : équipement marqué comme affiché (null en vue plan : aucun). */
   let { project, current: shown }: { project: Project; current: string | null } = $props();
 
-  /** « Switch 2960-24TT » : tous les modèles sont des Cisco. */
-  const modelOf = (key: string) => getModel(key)?.label.replace(' Cisco', '') ?? key;
 
   // Mode équipement seul : pas d'ajout, sauf s'il ne reste aucun équipement.
   const canAdd = $derived(project.mode !== 'single' || project.devices.length === 0);
@@ -22,11 +19,11 @@
     {@const current = d.id === shown}
     <li>
       <button type="button" class="card {d.kind}" class:current aria-current={current ? 'true' : undefined}
-        aria-keyshortcuts="Alt+ArrowUp Alt+ArrowDown" data-device-id={d.id} title={[settings.menuCollapsed && `${deviceName(d)} (${modelOf(d.model)})`, project.devices.length > 1 && 'Alt + ↑/↓ pour changer d’équipement'].filter(Boolean).join('\n') || undefined} onclick={() => selectDevice(d.id)}>
+        aria-keyshortcuts="Alt+ArrowUp Alt+ArrowDown" data-device-id={d.id} title={[settings.menuCollapsed && `${deviceName(d)} (${modelName(d.model)})`, project.devices.length > 1 && 'Alt + ↑/↓ pour changer d’équipement'].filter(Boolean).join('\n') || undefined} onclick={() => selectDevice(d.id)}>
         <DeviceIcon kind={d.kind} />
         <span class="names">
           <span class="line"><strong class="host">{deviceName(d)}</strong><StatusBadge deviceId={d.id} compact /></span>
-          <small class="model">{modelOf(d.model)}</small>
+          <small class="model">{modelName(d.model)}</small>
         </span>
       </button>
     </li>
