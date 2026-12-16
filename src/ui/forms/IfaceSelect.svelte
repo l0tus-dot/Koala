@@ -7,7 +7,7 @@
   const options = $derived(getModel(model)?.interfaces ?? []);
 </script>
 
-<select {id} aria-label={label} aria-describedby={describedby} bind:value>
+<select class="w-short" {id} aria-label={label} aria-describedby={describedby} bind:value>
   {#if !options.includes(value)}
     <option value={value}>{value || '(choisir)'}{value ? ' (absente du modèle)' : ''}</option>
   {/if}

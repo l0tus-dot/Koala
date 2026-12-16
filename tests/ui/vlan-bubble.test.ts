@@ -6,6 +6,7 @@ import App from '../../src/App.svelte';
 import type { SectionKey } from '../../src/ui/devices';
 import { openTab, startAt } from './tab';
 import { app, closeProject, openProject } from '../../src/ui/state.svelte';
+import { VLAN_BUBBLE_DELAY } from '../../src/ui/bubble';
 import { newProject, newRouter, newSwitch, newSwitchL3 } from '../../src/model/factories';
 import type { RouterDevice, SwitchDevice } from '../../src/model/types';
 
@@ -40,7 +41,7 @@ function open(edit?: (sw: SwitchDevice, r: RouterDevice) => void, show: 'switch'
 }
 
 const bubble = () => document.querySelector<HTMLElement>('.vlan-bubble');
-const wait = async (ms = 500) => { await vi.advanceTimersByTimeAsync(ms); await tick(); };
+const wait = async (ms = VLAN_BUBBLE_DELAY) => { await vi.advanceTimersByTimeAsync(ms); await tick(); };
 async function hover(el: Element) {
   await fireEvent.pointerOver(el);
   await wait();
@@ -68,6 +69,22 @@ describe('bulle de détails d’un VLAN', () => {
     const css = readFileSync('src/ui/forms/VlanBubble.svelte', 'utf8');
     expect(css).toMatch(/\.vlan-bubble \{[^}]*pointer-events: none/);
     await fireEvent.pointerDown(mgmtChip(/Admin/));
+    expect(bubble()).toBeNull();
+  });
+
+  it('s’ouvre après 500 ms de survol ; sortie avant : rien ne s’ouvre, même plus tard', async () => {
+    expect(VLAN_BUBBLE_DELAY).toBe(500);
+    open();
+    await fireEvent.pointerOver(mgmtChip(/Admin/));
+    await wait(VLAN_BUBBLE_DELAY - 1);
+    expect(bubble()).toBeNull();
+    await wait(1);
+    expect(bubble()).not.toBeNull();
+    await hover(document.body);
+    await fireEvent.pointerOver(mgmtChip(/Admin/));
+    await wait(VLAN_BUBBLE_DELAY - 1);
+    await fireEvent.pointerOut(mgmtChip(/Admin/), { relatedTarget: null });
+    await wait(VLAN_BUBBLE_DELAY * 2);
     expect(bubble()).toBeNull();
   });
 

@@ -40,6 +40,12 @@ export function vlanGateway(vlan: Vlan | undefined): { ip: number; prefix: numbe
     : null;
 }
 
+/** Nom écrit de l'interface physique n° `index` ; null si elle est inconnue du modèle ou déjà saisie plus haut (« Gi0/1 », « gi0/1 ») : écrite une seule fois. */
+export function writtenIfaceName(r: RouterDevice, index: number): string | null {
+  const name = validIface(r, r.interfaces[index].iface);
+  return name && r.interfaces.findIndex((x) => validIface(r, x.iface) === name) === index ? name : null;
+}
+
 /**
  * Adresses candidates du routeur, dans l'ordre d'écriture (interfaces physiques puis sous-interfaces ROAS) :
  * seulement les interfaces connues du modèle et les adresses d'hôte valides.
@@ -47,7 +53,7 @@ export function vlanGateway(vlan: Vlan | undefined): { ip: number; prefix: numbe
 export function routerSubnets(project: Project, r: RouterDevice): Subnet[] {
   const out: Subnet[] = [];
   r.interfaces.forEach((i, index) => {
-    const cidr = validIface(r, i.iface) ? parseCidr(i.ip) : null;
+    const cidr = writtenIfaceName(r, index) ? parseCidr(i.ip) : null;
     if (cidr && isHostAddress(cidr.ip, cidr.prefix)) {
       out.push({ ...cidr, what: `l'interface ${i.iface}`, source: { kind: 'iface', index } });
     }

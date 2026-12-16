@@ -5,6 +5,7 @@
   import type { Alert } from '../../validation/types';
   import { expandPortSpec } from '../../catalog/ports';
   import { fieldAlerts } from '../state.svelte';
+  import { removeRoutedRow, renameRoutedRow } from '../ports';
   import FieldAlerts from './FieldAlerts.svelte';
   import { describedBy, firstFreeIface, focusRow } from './helpers';
   import IfaceSelect from './IfaceSelect.svelte';
@@ -26,7 +27,7 @@
   }
 
   function remove(i: number) {
-    l3.routedPorts.splice(i, 1);
+    removeRoutedRow(sw, i);
     focusRow(rows, i, addButton);
   }
 </script>
@@ -40,7 +41,7 @@
       {@const n = i + 1}
       <div class="entry port">
         <Field label="Interface">
-          {#snippet children(id)}<IfaceSelect {id} bind:value={x.iface} model={sw.model} label="Interface du port routé {n}" describedby={desc} />{/snippet}
+          {#snippet children(id)}<IfaceSelect {id} bind:value={() => x.iface, (v) => renameRoutedRow(sw, i, v)} model={sw.model} label="Interface du port routé {n}" describedby={desc} />{/snippet}
         </Field>
         <IfaceFields {x} of="du port routé {n}" to="au port routé {n}" {project} selfId={sw.id} describedby={desc} example="10.0.0.2/30" />
         <button type="button" class="small remove" aria-label="Retirer le port routé {n}" onclick={() => remove(i)}>Retirer</button>

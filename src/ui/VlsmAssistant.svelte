@@ -93,7 +93,7 @@
 >
   <h3>Assistant VLSM</h3>
   <Field label="Réseau de départ">
-    {#snippet children(id)}<input {id} type="text" spellcheck="false" autocapitalize="off" bind:value={vlsmInput.base} placeholder="192.168.1.0/24" />{/snippet}
+    {#snippet children(id)}<input class="w-cidr" {id} type="text" spellcheck="false" autocapitalize="off" bind:value={vlsmInput.base} placeholder="192.168.1.0/24" />{/snippet}
   </Field>
   <fieldset>
     <legend>Passerelle</legend>
@@ -105,13 +105,13 @@
   <div class="needs same-rows" bind:this={needRows}>
   {#each needs as n, i (i)}
     <div class="need" data-row>
-      <label>Nom <input type="text" aria-label="Nom du besoin {i + 1}" spellcheck="false" autocapitalize="off" bind:value={n.label} /></label>
+      <label>Nom <input class="w-name" type="text" aria-label="Nom du besoin {i + 1}" spellcheck="false" autocapitalize="off" bind:value={n.label} /></label>
       <Field label="Hôtes" help="vlsmHosts">
-        {#snippet children(id)}<input {id} aria-label="Hôtes du besoin {i + 1}" type="number" min="1" bind:value={n.hosts} />{/snippet}
+        {#snippet children(id)}<input class="w-num" {id} aria-label="Hôtes du besoin {i + 1}" type="number" min="1" bind:value={n.hosts} />{/snippet}
       </Field>
       <Field label="Type">
         {#snippet children(id)}
-        <select {id} aria-label="Type du besoin {i + 1}" bind:value={n.kind}>
+        <select class="w-short" {id} aria-label="Type du besoin {i + 1}" bind:value={n.kind}>
           <option value="vlan">VLAN</option>
           <option value="link">Liaison</option>
         </select>
@@ -119,7 +119,7 @@
       </Field>
       {#if n.kind === 'vlan'}
         <Field label="VLAN">
-          {#snippet children(id)}<input {id} aria-label="VLAN du besoin {i + 1}" type="number" min="1" max="4094" bind:value={n.vlanId} />{/snippet}
+          {#snippet children(id)}<input class="w-num" {id} aria-label="VLAN du besoin {i + 1}" type="number" min="1" max="4094" bind:value={n.vlanId} />{/snippet}
         </Field>
       {/if}
       <button type="button" class="small remove" aria-label="Retirer le besoin {i + 1}" onclick={() => removeNeed(i)}>Retirer</button>

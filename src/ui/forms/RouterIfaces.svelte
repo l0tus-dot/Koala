@@ -4,6 +4,7 @@
   import type { Project, RouterDevice } from '../../model/types';
   import type { Alert } from '../../validation/types';
   import { fieldAlerts } from '../state.svelte';
+  import { removeRoutedRow, renameRoutedRow } from '../ports';
   import FieldAlerts from './FieldAlerts.svelte';
   import { describedBy, firstFreeIface, focusRow } from './helpers';
   import IfaceSelect from './IfaceSelect.svelte';
@@ -21,7 +22,7 @@
   }
 
   function remove(i: number) {
-    r.interfaces.splice(i, 1);
+    removeRoutedRow(r, i);
     focusRow(rows, i, addButton);
   }
 </script>
@@ -35,7 +36,7 @@
       {@const desc = describedBy(list, `${uid}-${i}`)}
       <div class="entry">
         <Field label="Interface">
-          {#snippet children(id)}<IfaceSelect {id} bind:value={x.iface} model={r.model} label="Interface {i + 1}" describedby={desc} />{/snippet}
+          {#snippet children(id)}<IfaceSelect {id} bind:value={() => x.iface, (v) => renameRoutedRow(r, i, v)} model={r.model} label="Interface {i + 1}" describedby={desc} />{/snippet}
         </Field>
         <IfaceFields {x} of="de l'interface {i + 1}" to="à l'interface {i + 1}" {project} selfId={r.id} describedby={desc} nat example="10.0.0.1/30" />
         <button type="button" class="small remove" aria-label="Retirer l'interface {i + 1}" onclick={() => remove(i)}>Retirer</button>

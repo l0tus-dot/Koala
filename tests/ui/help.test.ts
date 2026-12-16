@@ -131,7 +131,7 @@ describe('textes d’aide', () => {
     await fireEvent.click(screen.getByRole('button', { name: '+ Besoin' }));
     collect();
     expect([...ESSENTIAL_HELP_KEYS].filter((k) => !shown.has(k))).toEqual([]);
-  });
+  }, 15_000); // quatre formulaires complets : lent quand toute la suite tourne avec la couverture
 });
 
 describe('infobulle HelpTip', () => {

@@ -7,6 +7,7 @@ import type { Project, SwitchDevice } from '../../src/model/types';
 import { loadDraft, saveDraft } from '../../src/persistence/draft';
 import { configText } from '../../src/ui/config-export';
 import deviceConfig from '../../src/ui/DeviceConfig.svelte?raw';
+import { VLAN_BUBBLE_DELAY } from '../../src/ui/bubble';
 import { maskSecret } from '../../src/ui/highlight';
 import { CATEGORIES, OPTIONS, defaultSettings, type OptionId } from '../../src/ui/settings-list';
 import {
@@ -176,6 +177,20 @@ describe('effet sur la page entière', () => {
     await tick();
     expect([root.dataset.theme, root.dataset.contrast, root.dataset.motion, root.style.fontSize]).toEqual(['light', undefined, undefined, '']);
   });
+
+  it('ajustement à la place disponible : activé au départ, tailles fixes une fois désactivé, sans recharger', async () => {
+    expect(settings.fitSpace).toBe(true);
+    await tick();
+    expect(root.dataset.fit).toBeUndefined();
+    settings.fitSpace = false;
+    await tick();
+    expect(root.dataset.fit).toBe('fixed');
+    expect(saved()).toEqual({ fitSpace: false });
+    expect(loadSettings().fitSpace).toBe(false);
+    settings.fitSpace = true;
+    await tick();
+    expect(root.dataset.fit).toBeUndefined();
+  });
 });
 
 describe('taille du texte et écran étroit', () => {
@@ -313,7 +328,7 @@ describe('écran de travail', () => {
     render(App);
     const hover = async () => {
       await fireEvent.pointerOver(document.querySelector('[data-vlan="10"]')!);
-      await vi.advanceTimersByTimeAsync(400);
+      await vi.advanceTimersByTimeAsync(VLAN_BUBBLE_DELAY);
       return document.querySelector('.vlan-bubble');
     };
     expect(await hover()).toBeTruthy();

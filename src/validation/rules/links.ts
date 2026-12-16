@@ -1,6 +1,6 @@
 import { modelPorts } from '../../catalog/ports';
 import { formatIp, networkOf } from '../../addressing/ip';
-import { l3WrittenSubnets, routedPorts, switchL3 } from '../../generators/cisco-ios/l3';
+import { l3WrittenSubnets, routedPorts, switchL3, writtenSvis } from '../../generators/cisco-ios/l3';
 import { configuredTrunks, writtenAllowed } from '../../generators/cisco-ios/switch';
 import { roasIds, validIface } from '../../generators/cisco-ios/router-ifaces';
 import type { Device, LinkRef, Project } from '../../model/types';
@@ -114,7 +114,7 @@ function linkRoasVlanMissing(p: Project): Alert[] {
     const list = `${missing.length > 1 ? 'les VLAN' : 'le VLAN'} ${missing.join(', ')}`;
     return [warning('link-roas-vlan-missing',
       `${portName(sw, iface)} et ${portName(r, ea.kind === 'trunk' ? l.link.iface : l.iface)} : le routeur dessert ${list} (ROAS), mais le trunk ne ${missing.length > 1 ? 'les ' : "l'"}autorise pas : ${missing.length > 1 ? 'leurs' : 'ses'} postes ne joindront pas leur passerelle.`,
-      sw.id, `trunks[${sw.trunks.findIndex((t) => t.iface === iface)}].allowedVlans`)];
+      sw.id, `trunks[${sw.trunks.findIndex((t) => samePort(sw, t.iface, iface))}].allowedVlans`)];
   });
 }
 
@@ -141,7 +141,7 @@ function linkTrunkRouted(p: Project): Alert[] {
     const instead = other.d.kind === 'router' ? 'le router-on-a-stick' : 'un trunk des deux côtés';
     return [warning('link-trunk-routed',
       `${portName(trunk.d, trunk.iface)} est un trunk, mais ${portName(other.d, other.iface)} est ${what} : seul le VLAN natif, non étiqueté, y passera. Utilise un port d'accès, ou ${instead}.`,
-      trunk.d.id, `trunks[${trunk.d.trunks.findIndex((t) => t.iface === trunk.iface)}].link`)];
+      trunk.d.id, `trunks[${trunk.d.trunks.findIndex((t) => samePort(trunk.d, t.iface, trunk.iface))}].link`)];
   });
 }
 
@@ -218,6 +218,41 @@ function linkAddressMismatch(p: Project): Alert[] {
   });
 }
 
+/**
+ * Postes d'un VLAN coupés de leur passerelle par un trunk intermédiaire qui ne le transporte pas : le switch est bien relié
+ * par des trunks à l'équipement qui dessert le VLAN (ROAS, SVI de routage), mais aucun de ces chemins n'autorise le VLAN.
+ * Un trunk autorisé d'un seul côté compte comme passant : link-allowed-mismatch et link-roas-vlan-missing le signalent déjà.
+ */
+function linkVlanIsolated(p: Project): Alert[] {
+  const pairs = trunkPairs(p);
+  const reach = (from: string, carries: (x: Pair) => boolean): Set<string> => {
+    const seen = new Set([from]);
+    for (let grew = true; grew;) {
+      grew = false;
+      for (const x of pairs) {
+        if (!carries(x) || seen.has(x.a.id) === seen.has(x.b.id)) continue;
+        seen.add(x.a.id); seen.add(x.b.id); grew = true;
+      }
+    }
+    return seen;
+  };
+  const serves = (d: Device, v: number): boolean => d.kind === 'router' ? roasIds(d).ids.includes(v) : writtenSvis(p, d).includes(v);
+  return p.devices.flatMap((sw) => {
+    if (sw.kind !== 'switch' || !pairs.some((x) => x.a === sw || x.b === sw)) return [];
+    const linked = reach(sw.id, () => true);
+    return [...new Set(sw.access.map((a) => a.vlanId))].flatMap((v) => {
+      const servers = p.devices.filter((d) => linked.has(d.id) && serves(d, v));
+      if (servers.length === 0 || servers.includes(sw)) return [];
+      // Trunk sans aucun VLAN coché : trunk-no-vlan le signale déjà, il compte comme passant.
+      const path = reach(sw.id, (x) => [x.ea, x.eb].some((e) => (e.kind === 'trunk' && e.allowed.length === 0) || e.written.includes(v) || e.native === v));
+      if (servers.some((d) => path.has(d.id))) return [];
+      return [warning('link-vlan-isolated',
+        `${label(sw)} : les postes du VLAN ${v} ne joindront pas leur passerelle (${servers.map(label).join(', ')}) : un trunk sur le chemin n'autorise pas le VLAN ${v}. Coche-le sur chaque trunk entre les deux.`,
+        sw.id, `access[${sw.access.findIndex((a) => a.vlanId === v)}].vlanId`)];
+    });
+  });
+}
+
 export const linkRules: Rule[] = [
   { name: 'link-target-missing', run: linkTargetMissing },
   { name: 'link-not-reciprocal', run: linkNotReciprocal },
@@ -227,4 +262,5 @@ export const linkRules: Rule[] = [
   { name: 'link-trunk-routed', run: linkTrunkRouted },
   { name: 'link-native-mismatch', run: linkNativeMismatch },
   { name: 'link-allowed-mismatch', run: linkAllowedMismatch },
+  { name: 'link-vlan-isolated', run: linkVlanIsolated },
 ];

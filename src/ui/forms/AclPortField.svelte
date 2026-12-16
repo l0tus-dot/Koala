@@ -28,7 +28,7 @@
 <div class="stack">
 <Field label="Port de destination">
   {#snippet children(id)}
-  <select {id} aria-label="Port de destination de la règle {n}" aria-describedby={desc} value={choice} onchange={(e) => pick(e.currentTarget.value)}>
+  <select class="w-short" {id} aria-label="Port de destination de la règle {n}" aria-describedby={desc} value={choice} onchange={(e) => pick(e.currentTarget.value)}>
     <option value="">tous</option>
     {#each PORTS as p (p.port)}<option value={String(p.port)}>{p.label}</option>{/each}
     <option value="other">Autre…</option>
@@ -37,7 +37,7 @@
 </Field>
 {#if choice === 'other'}
   <Field label="Numéro de port">
-    {#snippet children(id)}<input {id} type="number" min="1" max="65535" aria-label="Numéro de port de la règle {n}"
+    {#snippet children(id)}<input class="w-num" {id} type="number" min="1" max="65535" aria-label="Numéro de port de la règle {n}"
       aria-describedby={desc} value={rule.port || ''}
       oninput={(e) => (rule.port = Number(e.currentTarget.value))} placeholder="8080" />{/snippet}
   </Field>

@@ -8,7 +8,7 @@ import { validIface } from '../../generators/cisco-ios/router-ifaces';
 import type { Project, SwitchDevice, SwitchL3 } from '../../model/types';
 import { isVlanId } from '../../model/vlan';
 import type { Alert } from '../types';
-import { error, label, mgmtCidr, warning } from '../util';
+import { error, label, mgmtCidr, warning, writtenMgmtCidr } from '../util';
 import type { Rule } from '../util';
 
 /** Switchs dont la partie L3 est en vigueur (modèle de niveau 3 avec un `l3`). */
@@ -145,16 +145,32 @@ function mgmtGatewayIgnored(p: Project): Alert[] {
 }
 
 /** SVI de routage écrite sans port actif dans son VLAN (accès ou trunk qui l'autorise) : elle reste down, le VLAN n'est pas routé. */
+/** Le VLAN passe par un port du switch (accès non routé, ou trunk qui l'autorise) : sa SVI peut monter. */
+function carried(sw: SwitchDevice, id: number): boolean {
+  const routed = routedPortSet(sw);
+  return sw.access.some((a) => a.vlanId === id && (modelPorts(sw.model, a.ports) ?? []).some((port) => !routed.has(port)))
+    || configuredTrunks(sw).some(({ trunk }) => writtenAllowed(trunk).includes(id));
+}
+
 function sviDown(p: Project): Alert[] {
   return l3Switches(p).flatMap(({ sw, l3 }) => {
-    const routed = routedPortSet(sw);
-    const carried = (id: number) =>
-      sw.access.some((a) => a.vlanId === id && (modelPorts(sw.model, a.ports) ?? []).some((port) => !routed.has(port)))
-      || configuredTrunks(sw).some(({ trunk }) => writtenAllowed(trunk).includes(id));
-    return writtenSvis(p, sw).filter((id) => !carried(id)).map((id) => warning('l3-svi-down',
+    return writtenSvis(p, sw).filter((id) => !carried(sw, id)).map((id) => warning('l3-svi-down',
       `${label(sw)} : la SVI du VLAN ${id} restera down : aucun port d'accès de ce switch n'est dans le VLAN ${id}, et aucun trunk ne l'autorise. Affecte-lui un port, ou autorise-le sur un trunk.`,
       sw.id, `l3.svis[${l3.svis.findIndex((s) => s.vlanId === id)}].vlanId`));
   });
+}
+
+/** SVI d'administration d'un switch qui ne route pas (sa seule adresse) : même règle, sinon il ne sera pas joignable à distance. */
+function mgmtSviDown(p: Project): Alert[] {
+  return p.devices.flatMap((sw) => sw.kind === 'switch' && !l3Active(sw) && sw.mgmt && writtenMgmtCidr(p, sw)
+    // VLAN pas créé sur le switch : déjà signalé, c'est ce qu'il faut corriger d'abord.
+    && sw.vlanIds.includes(sw.mgmt.vlanId) && !carried(sw, sw.mgmt.vlanId)
+    // Trunk sans aucun VLAN coché : trunk-no-vlan le signale déjà, c'est la même cause.
+    && !configuredTrunks(sw).some(({ trunk }) => trunk.allowedVlans.length === 0)
+    ? [warning('mgmt-svi-down',
+      `${label(sw)} : l'interface d'administration (VLAN ${sw.mgmt.vlanId}) restera down : aucun port d'accès de ce switch n'est dans ce VLAN, et aucun trunk ne l'autorise. Le switch ne sera pas joignable à distance. Autorise ce VLAN sur un trunk, ou affecte-lui un port.`,
+      sw.id, 'mgmt.vlanId')]
+    : []);
 }
 
 export const l3Rules: Rule[] = [
@@ -165,4 +181,5 @@ export const l3Rules: Rule[] = [
   { name: 'l3-routing-off', run: routingOff },
   { name: 'l3-mgmt-gateway-ignored', run: mgmtGatewayIgnored },
   { name: 'l3-svi-down', run: sviDown },
+  { name: 'mgmt-svi-down', run: mgmtSviDown },
 ];

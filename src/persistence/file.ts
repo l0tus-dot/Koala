@@ -72,7 +72,8 @@ function numbers(raw: unknown): number[] {
 
 /** Identifiant absent, vide ou déjà pris : un neuf, pour que chaque élément reste adressable. */
 function uniqueId(raw: unknown, seen: Set<string>): string {
-  const id = typeof raw === 'string' && raw !== '' && !seen.has(raw) ? raw : newId();
+  // « constructor », « __proto__ »… : clés d'objet piégées (les choix par équipement sont rangés par identifiant).
+  const id = typeof raw === 'string' && raw !== '' && !seen.has(raw) && !(raw in Object.prototype) ? raw : newId();
   seen.add(id);
   return id;
 }

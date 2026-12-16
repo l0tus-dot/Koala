@@ -102,6 +102,8 @@ export default defineConfig(({ mode }) => {
     resolve: process.env.VITEST ? { conditions: ['browser'] } : undefined,
     // Le DOM simulé (jsdom) est lent à créer : on le réserve aux tests qui en ont besoin, les autres tournent sous Node.
     test: {
+      // npm run test:coverage : part du code exécutée par les tests (rapport détaillé dans coverage/index.html).
+      coverage: { provider: 'v8', include: ['src/**'], reporter: ['text-summary', 'json-summary', 'html'] },
       projects: [
         { extends: true, test: { name: 'dom', environment: 'jsdom', include: TESTS_DOM, setupFiles: ['tests/setup-dom.ts'] } },
         { extends: true, test: { name: 'node', environment: 'node', include: ['tests/**/*.test.ts'], exclude: TESTS_DOM } },

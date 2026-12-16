@@ -27,7 +27,7 @@
 
 <Field label="Équipement relié" help="link" helpLabel="Équipement relié {what}">
   {#snippet children(id)}
-  <select {id} aria-label="Équipement relié {what}" value={owner.link?.deviceId ?? ''} onchange={(e) => pickDevice(e.currentTarget.value)}>
+  <select class="w-name" {id} aria-label="Équipement relié {what}" value={owner.link?.deviceId ?? ''} onchange={(e) => pickDevice(e.currentTarget.value)}>
     <option value="">aucun</option>
     {#if owner.link && !target}
       <option value={owner.link.deviceId}>(équipement supprimé)</option>
@@ -40,7 +40,7 @@
 </Field>
 {#if owner.link}
   <label>Interface reliée
-    <select aria-label="Interface reliée {what}" bind:value={owner.link.iface}>
+    <select class="w-short" aria-label="Interface reliée {what}" bind:value={owner.link.iface}>
       {#if !targetIfaces.includes(owner.link.iface)}
         <option value={owner.link.iface}>{owner.link.iface || '(choisir)'}</option>
       {/if}

@@ -122,7 +122,7 @@ describe('formulaire RIPv2', () => {
     expect(box('Gi0/1', group('Interfaces passives')).checked).toBe(false);
   });
 
-  it('interface saisie deux fois, dont une reliée à un switch : case passive', async () => {
+  it('interface saisie deux fois, la seconde reliée à un switch : seule la première compte (case non passive)', async () => {
     const s = newSwitch('2960-24TT');
     openRouter((r) => {
       r.interfaces.push({ iface: 'Gi0/1', ip: '192.168.1.1/24', description: '', link: { deviceId: s.id, iface: 'Fa0/1' } });
@@ -130,12 +130,7 @@ describe('formulaire RIPv2', () => {
     await tick(NAME);
     const passives = group('Interfaces passives');
     expect(labels('Interfaces passives').filter((x) => x === 'Gi0/1')).toHaveLength(1);
-    expect(box('Gi0/1', passives).checked).toBe(true);
-    await tick('Gi0/1', passives);
-    expect(router().rip!.passive).toEqual([{ iface: 'Gi0/1', passive: false }]);
     expect(box('Gi0/1', passives).checked).toBe(false);
-    await tick('Gi0/1', passives);
-    expect(router().rip!.passive).toEqual([]);
   });
 
   it('3560 : case de la route par défaut', async () => {

@@ -45,7 +45,7 @@
       <div class="entry">
         <Field label="Protocole">
           {#snippet children(id)}
-          <select {id} aria-label="Protocole du NAT statique {n}" aria-describedby={desc} value={s.protocol}
+          <select class="w-short" {id} aria-label="Protocole du NAT statique {n}" aria-describedby={desc} value={s.protocol}
             onchange={(e) => pickProtocol(s, e.currentTarget.value)}>
             <option value="ip">IP</option>
             <option value="tcp">TCP</option>
@@ -54,22 +54,22 @@
           {/snippet}
         </Field>
         <Field label="IP locale">
-          {#snippet children(id)}<input {id} type="text" spellcheck="false" autocapitalize="off" aria-label="IP locale du NAT statique {n}" aria-describedby={desc}
+          {#snippet children(id)}<input class="w-ip" {id} type="text" spellcheck="false" autocapitalize="off" aria-label="IP locale du NAT statique {n}" aria-describedby={desc}
             bind:value={s.localIp} placeholder="172.16.0.200" />{/snippet}
         </Field>
         {#if s.protocol !== 'ip'}
           <Field label="Port local">
-            {#snippet children(id)}<input {id} type="number" min="1" max="65535" aria-label="Port local du NAT statique {n}"
+            {#snippet children(id)}<input class="w-num" {id} type="number" min="1" max="65535" aria-label="Port local du NAT statique {n}"
               aria-describedby={desc} bind:value={s.localPort} placeholder="80" />{/snippet}
           </Field>
         {/if}
         <Field label="IP publique">
-          {#snippet children(id)}<input {id} type="text" spellcheck="false" autocapitalize="off" aria-label="IP publique du NAT statique {n}" aria-describedby={desc}
+          {#snippet children(id)}<input class="w-ip" {id} type="text" spellcheck="false" autocapitalize="off" aria-label="IP publique du NAT statique {n}" aria-describedby={desc}
             bind:value={s.publicIp} placeholder="203.0.113.2" />{/snippet}
         </Field>
         {#if s.protocol !== 'ip'}
           <Field label="Port public">
-            {#snippet children(id)}<input {id} type="number" min="1" max="65535" aria-label="Port public du NAT statique {n}"
+            {#snippet children(id)}<input class="w-num" {id} type="number" min="1" max="65535" aria-label="Port public du NAT statique {n}"
               aria-describedby={desc} bind:value={s.publicPort} placeholder="80" />{/snippet}
           </Field>
         {/if}

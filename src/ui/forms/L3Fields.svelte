@@ -5,7 +5,7 @@
   import { newSwitchL3 } from '../../model/factories';
   import type { Project, SwitchDevice, SwitchL3 } from '../../model/types';
   import type { Alert } from '../../validation/types';
-  import { fieldAlerts } from '../state.svelte';
+  import { fieldAlerts, forgetIfaces, giveBack, takeForgotten } from '../state.svelte';
   import FieldAlerts from './FieldAlerts.svelte';
   import { describedBy, joinIds, vlanLabel } from './helpers';
   import RoutedPorts from './RoutedPorts.svelte';
@@ -35,16 +35,20 @@
     sw.l3.ipRouting = on;
   }
 
-  /** Coche : SVI ajoutée puis SVI triées par VLAN ; décoche : SVI retirée. */
+  /** Coche : SVI ajoutée puis SVI triées par VLAN ; décoche : SVI retirée. Recochée, elle revient telle qu'elle était. */
   function toggleSvi(l3: SwitchL3, id: number, on: boolean) {
     const i = l3.svis.findIndex((s) => Object.is(s.vlanId, id));
     if (!on) {
-      if (i >= 0) l3.svis.splice(i, 1);
+      const [svi] = i >= 0 ? l3.svis.splice(i, 1) : [];
+      // La SVI disparaît : ses ACL et son choix RIP aussi, mis de côté avec elle.
+      forgetIfaces(sw, (iface) => iface.toLowerCase() === `vlan${id}`, `vlan${id}`, svi);
       return;
     }
     if (i >= 0) return;
-    l3.svis.push({ vlanId: id, helperAddress: '' });
+    const f = takeForgotten(sw, `vlan${id}`);
+    l3.svis.push((f?.extra as SwitchL3['svis'][number] | undefined) ?? { vlanId: id, helperAddress: '' });
     l3.svis.sort((a, b) => a.vlanId - b.vlanId);
+    if (f) giveBack(sw, f);
   }
 </script>
 
@@ -71,7 +75,7 @@
             onchange={(e) => toggleSvi(l3, row.id, e.currentTarget.checked)} /> {row.text}</label>
           {#if svi}
             <Field label="Serveur DHCP (helper)">
-              {#snippet children(id)}<input {id} type="text" spellcheck="false" autocapitalize="off" aria-label="Serveur DHCP (helper) de la SVI du VLAN {row.id}"
+              {#snippet children(id)}<input class="w-ip" {id} type="text" spellcheck="false" autocapitalize="off" aria-label="Serveur DHCP (helper) de la SVI du VLAN {row.id}"
                 aria-describedby={joinIds(`${uid}-svihint-${row.id}`, desc)} bind:value={svi.helperAddress} placeholder="192.168.99.10" />
                 <p class="hint" id="{uid}-svihint-{row.id}">Laisse vide si le switch distribue lui-même les adresses.</p>{/snippet}
             </Field>

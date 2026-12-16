@@ -60,7 +60,8 @@ function fixedNotExcluded(p: Project): Alert[] {
     const c = d.kind === 'switch' ? writtenMgmtCidr(p, d) : null;
     return c ? [{ name: label(d), ip: c.ip }] : [];
   });
-  for (const { r, at, pool, vlan } of pools(p)) {
+  // Pool non écrit (passerelle illisible…) : rien ne sera distribué, rien à exclure.
+  for (const { r, at, pool, vlan } of writtenPools(p)) {
     const net = vlan?.network.trim() ? parseCidr(vlan.network) : null;
     const gw = vlan?.gateway?.trim() ? parseIp(vlan.gateway) : null;
     if (!vlan || !net || gw === null) continue;

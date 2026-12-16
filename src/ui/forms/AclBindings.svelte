@@ -43,7 +43,7 @@
       <div class="entry">
         <Field label="ACL">
           {#snippet children(id)}
-          <select {id} aria-label="ACL de l'application {n}" aria-describedby={desc} bind:value={b.aclId}>
+          <select class="w-name" {id} aria-label="ACL de l'application {n}" aria-describedby={desc} bind:value={b.aclId}>
             {#if !acls.some((a) => a.id === b.aclId)}<option value={b.aclId}>{b.aclId ? '(ACL supprimée)' : '(aucune ACL)'}</option>{/if}
             {#each acls as a (a.id)}<option value={a.id}>ACL {aclShortRef(a)}</option>{/each}
           </select>
@@ -52,7 +52,7 @@
         <Field label="Interface">
           {#snippet children(id)}
           <!-- SVI (Vlan10) ou sous-interface (Gi0/0.10) : détails du VLAN au survol. -->
-          <select {id} data-vlan={ifaceVlan(b.iface)} aria-label="Interface de l'application {n}" aria-describedby={desc} bind:value={b.iface}>
+          <select class="w-short" {id} data-vlan={ifaceVlan(b.iface)} aria-label="Interface de l'application {n}" aria-describedby={desc} bind:value={b.iface}>
             {#if !targets.includes(b.iface)}<option value={b.iface}>{b.iface || '(choisir)'}{b.iface ? ' (absente)' : ''}</option>{/if}
             {#each targets as t (t)}<option value={t}>{t}</option>{/each}
           </select>
@@ -60,7 +60,7 @@
         </Field>
         <Field label="Sens" help="aclDirection" helpLabel="Sens (application {n})">
           {#snippet children(id)}
-          <select {id} aria-label="Sens de l'application {n}" aria-describedby={desc} value={b.direction}
+          <select class="w-short" {id} aria-label="Sens de l'application {n}" aria-describedby={desc} value={b.direction}
             onchange={(e) => pickDirection(b, e.currentTarget.value)}>
             {#if b.direction === ''}<option value="">(choisir)</option>{/if}
             <option value="in">in (entrée)</option>

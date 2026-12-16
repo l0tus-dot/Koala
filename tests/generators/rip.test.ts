@@ -106,16 +106,16 @@ describe('RIPv2 sur un routeur', () => {
     expect(ripIfaces(p, r1)[0].passive).toBe(true);
   });
 
-  it('interface saisie deux fois dont une outside : passive, réseaux des deux saisies décochés', () => {
+  it('interface saisie deux fois : seule la première est écrite, son réseau seul compte', () => {
     const { p, r1 } = lab();
     r1.interfaces[0].nat = 'outside';
     r1.interfaces.push({ iface: 'Gi0/1', ip: '192.0.2.1/30', description: '' });
     r1.rip = newRipConfig(p, r1);
-    expect(ripIfaces(p, r1).filter((i) => i.iface === 'Gi0/1').map((i) => [i.outside, i.passive])).toEqual([[true, true], [true, true]]);
-    expect(r1.rip.excluded).toEqual(['10.0.0.0', '203.0.113.0', '192.0.2.0']);
+    expect(ripIfaces(p, r1).filter((i) => i.iface === 'Gi0/1').map((i) => [i.outside, i.passive])).toEqual([[true, true]]);
+    expect(r1.rip.excluded).toEqual(['10.0.0.0', '203.0.113.0']);
   });
 
-  it('ripPassives : une entrée par interface écrite, passive si une entrée annoncée l’est', () => {
+  it('ripPassives : une entrée par interface écrite ; la seconde saisie d’une interface est ignorée', () => {
     const { p, r1 } = lab();
     const sw = newSwitch('2960-24TT');
     p.devices.push(sw);
@@ -125,12 +125,10 @@ describe('RIPv2 sur un routeur', () => {
     ];
     r1.rip = { excluded: ['172.16.0.0'], passive: [], defaultOriginate: false };
     const one = { iface: 'Gi0/1', name: 'GigabitEthernet0/1' };
-    expect(ripPassives(p, r1)).toEqual([{ ...one, passive: true, byDefault: true }]);
-    r1.rip.passive = [{ iface: 'Gi0/1', passive: false }];
-    expect(ripPassives(p, r1)).toEqual([{ ...one, passive: false, byDefault: true }]);
-    // L'entrée reliée au switch n'est plus annoncée : elle ne compte pas.
-    r1.rip = { excluded: ['172.16.0.0', '192.168.1.0'], passive: [], defaultOriginate: false };
+    // La seconde saisie, reliée au switch, n'est pas écrite : la première (vers R2) décide.
     expect(ripPassives(p, r1)).toEqual([{ ...one, passive: false, byDefault: false }]);
+    r1.rip.passive = [{ iface: 'Gi0/1', passive: true }];
+    expect(ripPassives(p, r1)).toEqual([{ ...one, passive: true, byDefault: false }]);
   });
 
   it('interface physique du ROAS adressée : le lien du ROAS compte', () => {

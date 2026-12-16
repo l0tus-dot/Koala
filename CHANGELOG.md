@@ -1,5 +1,17 @@
 # Notes de version
 
+## À venir
+
+### Ajouté
+
+- **Préconfiguration** à la première visite : choisis comment tu utilises Koala (découverte, préparation rapide ou projection en classe), puis le thème, la taille du texte et la place de la configuration. « Passer » garde les réglages d'origine. Elle se relance dans Paramètres, « Confidentialité et données ».
+- **Ajustement à la place disponible** (Paramètres, « Écran de travail », activé au départ) : quand la configuration est dessous ou masquée, le formulaire prend la place libérée. Désactivé : largeurs fixes.
+
+### Modifié
+
+- **Champs à la bonne taille** : un numéro de VLAN, d'ACL ou de port est étroit, une adresse IP ou un réseau a juste la place qu'il faut, une description ou une bannière a sa propre ligne et n'est plus coupée.
+- **Bulle des VLAN** : s'ouvre après une demi-seconde de survol au lieu d'un quart, pour ne plus apparaître au simple passage de la souris.
+
 ## 1.6.0 (décembre 2026)
 
 ### Ajouté

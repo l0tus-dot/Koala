@@ -93,6 +93,10 @@ export const OPTIONS = {
     help: 'Elles règlent la largeur du menu et du formulaire en les glissant. Masquées, les largeurs choisies restent.',
     idle: (s) => s.menuCollapsed === true && s.outputPosition === 'below' && 'Sans effet tant que le menu est replié et que la configuration est dessous.',
   },
+  fitSpace: {
+    category: 'work', type: 'toggle', default: true, label: 'Ajustement à la place disponible',
+    help: 'Le formulaire et ses champs s’élargissent ou se resserrent selon la place que laisse la configuration. Désactivé : tailles fixes.',
+  },
   vlanBubble: {
     category: 'work', type: 'toggle', default: true, label: 'Bulle de détails des VLAN', help: 'Réseau et passerelle au survol d’un VLAN dans le formulaire.',
   },
@@ -137,6 +141,13 @@ type ValueOf<O> = O extends { type: 'toggle' } ? boolean
 export type Settings = { -readonly [K in OptionId]: ValueOf<(typeof OPTIONS)[K]> };
 
 export const OPTION_IDS = Object.keys(OPTIONS) as OptionId[];
+
+/** Profils d'usage de la préconfiguration (Welcome) : chacun change quelques options d'un coup, le reste garde sa valeur. */
+export const PROFILES: readonly { key: string; label: string; help: string; values: Partial<Settings> }[] = [
+  { key: 'learn', label: 'Je découvre les configurations', help: 'Explication de chaque bloc dépliée, commentaires dans le texte copié et les fichiers.', values: { explanations: true, comments: true } },
+  { key: 'quick', label: 'Je prépare vite mes configurations', help: 'Explications repliées, et Koala rouvre ton dernier projet au lancement.', values: { explanations: false, comments: false, start: 'resume' } },
+  { key: 'class', label: 'Je projette Koala en classe', help: 'Texte agrandi, configuration en grand sous le formulaire.', values: { textSize: 130, codeSize: 'l', outputPosition: 'below' } },
+];
 
 export const defaultSettings = () => Object.fromEntries(OPTION_IDS.map((id) => [id, OPTIONS[id].default])) as Settings;
 

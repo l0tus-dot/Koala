@@ -42,7 +42,7 @@ Les options 16 à 18 devront céder la place au contraste renforcé (32) quand i
 |---|---|---|---|---|---|
 | 24 | Largeur du formulaire (se règle déjà en glissant son bord) | Curseur | Automatique | Faible | panes, Workspace |
 | 25 | Façade cliquable de l'équipement | Interrupteur | Affichée | Faible | DeviceForm |
-| 27 | Délai avant la bulle d'un VLAN. Dépend de 26 | Curseur | 0,25 s | Faible | VlanBubble |
+| 27 | Délai avant la bulle d'un VLAN. Dépend de 26 | Curseur | 0,5 s | Faible | bubble.ts (VLAN_BUBBLE_DELAY) |
 | 28 | Plage, masque et diffusion sous chaque VLAN du plan | Interrupteur | Affichés | Faible | PlanPanel, PlanVlanList |
 | 29 | Boutons d'aide ronds | Interrupteur | Affichés | Faible | HelpTip |
 | 30 | Phrases d'aide grises. Séparer d'abord les conseils des consignes importantes (19 fichiers) | Interrupteur | Affichées | Moyen | formulaires |

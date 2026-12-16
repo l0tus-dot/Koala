@@ -56,7 +56,7 @@
       <div class="entry" style:--cell="15rem">
         <!-- Champ vidé : bind:value donne null, signalé par la règle nat-acl-number. -->
         <Field label="Numéro de l'ACL de NAT">
-          {#snippet children(id)}<input {id} type="number" min="1" max="99" aria-describedby={describedBy(aclList, `${uid}-acl`)}
+          {#snippet children(id)}<input class="w-num" {id} type="number" min="1" max="99" aria-describedby={describedBy(aclList, `${uid}-acl`)}
             bind:value={nat.aclNumber} />{/snippet}
         </Field>
         <FieldAlerts list={aclList} id="{uid}-acl" />

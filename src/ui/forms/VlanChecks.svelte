@@ -5,10 +5,10 @@
   import { addSorted, vlanLabel } from './helpers';
   import { fiberOf } from '../fibres';
 
-  /** ids est modifié sur place (tableau réactif de l'équipement) ; onremove est appelé après un décochage ;
+  /** ids est modifié sur place (tableau réactif de l'équipement) ; onremove est appelé après un décochage, onadd après un cochage ;
    * also : autres listes (trunks choisis ensemble) qui suivent chaque changement ; un VLAN est coché s'il est dans toutes. */
-  let { ids, also = [], vlans, legend, onremove, describedby, help }:
-    { ids: number[]; also?: number[][]; vlans: Vlan[]; legend: string; onremove?: (id: number) => void; describedby?: string; help?: HelpKey } = $props();
+  let { ids, also = [], vlans, legend, onremove, onadd, describedby, help }:
+    { ids: number[]; also?: number[][]; vlans: Vlan[]; legend: string; onremove?: (id: number) => void; onadd?: (id: number) => void; describedby?: string; help?: HelpKey } = $props();
 
   const lists = $derived([ids, ...also]);
   const orphans = $derived([...new Set(lists.flat())].filter((id) => !vlans.some((v) => v.id === id)));
@@ -19,7 +19,8 @@
       if (on) addSorted(list, id);
       else if (i >= 0) list.splice(i, 1);
     }
-    if (!on) onremove?.(id);
+    if (on) onadd?.(id);
+    else onremove?.(id);
   }
 </script>
 

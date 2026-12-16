@@ -235,7 +235,7 @@ function bindingMissing(p: Project): Alert[] {
 function ifaceUnknown(p: Project): Alert[] {
   return p.devices.flatMap((d) => {
     const targets = new Set(aclTargets(p, d));
-    const hint = d.kind === 'router' ? 'sous-interface ROAS décochée ?' : 'SVI de routage ou port routé non écrit ?';
+    const hint = d.kind === 'router' ? 'VLAN du ROAS sans passerelle valable ?' : 'SVI de routage ou port routé non écrit ?';
     return bindingsOf(d).flatMap((b, j) => targets.has(b.iface) ? [] : [error('acl-iface-unknown', b.iface.trim()
       ? `${label(d)} : une ACL est appliquée sur « ${b.iface} », une interface qui n'existe pas ou n'est pas générée (${hint}) ; la ligne ne sera pas écrite.`
       : `${label(d)} : une ACL est appliquée sur ${NO_IFACE} ; choisis l'interface. La ligne ne sera pas écrite.`,

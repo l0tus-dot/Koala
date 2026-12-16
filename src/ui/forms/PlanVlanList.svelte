@@ -4,7 +4,7 @@
   import { tick } from 'svelte';
   import { askConfirm } from '../confirm.svelte';
   import { alertsByVlanRow } from '../devices';
-  import { alerts, planFocus } from '../state.svelte';
+  import { alerts, planFocus, removeVlanUsages } from '../state.svelte';
   import { fiberOf } from '../fibres';
   import FieldAlerts from './FieldAlerts.svelte';
   import { describedBy, VLAN_REMOVE_DETAIL, vlanLabel } from './helpers';
@@ -12,9 +12,9 @@
 
   /**
    * VLAN du plan (mode équipement seul, où le plan n'a pas de colonne) : chacun avec ses alertes
-   * (réseau, passerelle, chevauchement) et un bouton de suppression ; onremove(id) est appelé après.
+   * (réseau, passerelle, chevauchement) et un bouton de suppression, qui retire aussi le VLAN de ses usages.
    */
-  let { project, onremove }: { project: Project; onremove?: (id: number) => void } = $props();
+  let { project }: { project: Project } = $props();
   const uid = $props.id();
   let list = $state<HTMLElement>();
 
@@ -45,7 +45,7 @@
     const at = project.vlans.indexOf(v);
     if (!ok || at < 0) return;
     project.vlans.splice(at, 1);
-    onremove?.(v.id);
+    removeVlanUsages(project, v.id);
   }
 </script>
 

@@ -343,13 +343,18 @@ describe('option « Détails des VLAN »', () => {
     }
   });
 
-  it('VLAN du plan créé seulement pour les ports inutilisés : détaillé aussi', async () => {
+  it('VLAN du plan pris pour les ports inutilisés : pas détaillé (c’est un parking, park-vlan-used le signale)', async () => {
     const p = switchProject();
     Object.assign(p.devices[0], { vlanIds: [], parkUnused: { vlanId: 10, name: 'PARKING' } });
     openProject(p);
     render(App);
-    await fireEvent.click(option()!);
-    expect(document.querySelector('[data-block="unused"] pre')!.textContent).toContain('! Diffusion  : 192.168.10.255\nvlan 10');
+    // Rien d'autre à détailler : l'option n'est pas proposée.
+    expect(option()).toBeNull();
+    settings.vlanDetails = true;
+    await tick();
+    const text = document.querySelector('[data-block="unused"] pre')!.textContent!;
+    expect(text).toContain('vlan 10');
+    expect(text).not.toContain('192.168.10.');
   });
 
   it('présente dans « Télécharger .txt » et « Tout télécharger »', async () => {

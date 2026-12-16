@@ -28,12 +28,12 @@
   <div class="entry">
     <Field label="Nom (hostname)">
       {#snippet children(id)}
-        <input {id} type="text" spellcheck="false" autocapitalize="off" aria-describedby={describedBy(hostList, `${uid}-host`)} bind:value={device.hostname} />
+        <input class="w-name" {id} type="text" spellcheck="false" autocapitalize="off" aria-describedby={describedBy(hostList, `${uid}-host`)} bind:value={device.hostname} />
       {/snippet}
     </Field>
     <Field label="Bannière (MOTD)">
       {#snippet children(id)}
-        <input {id} type="text" aria-describedby={describedBy(motdList, `${uid}-motd`)} bind:value={device.motd} placeholder="Acces reserve" />
+        <input class="w-text" {id} type="text" aria-describedby={describedBy(motdList, `${uid}-motd`)} bind:value={device.motd} placeholder="Acces reserve" />
       {/snippet}
     </Field>
     <FieldAlerts list={hostList} id="{uid}-host" />
@@ -88,7 +88,7 @@
     <div class="entry">
       <Field label="Nom de domaine">
         {#snippet children(id)}
-          <input {id} type="text" spellcheck="false" autocapitalize="off" aria-describedby={describedBy(sshList, `${uid}-ssh`)} bind:value={s.ssh.domainName} />
+          <input class="w-name" {id} type="text" spellcheck="false" autocapitalize="off" aria-describedby={describedBy(sshList, `${uid}-ssh`)} bind:value={s.ssh.domainName} />
         {/snippet}
       </Field>
       <div class="stack">
@@ -98,7 +98,7 @@
       </div>
       <Field label="Utilisateur SSH">
         {#snippet children(id)}
-          <input {id} type="text" spellcheck="false" autocapitalize="off" aria-describedby={describedBy(sshList, `${uid}-ssh`)} bind:value={s.ssh.username} />
+          <input class="w-name" {id} type="text" spellcheck="false" autocapitalize="off" aria-describedby={describedBy(sshList, `${uid}-ssh`)} bind:value={s.ssh.username} />
         {/snippet}
       </Field>
       <PasswordField bind:value={s.ssh.userSecret} what="de l'utilisateur SSH" alerts={at('security.ssh.userSecret')} />

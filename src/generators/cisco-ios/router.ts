@@ -7,7 +7,7 @@ import { block, commonBlocks } from './common';
 import { natExplanation } from './explanations';
 import { ipLine, ownAddresses, poolLines, routeLines } from './l3';
 import { ripConfig, ripLines } from './rip';
-import { generatedRoasIds, natAclWritten, roasIds, routerSubnets, validIface, validPort, writtenSubnets } from './router-ifaces';
+import { generatedRoasIds, natAclWritten, roasIds, routerSubnets, validIface, validPort, writtenIfaceName, writtenSubnets } from './router-ifaces';
 import type { Subnet } from './router-ifaces';
 
 export { natAclValid, natAclWritten, roasSubInterfaces, routerSubnets, subnetConflicts, validIface, validPort, writtenSubnets } from './router-ifaces';
@@ -18,7 +18,7 @@ type AccessGroups = (iface: string) => string[];
 function interfaceLines(r: RouterDevice, written: Subnet[], groups: AccessGroups): string[] {
   const lines: string[] = [];
   r.interfaces.forEach((i, index) => {
-    const name = validIface(r, i.iface);
+    const name = writtenIfaceName(r, index);
     if (!name) return;
     lines.push(`interface ${name}`);
     const desc = toShortText(i.description);

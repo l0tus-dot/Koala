@@ -237,6 +237,11 @@
     }
     .output > :global(*) { max-width: var(--pane-max, 60rem); }
   }
+  /*
+   * Configuration dessous ou masquée : le formulaire prend la place libérée, jusqu'à 76rem (au-delà, les lignes de
+   * champs deviennent trop longues à suivre). « Ajustement à la place disponible » désactivé : il garde sa largeur (52rem).
+   */
+  :global(:root:not([data-fit='fixed'])) .workspace:is(.output-below, .output-hidden) .editor { --pane-max: 76rem; }
   /* Écran moyen (1024 px) : barre latérale plus étroite, pour laisser la place au formulaire. */
   @media (max-width: 71.875rem) {
     .workspace { --side-auto: 13.5rem; grid-template-columns: var(--side, 13.5rem) var(--form, minmax(20rem, 1.35fr)) minmax(18rem, 1fr); }

@@ -39,7 +39,7 @@
 <div class="stack">
 <Field label={key === 'src' ? 'Source' : 'Destination'}>
   {#snippet children(id)}
-  <select {id} aria-label="{key === 'src' ? 'Source' : 'Destination'} de la règle {n}" aria-describedby={desc} value={addr.kind}
+  <select class="w-short" {id} aria-label="{key === 'src' ? 'Source' : 'Destination'} de la règle {n}" aria-describedby={desc} value={addr.kind}
     onchange={(e) => pickKind(e.currentTarget.value)}>
     <option value="any">any (toutes)</option>
     <option value="host">hôte</option>
@@ -49,14 +49,15 @@
 </Field>
 {#if addr.kind === 'host'}
   <Field label="IP {text}">
-    {#snippet children(id)}<input {id} type="text" spellcheck="false" autocapitalize="off" aria-label="IP {text} de la règle {n}" aria-describedby={desc}
+    {#snippet children(id)}<input class="w-ip" {id} type="text" spellcheck="false" autocapitalize="off" aria-label="IP {text} de la règle {n}" aria-describedby={desc}
       bind:value={addr.ip} placeholder="192.168.10.5" />{/snippet}
   </Field>
 {:else if addr.kind === 'net'}
   {#if nets.length}
     <Field label="Réseau {text}">
       {#snippet children(id)}
-      <select {id} data-vlan={nets.find((x) => x.cidr === choice)?.vlan} aria-label="Réseau {text} de la règle {n}" aria-describedby={desc} value={choice}
+      <!-- Choix longs (VLAN, nom et réseau) : plus large qu'un simple nom. -->
+      <select class="w-name" style:--w="16rem" {id} data-vlan={nets.find((x) => x.cidr === choice)?.vlan} aria-label="Réseau {text} de la règle {n}" aria-describedby={desc} value={choice}
         onchange={(e) => pickNet(e.currentTarget.value)}>
         {#each nets as x (x)}<option value={x.cidr}>{x.label}</option>{/each}
         <option value="other">Autre réseau…</option>
@@ -66,7 +67,7 @@
   {/if}
   {#if choice === 'other'}
     <Field label="CIDR {text}">
-      {#snippet children(id)}<input {id} type="text" spellcheck="false" autocapitalize="off" aria-label="CIDR {text} de la règle {n}" aria-describedby={desc}
+      {#snippet children(id)}<input class="w-cidr" {id} type="text" spellcheck="false" autocapitalize="off" aria-label="CIDR {text} de la règle {n}" aria-describedby={desc}
         bind:value={addr.cidr} placeholder="192.168.30.0/24" />{/snippet}
     </Field>
   {/if}

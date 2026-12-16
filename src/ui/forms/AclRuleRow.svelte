@@ -45,7 +45,7 @@
   </div>
   <Field label="Action">
     {#snippet children(id)}
-    <select {id} aria-label="Action de la règle {n}" aria-describedby={desc} value={rule.action} onchange={(e) => pickAction(e.currentTarget.value)}>
+    <select class="w-name" {id} aria-label="Action de la règle {n}" aria-describedby={desc} value={rule.action} onchange={(e) => pickAction(e.currentTarget.value)}>
       <option value="permit">permit (autoriser)</option>
       <option value="deny">deny (refuser)</option>
     </select>
@@ -54,7 +54,7 @@
   {#if extended}
     <Field label="Protocole">
       {#snippet children(id)}
-      <select {id} aria-label="Protocole de la règle {n}" aria-describedby={desc} value={rule.protocol}
+      <select class="w-short" {id} aria-label="Protocole de la règle {n}" aria-describedby={desc} value={rule.protocol}
         onchange={(e) => pickProtocol(e.currentTarget.value)}>
         <option value="ip">ip (tout)</option>
         <option value="tcp">tcp</option>
@@ -70,7 +70,7 @@
     {#if rule.protocol === 'tcp' || rule.protocol === 'udp'}<AclPortField {rule} {n} {desc} />{/if}
   {/if}
   <Field label="Remarque">
-    {#snippet children(id)}<input {id} type="text" aria-label="Remarque de la règle {n}" aria-describedby={desc}
+    {#snippet children(id)}<input class="w-text" {id} type="text" aria-label="Remarque de la règle {n}" aria-describedby={desc}
       bind:value={rule.remark} maxlength="100" placeholder="facultative" />{/snippet}
   </Field>
   <FieldAlerts {list} id="{uid}-alerts" />
@@ -81,5 +81,6 @@
   .head { grid-column: 1 / -1; display: flex; align-items: center; justify-content: space-between; gap: 0.4rem; }
   .title { font-weight: 600; font-size: 0.85rem; }
   .tools { display: inline-flex; gap: 0.25rem; }
-  @container acl (max-width: 18.75rem) { .rule { grid-template-columns: 1fr; } }
+  /* Une colonne tant que deux ne laisseraient pas lire « permit (autoriser) » ni un réseau du plan en entier. */
+  @container acl (max-width: 32rem) { .rule { grid-template-columns: 1fr; } }
 </style>

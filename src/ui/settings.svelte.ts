@@ -62,8 +62,35 @@ export function loadSettings(): Settings {
 
 export const settings: Settings = $state(loadSettings());
 
-/** Page « Paramètres » affichée à la place de l'accueil ou du projet ; back : au retour, le focus va sur son bouton. */
-export const settingsPage: { open: boolean; back: boolean } = $state({ open: false, back: false });
+/**
+ * Page « Paramètres » affichée à la place de l'accueil ou du projet ; back : au retour, le focus va sur son bouton.
+ * relaunch : préconfiguration relancée depuis la page, qui reprend ensuite sa rubrique et le focus sur ce bouton.
+ */
+export const settingsPage: { open: boolean; back: boolean; relaunch: boolean } = $state({ open: false, back: false, relaunch: false });
+
+/** Préconfiguration faite ou passée : la clé seule compte. */
+export const WELCOME_KEY = 'koala:preconfiguration';
+
+/** Première visite : Koala n'a encore rien gardé dans ce navigateur. Stockage interdit : jamais, rien n'y serait retenu. */
+export function isFirstVisit(): boolean {
+  try {
+    return !Object.keys(localStorage).some((key) => key.startsWith('koala:'));
+  } catch {
+    return false;
+  }
+}
+
+/** Écran de préconfiguration, affiché à la place de tout le reste (App). */
+export const welcome: { open: boolean } = $state({ open: isFirstVisit() });
+
+export function closeWelcome(): void {
+  welcome.open = false;
+  try {
+    localStorage.setItem(WELCOME_KEY, '1');
+  } catch {
+    // Stockage interdit : isFirstVisit() ne le reproposera pas.
+  }
+}
 
 export function resetSettings(): void {
   Object.assign(settings, defaultSettings());
@@ -105,6 +132,8 @@ function apply(): void {
   else delete dataset.contrast;
   if (settings.motion === 'reduced') dataset.motion = 'reduced';
   else delete dataset.motion;
+  if (settings.fitSpace) delete dataset.fit;
+  else dataset.fit = 'fixed';
   style.fontSize = settings.textSize === 100 ? '' : `${settings.textSize}%`;
   scaleBreakpoints(settings.textSize / 100);
 }

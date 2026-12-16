@@ -69,7 +69,8 @@ describe('prochain saut', () => {
     expect(check((p) => {
       const r = newRouter();
       Object.assign(r, { id: 'r9', hostname: 'R9', defaultRoute: '10.0.0.2' });
-      r.security = { ...r1(p).security };
+      // Sans SSH : un routeur sans adresse et avec SSH aurait aussi ssh-unreachable (testé ailleurs).
+      r.security = { ...r1(p).security, ssh: { ...r1(p).security.ssh, enabled: false } };
       p.devices.push(r);
     })).toEqual([['warning', 'next-hop-unreachable', 'defaultRoute']]);
   });

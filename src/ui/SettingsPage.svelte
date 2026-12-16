@@ -8,11 +8,16 @@
   import Decor from './Decor.svelte';
   import SettingRow from './SettingRow.svelte';
   import { CATEGORIES, OPTIONS, OPTION_IDS, type Option } from './settings-list';
-  import { exportSettings, importSettings, resetSettings, settingsPage } from './settings.svelte';
+  import { exportSettings, importSettings, resetSettings, settingsPage, welcome } from './settings.svelte';
   import { app, eraseAll } from './state.svelte';
 
   let title = $state<HTMLElement>();
-  onMount(() => title?.focus());
+  let relaunchButton = $state<HTMLButtonElement>();
+  onMount(() => {
+    if (!settingsPage.relaunch) return title?.focus();
+    settingsPage.relaunch = false;
+    relaunchButton?.focus();
+  });
 
   let query = $state('');
   const words = $derived(plain(query).split(/\s+/).filter(Boolean));
@@ -28,10 +33,10 @@
       const o: Option = OPTIONS[id];
       return o.category === c.key && matches(c.title, o.label, o.help, o.type === 'choice' ? o.options.map((x) => x.label).join(' ') : '');
     }),
-    actions: c.key === 'data' && matches('Exporter, importer, rétablir et effacer mes réglages, projet gardé'),
+    actions: c.key === 'data' && matches('Exporter, importer, rétablir et effacer mes réglages, projet gardé, relancer la préconfiguration'),
   })).filter((g) => g.ids.length || g.actions));
   /** Une catégorie à la fois ; une recherche montre tout ce qu'elle trouve. */
-  let category = $state<string>(CATEGORIES[0].key);
+  let category = $state<string>(settingsPage.relaunch ? 'data' : CATEGORIES[0].key);
   const shown = $derived(words.length ? groups : groups.filter((g) => g.key === category));
   let main = $state<HTMLElement>();
   function pick(key: string) {
@@ -125,6 +130,7 @@
             <button type="button" onclick={() => saveText(exportSettings(), 'koala-parametres.json', 'application/json')}>Exporter mes paramètres</button>
             <button type="button" onclick={() => file?.click()}>Importer des paramètres</button>
             <button type="button" bind:this={resetButton} onclick={resetAll}>Tout rétablir</button>
+            <button type="button" bind:this={relaunchButton} onclick={() => (settingsPage.relaunch = welcome.open = true)}>Relancer la préconfiguration</button>
             <input bind:this={file} type="file" accept=".json" hidden onchange={onFile} aria-label="Fichier de paramètres" />
           </div>
           <p class="msg" role="status">{message}</p>

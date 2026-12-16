@@ -112,6 +112,15 @@ function ipDuplicate(p: Project): Alert[] {
     // Une interface de routeur qui porte la passerelle d'un VLAN, avec le préfixe du VLAN, la dessert : pas un doublon.
     const list = all.filter((u) => u.gatewayPrefix === undefined || !all.some((x) => x.ifacePrefix === u.gatewayPrefix));
     if (list.length < 2) continue;
+    // Passerelle du VLAN portée par une seule interface, mais avec un autre masque : c'est le masque qu'il faut corriger.
+    const gw = list.find((u) => u.gatewayPrefix !== undefined);
+    const itf = list.find((u) => u.ifacePrefix !== undefined);
+    if (list.length === 2 && gw && itf && itf.ifacePrefix !== gw.gatewayPrefix) {
+      out.push(error('gateway-mask-mismatch',
+        `${itf.owner[0].toUpperCase()}${itf.owner.slice(1)} porte ${gw.owner} (${formatIp(ip)}), mais avec le masque /${itf.ifacePrefix} au lieu du /${gw.gatewayPrefix} du plan : les postes du VLAN ne la joindront pas. Mets /${gw.gatewayPrefix}.`,
+        itf.deviceId, itf.field));
+      continue;
+    }
     const first = list.find((u) => u.deviceId) ?? list[0];
     out.push(error('ip-duplicate',
       `L'adresse ${formatIp(ip)} est utilisée plusieurs fois : ${list.map((u) => u.owner).join(', ')}.`, first.deviceId, first.field));

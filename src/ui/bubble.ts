@@ -1,3 +1,6 @@
+/** Survol avant l'ouverture de la bulle d'un VLAN : assez long pour qu'un simple passage de la souris n'ouvre rien. */
+export const VLAN_BUBBLE_DELAY = 500;
+
 const MARGIN = 8;
 const GAP = 6;
 

@@ -1,5 +1,8 @@
 import { beforeEach } from 'vitest';
 
+// Avant que l'application soit lue : sans cela, chaque test commencerait sur la préconfiguration de la première visite (welcome.test.ts).
+localStorage.setItem('koala:preconfiguration', '1');
+
 /**
  * jsdom n'implémente pas showModal() ni close() de <dialog>. On imite le navigateur d'aussi près que les
  * tests en ont besoin :

@@ -40,7 +40,7 @@
 
   function removePool(i: number) {
     r.dhcp.splice(i, 1);
-    focusRow(pools, i, addButton);
+    focusRow(pools, i, () => addButton);
   }
 
   function addExclusion(pool: DhcpPool, i: number) {
@@ -69,10 +69,10 @@
       <div class="entry pool">
         <p class="pool-title" data-vlan={pool.vlanId}>Pool {i + 1} : VLAN {poolVlan(pool.vlanId)}</p>
         <Field label="DNS">
-          {#snippet children(id)}<input {id} type="text" spellcheck="false" autocapitalize="off" aria-label="DNS du pool {i + 1}" aria-describedby={desc} bind:value={pool.dns} placeholder="8.8.8.8" />{/snippet}
+          {#snippet children(id)}<input class="w-ip" {id} type="text" spellcheck="false" autocapitalize="off" aria-label="DNS du pool {i + 1}" aria-describedby={desc} bind:value={pool.dns} placeholder="8.8.8.8" />{/snippet}
         </Field>
         <Field label="Domaine">
-          {#snippet children(id)}<input {id} type="text" spellcheck="false" autocapitalize="off" aria-label="Domaine du pool {i + 1}" bind:value={pool.domainName} placeholder="lab.local" />{/snippet}
+          {#snippet children(id)}<input class="w-name" {id} type="text" spellcheck="false" autocapitalize="off" aria-label="Domaine du pool {i + 1}" bind:value={pool.domainName} placeholder="lab.local" />{/snippet}
         </Field>
         <button type="button" class="small remove" aria-label="Retirer le pool {i + 1}" onclick={() => removePool(i)}>Retirer</button>
         <FieldAlerts {list} id="{uid}-{i}" />
@@ -83,8 +83,8 @@
               {@const elist = at(`dhcp[${i}].excluded[${j}]`, true)}
               {@const edesc = describedBy(elist, `${uid}-${i}-${j}`)}
               <div class="entry">
-                <label>Début <input type="text" spellcheck="false" autocapitalize="off" aria-label="Début de l'exclusion {j + 1} du pool {i + 1}" aria-describedby={edesc} bind:value={e.from} /></label>
-                <label>Fin <input type="text" spellcheck="false" autocapitalize="off" aria-label="Fin de l'exclusion {j + 1} du pool {i + 1}" aria-describedby={edesc} bind:value={e.to} /></label>
+                <label>Début <input class="w-ip" type="text" spellcheck="false" autocapitalize="off" aria-label="Début de l'exclusion {j + 1} du pool {i + 1}" aria-describedby={edesc} bind:value={e.from} /></label>
+                <label>Fin <input class="w-ip" type="text" spellcheck="false" autocapitalize="off" aria-label="Fin de l'exclusion {j + 1} du pool {i + 1}" aria-describedby={edesc} bind:value={e.to} /></label>
                 <button type="button" class="small remove" aria-label="Retirer l'exclusion {j + 1} du pool {i + 1}" onclick={() => removeExclusion(pool, i, j)}>Retirer</button>
                 <FieldAlerts list={elist} id="{uid}-{i}-{j}" />
               </div>
@@ -101,7 +101,7 @@
     <div class="actions">
       <Field label="VLAN du nouveau pool">
         {#snippet children(id)}
-        <select {id} data-vlan={choice} value={choice} onchange={(e) => (picked = Number(e.currentTarget.value))}>
+        <select class="w-name" {id} data-vlan={choice} value={choice} onchange={(e) => (picked = Number(e.currentTarget.value))}>
           {#each free as v (v)}
             <option value={v.id}>{vlanLabel(v)}</option>
           {/each}

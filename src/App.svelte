@@ -5,8 +5,9 @@
   import SettingsPage from './ui/SettingsPage.svelte';
   import StartScreen from './ui/StartScreen.svelte';
   import UpdateBanner from './ui/UpdateBanner.svelte';
+  import Welcome from './ui/Welcome.svelte';
   import Workspace from './ui/Workspace.svelte';
-  import { settingsPage } from './ui/settings.svelte';
+  import { settingsPage, welcome } from './ui/settings.svelte';
   import { app, confirmReplace, initAutosave, launch, notice, openFile } from './ui/state.svelte';
 
   launch();
@@ -34,6 +35,8 @@
     if (!hasFiles(e)) return;
     e.preventDefault();
     depth = 0;
+    // Préconfiguration ouverte : rien ne s'ouvre derrière elle (le navigateur n'ouvre pas non plus le fichier, preventDefault).
+    if (welcome.open) return;
     const file = e.dataTransfer?.files?.[0];
     if (file && (await confirmReplace())) await openFile(file);
   }
@@ -43,7 +46,7 @@
 <UpdateBanner />
 <ConfirmDialog />
 
-{#if depth > 0}
+{#if depth > 0 && !welcome.open}
   <div class="drop-overlay" aria-hidden="true">Dépose le fichier .json pour l'ouvrir</div>
 {/if}
 
@@ -56,7 +59,9 @@
   {/if}
 {/snippet}
 
-{#if settingsPage.open}
+{#if welcome.open}
+  <Welcome />
+{:else if settingsPage.open}
   {@render error()}
   <SettingsPage />
 {:else if app.project}

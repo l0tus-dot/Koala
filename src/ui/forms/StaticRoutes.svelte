@@ -35,10 +35,10 @@
       {@const desc = describedBy(list, `${uid}-${i}`)}
       <div class="entry">
         <Field label="Réseau">
-          {#snippet children(id)}<input {id} type="text" spellcheck="false" autocapitalize="off" aria-label="Réseau de la route {i + 1}" aria-describedby={desc} bind:value={route.network} placeholder="192.168.30.0/24" />{/snippet}
+          {#snippet children(id)}<input class="w-cidr" {id} type="text" spellcheck="false" autocapitalize="off" aria-label="Réseau de la route {i + 1}" aria-describedby={desc} bind:value={route.network} placeholder="192.168.30.0/24" />{/snippet}
         </Field>
         <Field label="Prochain saut" help="routeNextHop" helpLabel="Prochain saut (route {i + 1})">
-          {#snippet children(id)}<input {id} type="text" spellcheck="false" autocapitalize="off" aria-label="Prochain saut de la route {i + 1}" aria-describedby={desc} bind:value={route.nextHop} placeholder="10.0.0.2" />{/snippet}
+          {#snippet children(id)}<input class="w-ip" {id} type="text" spellcheck="false" autocapitalize="off" aria-label="Prochain saut de la route {i + 1}" aria-describedby={desc} bind:value={route.nextHop} placeholder="10.0.0.2" />{/snippet}
         </Field>
         <button type="button" class="small remove" aria-label="Retirer la route {i + 1}" onclick={() => remove(i)}>Retirer</button>
         <FieldAlerts {list} id="{uid}-{i}" />
@@ -48,7 +48,7 @@
   <div class="actions"><button type="button" class="add" bind:this={addButton} onclick={add}>+ Route statique</button></div>
   <div class="entry" style:--cell="15rem">
     <Field label="Route par défaut (prochain saut)" help="defaultRoute">
-      {#snippet children(id)}<input {id} type="text" spellcheck="false" autocapitalize="off" aria-describedby={joinIds(`${uid}-defhint`, describedBy(defList, `${uid}-def`))}
+      {#snippet children(id)}<input class="w-ip" {id} type="text" spellcheck="false" autocapitalize="off" aria-describedby={joinIds(`${uid}-defhint`, describedBy(defList, `${uid}-def`))}
         bind:value={r.defaultRoute} placeholder="10.0.0.1" />
         <p class="hint" id="{uid}-defhint">Laisse vide si aucune route par défaut.</p>{/snippet}
     </Field>

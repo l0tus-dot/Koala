@@ -2,7 +2,7 @@
   import { tick } from 'svelte';
   import { networkInfo } from '../../addressing/ip';
   import type { Project } from '../../model/types';
-  import { bubblePosition } from '../bubble';
+  import { VLAN_BUBBLE_DELAY, bubblePosition } from '../bubble';
   import { fiberOf } from '../fibres';
   import { networkHint, vlanLabel } from './helpers';
   import VlanDetails from './VlanDetails.svelte';
@@ -14,7 +14,6 @@
    */
   let { project }: { project: Project } = $props();
   const uid = $props.id();
-  const OPEN_DELAY = 250;
   /** Le temps de passer d'un VLAN au voisin sans que la bulle clignote. */
   const CLOSE_DELAY = 150;
 
@@ -86,7 +85,7 @@
     // Bulle déjà ouverte : on passe d'un VLAN à l'autre sans attendre. Aide ouverte : pas de deuxième bulle par-dessus.
     timer = setTimeout(() => {
       if (!document.querySelector('.help-btn[data-open="true"]')) show(el);
-    }, target ? 0 : OPEN_DELAY);
+    }, target ? 0 : VLAN_BUBBLE_DELAY);
   }
 
   function onfocusin(e: FocusEvent) {

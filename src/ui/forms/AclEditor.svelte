@@ -71,7 +71,7 @@
   <div class="ident">
     <Field label="Identification">
       {#snippet children(id)}
-      <select {id} aria-describedby={desc} value={acl.naming} onchange={(e) => pickNaming(e.currentTarget.value)}>
+      <select class="w-short" {id} aria-describedby={desc} value={acl.naming} onchange={(e) => pickNaming(e.currentTarget.value)}>
         <option value="numbered">numérotée</option>
         <option value="named">nommée</option>
       </select>
@@ -79,18 +79,18 @@
     </Field>
     {#if acl.naming === 'named'}
       <Field label="Nom">
-        {#snippet children(id)}<input {id} type="text" spellcheck="false" autocapitalize="off" aria-describedby={desc} bind:value={acl.name} placeholder="ADMIN" />{/snippet}
+        {#snippet children(id)}<input class="w-name" {id} type="text" spellcheck="false" autocapitalize="off" aria-describedby={desc} bind:value={acl.name} placeholder="ADMIN" />{/snippet}
       </Field>
     {:else}
       <Field label="Numéro">
-        {#snippet children(id)}<input {id} type="number" min={acl.type === 'extended' ? 100 : 1} max={acl.type === 'standard' ? 99 : 199}
+        {#snippet children(id)}<input class="w-num" {id} type="number" min={acl.type === 'extended' ? 100 : 1} max={acl.type === 'standard' ? 99 : 199}
           aria-describedby={desc} bind:value={acl.number} />{/snippet}
       </Field>
     {/if}
     {#if typed}
       <Field label="Type" help="aclType" helpLabel="Type (ACL {ref})">
         {#snippet children(id)}
-        <select {id} aria-describedby={desc} value={acl.type} onchange={(e) => pickType(e.currentTarget.value)}>
+        <select class="w-name" {id} aria-describedby={desc} value={acl.type} onchange={(e) => pickType(e.currentTarget.value)}>
           {#if acl.type === ''}<option value="" disabled>illisible : choisis</option>{/if}
           <option value="standard">standard (source seule)</option>
           <option value="extended">étendue</option>
@@ -117,7 +117,6 @@
   .acl { display: block; container: acl / inline-size; margin: 0.5rem 0; padding: 0.4rem 0.6rem; border: 1px solid var(--border); border-radius: 6px; }
   .head { display: flex; align-items: center; justify-content: space-between; gap: 0.4rem; }
   .title { font-weight: 600; font-size: 0.9rem; }
-  .ident { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0.4rem 0.6rem; align-items: end; margin: 0.3rem 0; }
-  /* Sous 360 px : Identification et Numéro, puis Type à la ligne. */
-  @container acl (max-width: 22.4rem) { .ident { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+  /* Autant de colonnes que la largeur le permet (3 au plus) : « standard (source seule) » reste lisible en entier. */
+  .ident { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(13rem, 100%), 1fr)); gap: 0.4rem 0.6rem; align-items: end; margin: 0.3rem 0; }
 </style>

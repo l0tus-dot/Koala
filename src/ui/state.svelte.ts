@@ -4,7 +4,7 @@ import { resetSettings, settings, settingsPage } from './settings.svelte';
 import type { VlsmRow } from '../addressing/vlsm';
 import { newRouter, newSwitch } from '../model/factories';
 import { untrack } from 'svelte';
-import type { Device, LinkRef, Project, Vlan } from '../model/types';
+import type { AclBinding, Device, LinkRef, Project, RipConfig, Vlan } from '../model/types';
 import { DRAFT_KEY, isDraft, loadDraft, SAVED_KEY, saveDraft } from '../persistence/draft';
 import { parseProjectFile, projectKey } from '../persistence/file';
 import { validateProject } from '../validation';
@@ -184,6 +184,12 @@ export function hasPasswords(p: Project | null): boolean {
 }
 
 /** Avant « Accueil » ou « Recharger » : confirmation si le brouillon du navigateur n'est pas celui de ce projet non vide. */
+/** Départ déjà accepté (« Recharger » la nouvelle version) : le navigateur ne repose pas la question. */
+let leaving = false;
+export function leaveNow(): void {
+  leaving = true;
+}
+
 export async function confirmLeave(): Promise<boolean> {
   const snap = projectSnapshot();
   if (!snap || !projectHasContent()) return true;
@@ -352,7 +358,10 @@ export function removeDevice(id: string): void {
   }
   for (const [key, v] of portMemory) {
     if (key.startsWith(`${id} `)) portMemory.delete(key);
-    else if ((v as { link?: LinkRef }).link?.deviceId === id) delete (v as { link?: LinkRef }).link;
+    else {
+      const kept = keptObject(key, v) as { link?: LinkRef } | undefined;
+      if (kept?.link?.deviceId === id) delete kept.link;
+    }
   }
   delete sectionMemory[id];
   if (app.selectedDeviceId === id) app.selectedDeviceId = orderedDevices()[0]?.id ?? null;
@@ -522,6 +531,12 @@ export function initAutosave(): void {
     if (e.key === null || (e.key === DRAFT_KEY && e.newValue === null)) erased = snapshot === kept ? snapshot : null;
   });
   window.addEventListener('pagehide', saveNow);
+  // Onglet fermé alors que ce travail serait perdu (même règle que « Accueil », plus les mots de passe jamais gardés) :
+  // le navigateur pose sa propre question.
+  window.addEventListener('beforeunload', (e) => {
+    const snap = snapshot;
+    if (!leaving && snap && projectHasContent() && hasChanges() && (!keepDraft(snap) || !isDraft(snap) || hasPasswords(snap))) e.preventDefault();
+  });
   document.addEventListener('visibilitychange', () => {
     if (document.visibilityState === 'hidden') saveNow();
   });
@@ -562,6 +577,55 @@ function removeWhere<T>(list: T[] | undefined, drop: (x: T) => boolean): void {
   for (let i = list.length - 1; i >= 0; i--) if (drop(list[i])) list.splice(i, 1);
 }
 
+/** Ce qu'une case décochée a retiré, gardé (comme les ports, jusqu'au prochain projet) pour le cas où elle est recochée. */
+export type Forgotten = { bindings: AclBinding[]; passive: RipConfig['passive']; extra?: unknown };
+
+const ripOf = (d: Device): RipConfig | undefined => (d.kind === 'router' ? d.rip : d.l3?.rip);
+const forgottenKey = (d: Device, key: string): string => `${d.id} oubli ${key}`;
+const sameIface = (a: string, b: string): boolean => a.trim().toLowerCase() === b.trim().toLowerCase();
+
+/**
+ * Interfaces qui disparaissent : leurs applications d'ACL et leurs choix RIP partent avec elles. Avec `key` (case décochée),
+ * ils sont mis de côté, avec `extra`, pour être rendus par giveBack si la case est recochée.
+ */
+export function forgetIfaces(d: Device, gone: (iface: string) => boolean, key?: string, extra?: unknown): void {
+  const rip = ripOf(d);
+  if (key) {
+    const kept: Forgotten = { bindings: d.aclBindings?.filter((b) => gone(b.iface.trim())) ?? [], passive: rip?.passive.filter((x) => gone(x.iface.trim())) ?? [], extra };
+    portMemory.set(forgottenKey(d, key), $state.snapshot(kept));
+  }
+  removeWhere(d.aclBindings, (b) => gone(b.iface.trim()));
+  removeWhere(rip?.passive, (x) => gone(x.iface.trim()));
+}
+
+/** Objet de configuration mis de côté sous cette clé : pour une case décochée, celui qu'elle a retiré (le ROAS, une SVI). */
+function keptObject(key: string, v: unknown): unknown {
+  return key.includes(' oubli ') ? (v as Forgotten).extra : v;
+}
+
+/** Ce qui a été mis de côté sous `key`, une seule fois. */
+export function takeForgotten(d: Device, key: string): Forgotten | undefined {
+  const f = portMemory.get(forgottenKey(d, key)) as Forgotten | undefined;
+  portMemory.delete(forgottenKey(d, key));
+  return f;
+}
+
+/**
+ * Rend les ACL et choix RIP mis de côté (`rename` : nouveau nom d'interface si le port a changé). Comme pour les ports routés,
+ * une ACL supprimée entre-temps, ou un sens déjà pris par une autre ACL sur l'interface, n'est pas rendu.
+ */
+export function giveBack(d: Device, f: Forgotten, rename = (iface: string) => iface): void {
+  const now = d.aclBindings ?? [];
+  const back = f.bindings.map((b) => ({ ...b, iface: rename(b.iface) }))
+    .filter((b) => d.acls?.some((a) => a.id === b.aclId) && !now.some((x) => x.direction === b.direction && sameIface(x.iface, b.iface)));
+  if (back.length) d.aclBindings = [...now, ...back];
+  const rip = ripOf(d);
+  for (const x of rip ? f.passive : []) {
+    const iface = rename(x.iface);
+    if (!rip!.passive.some((y) => sameIface(y.iface, iface))) rip!.passive.push({ ...x, iface });
+  }
+}
+
 /**
  * VLAN retiré du plan : s'il n'y en a plus aucun avec ce numéro, il est retiré des VLAN créés par les switchs,
  * des VLAN autorisés des trunks, des SVI et des pools DHCP, et du router-on-a-stick (VLAN natif compris).
@@ -576,21 +640,25 @@ export function removeVlanUsages(project: Project, id: number): void {
       removeWhere(d.l3?.svis, (s) => s.vlanId === id);
       removeWhere(d.l3?.dhcp, (pool) => pool.vlanId === id);
       // La SVI disparaît : une ACL qui lui était appliquée ne désignerait plus aucune interface.
-      removeWhere(d.aclBindings, (b) => b.iface.toLowerCase() === `vlan${id}`);
-      removeWhere(d.l3?.rip?.passive, (x) => x.iface.toLowerCase() === `vlan${id}`);
+      forgetIfaces(d, (iface) => iface.toLowerCase() === `vlan${id}`);
     } else {
       removeWhere(d.roas?.vlanIds, (x) => x === id);
       if (d.roas?.nativeVlan === id) delete d.roas.nativeVlan;
       removeWhere(d.dhcp, (pool) => pool.vlanId === id);
       // Sa sous-interface (« Gi0/0.10 ») disparaît aussi, avec ses ACL et son choix RIP.
-      removeWhere(d.aclBindings, (b) => b.iface.trim().endsWith(`.${id}`));
-      removeWhere(d.rip?.passive, (x) => x.iface.trim().endsWith(`.${id}`));
+      forgetIfaces(d, (iface) => iface.endsWith(`.${id}`));
     }
   }
-  // Réglages quittés d'un port : le VLAN ne doit pas revenir avec eux.
+  // Réglages quittés d'un port ou d'une case décochée : le VLAN ne doit pas revenir avec eux.
   for (const [key, v] of portMemory) {
-    if (v === id) portMemory.delete(key);
-    const kept = v as { allowedVlans?: number[]; vlanIds?: number[]; nativeVlan?: number };
+    if (v === id || key.endsWith(` oubli roas ${id}`) || key.endsWith(` oubli vlan${id}`)) portMemory.delete(key);
+    if (key.includes(' oubli ')) {
+      const f = v as Forgotten;
+      removeWhere(f.bindings, (b) => b.iface.trim().endsWith(`.${id}`));
+      removeWhere(f.passive, (x) => x.iface.trim().endsWith(`.${id}`));
+    }
+    const kept = keptObject(key, v) as { allowedVlans?: number[]; vlanIds?: number[]; nativeVlan?: number } | undefined;
+    if (!kept) continue;
     removeWhere(kept.allowedVlans, (x) => x === id);
     removeWhere(kept.vlanIds, (x) => x === id);
     if (kept.vlanIds && kept.nativeVlan === id) delete kept.nativeVlan;

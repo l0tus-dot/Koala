@@ -1,7 +1,8 @@
 import { LINE_PASSWORD_MAX, hasTypePrefix, isCustomHostname, toDomainName, toSecret, toUsername, writtenSecret } from '../../generators/sanitize';
 import type { Device, Project } from '../../model/types';
 import type { Alert } from '../types';
-import { error, label, warning } from '../util';
+import { l3WrittenSubnets } from '../../generators/cisco-ios/l3';
+import { error, label, warning, writtenMgmtCidr } from '../util';
 import type { Rule } from '../util';
 
 /** `line` : mot de passe de ligne (console, VTY), limité à 25 caractères par l'IOS. */
@@ -104,6 +105,16 @@ const sshDefaultHostname = (p: Project): Alert[] => p.devices.flatMap((d) =>
       `${label(d)} : SSH exige un nom d'équipement personnalisé et valide (ni vide, ni « Switch », ni « Router ») : sans lui, la clé RSA ne sera pas générée.`, d.id, 'hostname')]
     : []);
 
+/** SSH sur un équipement sans aucune adresse écrite : la clé est créée, mais personne ne peut le joindre. */
+const sshUnreachable = (p: Project): Alert[] => p.devices.flatMap((d) =>
+  d.security.ssh.enabled && l3WrittenSubnets(p, d).length === 0
+    // Section d'administration présente : une adresse vide ou illisible est déjà signalée (mgmt-no-ip, ip-invalid).
+    && !(d.kind === 'switch' && (d.mgmt || writtenMgmtCidr(p, d)))
+    ? [warning('ssh-unreachable',
+      `${label(d)} : SSH est activé, mais l'équipement n'a aucune adresse IP : personne ne pourra s'y connecter. ${d.kind === 'switch' ? "Donne-lui une adresse d'administration." : 'Donne une adresse à une interface.'}`,
+      d.id, d.kind === 'switch' ? 'mgmt.ip' : 'interfaces')]
+    : []);
+
 export const securityRules: Rule[] = [
   { name: 'password-empty', run: passwordEmpty },
   { name: 'password-type-prefix', run: passwordTypePrefix },
@@ -115,4 +126,5 @@ export const securityRules: Rule[] = [
   { name: 'ssh-changed', run: sshChanged },
   { name: 'ssh-no-enable', run: sshNoEnable },
   { name: 'ssh-default-hostname', run: sshDefaultHostname },
+  { name: 'ssh-unreachable', run: sshUnreachable },
 ];

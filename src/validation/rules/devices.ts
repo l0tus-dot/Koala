@@ -2,7 +2,7 @@ import { formatIp, inNetwork, isHostAddress, parseCidr, parseIp } from '../../ad
 import { getModel } from '../../catalog/models';
 import { modelPorts } from '../../catalog/ports';
 import { REMARK_MAX, deviceAcls, ruleText } from '../../generators/cisco-ios/acl';
-import { l3Active, routingSviVlans, switchL3 } from '../../generators/cisco-ios/l3';
+import { l3Active, l3WrittenSubnets, routingSviVlans, switchL3 } from '../../generators/cisco-ios/l3';
 import { createdVlans, isExtendedVlan, namedVlans, parkVlan } from '../../generators/cisco-ios/switch';
 import { TEXT_MAX, toHostname, toIosText } from '../../generators/sanitize';
 import type { Device, DhcpPool, Project } from '../../model/types';
@@ -305,7 +305,15 @@ function mgmtGatewayOutside(p: Project): Alert[] {
     const ip = d.kind === 'switch' ? writtenMgmtCidr(p, d) : null;
     // Routage actif : la passerelle d'administration est ignorée (l3-mgmt-gateway-ignored).
     const gw = d.kind === 'switch' && !l3Active(d) && d.mgmt?.defaultGateway.trim() ? parseIp(d.mgmt.defaultGateway) : null;
-    if (!ip || gw === null || inNetwork(gw, ip.ip, ip.prefix)) return [];
+    if (!ip || gw === null) return [];
+    if (inNetwork(gw, ip.ip, ip.prefix)) {
+      // Dans le réseau, mais pas l'adresse d'un autre équipement : le switch n'aura aucun routeur vers lequel sortir.
+      // Adresse aussi portée par un autre équipement : ip-duplicate le dit déjà.
+      if (p.devices.some((o) => o !== d && l3WrittenSubnets(p, o).some((s) => s.ip === gw))) return [];
+      const why = gw === ip.ip ? "c'est l'adresse du switch lui-même" : !isHostAddress(gw, ip.prefix) ? "c'est l'adresse du réseau ou de diffusion" : '';
+      return why ? [error('mgmt-gateway-invalid',
+        `${label(d)} : la passerelle par défaut ${formatIp(gw)} ne mène à aucun routeur (${why}). Mets l'adresse du routeur de ce VLAN.`, d.id, 'mgmt.defaultGateway')] : [];
+    }
     // La bonne valeur est au plan : on la donne, si l'adresse est bien dans ce VLAN.
     const vlan = d.kind === 'switch' ? p.vlans.find((v) => v.id === d.mgmt!.vlanId) : undefined;
     const net = vlan ? parseCidr(vlan.network) : null;

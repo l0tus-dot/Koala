@@ -105,6 +105,8 @@ function gatewayUnserved(p: Project): Alert[] {
   if (!l3 && !p.devices.some((d) => d.kind === 'router')) return [];
   const served = servers(p);
   const candidates = sviCandidateVlans(p);
+  // Adresse portée par une interface avec un autre masque que le plan : gateway-mask-mismatch le dit déjà.
+  const carried = new Set(p.devices.flatMap((d) => l3WrittenSubnets(p, d).map((s) => s.ip)));
   const seen = new Set<number>();
   return p.vlans.flatMap((v, i) => {
     // Un numéro illisible est déjà signalé (vlan-id-invalid).
@@ -113,7 +115,7 @@ function gatewayUnserved(p: Project): Alert[] {
     const text = l3
       ? `Aucun routeur ni switch de niveau 3 ne porte la passerelle ${v.gateway} : coche le VLAN ${vlanNo(v.id)} en SVI de routage ou sur un router-on-a-stick, ou donne-la à une interface.`
       : `Aucun routeur ne porte la passerelle ${v.gateway} : coche le VLAN ${vlanNo(v.id)} sur son router-on-a-stick, ou donne-la à une interface.`;
-    return served.has(v.id) ? [] : [warning('gateway-unserved', text, undefined, `vlans[${i}].gateway`)];
+    return served.has(v.id) || carried.has(parseIp(v.gateway) ?? -1) ? [] : [warning('gateway-unserved', text, undefined, `vlans[${i}].gateway`)];
   });
 }
 

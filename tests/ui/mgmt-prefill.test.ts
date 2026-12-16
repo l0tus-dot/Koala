@@ -22,6 +22,8 @@ function open(edit: (sw: SwitchDevice, p: Project) => void = () => {}) {
   );
   const sw = newSwitch() as SwitchDevice;
   sw.vlanIds = [15, 30];
+  // Un port par VLAN : l'administration peut monter (sinon mgmt-svi-down, testé ailleurs).
+  sw.access = [{ ports: 'Fa0/1', vlanId: 15 }, { ports: 'Fa0/2', vlanId: 30 }];
   p.devices.push(sw);
   edit(sw, p);
   openProject(p);

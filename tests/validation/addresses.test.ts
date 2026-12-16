@@ -119,13 +119,17 @@ describe('interface physique passerelle : routeur compté une fois, même préfi
     expect(codes(validateProject(p))).not.toContain('gateway-served-twice');
   });
 
-  it('préfixe différent de celui du VLAN : ne dessert pas le VLAN, doublon signalé', () => {
+  it('préfixe différent de celui du VLAN : ne dessert pas le VLAN, et c’est le masque qui est signalé', () => {
     const p = base();
     const r = p.devices[0];
     if (r.kind === 'router') r.interfaces[0].ip = '192.168.10.1/25';
-    const c = codes(validateProject(p));
-    expect(c).toContain('ip-duplicate');
-    expect(c).toContain('gateway-unserved');
+    const a = validateProject(p);
+    const c = codes(a);
+    expect(c).toContain('gateway-mask-mismatch');
+    expect(a.find((x) => x.code === 'gateway-mask-mismatch')!.field).toBe('interfaces[0].ip');
+    // Ni « adresse en double » ni « aucun routeur ne porte la passerelle » : ils cachaient la vraie cause.
+    expect(c).not.toContain('ip-duplicate');
+    expect(c).not.toContain('gateway-unserved');
   });
 });
 

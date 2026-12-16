@@ -15,7 +15,7 @@ Ensuite :
 4. **Enregistrer** garde ton projet dans un fichier `.json`, que tu rouvres avec **Ouvrir** ou en le glissant dans la fenêtre ;
 5. **Accueil** ramène à l'écran de départ ; ton travail en cours est gardé et se reprend avec **Reprendre**. Les **mots de passe** reviennent aussi tant que l'onglet n'est ni fermé ni rechargé.
 
-Le bouton **Paramètres** (accueil et barre du projet) règle le thème, les décorations, la taille du texte, le menu, la configuration affichée et les valeurs de départ des nouveaux équipements. Tes choix restent dans ce navigateur ; **Exporter mes paramètres** les emporte sur un autre ordinateur, **Tout effacer** nettoie un ordinateur partagé. Les options pas encore ajoutées sont listées dans [docs/options-parametres.md](docs/options-parametres.md).
+Le bouton **Paramètres** (accueil et barre du projet) règle le thème, les décorations, la taille du texte, le menu, la configuration affichée et les valeurs de départ des nouveaux équipements. À la première visite, une courte préconfiguration propose les principaux réglages (elle se relance dans les paramètres). Tes choix restent dans ce navigateur ; **Exporter mes paramètres** les emporte sur un autre ordinateur, **Tout effacer** nettoie un ordinateur partagé. Les options pas encore ajoutées sont listées dans [docs/options-parametres.md](docs/options-parametres.md).
 
 La version de Koala est écrite en bas de l'écran d'accueil.
 

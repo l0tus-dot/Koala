@@ -42,7 +42,7 @@
       {@const fiber = fiberOf(project.vlans, a.vlanId)}
       <div class="entry strand-row" style:--strand={fiber ? `var(--fiber-${fiber})` : null}>
         <Field label="Ports" help="accessPortsSpec" helpLabel="Ports (ligne {i + 1})">
-          {#snippet children(id)}<input {id} type="text" spellcheck="false" autocapitalize="off" aria-label="Ports d'accès {i + 1}" aria-describedby={desc} aria-invalid={bad}
+          {#snippet children(id)}<input class="w-name" {id} type="text" spellcheck="false" autocapitalize="off" aria-label="Ports d'accès {i + 1}" aria-describedby={desc} aria-invalid={bad}
             onfocusin={() => portsError.focusin(unreadable, a)} onfocusout={() => portsError.focusout(a)}
             bind:value={a.ports} placeholder="Fa0/1-10" />{/snippet}
         </Field>

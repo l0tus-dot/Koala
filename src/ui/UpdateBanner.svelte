@@ -12,7 +12,7 @@
 </script>
 
 <script lang="ts">
-  import { app, confirmLeave, hasPasswords, keptCopy } from './state.svelte';
+  import { app, confirmLeave, hasPasswords, keptCopy, leaveNow } from './state.svelte';
 
   /** Le brouillon change aussi depuis un autre onglet. */
   let changes = $state(0);
@@ -22,7 +22,9 @@
   });
 
   async function reload() {
-    if (await confirmLeave()) recharger?.();
+    if (!(await confirmLeave())) return;
+    leaveNow();
+    recharger?.();
   }
 </script>
 

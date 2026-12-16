@@ -113,6 +113,39 @@ function stashPort(d: Device, port: string, stash: Stash): void {
   }
 }
 
+/** Retire une ligne d'adresse ; ses ACL et son choix RIP partent avec elle, sauf si une autre ligne porte ce port. */
+export function removeRoutedRow(d: Device, i: number): void {
+  const rows = routedRows(d);
+  const [gone] = rows.splice(i, 1);
+  if (!gone) return;
+  const port = normalizePortSpec(gone.iface);
+  // Port illisible (fichier) : ses entrées illisibles restent, pour être signalées.
+  if (!port || rows.some((x) => isPort(x.iface, port))) return;
+  const rip = d.kind === 'router' ? d.rip : d.l3?.rip;
+  if (rip) rip.passive = rip.passive.filter((x) => !isPort(x.iface, port));
+  const next = d.aclBindings?.filter((b) => !isPort(b.iface, port));
+  if (next?.length) d.aclBindings = next;
+  else delete d.aclBindings;
+}
+
+/**
+ * Change le port d'une ligne d'adresse : ses ACL et son choix RIP la suivent (un vieux choix RIP du port d'arrivée
+ * ne l'emporte pas), sauf si une autre ligne garde l'ancien port ou porte déjà le nouveau.
+ */
+export function renameRoutedRow(d: Device, i: number, iface: string): void {
+  const rows = routedRows(d);
+  const row = rows[i];
+  if (!row) return;
+  const from = normalizePortSpec(row.iface);
+  const to = normalizePortSpec(iface);
+  row.iface = iface;
+  const others = rows.filter((x) => x !== row);
+  if (!from || from === to || others.some((x) => isPort(x.iface, from) || isPort(x.iface, to))) return;
+  const rip = d.kind === 'router' ? d.rip : d.l3?.rip;
+  if (rip) rip.passive = rip.passive.filter((x) => !isPort(x.iface, to));
+  for (const x of [...(rip?.passive ?? []), ...(d.aclBindings ?? [])]) if (isPort(x.iface, from)) x.iface = to;
+}
+
 /** Déplace le router-on-a-stick : les choix RIP et les ACL de ses sous-interfaces (« Gi0/0.10 ») suivent. */
 export function moveRoas(r: RouterDevice, port: string): void {
   if (!r.roas) return;

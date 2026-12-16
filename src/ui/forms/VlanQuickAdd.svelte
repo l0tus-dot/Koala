@@ -9,11 +9,11 @@
   /**
    * Saisie rapide d'un VLAN (mode équipement seul) : ajouté au plan, ou mis à jour (seuls les champs remplis
    * remplacent l'existant), puis onadded(id). Liste aussi les VLAN du plan, avec leurs alertes et un bouton
-   * de suppression (onremoved(id) ensuite) : en mode seul, le plan n'est visible qu'ici. hiddenLegend : légende
+   * de suppression : en mode seul, le plan n'est visible qu'ici. hiddenLegend : légende
    * réservée aux lecteurs d'écran (titre déjà visible dans la section).
    */
-  let { project, legend, hiddenLegend = false, onadded, onremoved }: {
-    project: Project; legend: string; hiddenLegend?: boolean; onadded: (id: number) => void; onremoved?: (id: number) => void;
+  let { project, legend, hiddenLegend = false, onadded }: {
+    project: Project; legend: string; hiddenLegend?: boolean; onadded: (id: number) => void;
   } = $props();
 
   let id = $state<number | null>(null);
@@ -50,21 +50,21 @@
 
 <fieldset>
   <legend class:visually-hidden={hiddenLegend}>{legend}</legend>
-  <PlanVlanList {project} onremove={onremoved} />
+  <PlanVlanList {project} />
   <p class="hint">Un numéro déjà présent met à jour ce VLAN (seuls les champs remplis sont remplacés).</p>
   <div class="entry">
     <Field label="ID du VLAN">
-      {#snippet children(fid)}<input id={fid} type="number" min="1" max="4094" bind:value={id} bind:this={idInput}
+      {#snippet children(fid)}<input class="w-num" id={fid} type="number" min="1" max="4094" bind:value={id} bind:this={idInput}
         aria-invalid={!!error} aria-describedby={error ? errId : undefined} />{/snippet}
     </Field>
     <Field label="Nom du VLAN">
-      {#snippet children(fid)}<input id={fid} type="text" spellcheck="false" autocapitalize="off" bind:value={name} />{/snippet}
+      {#snippet children(fid)}<input class="w-name" id={fid} type="text" spellcheck="false" autocapitalize="off" bind:value={name} />{/snippet}
     </Field>
     <Field label="Réseau du VLAN">
-      {#snippet children(fid)}<input id={fid} type="text" spellcheck="false" autocapitalize="off" bind:value={network} placeholder="192.168.10.0/24" />{/snippet}
+      {#snippet children(fid)}<input class="w-cidr" id={fid} type="text" spellcheck="false" autocapitalize="off" bind:value={network} placeholder="192.168.10.0/24" />{/snippet}
     </Field>
     <Field label="Passerelle du VLAN">
-      {#snippet children(fid)}<input id={fid} type="text" spellcheck="false" autocapitalize="off" bind:value={gateway} placeholder="192.168.10.1" />{/snippet}
+      {#snippet children(fid)}<input class="w-ip" id={fid} type="text" spellcheck="false" autocapitalize="off" bind:value={gateway} placeholder="192.168.10.1" />{/snippet}
     </Field>
     <button type="button" class="small" onclick={add}>Ajouter le VLAN</button>
     {#if error}<p class="field-err" id={errId}>{error}</p>{/if}

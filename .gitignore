@@ -4,3 +4,6 @@ dist-single
 release
 .claude/
 CLAUDE.md
+coverage
+test-results
+playwright-report

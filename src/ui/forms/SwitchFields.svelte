@@ -4,7 +4,7 @@
   import Section from './Section.svelte';
   import type { Project, SwitchDevice } from '../../model/types';
   import type { Alert } from '../../validation/types';
-  import { fieldAlerts, planUi, removeVlanUsages } from '../state.svelte';
+  import { fieldAlerts, planUi } from '../state.svelte';
   import AccessPorts from './AccessPorts.svelte';
   import AclFields from './AclFields.svelte';
   import { isLayer3 } from '../../catalog/models';
@@ -77,7 +77,7 @@
 
 <Section key="vlans">
   {#if project.mode === 'single'}
-    <VlanQuickAdd {project} legend="VLANs" hiddenLegend onadded={(id) => addSorted(sw.vlanIds, id)} onremoved={(id) => removeVlanUsages(project, id)} />
+    <VlanQuickAdd {project} legend="VLANs" hiddenLegend onadded={(id) => addSorted(sw.vlanIds, id)} />
   {/if}
   <div class="spaced">
     <VlanChecks ids={sw.vlanIds} vlans={project.vlans} legend="VLANs créés sur ce switch"
@@ -119,10 +119,10 @@
         {#snippet children(id)}<VlanSelect {id} bind:value={() => mgmt.vlanId, pickMgmtVlan} vlans={project.vlans} describedby={desc} />{/snippet}
       </Field>
       <Field label="Adresse IP/CIDR">
-        {#snippet children(id)}<input {id} type="text" spellcheck="false" autocapitalize="off" aria-describedby={desc} bind:value={mgmt.ip} placeholder="192.168.10.2/24" />{/snippet}
+        {#snippet children(id)}<input class="w-cidr" {id} type="text" spellcheck="false" autocapitalize="off" aria-describedby={desc} bind:value={mgmt.ip} placeholder="192.168.10.2/24" />{/snippet}
       </Field>
       <Field label="Passerelle par défaut" help="mgmtGateway">
-        {#snippet children(id)}<input {id} type="text" spellcheck="false" autocapitalize="off" aria-describedby={desc} bind:value={mgmt.defaultGateway} placeholder="192.168.10.1" />{/snippet}
+        {#snippet children(id)}<input class="w-ip" {id} type="text" spellcheck="false" autocapitalize="off" aria-describedby={desc} bind:value={mgmt.defaultGateway} placeholder="192.168.10.1" />{/snippet}
       </Field>
       <FieldAlerts list={mgmtList} id="{uid}-mgmt" />
     </div>
@@ -144,7 +144,7 @@
     <div class="entry" style:--cell="15rem">
       <VlanIdInput bind:value={park.vlanId} text="VLAN des ports inutilisés" describedby={desc} />
       <Field label="Nom de ce VLAN">
-        {#snippet children(id)}<input {id} type="text" spellcheck="false" autocapitalize="off" aria-describedby={desc} bind:value={park.name} />{/snippet}
+        {#snippet children(id)}<input class="w-name" {id} type="text" spellcheck="false" autocapitalize="off" aria-describedby={desc} bind:value={park.name} />{/snippet}
       </Field>
       <FieldAlerts list={parkList} id="{uid}-park" />
     </div>

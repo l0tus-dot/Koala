@@ -36,7 +36,7 @@
     {/each}
   </div>
 {:else}
-  <select {id} data-vlan={value} aria-label={label} aria-describedby={describedby} bind:value={() => picked, (v) => v !== undefined && (value = v)} onchange={keepFocus}>
+  <select class="w-name" {id} data-vlan={value} aria-label={label} aria-describedby={describedby} bind:value={() => picked, (v) => v !== undefined && (value = v)} onchange={keepFocus}>
     {#if mixed}<option value={undefined}>(VLAN différents)</option>{/if}
     {#if !mixed && !vlans.some((v) => v.id === value)}
       <option value={value}>{Number.isNaN(value) ? '?' : value ?? '?'} (absent du plan)</option>

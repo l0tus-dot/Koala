@@ -30,7 +30,8 @@ function ipNotHost(p: Project): Alert[] {
     // Une passerelle hors du réseau est déjà signalée par gateway-outside-network.
     if (!net || gw === null || !inNetwork(gw, net.ip, net.prefix)) return;
     const why = whyNotHost(gw, net.prefix);
-    if (why) out.push(error('ip-not-host', refused(`VLAN ${vlanNo(v.id)}`, 'la passerelle', gw, why), undefined, `vlans[${i}].gateway`));
+    if (why) out.push(error('ip-not-host', refused(`VLAN ${vlanNo(v.id)}`, 'la passerelle', gw, why)
+      + ' Sans elle, ni l\'interface de routage de ce VLAN (sous-interface ou SVI) ni son pool DHCP ne seront écrits.', undefined, `vlans[${i}].gateway`));
   });
   for (const d of p.devices) {
     if (d.kind === 'switch') {

@@ -23,10 +23,10 @@
 </script>
 
 <Field label="IP/CIDR">
-  {#snippet children(id)}<input {id} type="text" spellcheck="false" autocapitalize="off" aria-label="IP/CIDR {of}" aria-describedby={describedby} bind:value={x.ip} placeholder={example} />{/snippet}
+  {#snippet children(id)}<input class="w-cidr" {id} type="text" spellcheck="false" autocapitalize="off" aria-label="IP/CIDR {of}" aria-describedby={describedby} bind:value={x.ip} placeholder={example} />{/snippet}
 </Field>
 <Field label="Description">
-  {#snippet children(id)}<input {id} type="text" aria-label="Description {of}" aria-describedby={describedby} bind:value={x.description} />{/snippet}
+  {#snippet children(id)}<input class="w-text" {id} type="text" aria-label="Description {of}" aria-describedby={describedby} bind:value={x.description} />{/snippet}
 </Field>
 <LinkPicker owner={x} {project} {selfId} what={to} />
 {#if nat}

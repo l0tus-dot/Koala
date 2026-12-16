@@ -167,6 +167,20 @@ legend { font-weight: 600; padding: 0 0.3rem; }
 .same-rows > :is(.entry, .need) + :is(.entry, .need) .helptip { display: none; }
 .one-head > .entry + .entry .field-label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 .field > input, .field > select { width: 100%; min-width: 0; }
+/*
+ * Largeur d'un champ selon ce qu'il contient (--w : la place de sa valeur la plus longue). Il suit sa case sans
+ * dépasser 1,25 fois --w ; « Ajustement à la place disponible » désactivé (data-fit) : --w, sauf case plus étroite.
+ */
+.w-num { --w: 6.5rem; }    /* VLAN, numéro d'ACL, port : 4 ou 5 chiffres et les flèches */
+.w-short { --w: 8.5rem; }  /* interface (Gi0/1), choix courts (permit, tcp, in) */
+.w-ip { --w: 10rem; }      /* 255.255.255.255 */
+.w-cidr { --w: 11.5rem; }  /* 255.255.255.255/32 */
+.w-name { --w: 13rem; }    /* nom d'hôte, de VLAN, d'ACL, domaine, ports, VLAN ou équipement choisi dans une liste */
+.w-text { --w: 24rem; }    /* description, bannière, remarque */
+:is(.w-num, .w-short, .w-ip, .w-cidr, .w-name, .w-text) { max-width: min(100%, var(--w) * 1.25); }
+[data-fit='fixed'] :is(.w-num, .w-short, .w-ip, .w-cidr, .w-name, .w-text) { width: var(--w); max-width: 100%; }
+/* Texte long dans une ligne de cases : toute la ligne, sinon il serait coupé dans une case étroite ; les champs suivants comblent le trou (dense). */
+.entry > .field:has(> .w-text) { grid-column: 1 / -1; }
 /* Case à cocher suivie de son bouton d'aide */
 .check { display: inline-flex; align-items: center; gap: 0.3rem; }
 

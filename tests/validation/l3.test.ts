@@ -16,7 +16,7 @@ function l3Project(): Project {
   sw.id = 'dsw1';
   sw.hostname = 'DSW1';
   sw.vlanIds = [10, 20, 99];
-  sw.access = [{ ports: 'Fa0/1-10', vlanId: 10 }, { ports: 'Fa0/11-20', vlanId: 20 }];
+  sw.access = [{ ports: 'Fa0/1-10', vlanId: 10 }, { ports: 'Fa0/11-20', vlanId: 20 }, { ports: 'Fa0/24', vlanId: 99 }];
   sw.mgmt = { vlanId: 99, ip: '192.168.99.2/24', defaultGateway: '' };
   const acl = newAcl('extended', []);
   acl.id = 'acl1';
