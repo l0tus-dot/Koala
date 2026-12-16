@@ -1,16 +1,36 @@
 # Notes de version
 
-## À venir
+## 1.7.0 (décembre 2026)
 
 ### Ajouté
 
 - **Préconfiguration** à la première visite : choisis comment tu utilises Koala (découverte, préparation rapide ou projection en classe), puis le thème, la taille du texte et la place de la configuration. « Passer » garde les réglages d'origine. Elle se relance dans Paramètres, « Confidentialité et données ».
 - **Ajustement à la place disponible** (Paramètres, « Écran de travail », activé au départ) : quand la configuration est dessous ou masquée, le formulaire prend la place libérée. Désactivé : largeurs fixes.
+- **Case décochée par erreur** : recocher une SVI, un VLAN du router-on-a-stick ou le router-on-a-stick lui-même rend ses ACL appliquées, ses choix RIP et ses réglages.
+- **Nouveaux contrôles** :
+  - postes d'un VLAN coupés de leur passerelle par un trunk intermédiaire qui ne transporte pas ce VLAN ;
+  - interface d'administration qui restera éteinte, faute de port ou de trunk dans son VLAN ;
+  - passerelle d'administration inutilisable (adresse du switch lui-même ou adresse du réseau) ;
+  - SSH activé sur un équipement sans aucune adresse.
 
 ### Modifié
 
 - **Champs à la bonne taille** : un numéro de VLAN, d'ACL ou de port est étroit, une adresse IP ou un réseau a juste la place qu'il faut, une description ou une bannière a sa propre ligne et n'est plus coupée.
 - **Bulle des VLAN** : s'ouvre après une demi-seconde de survol au lieu d'un quart, pour ne plus apparaître au simple passage de la souris.
+- **Passerelle avec un autre masque que le plan** : l'alerte nomme le masque à corriger au lieu de parler d'adresse en double.
+- **Passerelle refusée par l'IOS** : le message dit aussi que l'interface de routage et le pool DHCP du VLAN ne seront pas écrits.
+- **Une même cause, une seule alerte** : un trunk sans VLAN coché n'est plus signalé deux fois.
+
+### Corrigé
+
+- Ouvrir un fichier dont un équipement porte un identifiant piégé (« constructor ») ne fait plus planter Koala.
+- Fermer l'onglet prévient quand quelque chose serait perdu (mots de passe non enregistrés, brouillon que le navigateur refuse de garder).
+- Supprimer un VLAN du plan, décocher une SVI ou un VLAN du router-on-a-stick, ou désactiver le router-on-a-stick retire aussi les ACL et les choix RIP de ces interfaces.
+- Après la suppression du dernier pool DHCP, le curseur revient sur le bouton d'ajout.
+- Une interface de routeur saisie deux fois (« Gi0/1 » et « gi0/1 ») n'est écrite qu'une fois.
+- Le VLAN des ports inutilisés n'affiche plus les détails du réseau des postes.
+- Un lien de router-on-a-stick décrit avec une autre casse (« gi0/1 ») : l'alerte désigne le bon trunk.
+- Plus d'avertissement DHCP sur un pool qui ne sera pas écrit.
 
 ## 1.6.0 (décembre 2026)
 
