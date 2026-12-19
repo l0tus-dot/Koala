@@ -39,6 +39,26 @@ export type Found = { key: SectionKey; label: string; where: string } | { ports:
 
 export const plain = (s: string) => s.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase();
 
+/** Texte découpé pour surligner les mots cherchés, sans tenir compte des accents ni des majuscules. */
+export function markParts(text: string, query: string): { text: string; hit: boolean }[] {
+  const chars = [...text];
+  // Chaque lettre comparée, avec la place de la lettre affichée dont elle vient.
+  const flat = chars.flatMap((c, i) => plain(c).split('').map((p) => ({ p, i })));
+  const line = flat.map((f) => f.p).join('');
+  const on = new Set<number>();
+  for (const w of plain(query).split(/\s+/).filter(Boolean))
+    for (let at = line.indexOf(w); at >= 0; at = line.indexOf(w, at + w.length)) for (let k = at; k < at + w.length; k++) on.add(flat[k].i);
+  // Accent écrit à part (« e » suivi de son accent) : il suit sa lettre.
+  chars.forEach((c, i) => plain(c) === '' && on.has(i - 1) && on.add(i));
+  const out: { text: string; hit: boolean }[] = [];
+  chars.forEach((c, i) => {
+    const last = out.at(-1);
+    if (last?.hit === on.has(i)) last.text += c;
+    else out.push({ text: c, hit: on.has(i) });
+  });
+  return out;
+}
+
 /** Réglages de l'équipement qui contiennent tous les mots cherchés, ceux dont le libellé commence ainsi d'abord ; 8 au plus. */
 export function findSettings(d: Device, shown: SectionKey[], query: string): Found[] {
   const words = plain(query).split(/\s+/).filter(Boolean);

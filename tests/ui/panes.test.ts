@@ -7,7 +7,6 @@ import workspace from '../../src/ui/Workspace.svelte?raw';
 import { closeProject, openProject, showPlan } from '../../src/ui/state.svelte';
 import { PANES_KEY, loadFormWidth, paneWidths } from '../../src/ui/panes.svelte';
 import { loadSettings, settings } from '../../src/ui/settings.svelte';
-import { OPTIONS } from '../../src/ui/settings-list';
 
 const SIDE = 'Largeur du menu';
 const FORM = 'Largeur du formulaire';
@@ -55,28 +54,6 @@ describe('largeur des trois zones', () => {
     open();
     expect(bar(SIDE).previousElementSibling).toBe(screen.getByRole('navigation', { name: 'Projet' }));
     expect(bar(FORM).previousElementSibling!.classList.contains('editor')).toBe(true);
-  });
-
-  it('option « Barres de largeur » : sans elles, les largeurs déjà réglées restent', async () => {
-    open();
-    Object.assign(paneWidths, { side: 260, form: 420 });
-    settings.paneBars = false;
-    await tick();
-    expect(screen.queryAllByRole('separator')).toEqual([]);
-    expect(main().style.getPropertyValue('--side')).toContain('260px');
-    expect(main().style.getPropertyValue('--form')).toContain('420px');
-    settings.paneBars = true;
-    await tick();
-    expect(screen.getAllByRole('separator')).toHaveLength(2);
-  });
-
-  it('« Sans effet » : seulement quand aucune barre ne peut s’afficher, équipement seul compris', () => {
-    const idle = (menuCollapsed: boolean, outputPosition: string) => !!OPTIONS.paneBars.idle({ menuCollapsed, outputPosition });
-    expect(idle(true, 'below')).toBe(true);
-    // Équipement seul : sa configuration masquée revient à droite, avec sa barre.
-    expect(idle(true, 'hidden')).toBe(false);
-    expect(idle(true, 'right')).toBe(false);
-    expect(idle(false, 'below')).toBe(false);
   });
 
   it('un clic sans bouger ne fige rien', async () => {

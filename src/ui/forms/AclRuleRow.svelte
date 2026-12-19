@@ -43,7 +43,7 @@
       <button type="button" class="icon-btn remove" aria-label="Retirer la règle {n}" title="Retirer la règle {n}" onclick={() => onremove(k)}>✕</button>
     </span>
   </div>
-  <Field label="Action">
+  <Field label="Action" say="">
     {#snippet children(id)}
     <select class="w-name" {id} aria-label="Action de la règle {n}" aria-describedby={desc} value={rule.action} onchange={(e) => pickAction(e.currentTarget.value)}>
       <option value="permit">permit (autoriser)</option>
@@ -52,7 +52,7 @@
     {/snippet}
   </Field>
   {#if extended}
-    <Field label="Protocole">
+    <Field label="Protocole" say="le trafic">
       {#snippet children(id)}
       <select class="w-short" {id} aria-label="Protocole de la règle {n}" aria-describedby={desc} value={rule.protocol}
         onchange={(e) => pickProtocol(e.currentTarget.value)}>

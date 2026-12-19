@@ -1,5 +1,6 @@
 <script lang="ts">
   import HelpTip from '../HelpTip.svelte';
+  import { strandOf } from '../fibres';
   import Field from './Field.svelte';
   import Section from './Section.svelte';
   import type { Project, RouterDevice } from '../../model/types';
@@ -84,11 +85,11 @@
       </Field>
       <Field label="VLAN natif" help="roasNative">
         {#snippet children(id)}
-        <select class="w-name" {id} data-vlan={roas.nativeVlan} aria-label="VLAN natif du ROAS" aria-describedby={desc} value={roas.nativeVlan ?? ''}
+        <select class="w-name" {id} data-vlan={roas.nativeVlan} style:--strand={strandOf(project.vlans, roas.nativeVlan)} aria-label="VLAN natif du ROAS" aria-describedby={desc} value={roas.nativeVlan ?? ''}
           onchange={(e) => pickNative(e.currentTarget.value)}>
           <option value="">aucun</option>
           {#each roas.vlanIds.filter((x) => !Number.isNaN(x)) as vid (vid)}
-            <option value={vid}>{vid}</option>
+            <option value={vid} style:--strand={strandOf(project.vlans, vid)}>{vid}</option>
           {/each}
           {#if roas.nativeVlan !== undefined && (Number.isNaN(roas.nativeVlan) || !roas.vlanIds.includes(roas.nativeVlan))}
             <!-- Natif venu d'un fichier sans être coché, ou illisible (includes trouve NaN, la liste ci-dessus l'écarte) :

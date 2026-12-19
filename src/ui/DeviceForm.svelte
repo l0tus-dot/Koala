@@ -186,7 +186,7 @@
 
 <style>
   /* Conteneur nommé : l'en-tête et certaines lignes s'adaptent à la largeur du formulaire, pas de la fenêtre. */
-  .device-form { container: device-form / inline-size; scroll-margin-top: 0.5rem; max-width: var(--pane-max, 52rem); }
+  .device-form { container: device-form / inline-size; scroll-margin-top: 0.5rem; max-width: var(--pane-max, var(--form-max, 52rem)); }
   /*
    * En-tête collant en haut de la zone du formulaire : on sait toujours quel équipement on modifie.
    * top et marges négatifs : ils annulent la marge intérieure de la zone (.editor de Workspace), bord à bord.
@@ -215,14 +215,15 @@
   .settings { display: grid; gap: 1rem; align-items: start; }
   .panel-box { min-width: 0; }
   .panel-box:empty { display: none; }
-  @container device-form (width >= 36rem) {
+  /* 42rem : en dessous, le menu des catégories à gauche écraserait les champs. */
+  @container device-form (width >= 42rem) {
     .settings { grid-template-columns: 12.5rem minmax(0, 1fr); gap: 1.25rem; }
     .settings > :global(.nav) { grid-area: 1 / 1; }
     .panel-box { grid-area: 1 / 2; }
   }
   /* Panneau de catégorie (Section) ou réglages d'un port (PortSettings) : le contenu arrive en glissant à peine. */
   .panel-box > :global(.section) {
-    padding: 0.9rem 1rem 1rem; border: 1px solid var(--border); border-radius: 8px; background: var(--surface);
+    padding: 1.1rem 1.25rem 1.25rem; border: 1px solid var(--border); border-radius: 8px; background: var(--surface);
     animation: section-in 0.16s ease-out;
   }
   .panel-box > :global(.section > h3), .panel-box > :global(.section > .head > h3) { margin: 0 0 0.6rem; font-size: 1.05rem; overflow-wrap: anywhere; scroll-margin-bottom: 14rem; }

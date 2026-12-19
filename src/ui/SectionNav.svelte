@@ -84,8 +84,8 @@
   /* Ouverte : plaque pleine et gras, pas seulement une teinte. */
   .tabs button[aria-selected='true'] { background: var(--accent); color: var(--accent-text); font-weight: 600; --mark-ok: currentColor; --mark-warn: currentColor; --mark-error: currentColor; }
   .tabs button[aria-selected='true'] .icon { color: inherit; }
-  @container device-form (width < 36rem) { .tabs button { gap: 0.4rem; padding-inline: 0.5rem; font-size: 0.85rem; } }
-  @container device-form (width >= 36rem) { .tabs { grid-template-columns: 1fr; } }
+  @container device-form (width < 42rem) { .tabs button { gap: 0.4rem; padding-inline: 0.5rem; font-size: 0.85rem; } }
+  @container device-form (width >= 42rem) { .tabs { grid-template-columns: 1fr; } }
   @media (forced-colors: active) {
     .tabs button[aria-selected='true'] { outline: 2px solid Highlight; outline-offset: -2px; }
   }

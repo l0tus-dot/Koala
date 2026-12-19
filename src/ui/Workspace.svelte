@@ -79,7 +79,7 @@
 </script>
 
 <main bind:this={root} class="workspace" class:plan-view={wide} class:collapsed={settings.menuCollapsed}
-  class:output-below={!wide && output === 'below'} class:output-hidden={!wide && output === 'hidden'} style:--side={sideWidth} style:--form={formWidth} style:--pane-max={formWidth && 'none'}
+  class:output-below={!wide && output === 'below'} class:output-hidden={!wide && output === 'hidden'} style:--side={sideWidth} style:--form={formWidth} style:--pane-max={formWidth && 'none'} style:--output-min={formWidth && '18rem'}
   style:--gutter={formWidth && '1.25rem'}>
   {#if app.project}
     <!-- Raccourci délégué : les touches viennent des cartes (interactives) de la barre latérale. -->
@@ -117,7 +117,7 @@
       </div>
     </nav>
     <!-- Chaque barre mesure la zone juste avant elle : rien entre les deux. -->
-    {#if settings.paneBars && !settings.menuCollapsed}<PaneSplitter pane="side" label="Largeur du menu" column={2} />{/if}
+    {#if !settings.menuCollapsed}<PaneSplitter pane="side" label="Largeur du menu" column={2} />{/if}
     <Decor zone="rail" area="1 / 1 / -1 / 2" host={rail} after={content} />
     <!-- Avant la zone de travail, donc derrière elle ; elle ne défile pas avec. -->
     <Decor zone="page" area="1 / 2 / 2 / 3" />
@@ -146,7 +146,7 @@
           <p class="empty">Ajoute un équipement avec « + Switch » ou « + Routeur ».</p>
         {/if}
       </div>
-      {#if settings.paneBars && output === 'right'}<PaneSplitter pane="form" label="Largeur du formulaire" column={3} />{/if}
+      {#if output === 'right'}<PaneSplitter pane="form" label="Largeur du formulaire" column={3} />{/if}
       {#if output !== 'hidden'}<section class="pane output" aria-labelledby="col-output">
         <!-- tabindex=-1 : cible du lien « Voir la configuration » de l'en-tête (écran étroit). -->
         <h2 id="col-output" tabindex="-1">{device ? `Configuration de ${deviceName(device)}` : 'Configuration'}</h2>
@@ -167,9 +167,11 @@
     --gutter: 1.25rem;
     /* Largeur automatique du menu au plus : sert à borner celle du formulaire. */
     --side-auto: 16rem;
+    /* Largeur utile du formulaire au plus, et sa part quand la configuration (1fr, au moins 22rem) est à sa droite. */
+    --form-max: 62rem; --form-share: 2fr;
     /* position : les séparateurs (absolus) se placent dans la colonne de la grille qu'ils bordent. */
     position: relative; flex: 1; min-height: 0; display: grid;
-    grid-template-columns: var(--side, minmax(13rem, 16rem)) var(--form, minmax(22rem, 1.35fr)) minmax(18rem, 1fr);
+    grid-template-columns: var(--side, minmax(13rem, 16rem)) var(--form, minmax(22rem, var(--form-share))) minmax(var(--output-min, 22rem), 1fr);
   }
   .workspace.plan-view { grid-template-columns: var(--side, minmax(13rem, 16rem)) 1fr; }
   /* position: relative : les textes réservés aux lecteurs d'écran (.visually-hidden, absolus) restent dans leur zone au lieu d'allonger la page. */
@@ -226,17 +228,19 @@
   .single-note p { margin: 0 0 0.5rem; }
   .empty { color: var(--muted); margin: 1rem 0; }
   /*
-   * Grand écran : la colonne du formulaire s'arrête à sa largeur maximale (52rem, DeviceForm) plus ses deux marges,
+   * Grand écran : la colonne du formulaire s'arrête à sa largeur maximale (--form-max) plus ses deux marges,
    * sinon le vide s'accumule entre lui et la configuration, qui prend le reste (contenu limité à 60rem, comme le plan).
    */
   @media (min-width: 111rem) {
     .workspace:not(.plan-view) {
       /* Marge progressive : la configuration ne rétrécit pas quand la fenêtre s'agrandit. */
       --gutter: clamp(1.25rem, 1.25rem + (100vw - 111rem) / 2, 2.5rem);
-      grid-template-columns: var(--side, 16rem) var(--form, calc(52rem + 2 * var(--gutter))) 1fr;
+      grid-template-columns: var(--side, 16rem) var(--form, calc(var(--form-max) + 2 * var(--gutter))) 1fr;
     }
     .output > :global(*) { max-width: var(--pane-max, 60rem); }
   }
+  /* « Ajustement à la place disponible » désactivé : tailles fixes, formulaire à 52rem. */
+  :global(:root[data-fit='fixed']) .workspace { --form-max: 52rem; --form-share: 1.35fr; }
   /*
    * Configuration dessous ou masquée : le formulaire prend la place libérée, jusqu'à 76rem (au-delà, les lignes de
    * champs deviennent trop longues à suivre). « Ajustement à la place disponible » désactivé : il garde sa largeur (52rem).

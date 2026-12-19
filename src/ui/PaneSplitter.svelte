@@ -91,24 +91,21 @@
     position: absolute; z-index: 5; top: 0; bottom: 0; left: 0; width: 1.25rem;
     cursor: col-resize; touch-action: none; user-select: none;
   }
-  /* Poignée toujours visible ; trait sur toute la hauteur au survol, au focus et pendant le réglage. */
-  .splitter::before {
-    content: ''; position: absolute; left: 3px; top: calc(50% - 1.25rem); height: 2.5rem; width: 3px; border-radius: 2px;
-    background: var(--field-border);
-  }
+  /* Au repos, rien : le bord des zones suffit. Le trait apparaît au survol, au focus et pendant le réglage. */
+  .splitter::before { content: ''; position: absolute; inset: 0 auto 0 0; width: 3px; background: var(--accent); opacity: 0; transition: opacity 0.12s; }
   /*
    * Au doigt : déborde aussi dans la marge de la zone réglée, sans couvrir de bouton. Une barre de défilement
    * classique (tablette Windows) est couverte en partie : on y fait défiler en touchant le contenu.
    */
   @media (pointer: coarse) {
     .splitter { left: -0.75rem; width: 2rem; }
-    .splitter::before { left: calc(0.75rem + 3px); }
+    .splitter::before { left: 0.75rem; }
   }
-  .splitter:hover::before, .splitter:focus-visible::before, .dragging::before { top: 0; height: 100%; border-radius: 0; background: var(--accent); }
+  .splitter:is(:hover, :focus-visible, .dragging)::before { opacity: 1; }
   .splitter:focus-visible { outline-offset: -2px; }
+  @media (prefers-reduced-motion: reduce) { .splitter::before { transition: none; } }
   @media (forced-colors: active) {
-    .splitter::before { forced-color-adjust: none; background: CanvasText; }
-    .splitter:hover::before, .splitter:focus-visible::before, .dragging::before { background: Highlight; }
+    .splitter::before { forced-color-adjust: none; background: Highlight; }
   }
   /* Écran étroit : les zones sont empilées, rien à régler. */
   @media (max-width: 56.25rem) { .splitter { display: none; } }

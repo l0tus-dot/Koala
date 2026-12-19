@@ -26,7 +26,7 @@
 </script>
 
 <div class="stack">
-<Field label="Port de destination">
+<Field label="Port de destination" say="sur le port">
   {#snippet children(id)}
   <select class="w-short" {id} aria-label="Port de destination de la règle {n}" aria-describedby={desc} value={choice} onchange={(e) => pick(e.currentTarget.value)}>
     <option value="">tous</option>

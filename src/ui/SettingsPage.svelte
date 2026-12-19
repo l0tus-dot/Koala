@@ -6,6 +6,7 @@
   import { plural } from './devices';
   import { plain } from './setting-index';
   import Decor from './Decor.svelte';
+  import SearchField from './SearchField.svelte';
   import SettingRow from './SettingRow.svelte';
   import { CATEGORIES, OPTIONS, OPTION_IDS, type Option } from './settings-list';
   import { exportSettings, importSettings, resetSettings, settingsPage, welcome } from './settings.svelte';
@@ -104,7 +105,7 @@
   <header>
     <button type="button" onclick={back}>{app.project ? 'Revenir au projet' : "Revenir à l'accueil"}</button>
     <h1 tabindex="-1" bind:this={title}>Paramètres</h1>
-    <input type="search" aria-label="Rechercher un paramètre" placeholder="Rechercher" autocomplete="off" spellcheck="false" bind:value={query} />
+    <div class="search"><SearchField type="search" aria-label="Rechercher un paramètre" placeholder="Thème, taille du texte…" bind:value={query} /></div>
     <p role="status" class:visually-hidden={!query.trim() || groups.length > 0}>{said}</p>
   </header>
 
@@ -123,7 +124,7 @@
       <section aria-labelledby="param-{g.key}">
         <h2 id="param-{g.key}">{g.title}{#if i === 0}<Decor zone="title" />{/if}</h2>
         {#if g.intro}<p class="hint">{g.intro}</p>{/if}
-        {#if g.ids.length}<div class="group">{#key renewed}{#each g.ids as id (id)}<SettingRow {id} />{/each}{/key}</div>{/if}
+        {#if g.ids.length}<div class="group">{#key renewed}{#each g.ids as id (id)}<SettingRow {id} {query} />{/each}{/key}</div>{/if}
         {#if g.actions}
           <p class="hint">Tes réglages restent dans ce navigateur. Exporte-les pour les retrouver sur un autre ordinateur.</p>
           <div class="actions">
@@ -154,9 +155,7 @@
   header p { margin: 0; font-size: 0.9rem; color: var(--muted); }
   h1 { font-size: 1.15rem; }
   h1:focus:not(:focus-visible) { outline: none; }
-  input[type='search'] {
-    width: 16rem; max-width: 100%; margin-left: auto; padding: 0.4rem 0.6rem; border: 1px solid var(--field-border); border-radius: 6px; background: var(--bg);
-  }
+  .search { width: 18rem; max-width: 100%; margin-left: auto; }
   nav { overflow: auto; padding: 1rem 0.75rem; background: var(--rail); color: var(--rail-ink); }
   .cats { display: flex; flex-direction: column; gap: 0.25rem; }
   nav button { padding: 0.5rem 0.6rem; border: 1px solid transparent; background: transparent; color: inherit; text-align: left; }
@@ -181,6 +180,6 @@
     .cats { flex-flow: row wrap; }
     nav button { padding: 0.35rem 0.6rem; border-color: color-mix(in srgb, var(--rail-ink) 32%, transparent); font-size: 0.9rem; }
     main { overflow: visible; padding: 1rem; }
-    input[type='search'] { margin-left: 0; flex: 1 1 10rem; }
+    .search { margin-left: 0; flex: 1 1 10rem; }
   }
 </style>

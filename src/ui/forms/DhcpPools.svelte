@@ -1,5 +1,6 @@
 <script lang="ts">
   import HelpTip from '../HelpTip.svelte';
+  import { strandOf } from '../fibres';
   import Field from './Field.svelte';
   import Section from './Section.svelte';
   import { defaultExclusions } from '../../generators/cisco-ios/router';
@@ -101,9 +102,9 @@
     <div class="actions">
       <Field label="VLAN du nouveau pool">
         {#snippet children(id)}
-        <select class="w-name" {id} data-vlan={choice} value={choice} onchange={(e) => (picked = Number(e.currentTarget.value))}>
+        <select class="w-name" {id} data-vlan={choice} style:--strand={strandOf(project.vlans, choice)} value={choice} onchange={(e) => (picked = Number(e.currentTarget.value))}>
           {#each free as v (v)}
-            <option value={v.id}>{vlanLabel(v)}</option>
+            <option value={v.id} style:--strand={strandOf(project.vlans, v.id)}>{vlanLabel(v)}</option>
           {/each}
         </select>
         {/snippet}

@@ -102,6 +102,39 @@ select, input[type='number'], input[type='password'], textarea {
 }
 /* Liste : flèche dessinée à la place de celle du système. */
 select { appearance: none; padding-right: 2rem; background: var(--bg) var(--chevron) no-repeat right 0.6rem center / 0.9rem; cursor: pointer; }
+/*
+ * Menu déroulant habillé (Chrome, Edge) : toujours un vrai <select> (valeurs, clavier, lecteurs d'écran), sa liste s'ouvre
+ * au-dessus de tout et du côté où il y a la place. Ailleurs (Firefox) : même champ, liste du système.
+ */
+@supports (appearance: base-select) {
+  select, select::picker(select) { appearance: base-select; }
+  select { display: inline-flex; align-items: center; gap: 0.4rem; padding-right: 0.6rem; background-image: none; white-space: nowrap; overflow: hidden; }
+  select::picker-icon { content: ''; flex: none; width: 0.9rem; height: 0.9rem; margin-left: auto; background: var(--muted); mask: var(--icon-chevron) no-repeat center / contain; transition: rotate 0.15s; }
+  select:open::picker-icon { rotate: 180deg; }
+  select::picker(select) {
+    margin-block: 0.25rem; padding: 0.25rem; border: 1px solid var(--field-border); border-radius: 8px; background: var(--surface); color: var(--text);
+    max-inline-size: min(26rem, 90vw); max-block-size: min(20rem, 45dvh); overflow: auto; overscroll-behavior: contain;
+  }
+  /* --strand : la couleur du VLAN choisi ne passe pas aux options sans VLAN. */
+  option { --strand: initial; display: flex; align-items: center; gap: 0.5rem; padding: 0.35rem 0.6rem; border-radius: 6px; white-space: normal; overflow-wrap: anywhere; min-block-size: var(--target-size); cursor: pointer; }
+  option::checkmark { content: '✓'; order: 9; margin-left: auto; color: var(--accent); }
+  option:not(:checked)::checkmark { display: none; }
+  option:is(:hover, :focus) { background: color-mix(in srgb, var(--accent) 12%, transparent); }
+  option:disabled { opacity: 0.5; cursor: default; background: none; }
+  /* Brin du VLAN devant son nom. */
+  :is(select, option)[style*='--strand']::before { content: ''; flex: none; width: 0.65rem; height: 0.65rem; border-radius: 50%; background: var(--strand); }
+}
+select:disabled { opacity: 0.45; cursor: default; }
+/* Recherche (SearchField) : le cadre entoure le champ, « / » ou ✕ à droite. */
+.searchfield { display: flex; align-items: center; gap: 0.3rem; padding: 0 0.4rem 0 0.6rem; border: 1px solid var(--field-border); border-radius: 6px; background-color: var(--bg); }
+.searchfield input:is([type='text'], [type='search']) { flex: 1; min-width: 0; padding: 0.4rem 0; border-width: 0; border-radius: 0; background: none; outline: none; }
+.searchfield input::-webkit-search-cancel-button { display: none; }
+.searchfield:hover { border-color: var(--accent); }
+.searchfield:focus-within { border-color: var(--accent); outline: 2px solid var(--accent); outline-offset: 1px; }
+.searchfield button { flex: none; padding: 0; border: 0; background: none; color: var(--muted); line-height: 1; }
+.searchfield button:hover { background: none; color: var(--text); }
+.searchfield kbd { flex: none; padding: 0.05rem 0.4rem; border: 1px solid var(--border); border-radius: 4px; font: 600 0.75rem system-ui; color: var(--muted); }
+mark { background: var(--marker); color: inherit; font-weight: 700; }
 select:hover, input:is([type='text'], [type='number'], [type='password']):hover, textarea:hover { border-color: var(--accent); }
 input[type='number'] { width: 6rem; }
 /* Cases à cocher plus grandes (cible plus facile à toucher), à la couleur d'accent. */
@@ -142,8 +175,8 @@ legend { font-weight: 600; padding: 0 0.3rem; }
  * né au milieu de la ligne, passe dessous ; les cases suivantes gardent leur place à côté des premières.
  * auto-fill (pas auto-fit) : la largeur des cases ne dépend pas des messages affichés. --cell : largeur minimale d'une case.
  */
-.entry { display: grid; grid-auto-flow: row dense; grid-template-columns: repeat(auto-fill, minmax(min(var(--cell, 8.5rem), 100%), 1fr)); gap: 0.4rem 0.6rem; align-items: end;
-  padding: 0.5rem 0; border-bottom: 1px solid var(--border); }
+.entry { display: grid; grid-auto-flow: row dense; grid-template-columns: repeat(auto-fill, minmax(min(var(--cell, 8.5rem), 100%), 1fr)); gap: 0.6rem 0.9rem; align-items: end;
+  padding: 0.7rem 0; border-bottom: 1px solid var(--border); }
 .entry > label, .stack, .field { display: flex; flex-direction: column; align-items: stretch; gap: 0.15rem; font-size: 0.85rem; min-width: 0; }
 .entry input, .entry select { width: 100%; min-width: 0; }
 .checks { display: flex; flex-wrap: wrap; gap: 0.3rem 0.9rem; font-size: 0.9rem; grid-column: 1 / -1; margin-block: 0.6rem; }
@@ -233,3 +266,69 @@ dialog::backdrop { overflow: hidden; overscroll-behavior: contain; }
   .chip .dot { forced-color-adjust: none; }
 }
 @media (prefers-reduced-motion: reduce) { .chip, .chip .dot { transition: none; } }
+
+/*
+ * Style des menus et recherches (paramètres), une seule famille. « Phrase » : des mots soulignés dans le texte.
+ * :root renforce ces règles face aux largeurs posées par les formulaires.
+ */
+:root[data-fields='phrase'] select {
+  width: auto; max-width: 100%; justify-self: start; align-self: flex-start; padding-left: 0; border-width: 0 0 2px; border-bottom-style: dotted; border-radius: 0;
+  background-color: transparent; color: var(--accent); font-weight: 600;
+}
+:root[data-fields='phrase'] :is(select:hover, select:focus-visible) { border-bottom-style: solid; border-color: var(--accent); }
+:root[data-fields='phrase'] select:focus-visible { background-color: color-mix(in srgb, var(--accent) 12%, transparent); }
+:root[data-fields='phrase'] option { color: var(--text); font-weight: 400; }
+:root[data-fields='phrase'] option:checked { font-weight: 700; }
+:root[data-fields='phrase'] .searchfield { padding: 0; border-width: 0; background: none; outline: none; }
+:root[data-fields='phrase'] .searchfield::before { content: 'Aller à'; color: var(--muted); white-space: nowrap; }
+/* Paramètres : la recherche trie la page, elle ne mène pas ailleurs. */
+:root[data-fields='phrase'] .searchfield:has([type='search'])::before { content: 'Rechercher'; }
+:root[data-fields='phrase'] .searchfield input { margin-left: 0.2rem; border-bottom-width: 2px; border-bottom-style: dotted; font-weight: 600; }
+:root[data-fields='phrase'] .searchfield:is(:hover, :focus-within) input { border-bottom-style: solid; border-color: var(--accent); }
+:root[data-fields='phrase'] .searchfield:focus-within input { background-color: color-mix(in srgb, var(--accent) 12%, transparent); }
+:root[data-fields='phrase'] mark { background: none; text-decoration: underline 2px var(--accent); text-underline-offset: 0.2em; }
+/* Une règle d'ACL se lit d'une traite. Le libellé remplacé (data-say) garde son texte pour les lecteurs d'écran. */
+:root[data-fields='phrase'] .rule { display: flex; flex-wrap: wrap; align-items: center; gap: 0.3rem 0.45rem; }
+:root[data-fields='phrase'] .rule .head { flex: 1 0 100%; }
+:root[data-fields='phrase'] .rule .stack { display: contents; }
+:root[data-fields='phrase'] .rule .field { flex-direction: row; align-items: center; gap: 0.4rem; min-width: 0; }
+/* La remarque, seul champ à taper posé directement dans la règle. */
+:root[data-fields='phrase'] .rule > .field:not(:has(select)) { flex: 1 0 100%; }
+:root[data-fields='phrase'] .rule .field:has(label[data-say='']) { gap: 0; }
+:root[data-fields='phrase'] .rule select { align-self: center; }
+:root[data-fields='phrase'] .rule label { white-space: nowrap; }
+:root[data-fields='phrase'] .rule label[data-say] { font-size: 0; gap: 0; }
+:root[data-fields='phrase'] .rule label[data-say]::before { content: attr(data-say); font-size: 1rem; }
+
+/* « Surligneur » : un trait sous le champ, la couche de surligneur derrière ce qui est actif. */
+:root[data-fields='marker'] :is(select, .searchfield) { padding-left: 0.4rem; border-width: 0 0 2px; border-radius: 0; background-color: transparent; }
+:root[data-fields='marker'] .searchfield {
+  background: linear-gradient(var(--marker), var(--marker)) no-repeat 0 100% / 0 62%;
+  transition: background-size 0.25s ease-out, border-color 0.12s;
+}
+:root[data-fields='marker'] select { font-weight: 600; }
+:root[data-fields='marker'] .searchfield:focus-within { background-size: 100% 62%; border-color: var(--accent); outline: none; }
+:root[data-fields='marker'] option { font-weight: 400; background: linear-gradient(var(--marker), var(--marker)) no-repeat 0 60% / 0 62%; transition: background-size 0.16s; }
+:root[data-fields='marker'] option:is(:hover, :focus):enabled { background-size: 100% 62%; }
+:root[data-fields='marker'] option:checked { font-weight: 700; }
+:root[data-fields='marker'] mark { background: linear-gradient(var(--marker-2), var(--marker-2)) no-repeat 0 85% / 100% 55%; }
+@supports (appearance: base-select) {
+  option:focus { outline: none; box-shadow: inset 3px 0 var(--accent); }
+  /* Ici seulement : ailleurs, ce fond effacerait la flèche. */
+  :root[data-fields='marker'] select {
+    background: linear-gradient(var(--marker), var(--marker)) no-repeat 0 100% / 0 62%; transition: background-size 0.25s ease-out, border-color 0.12s;
+  }
+  :root[data-fields='marker'] select:focus-visible { background-size: 100% 62%; border-color: var(--accent); outline: none; }
+  :root[data-fields='phrase'] select:open { border-bottom-style: solid; border-color: var(--accent); background-color: color-mix(in srgb, var(--accent) 12%, transparent); }
+  :root[data-fields='marker'] select:open { background-size: 100% 62%; border-color: var(--accent); }
+  :root[data-fields='marker'] select::picker(select) { margin-block: 0; border-radius: 0 0 8px 8px; }
+}
+/* Contraste renforcé ou couleurs forcées : le champ actif garde un cadre entier. */
+:root[data-contrast='high'] :is(select:focus-visible, .searchfield:focus-within) { outline: 3px solid var(--accent); outline-offset: 2px; }
+@media (forced-colors: active) {
+  :root:root:root :is(select:focus-visible, .searchfield:focus-within) { outline: 3px solid Highlight; outline-offset: 2px; }
+  :root option:is(:hover, :focus) { outline: 2px solid Highlight; outline-offset: -2px; }
+  select::picker-icon { forced-color-adjust: none; background: CanvasText; }
+  :is(select, option)[style*='--strand']::before { forced-color-adjust: none; }
+}
+@media (prefers-reduced-motion: reduce) { :root[data-fields] :is(select, option, .searchfield), select::picker-icon { transition: none; } }

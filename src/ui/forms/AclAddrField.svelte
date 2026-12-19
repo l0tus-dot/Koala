@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { strandOf } from '../fibres';
   import Field from './Field.svelte';
   import type { AclRule, Project } from '../../model/types';
   import { vlanLabel } from './helpers';
@@ -34,10 +35,11 @@
     other = value === 'other';
     if (!other) rule[key] = { kind: 'net', cidr: value };
   }
+  const vlan = $derived(nets.find((x) => x.cidr === choice)?.vlan);
 </script>
 
 <div class="stack">
-<Field label={key === 'src' ? 'Source' : 'Destination'}>
+<Field label={key === 'src' ? 'Source' : 'Destination'} say={key === 'src' ? 'qui vient de' : 'et qui va vers'}>
   {#snippet children(id)}
   <select class="w-short" {id} aria-label="{key === 'src' ? 'Source' : 'Destination'} de la règle {n}" aria-describedby={desc} value={addr.kind}
     onchange={(e) => pickKind(e.currentTarget.value)}>
@@ -54,12 +56,13 @@
   </Field>
 {:else if addr.kind === 'net'}
   {#if nets.length}
-    <Field label="Réseau {text}">
+    <Field label="Réseau {text}" say="">
       {#snippet children(id)}
       <!-- Choix longs (VLAN, nom et réseau) : plus large qu'un simple nom. -->
-      <select class="w-name" style:--w="16rem" {id} data-vlan={nets.find((x) => x.cidr === choice)?.vlan} aria-label="Réseau {text} de la règle {n}" aria-describedby={desc} value={choice}
+      <select class="w-name" style:--w="16rem" {id} data-vlan={vlan}
+        style:--strand={strandOf(project.vlans, vlan)} aria-label="Réseau {text} de la règle {n}" aria-describedby={desc} value={choice}
         onchange={(e) => pickNet(e.currentTarget.value)}>
-        {#each nets as x (x)}<option value={x.cidr}>{x.label}</option>{/each}
+        {#each nets as x (x)}<option value={x.cidr} style:--strand={strandOf(project.vlans, x.vlan)}>{x.label}</option>{/each}
         <option value="other">Autre réseau…</option>
       </select>
       {/snippet}

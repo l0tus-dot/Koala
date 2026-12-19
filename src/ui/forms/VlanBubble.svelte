@@ -3,7 +3,7 @@
   import { networkInfo } from '../../addressing/ip';
   import type { Project } from '../../model/types';
   import { VLAN_BUBBLE_DELAY, bubblePosition } from '../bubble';
-  import { fiberOf } from '../fibres';
+  import { strandOf } from '../fibres';
   import { networkHint, vlanLabel } from './helpers';
   import VlanDetails from './VlanDetails.svelte';
 
@@ -32,7 +32,8 @@
   const found = $derived(target && vlanId ? project.vlans.filter((v) => v.id === Number(vlanId)) : []);
   const vlan = $derived(found[0]);
 
-  const spot = (el: EventTarget | null) => (el instanceof Element ? el.closest<HTMLElement>('[data-vlan]') : null);
+  /** Une option d'une liste ouverte ne compte pas : la bulle couvrirait la liste. */
+  const spot = (el: EventTarget | null) => (el instanceof Element && !(el instanceof HTMLOptionElement) ? el.closest<HTMLElement>('[data-vlan]') : null);
 
   async function show(el: HTMLElement) {
     clearTimeout(timer);
@@ -91,6 +92,7 @@
   function onfocusin(e: FocusEvent) {
     const el = spot(e.target);
     const field = e.target as HTMLElement;
+    if (field instanceof HTMLOptionElement) return hide();
     if (byPointer || !el || !field.matches(':focus-visible')) return;
     hide();
     focused = field;
@@ -118,9 +120,8 @@
   onfocusout={() => focused && hide()} onpointerout={(e) => !e.relatedTarget && leave()} onscrollcapture={place} onresize={place} />
 
 {#if vlan}
-  {@const fiber = fiberOf(project.vlans, vlan.id)}
   <div class="vlan-bubble" role="tooltip" id={uid} bind:this={bubble} style:top="{top}px" style:left="{left}px"
-    style:--strand={fiber ? `var(--fiber-${fiber})` : null}>
+    style:--strand={strandOf(project.vlans, vlan.id)}>
     {#if found.length > 1}<strong>VLAN {vlan.id}</strong><p>Numéro de VLAN en double dans le plan : à corriger.</p>
     {:else}
     <strong>{vlanLabel(vlan)}{vlan.network.trim() ? ` (${vlan.network.trim()})` : ''}</strong>

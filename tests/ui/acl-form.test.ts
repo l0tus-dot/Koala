@@ -54,6 +54,19 @@ const pick = (label: string, value: string, root: HTMLElement = document.body) =
   fireEvent.change(within(root).getByLabelText(label), { target: { value } });
 
 describe('formulaire ACL (routeur)', () => {
+  it('style « Phrase » : les mots remplacent le libellé des listes, jamais celui d’un champ à taper', async () => {
+    lycee();
+    await click('+ ACL étendue');
+    await pick('Protocole de la règle 1', 'tcp');
+    await pick('Source de la règle 1', 'host');
+    await pick('Destination de la règle 1', 'net');
+    await pick('Réseau destination de la règle 1', 'other');
+    await pick('Port de destination de la règle 1', 'other');
+    const labels = [...document.querySelectorAll<HTMLElement>('.rule label')];
+    expect(labels.map((l) => l.dataset.say).filter((say) => say !== undefined)).toEqual(['', 'le trafic', 'qui vient de', 'et qui va vers', '', 'sur le port']);
+    for (const l of labels) if (document.getElementById(l.getAttribute('for')!)!.tagName === 'INPUT') expect(l.dataset.say).toBeUndefined();
+  });
+
   it('rappel du deny implicite en tête de section', async () => {
     lycee();
     await openTab('acl');

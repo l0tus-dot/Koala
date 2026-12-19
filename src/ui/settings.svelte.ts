@@ -10,10 +10,14 @@ const FILE_APP = 'koala-parametres';
 type Raw = Record<string, unknown>;
 const isObject = (v: unknown): v is Raw => typeof v === 'object' && v !== null && !Array.isArray(v);
 
+/** Options retirées depuis : un ancien fichier de réglages peut encore les contenir, sans que ce soit une erreur. */
+const RETIRED = ['paneBars'];
+
 /** Valeurs par défaut, remplacées par celles de raw qui sont acceptables ; ignored : les autres. */
 function read(raw: Raw): { values: Settings; ignored: number } {
-  const good = Object.entries(raw).filter(([id, v]) => OPTION_IDS.includes(id as OptionId) && isValid(id as OptionId, v));
-  return { values: { ...defaultSettings(), ...Object.fromEntries(good) }, ignored: Object.keys(raw).length - good.length };
+  const known = Object.entries(raw).filter(([id]) => !RETIRED.includes(id));
+  const good = known.filter(([id, v]) => OPTION_IDS.includes(id as OptionId) && isValid(id as OptionId, v));
+  return { values: { ...defaultSettings(), ...Object.fromEntries(good) }, ignored: known.length - good.length };
 }
 
 function parse(text: string | null): Raw {
@@ -128,6 +132,7 @@ osDark?.addEventListener('change', (e) => (dark = e.matches));
 function apply(): void {
   const { dataset, style } = document.documentElement;
   dataset.theme = settings.theme === 'system' ? (dark ? 'dark' : 'light') : settings.theme;
+  dataset.fields = settings.fields;
   if (settings.contrast) dataset.contrast = 'high';
   else delete dataset.contrast;
   if (settings.motion === 'reduced') dataset.motion = 'reduced';

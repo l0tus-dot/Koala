@@ -1,5 +1,15 @@
 # Notes de version
 
+## À venir
+
+### Modifié
+
+- **Formulaire plus large** : la configuration générée prend par défaut environ un tiers de la place à droite du menu, au lieu de 43 %. Une largeur déjà réglée à la main ne change pas, pas plus qu'avec « Ajustement à la place disponible » désactivé.
+- **Formulaire plus aéré** : plus d'espace entre les champs ; le menu des catégories ne passe à gauche que s'il laisse assez de place.
+- **Largeur des zones** : le bord du menu et celui de la configuration s'allument au survol ; le reste du temps, ils sont invisibles. L'option « Barres de largeur » disparaît des paramètres.
+- **Recherche** : la touche « / » y mène, les mots trouvés sont surlignés et « ✕ » efface. Celle d'un équipement affiche aussi le nombre de résultats.
+- **Menus déroulants** : nouveau style, commun avec les recherches, et la couleur du VLAN devant son nom. Par défaut, « Phrase » : des mots soulignés, et une règle d'ACL se lit d'une traite. « Surligneur » se choisit dans les paramètres. Dans Firefox, la liste ouverte reste celle du système, sans couleur de VLAN.
+
 ## 1.7.0 (décembre 2026)
 
 ### Ajouté

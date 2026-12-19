@@ -118,3 +118,31 @@ test('un mot de passe saisi n’est jamais gardé par le navigateur, même aprè
   await page.reload();
   expect(await dump()).not.toContain('Secret-Tr3s-Unique');
 });
+
+test('largeurs : le formulaire prend les deux tiers par défaut, une largeur déjà enregistrée est respectée, la barre règle toujours', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  const widthOf = async (zone: string) => (await page.locator(zone).first().boundingBox())!.width;
+  const open = async () => {
+    await page.getByLabel('Fichier projet').setInputFiles('docs/exemples/lycee-koala.json');
+    await page.getByRole('button', { name: /^SW1\b/ }).first().click();
+  };
+  await page.goto('/');
+  await page.getByRole('button', { name: 'Passer' }).click();
+  await open();
+  expect(await widthOf('.editor') / await widthOf('.output')).toBeCloseTo(2, 1);
+
+  const bar = page.getByRole('separator', { name: /formulaire/i });
+  const box = (await bar.boundingBox())!;
+  await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(box.x + box.width / 2 - 200, box.y + box.height / 2, { steps: 4 });
+  await page.mouse.up();
+  const chosen = await widthOf('.editor');
+  expect(chosen).toBeLessThan(620);
+
+  await page.reload();
+  await page.locator('.editor').or(page.getByRole('button', { name: /Reprendre/ })).first().waitFor();
+  if (!(await page.locator('.editor').count())) await page.getByRole('button', { name: /Reprendre/ }).first().click();
+  await page.getByRole('button', { name: /^SW1\b/ }).first().click();
+  expect(await widthOf('.editor')).toBeCloseTo(chosen, 0);
+});

@@ -139,6 +139,16 @@ describe('bulle de détails d’un VLAN', () => {
     expect(bubble()).toBeNull();
   });
 
+  it('option survolée dans une liste ouverte : pas de bulle par-dessus la liste', async () => {
+    const select = document.body.appendChild(document.createElement('select'));
+    select.dataset.vlan = '10';
+    const option = select.appendChild(document.createElement('option'));
+    await fireEvent.pointerOver(option);
+    await wait(VLAN_BUBBLE_DELAY * 2);
+    expect(bubble()).toBeNull();
+    select.remove();
+  });
+
   it('autre VLAN choisi au clavier dans une liste : la bulle suit', async () => {
     open((_, r) => { r.roas = { iface: 'Gi0/0', vlanIds: [15, 30], nativeVlan: 15, helperAddress: '' } as RouterDevice['roas']; }, 'router');
     await openTab('roas');

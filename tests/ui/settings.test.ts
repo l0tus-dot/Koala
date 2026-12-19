@@ -161,6 +161,18 @@ describe('export et import', () => {
     expect(importSettings('{"app":"koala-parametres","settings":{"theme":"light","textSize":"grand","futur":1}}')).toEqual({ ok: true, ignored: 2 });
     expect(settings.theme).toBe('light');
   });
+
+  it('une option retirée depuis (« Barres de largeur ») ne compte pas comme une valeur ignorée', () => {
+    expect(importSettings('{"app":"koala-parametres","settings":{"theme":"dark","paneBars":false}}')).toEqual({ ok: true, ignored: 0 });
+    expect(settings.theme).toBe('dark');
+  });
+
+  it('style des menus et recherches : « Phrase » au départ, « Surligneur » posé sur la page', async () => {
+    expect(document.documentElement.dataset.fields).toBe('phrase');
+    settings.fields = 'marker';
+    await tick();
+    expect(document.documentElement.dataset.fields).toBe('marker');
+  });
 });
 
 describe('effet sur la page entière', () => {

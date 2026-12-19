@@ -1,12 +1,13 @@
 <script lang="ts">
   import { tick } from 'svelte';
   import DecorChoice from './DecorChoice.svelte';
+  import Marked from './Marked.svelte';
   import Segmented from './forms/Segmented.svelte';
   import { OPTIONS, defaultSettings, isValid, type Option, type OptionId } from './settings-list';
   import { settings } from './settings.svelte';
 
   /** Une option de la page « Paramètres » : son contrôle découle de son type (settings-list.ts). */
-  let { id }: { id: OptionId } = $props();
+  let { id, query = '' }: { id: OptionId; query?: string } = $props();
   const uid = $props.id();
   // Le type précis de chaque option est vérifié par isValid : ici, toutes passent par le même chemin.
   const store = settings as Record<string, unknown>;
@@ -41,7 +42,7 @@
 
 <div class="row" class:wide={option.type === 'choice' && option.preview} data-option={id} bind:this={row}>
   <div class="text">
-    {#if option.type === 'choice'}<span class="name">{option.label}</span>{:else}<label class="name" for={uid}>{option.label}</label>{/if}
+    {#if option.type === 'choice'}<span class="name"><Marked text={option.label} {query} /></span>{:else}<label class="name" for={uid}><Marked text={option.label} {query} /></label>{/if}
     {#if option.help}<p class="hint" id="{uid}-help">{option.help}</p>{/if}
     {#if idle}<p class="idle">{idle}</p>{/if}
     {#if refused}<p class="field-err" id="{uid}-err" role="alert">{refused} « {store[id]} » est gardé.</p>{/if}

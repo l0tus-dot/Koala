@@ -20,6 +20,12 @@ export function fiberOf(vlans: Vlan[], id: number): number | null {
   return i < 0 ? null : (i % FIBERS.length) + 1;
 }
 
+/** Couleur du brin d'un VLAN, pour style:--strand ; null s'il n'est pas dans le plan. */
+export function strandOf(vlans: Vlan[], id: number | undefined): string | null {
+  const fiber = id === undefined ? null : fiberOf(vlans, id);
+  return fiber ? `var(--fiber-${fiber})` : null;
+}
+
 const VLAN_REFS = [/^vlan (\d+)$/, /^interface vlan ?(\d+)$/i, /switchport access vlan (\d+)$/, /encapsulation dot1Q (\d+)/i];
 
 /**

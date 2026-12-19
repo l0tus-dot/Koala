@@ -1,7 +1,7 @@
 <script lang="ts">
   import { tick } from 'svelte';
   import type { Vlan } from '../../model/types';
-  import { FIBERS, fiberOf } from '../fibres';
+  import { FIBERS, strandOf } from '../fibres';
   import { vlanLabel } from './helpers';
 
   /**
@@ -28,21 +28,20 @@
   <!-- Nom : label (aria-label) ou le libellé du champ (« <id>-label ») ; l'id va au choix courant, que le libellé vise. -->
   <div bind:this={radios} class="vlan-radios" role="radiogroup" aria-label={label} aria-labelledby={label ? undefined : `${id}-label`} aria-describedby={describedby}>
     {#each list as v (v)}
-      {@const fiber = fiberOf(vlans, v.id)}
-      <label class="chip" data-vlan={v.id} style:--strand={fiber ? `var(--fiber-${fiber})` : null}>
+      <label class="chip" data-vlan={v.id} style:--strand={strandOf(vlans, v.id)}>
         <input type="radio" id={picked === v.id ? id : undefined} {name} value={v.id} checked={picked === v.id} onchange={() => (value = v.id)} />
         <span class="dot" aria-hidden="true"></span>{vlanLabel(v)}
       </label>
     {/each}
   </div>
 {:else}
-  <select class="w-name" {id} data-vlan={value} aria-label={label} aria-describedby={describedby} bind:value={() => picked, (v) => v !== undefined && (value = v)} onchange={keepFocus}>
+  <select class="w-name" {id} data-vlan={value} style:--strand={strandOf(vlans, picked)} aria-label={label} aria-describedby={describedby} bind:value={() => picked, (v) => v !== undefined && (value = v)} onchange={keepFocus}>
     {#if mixed}<option value={undefined}>(VLAN différents)</option>{/if}
     {#if !mixed && !vlans.some((v) => v.id === value)}
       <option value={value}>{Number.isNaN(value) ? '?' : value ?? '?'} (absent du plan)</option>
     {/if}
     {#each list as v (v)}
-      <option value={v.id}>{vlanLabel(v)}</option>
+      <option value={v.id} style:--strand={strandOf(vlans, v.id)}>{vlanLabel(v)}</option>
     {/each}
   </select>
 {/if}

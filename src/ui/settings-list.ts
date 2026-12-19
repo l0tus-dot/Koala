@@ -56,13 +56,18 @@ export const OPTIONS = {
     category: 'look', type: 'choice', default: 'wood', label: 'Décorations', help: 'Des dessins discrets autour de ton travail. Le changement est immédiat.',
     options: DECORS, preview: true, idle: (s) => s.contrast === true && 'Masquées tant que « Contraste renforcé » est activé.',
   },
+  fields: {
+    category: 'look', type: 'choice', default: 'phrase', label: 'Style des menus et recherches',
+    help: '« Phrase » : des mots soulignés, et une règle d’ACL se lit d’une traite. « Surligneur » : un trait sous le champ, un coup de surligneur sur le choix.',
+    options: [{ value: 'phrase', label: 'Phrase' }, { value: 'marker', label: 'Surligneur' }],
+  },
 
   menuCollapsed: {
     category: 'menu', type: 'toggle', default: false, label: 'Menu replié', help: 'Une colonne étroite, avec les icônes et les noms.',
   },
   sideWidth: {
     category: 'menu', type: 'range', default: null, min: 208, max: 384, step: 8, unit: 'px', label: 'Largeur du menu',
-    help: 'Se règle aussi avec la barre au bord du menu, si elle est affichée.', idle: (s) => s.menuCollapsed === true && 'Sans effet tant que le menu est replié.',
+    help: 'Se règle aussi en glissant le bord du menu.', idle: (s) => s.menuCollapsed === true && 'Sans effet tant que le menu est replié.',
   },
   deviceSort: {
     category: 'menu', type: 'choice', default: 'added', label: 'Ordre des équipements',
@@ -87,11 +92,6 @@ export const OPTIONS = {
     category: 'work', type: 'choice', default: 'right', label: 'Place de la configuration générée',
     help: 'Masquée, elle reste sur la page « Configurations ». Un équipement seul la montre toujours.',
     options: [{ value: 'right', label: 'À droite' }, { value: 'below', label: 'Dessous' }, { value: 'hidden', label: 'Masquée' }],
-  },
-  paneBars: {
-    category: 'work', type: 'toggle', default: true, label: 'Barres de largeur',
-    help: 'Elles règlent la largeur du menu et du formulaire en les glissant. Masquées, les largeurs choisies restent.',
-    idle: (s) => s.menuCollapsed === true && s.outputPosition === 'below' && 'Sans effet tant que le menu est replié et que la configuration est dessous.',
   },
   fitSpace: {
     category: 'work', type: 'toggle', default: true, label: 'Ajustement à la place disponible',
