@@ -92,7 +92,7 @@
     cursor: col-resize; touch-action: none; user-select: none;
   }
   /* Au repos, rien : le bord des zones suffit. Le trait apparaît au survol, au focus et pendant le réglage. */
-  .splitter::before { content: ''; position: absolute; inset: 0 auto 0 0; width: 3px; background: var(--accent); opacity: 0; transition: opacity 0.12s; }
+  .splitter::before { content: ''; position: absolute; inset: 0 auto 0 0; width: 3px; background: var(--accent); opacity: 0; transition: opacity var(--motion-fast); }
   /*
    * Au doigt : déborde aussi dans la marge de la zone réglée, sans couvrir de bouton. Une barre de défilement
    * classique (tablette Windows) est couverte en partie : on y fait défiler en touchant le contenu.

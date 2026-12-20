@@ -1,9 +1,11 @@
 <script lang="ts">
   import { DECORS } from './decor';
   import Decor from './Decor.svelte';
+  import Marked from './Marked.svelte';
+  import type { Finder } from './settings-search';
 
   /** Choix des décorations : chaque bouton radio montre Koala en miniature, avec les vrais dessins et les couleurs du thème. */
-  let { value = $bindable(), label, describedby }: { value: string; label: string; describedby?: string } = $props();
+  let { value = $bindable(), label, describedby, query = '' }: { value: string; label: string; describedby?: string; query?: string | Finder } = $props();
   const name = $props.id();
 </script>
 
@@ -17,7 +19,7 @@
         <Decor zone="page" set={d.value} area="2 / 2 / 3 / 3" />
         <span class="sheet"><b>Plan<Decor zone="title" set={d.value} /></b><i></i><i></i></span>
       </span>
-      <span class="pick"><input type="radio" {name} value={d.value} checked={value === d.value} onchange={() => (value = d.value)} />{d.label}</span>
+      <span class="pick"><input type="radio" {name} value={d.value} checked={value === d.value} onchange={() => (value = d.value)} /><Marked text={d.label} {query} /></span>
       <span class="note">{d.note}</span>
     </label>
   {/each}
@@ -25,9 +27,9 @@
 
 <style>
   /* Trois par ligne au plus. */
-  .choices { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(14rem, 100%), 1fr)); gap: 0.75rem; width: 100%; }
+  .choices { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(13rem, 100%), 1fr)); gap: 0.75rem; width: 100%; }
   label {
-    display: flex; flex-direction: column; align-items: stretch; gap: 0.35rem; padding: 0.5rem; border: 1px solid var(--border); border-radius: 8px; cursor: pointer;
+    display: flex; flex-direction: column; align-items: stretch; gap: 0.35rem; padding: 0.5rem; border: 1px solid var(--border); border-radius: 8px; background: var(--surface); cursor: pointer;
   }
   label:hover { border-color: var(--accent); }
   /* Choisi : bordure doublée et gras, en plus du bouton radio. */

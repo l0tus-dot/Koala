@@ -28,7 +28,7 @@
   /* Le trait se découvre de gauche à droite, comme la main qui surligne. Marges négatives : ses bouts arrondis dépassent. */
   path {
     fill: none; stroke: var(--marker); stroke-width: 12; stroke-linecap: round; vector-effect: non-scaling-stroke;
-    clip-path: inset(-12px 110% -12px -12px); transition: clip-path 0.26s cubic-bezier(0.3, 0.7, 0.3, 1);
+    clip-path: inset(-12px 110% -12px -12px); transition: clip-path var(--motion-base) var(--ease-out);
   }
   .second { stroke: var(--marker-2); }
   .main path:not(.second), .marker:is(:hover, :focus-visible, :active, [aria-expanded='true']) path:not(.second),

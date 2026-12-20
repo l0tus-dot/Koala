@@ -55,7 +55,7 @@
   /* Même flèche que les sections du formulaire. */
   .options summary::after {
     content: ''; flex: none; width: 1rem; height: 1rem; background: var(--muted);
-    mask: var(--icon-chevron) no-repeat center / contain; transition: transform 0.2s ease-out;
+    mask: var(--icon-chevron) no-repeat center / contain; transition: transform var(--motion-base) var(--ease-out);
   }
   .options[open] summary::after { transform: rotate(180deg); }
   .opt-title { font-weight: 600; }

@@ -8,10 +8,12 @@
   import PaneSplitter from './PaneSplitter.svelte';
   import { paneWidths } from './panes.svelte';
   import { settings } from './settings.svelte';
+  import { openConfigs } from './motion/shared.svelte';
+  import Ticker from './motion/Ticker.svelte';
   import PlanPanel from './PlanPanel.svelte';
   import { tick } from 'svelte';
   import { deviceName, plural } from './devices';
-  import { app, formFocus, neighbourDevice, outputPosition, selectedDevice, showConfigs, showPlan, stepDevice, switchToFullProject } from './state.svelte';
+  import { app, formFocus, neighbourDevice, outputPosition, selectedDevice, showPlan, stepDevice, switchToFullProject } from './state.svelte';
 
   let planLink = $state<HTMLButtonElement>();
 
@@ -89,7 +91,7 @@
         {#if single}
           <div class="single-note">
             <p>Mode équipement seul : les VLANs se saisissent dans le formulaire.</p>
-            <button type="button" class="small" onclick={toFullProject}>Passer en projet complet</button>
+            <button type="button" class="small go" onclick={toFullProject}>Passer en projet complet</button>
           </div>
         {:else}
           <button bind:this={planLink} type="button" class="plan-link" class:current={planView} aria-current={planView ? 'true' : undefined}
@@ -99,11 +101,11 @@
             </svg>
             <span class="plan-names">
               <strong>Plan d'adressage</strong>
-              <small>{plural(app.project.vlans.length, 'VLAN')}</small>
+              <small><Ticker value={app.project.vlans.length} />{plural(app.project.vlans.length, 'VLAN').replace(/^\d+/, '')}</small>
             </span>
           </button>
           <button type="button" class="plan-link" class:current={configsView} aria-current={configsView ? 'true' : undefined}
-            title={settings.menuCollapsed ? 'Configurations' : undefined} onclick={showConfigs}>
+            title={settings.menuCollapsed ? 'Configurations' : undefined} onclick={openConfigs}>
             <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" focusable="false">
               <path d="M8 3h8l4 4v10H8zM16 3v4h4M8 7H4v14h12v-4M11.5 10.5h5M11.5 13.5h5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" />
             </svg>

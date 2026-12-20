@@ -21,8 +21,8 @@
     min-block-size: var(--target-size); cursor: pointer;
   }
   label:hover { background: color-mix(in srgb, var(--accent) 10%, transparent); }
-  /* Choisi : plaque pleine et gras, pas seulement une teinte. */
-  label:has(:checked) { background: var(--accent); color: var(--accent-text); font-weight: 600; }
+  /* Choisi : surligné et en gras, comme les choix des paramètres ; la plaque pleine est réservée à l'action principale. */
+  label:has(:checked) { background: var(--marker-2); color: var(--marker-ink); font-weight: 700; }
   label:has(:focus-visible) { outline: 3px solid var(--accent); outline-offset: 2px; }
   input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer; }
   @media (forced-colors: active) { label:has(:checked) { outline: 2px solid Highlight; } }

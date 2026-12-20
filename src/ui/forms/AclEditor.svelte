@@ -101,7 +101,7 @@
   </div>
   <FieldAlerts {list} id="{uid}-alerts" />
   {#if !typed && acl.type !== 'standard'}
-    <div class="actions"><button type="button" class="small" onclick={() => pickType('standard')}>Convertir en ACL standard</button></div>
+    <div class="actions"><button type="button" class="quiet" onclick={() => pickType('standard')}>Convertir en ACL standard</button></div>
   {/if}
   {#if ignored}<p class="hint">En standard, seule la source compte.</p>{/if}
   <div class="rules" bind:this={rows}>
@@ -110,7 +110,7 @@
         onmove={move} onremove={removeRule} />
     {/each}
   </div>
-  <div class="actions"><button type="button" class="add" bind:this={addButton} onclick={addRule}>+ Règle</button></div>
+  <div class="actions"><button type="button" class="add" bind:this={addButton} onclick={addRule}><span class="plus">+</span> Règle</button></div>
 </div>
 
 <style>

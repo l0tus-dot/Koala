@@ -3,6 +3,7 @@
   import type { NatConfig } from '../../model/types';
   import type { Alert } from '../../validation/types';
   import { fieldAlerts } from '../state.svelte';
+  import { shake } from '../motion/motion';
   import FieldAlerts from './FieldAlerts.svelte';
   import { describedBy } from './helpers';
 
@@ -27,6 +28,7 @@
     if (!text) return;
     if (nat.sources.includes(text)) {
       duplicate = true;
+      shake(input);
       return;
     }
     nat.sources.push(text);
@@ -57,7 +59,7 @@
   <div class="actions">
     <Field label="Réseau à traduire">
       {#snippet children(id)}<input class="w-cidr" {id} type="text" spellcheck="false" autocapitalize="off" bind:this={input} bind:value={draft} placeholder="192.168.50.0/24"
-        aria-describedby={duplicate ? `${uid}-dup` : undefined} oninput={() => (duplicate = false)}
+        aria-invalid={duplicate} aria-describedby={duplicate ? `${uid}-dup` : undefined} oninput={() => (duplicate = false)}
         onkeydown={(e) => { if (e.key === 'Enter') { e.preventDefault(); add(); } }} />{/snippet}
     </Field>
     <button type="button" class="small" aria-label="Ajouter le réseau" onclick={add}>Ajouter</button>

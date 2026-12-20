@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { onMount } from 'svelte';
+  import { onMount, untrack } from 'svelte';
   import { canDetailVlans } from '../generators/cisco-ios/vlan-details';
   import type { Block, BlockId } from '../generators/types';
   import type { Device, Project } from '../model/types';
@@ -10,18 +10,31 @@
   import Decor from './Decor.svelte';
   import DeviceConfig from './DeviceConfig.svelte';
   import DeviceIcon from './DeviceIcon.svelte';
+  import { configsMemory, openDevice, shared } from './motion/shared.svelte';
   import PasteNotes from './PasteNotes.svelte';
   import { countLevels, deviceName, plural } from './devices';
   import { configsOptionsPanel, excludedBlocks, excludedDevices, setBlockIncluded } from './output-prefs.svelte';
   import { settings } from './settings.svelte';
   import StatusBadge from './StatusBadge.svelte';
-  import { app, formFocus, orderedDevices, projectSnapshot, selectDevice } from './state.svelte';
+  import { formFocus, orderedDevices, projectSnapshot } from './state.svelte';
 
   /** Page « Configurations » : celles de tous les équipements, avec ce qui part dans les fichiers. */
   let { project }: { project: Project } = $props();
   const uid = $props.id();
   let title = $state<HTMLElement>();
   // Projet ouvert directement sur cette page (paramètres) : le focus y va, comme sur le plan ou un équipement.
+  // Retour sur la page : même défilement, mêmes équipements dépliés. Le volet défile ; sur écran étroit, c'est la page.
+  untrack(() => { if (configsMemory.project !== project) Object.assign(configsMemory, { project, top: 0, folded: {} }); });
+  onMount(() => {
+    const pane = title?.closest('.pane') ?? document.documentElement;
+    if (configsMemory.top) {
+      pane.scrollTop = configsMemory.top;
+      if (!pane.scrollTop) document.documentElement.scrollTop = configsMemory.top;
+    }
+    const save = () => (configsMemory.top = pane.scrollTop || document.documentElement.scrollTop);
+    addEventListener('scroll', save, { capture: true, passive: true });
+    return () => removeEventListener('scroll', save, { capture: true });
+  });
   onMount(() => {
     if (!formFocus.pending) return;
     formFocus.pending = false;
@@ -49,23 +62,17 @@
   });
 
   /** Équipements dépliés ou repliés à la main ; sinon, seul un équipement unique montre sa configuration d'emblée. */
-  let changed = $state<Record<string, boolean>>({});
+  const changed = $derived(configsMemory.folded);
   const folded = $derived(Object.fromEntries(project.devices.map((d) => [d.id, changed[d.id] ?? project.devices.length > 1])));
   const allFolded = $derived(project.devices.every((d) => folded[d.id]));
   function foldAll() {
     const next = !allFolded;
-    changed = Object.fromEntries(project.devices.map((d) => [d.id, next]));
+    configsMemory.folded = Object.fromEntries(project.devices.map((d) => [d.id, next]));
   }
 
   function include(id: string, on: boolean) {
     if (on) delete excludedDevices[id];
     else excludedDevices[id] = true;
-  }
-
-  /** Ouvre le formulaire de l'équipement, focus sur son titre. */
-  function edit(id: string) {
-    formFocus.pending = true;
-    selectDevice(id);
   }
 
   let message = $state('');
@@ -133,7 +140,7 @@
 <div class="head">
   <h2 tabindex="-1" bind:this={title}>Configurations<Decor zone="title" /></h2>
   {#if project.devices.length}
-    <button type="button" onclick={foldAll}>{allFolded ? 'Tout déplier' : 'Tout replier'}</button>
+    <button type="button" class="quiet" onclick={foldAll}>{allFolded ? 'Tout déplier' : 'Tout replier'}</button>
     <button type="button" class="primary" onclick={downloadAll}>Tout télécharger</button>
   {/if}
 </div>
@@ -167,14 +174,14 @@
       {@const out = !!excludedDevices[d.id]}
       <section class="device" class:out class:folded={folded[d.id]} aria-labelledby="{uid}-{d.id}">
         <div class="dhead">
-          <h3 id="{uid}-{d.id}"><button type="button" class="fold" aria-expanded={!folded[d.id]} onclick={() => (changed[d.id] = !folded[d.id])}>
-            <DeviceIcon kind={d.kind} /><span>{deviceName(d)}</span></button></h3>
+          <h3 id="{uid}-{d.id}"><button type="button" class="fold" aria-expanded={!folded[d.id]} aria-controls={folded[d.id] ? undefined : `${uid}-${d.id}-body`} onclick={() => (changed[d.id] = !folded[d.id])}>
+            <DeviceIcon kind={d.kind} /><span class="name" style:view-transition-name={shared.id === d.id ? 'koala-device' : null}>{deviceName(d)}</span></button></h3>
           <StatusBadge deviceId={d.id} />
           <span class="check"><label><input type="checkbox" checked={!out} onchange={(e) => include(d.id, e.currentTarget.checked)} />
             Inclure{' '}<span class="visually-hidden">{deviceName(d)} dans « Tout télécharger »</span></label></span>
-          <button type="button" class="small" onclick={() => edit(d.id)}>Modifier{' '}<span class="visually-hidden">{deviceName(d)}</span></button>
+          <button type="button" class="small go" onclick={() => openDevice(d.id)}>Modifier{' '}<span class="visually-hidden">{deviceName(d)}</span></button>
         </div>
-        <DeviceConfig device={d} blocks={configs.get(d.id) ?? null} nested folded={folded[d.id]} />
+        <DeviceConfig device={d} blocks={configs.get(d.id) ?? null} nested folded={folded[d.id]} bodyId="{uid}-{d.id}-body" />
       </section>
     {/each}
   </div>
@@ -210,9 +217,8 @@
   /* Même flèche que les sections du formulaire. */
   .fold::after {
     content: ''; flex: none; width: 1rem; height: 1rem; background: var(--muted);
-    mask: var(--icon-chevron) no-repeat center / contain; transition: transform 0.2s ease-out;
+    mask: var(--icon-chevron) no-repeat center / contain; transition: transform var(--motion-base) var(--ease-out);
   }
   .fold[aria-expanded='true']::after { transform: rotate(180deg); }
-  @media (prefers-reduced-motion: reduce) { .fold::after { transition: none; } }
   @media (forced-colors: active) { .fold::after { forced-color-adjust: none; background: CanvasText; } }
 </style>

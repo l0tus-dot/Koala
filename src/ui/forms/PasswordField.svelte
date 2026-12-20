@@ -17,7 +17,7 @@
     <input class="w-name" {id} type={shown ? 'text' : 'password'} autocomplete="off" spellcheck="false" autocapitalize="off"
       aria-describedby={describedBy(alerts, `${id}-alerts`)} bind:value />
     <!-- Nom accessible = texte affiché + précision (WCAG 2.5.3) : il change avec lui, sans aria-pressed. -->
-    <button type="button" class="small" aria-label="{shown ? 'Masquer' : 'Afficher'} le mot de passe {what}"
+    <button type="button" class="quiet" aria-label="{shown ? 'Masquer' : 'Afficher'} le mot de passe {what}"
       onclick={() => (shown = !shown)}>{shown ? 'Masquer' : 'Afficher'}</button>
   </span>
 </div>

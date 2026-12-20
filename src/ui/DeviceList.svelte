@@ -4,7 +4,11 @@
   import { deviceName, modelName } from './devices';
   import { settings } from './settings.svelte';
   import StatusBadge from './StatusBadge.svelte';
-  import { addDevice, orderedDevices, selectDevice } from './state.svelte';
+  import { tick, untrack } from 'svelte';
+  import { cascade, collapse } from './motion/motion';
+  import { reorder, type Step } from './motion/reorder';
+  import { swipe } from './motion/swipe';
+  import { addDevice, app, deleteDevice, moveDevice, orderedDevices, selectDevice } from './state.svelte';
 
   /** current : équipement marqué comme affiché (null en vue plan : aucun). */
   let { project, current: shown }: { project: Project; current: string | null } = $props();
@@ -12,41 +16,108 @@
 
   // Mode équipement seul : pas d'ajout, sauf s'il ne reste aucun équipement.
   const canAdd = $derived(project.mode !== 'single' || project.devices.length === 0);
+
+  /** Rangés par un tri automatique (paramètres), les équipements ne se déplacent pas : il les remettrait en place. */
+  const movable = $derived(settings.deviceSort === 'added' && project.devices.length > 1);
+  let said = $state('');
+  /** Déplacement au clavier, dit aux lecteurs d'écran. */
+  function onstep(step: Step, from: number, at: number) {
+    const place = `place ${at + 1} sur ${project.devices.length}`;
+    const name = deviceName(project.devices[step === 'drop' ? at : from]);
+    said = {
+      grab: `${name} saisi, ${place}. Flèches pour déplacer, Espace pour déposer, Échap pour annuler.`,
+      move: `${name}, ${place}.`, drop: `${name} déposé, ${place}.`, cancel: `Déplacement annulé, ${name} reste à sa place.`,
+    }[step];
+  }
+
+  let list = $state<HTMLElement>();
+  /** Suppression au clavier ou par glissement, sans question : un message propose de l'annuler. Le focus va à la carte voisine. */
+  async function remove(id: string) {
+    const order = orderedDevices(project).map((d) => d.id);
+    const focused = document.activeElement?.closest<HTMLElement>('.card')?.dataset.deviceId === id;
+    const at = order.indexOf(id);
+    deleteDevice(id);
+    if (!focused) return;
+    await tick();
+    const next = order[at + 1] ?? order[at - 1];
+    (list?.querySelector<HTMLElement>(`[data-device-id="${next}"]`) ?? document.querySelector<HTMLElement>('.add-switch'))?.focus();
+  }
 </script>
 
-<ul class="devices">
+<ul class="devices" bind:this={list} {@attach (ul) => untrack(() => cascade(ul, app.project))}
+  {@attach movable && ((ul) => reorder(ul, { onmove: (from, to) => moveDevice(project.devices[from].id, to), onstep }))}>
   {#each orderedDevices(project) as d (d.id)}
     {@const current = d.id === shown}
-    <li>
+    <li transition:collapse>
+      <span class="bin" aria-hidden="true"><span>Supprimer</span></span>
       <button type="button" class="card {d.kind}" class:current aria-current={current ? 'true' : undefined}
-        aria-keyshortcuts="Alt+ArrowUp Alt+ArrowDown" data-device-id={d.id} title={[settings.menuCollapsed && `${deviceName(d)} (${modelName(d.model)})`, project.devices.length > 1 && 'Alt + ↑/↓ pour changer d’équipement'].filter(Boolean).join('\n') || undefined} onclick={() => selectDevice(d.id)}>
+        aria-keyshortcuts="Alt+ArrowUp Alt+ArrowDown Delete" {@attach (el) => swipe(el, () => remove(d.id))}
+        onkeydown={(e) => { if (e.key === 'Delete') { e.preventDefault(); remove(d.id); } }} data-device-id={d.id} title={[settings.menuCollapsed && `${deviceName(d)} (${modelName(d.model)})`, project.devices.length > 1 && 'Alt + ↑/↓ pour changer d’équipement'].filter(Boolean).join('\n') || undefined} onclick={() => selectDevice(d.id)}>
         <DeviceIcon kind={d.kind} />
         <span class="names">
           <span class="line"><strong class="host">{deviceName(d)}</strong><StatusBadge deviceId={d.id} compact /></span>
           <small class="model">{modelName(d.model)}</small>
         </span>
       </button>
+      {#if movable}
+        <button type="button" class="grip" aria-label="Déplacer {deviceName(d)}" title="Glisser pour déplacer (clavier : Espace, puis les flèches)">
+          <svg viewBox="0 0 6 14" width="6" height="14" aria-hidden="true"><path d="M1 2h.01M5 2h.01M1 7h.01M5 7h.01M1 12h.01M5 12h.01" /></svg>
+        </button>
+      {/if}
     </li>
   {/each}
 </ul>
+<p role="status" class="visually-hidden">{said}</p>
 {#if project.devices.length === 0}
   <p class="hint">Aucun équipement : ajoute un switch ou un routeur.</p>
 {/if}
 {#if canAdd}
   <div class="actions">
-    <button type="button" class="small add add-switch" onclick={() => addDevice('switch')}>+ Switch</button>
-    <button type="button" class="small add add-router" onclick={() => addDevice('router')}>+ Routeur</button>
+    <button type="button" class="rail-add add-switch" onclick={() => addDevice('switch')}>+ Switch</button>
+    <button type="button" class="rail-add add-router" onclick={() => addDevice('router')}>+ Routeur</button>
   </div>
 {/if}
 
 <style>
-  .devices { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 0.25rem; }
+  /* overflow-anchor : une carte déplacée n'emmène pas le défilement avec elle. */
+  .devices { overflow-anchor: none; --row-gap: 0.25rem; list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: var(--row-gap); }
+  /* Glisser une carte : le fond dit ce qui va arriver, et se remplit de rouge dès qu'un relâchement supprimerait. */
+  li { position: relative; border-radius: 6px; }
+  li:global(:is([data-swipe], [inert])) { overflow: clip; }
+  .bin {
+    position: absolute; inset: 0; display: flex; align-items: center; padding: 0 0.7rem; border-radius: inherit;
+    visibility: hidden; background: color-mix(in srgb, var(--rail-ink) 12%, transparent); font-size: 0.85rem; font-weight: 600;
+    transition: background-color var(--motion-fast);
+  }
+  li:global([data-swipe]) .bin { visibility: visible; }
+  li:global([data-side='left']) .bin { justify-content: flex-end; }
+  li:global([data-swipe='armed']) .bin { background: #b3261e; color: #fff; }
+  li:global([data-swipe]) .card { position: relative; background: var(--rail); border-color: var(--rail-muted); }
+  li:global([data-swipe]) .card.current { background: var(--rail-on); }
+  :global(.collapsed) .bin span { display: none; }
+  /* Poignée : dans la marge gauche de la carte, sans place à elle. Au doigt, seule à ne pas faire défiler. */
+  .grip {
+    position: absolute; inset: 0 auto 0 0; width: 1.2rem; display: flex; align-items: center; justify-content: flex-start; padding: 0 0 0 0.15rem;
+    border-color: transparent; background: none; color: var(--muted); cursor: grab; touch-action: none; opacity: 0;
+    transition: opacity var(--motion-fast);
+  }
+  .grip path { stroke: currentColor; stroke-width: 1.75; stroke-linecap: round; }
+  li:hover .grip, .grip:focus-visible { opacity: 1; }
+  .card.current + .grip { color: var(--rail-on-muted); }
+  @media (any-pointer: coarse) { .grip { width: 1.75rem; opacity: 1; } }
+  li:global([data-swipe]) .grip { opacity: 0; }
+  /* Carte saisie : sa ligne marque l'emplacement de dépôt. */
+  li:global([data-drag]) { background: color-mix(in srgb, var(--rail-ink) 10%, transparent); outline: 1px dashed var(--rail-muted); outline-offset: -1px; cursor: grabbing; }
+  li:global(:is([data-drag], [data-drop])) { z-index: 1; }
+  li:global(:is([data-drag], [data-drop])) .card { position: relative; background: var(--rail); border-color: var(--rail-muted); box-shadow: 0 4px 14px rgb(0 0 0 / 0.35); }
+  li:global(:is([data-drag], [data-drop])) .card.current { background: var(--rail-on); }
+  li:global([data-drag]) .grip:not(:focus-visible) { opacity: 0; }
   /* Carte : la couleur du type vit dans le pictogramme ; la sélection, dans le fond et la bordure d'accent. */
   .card {
     width: 100%; display: flex; align-items: center; gap: 0.6rem; text-align: left; padding: 0.45rem 0.6rem;
     border-color: transparent; background: transparent;
   }
-  .card:hover { border-color: var(--border); background: var(--bg); }
+  li:where(:hover) .card { border-color: var(--border); background: var(--bg); }
   /* Sur le rail : la carte affichée devient une plaque claire (forme pleine, pas seulement une teinte). */
   .card.current {
     border-color: var(--rail-on-ink); box-shadow: inset 0 0 0 1px var(--rail-on-ink);

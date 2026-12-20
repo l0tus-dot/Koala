@@ -65,8 +65,8 @@
       <div class="group">{#each SCREEN as id (id)}<SettingRow {id} />{/each}</div>
     {/if}
     <div class="actions">
-      {#if step === 2}<button type="button" onclick={() => go(1)}>Retour</button>{/if}
-      <button type="button" onclick={() => close(false)}>Passer</button>
+      {#if step === 2}<button type="button" class="go back" onclick={() => go(1)}>Retour</button>{/if}
+      <button type="button" class="cancel" onclick={() => close(false)}>Passer</button>
       {#if step === 1}
         <button type="button" class="primary" onclick={() => go(2)}>Suivant</button>
       {:else}
@@ -110,7 +110,7 @@
   .txt strong { font-size: 1.05rem; }
   .desc { color: var(--muted); font-size: 0.9rem; }
   .hint { margin: 0; color: var(--muted); font-size: 0.9rem; }
-  .group { border: 1px solid var(--border); border-radius: 8px; background: var(--surface); }
+  .group { padding-inline: 1.25rem; border: 1px solid var(--border); border-radius: 8px; background: var(--surface); }
   /* Collés au bas de l'écran : visibles même quand le texte agrandi fait défiler l'étape. */
   .actions { position: sticky; bottom: 0; display: flex; flex-wrap: wrap; gap: 0.6rem; margin-top: 0.75rem; padding-block: 0.6rem; background: var(--bg); }
   .actions .primary { margin-left: auto; }

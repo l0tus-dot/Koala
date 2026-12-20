@@ -89,7 +89,7 @@
       {/if}
       <div class="row">
         <button type="submit" class="primary">Télécharger le projet (.json)</button>
-        <button type="button" onclick={closeSave}>Annuler</button>
+        <button type="button" class="cancel" onclick={closeSave}>Annuler</button>
       </div>
     </form>
   </dialog>

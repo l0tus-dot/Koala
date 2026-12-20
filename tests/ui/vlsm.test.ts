@@ -36,6 +36,20 @@ async function openAssistant(base: string) {
 }
 
 describe('assistant VLSM', () => {
+  it('erreur reliée au seul champ en cause : réseau de départ illisible, puis hôtes vides ou décimaux', async () => {
+    projectWith([undefined, 2.5, 50]);
+    await openAssistant('300.1.1.0/24');
+    const bad = () => [...document.querySelectorAll('.assistant [aria-invalid="true"]')].map((e) => {
+      const text = document.getElementById(e.getAttribute('aria-describedby')!)?.textContent?.trim();
+      return [(e as HTMLInputElement).value, !!text];
+    });
+    await fireEvent.click(screen.getByRole('button', { name: 'Calculer' }));
+    expect(bad()).toEqual([['300.1.1.0/24', true]]);
+    await fireEvent.input(screen.getByLabelText('Réseau de départ'), { target: { value: '10.0.0.0/8' } });
+    await fireEvent.click(screen.getByRole('button', { name: 'Calculer' }));
+    expect(bad()).toEqual([['', true], ['2.5', true]]);
+  });
+
   it('calcule et applique au plan', async () => {
     projectWith([100, 50]);
     await openAssistant('192.168.1.0/24');

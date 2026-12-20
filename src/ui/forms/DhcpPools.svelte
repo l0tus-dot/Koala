@@ -92,7 +92,7 @@
             {/each}
           </div>
           <div class="actions">
-            <button type="button" class="add" bind:this={exclAdd[i]} onclick={() => addExclusion(pool, i)}>+ Exclusion au pool {i + 1}</button>
+            <button type="button" class="add" bind:this={exclAdd[i]} onclick={() => addExclusion(pool, i)}><span class="plus">+</span> Exclusion au pool {i + 1}</button>
           </div>
         </div>
       </div>
@@ -109,7 +109,7 @@
         </select>
         {/snippet}
       </Field>
-      <button type="button" class="add" bind:this={addButton} onclick={add}>+ Pool DHCP</button>
+      <button type="button" class="add" bind:this={addButton} onclick={add}><span class="plus">+</span> Pool DHCP</button>
     </div>
   {:else}
     <p class="hint">{project.vlans.length ? 'Chaque VLAN du plan a déjà son pool.' : 'Ajoute un VLAN au plan pour créer un pool DHCP.'}</p>

@@ -19,5 +19,5 @@
 {#if marker}
   <MarkerButton bind:element={button} onclick={open} title="Paramètres">Paramètres</MarkerButton>
 {:else}
-  <button type="button" bind:this={button} onclick={open} title="Paramètres">Paramètres</button>
+  <button type="button" class="go" bind:this={button} onclick={open} title="Paramètres">Paramètres</button>
 {/if}

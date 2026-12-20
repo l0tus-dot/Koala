@@ -63,7 +63,7 @@
   .found li[aria-selected='true'] { background: color-mix(in srgb, var(--accent) 14%, transparent); box-shadow: inset 3px 0 var(--accent); }
   .found small { color: var(--muted); }
   :global([data-fields='marker']) .found { top: 100%; border-radius: 0 0 8px 8px; }
-  :global([data-fields='marker']) .found li { background: linear-gradient(var(--marker), var(--marker)) no-repeat 0 60% / 0 62%; transition: background-size 0.16s; }
+  :global([data-fields='marker']) .found li { background: linear-gradient(var(--marker), var(--marker)) no-repeat 0 60% / 0 62%; transition: background-size var(--motion-base); }
   :global([data-fields='marker']) .found li:is(:hover, [aria-selected='true']) { background-size: 100% 62%; }
   @media (prefers-reduced-motion: reduce) { .found li { transition: none !important; } }
   .found p { margin: 0; padding: 0.3rem 0.5rem; font-size: 0.9rem; color: var(--muted); }

@@ -1,4 +1,7 @@
 <script lang="ts">
+  import { untrack } from 'svelte';
+  import CopyLabel from './motion/CopyLabel.svelte';
+  import { cascade } from './motion/motion';
   import { vlsmTableText, type VlsmRow } from '../addressing/vlsm';
 
   let { rows }: { rows: VlsmRow[] } = $props();
@@ -33,7 +36,7 @@
         <th scope="col">Perdues</th><th scope="col">Utilisation</th>
       </tr>
     </thead>
-    <tbody>
+    <tbody {@attach (el) => untrack(() => cascade(el))}>
       {#each rows as r (r.network)}
         <tr class:full={r.nearlyFull}>
           <td>{r.label}{#if r.nearlyFull}<br /><small>Plus de 90 % utilisé : aucune marge pour de nouveaux postes.</small>{/if}</td><td>{r.hostsWanted}</td><td>{r.blockSize}</td><td>{r.network}/{r.prefix}</td>
@@ -45,7 +48,7 @@
   </table>
 </div>
 <div class="actions vlsm-actions">
-  <button type="button" class="small" onclick={copy}>Copier le tableau</button>
+  <button type="button" class="small" onclick={copy}><CopyLabel done={copied} /> le tableau</button>
   <!-- Zone d'annonce toujours présente : seul son texte change. -->
   <span role="status" class:failed>{copied ? 'Tableau copié.' : failed ? 'Copie impossible : sélectionne le tableau et copie-le à la main.' : ''}</span>
 </div>

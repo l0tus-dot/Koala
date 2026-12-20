@@ -91,15 +91,15 @@ spacing:
   2xl: "2rem"
 components:
   button:
-    backgroundColor: "{colors.surface}"
+    backgroundColor: "color-mix(in srgb, {colors.accent} 13%, {colors.surface})"
     textColor: "{colors.text}"
-    rounded: "{rounded.control}"
-    padding: "0.45rem 0.9rem"
+    rounded: "4px"
+    padding: "0.5rem 1rem"
   button-primary:
     backgroundColor: "{colors.accent}"
     textColor: "{colors.surface}"
-    rounded: "{rounded.control}"
-    padding: "0.45rem 0.9rem"
+    rounded: "4px"
+    padding: "0.6rem 1.3rem"
   input:
     backgroundColor: "{colors.surface}"
     textColor: "{colors.text}"
@@ -225,16 +225,9 @@ Plat. Aucune ombre portée : la profondeur vient du contraste des aplats (rail p
 
 ## Shapes
 
-Coins légers et réguliers : 2px pour les brins, 4px pour les cases de port, 6px pour boutons, champs, blocs de code et plaques, 8px pour les groupes de champs, pastille entière pour les badges d'état. Les brins sont des barres : 4px de large en marge des lignes (plan, ports d'accès, configuration), 6px de haut sous les numéros de port.
+Coins légers et réguliers : 2px pour les brins, 4px pour les cases de port, 4px pour les boutons, 6px pour champs, blocs de code et plaques, 8px pour les groupes de champs, pastille entière pour les badges d'état. Les brins sont des barres : 4px de large en marge des lignes (plan, ports d'accès, configuration), 6px de haut sous les numéros de port.
 
 ## Components
-
-### Buttons
-- **Shape :** coins doux (6px), filet d'1px.
-- **Défaut :** fond surface, texte encre, 0.45rem 0.9rem.
-- **Primaire :** fond accent sapin, texte blanc (en sombre, vert d'eau pâle et texte presque noir).
-- **Survol / focus :** la bordure passe à l'accent ; focus en anneau d'accent de 3px décalé de 2px.
-- **Icône carrée :** 1.9rem, nom accessible en `aria-label` répété en `title`.
 
 ### Inputs / Fields
 - **Style :** surface, bordure de champ (3:1), 6px, 0.4rem 0.6rem. Libellé toujours visible au-dessus ou à côté.
@@ -270,15 +263,28 @@ Onglets verticaux à icônes (tuiles sur une à deux colonnes sous 42rem), une s
 Une seule famille, deux styles au choix (Paramètres, `data-fields`), réunis à la fin de `theme.css`. « Phrase », par défaut : mots d'accent soulignés de pointillés ; une règle d'ACL se lit d'une traite. « Surligneur » : un trait sous le champ, le surligneur derrière ce qui est actif. Les menus restent de vrais `<select>` (`appearance: base-select`, liste du système ailleurs), avec le brin du VLAN devant son nom. Les recherches passent par `SearchField` : touche « / », Échap ou ✕ pour effacer, mots trouvés marqués, jamais de loupe.
 
 ### Boutons
+Une famille, dix rôles, tout dans `theme.css`. **La nature de l'action donne la forme, son importance le remplissage, le contexte la taille, sa fréquence la discrétion.** Geste commun au survol : un trait qui passe de gauche à droite. Pour un bouton nouveau, chercher son rôle dans ce tableau ; un composant ne redéfinit ni marge intérieure ni taille de texte.
 
-Tout est dans `theme.css` ; un composant ne redéfinit ni marge intérieure ni taille de texte.
+| Rôle | Classe | Forme, puis survol | Exemples |
+|---|---|---|---|
+| Décider : l'étape que l'écran attend, **une seule par écran** | `primary` | plaque sapin pleine ; le surligneur la recouvre | Copier, Calculer, Suivant, Tout télécharger |
+| Produire autre chose | aucune | plaque pâle ; trait sapin au pied | Télécharger .txt, Assistant VLSM, Exporter |
+| Agir sur une ligne ou un bloc | `quiet` | mot souligné ; surligné | Copier un bloc, Remettre, Afficher, Utiliser |
+| Aller ailleurs, sans rien modifier | `go`, et `back` pour revenir | mot et pointe ; la pointe avance | Modifier, Revenir au projet, Passer en projet complet |
+| Ajouter | `add`, avec `<span class="plus">+</span>` | pointillés à la place de la ligne qui va arriver ; trait plein et fond vert | + VLAN, + Règle. Dans le menu vert (+ Switch, + Routeur) : `rail-add`, pointillés simples sans pastille |
+| Retirer | `remove` | mot gris ; raturé en rouge, et sa ligne se teinte | Retirer, Supprimer, Tout rétablir, Tout effacer |
+| Détruire | `danger` | plaque rouge, seulement dans une confirmation, **avec le nom de l'objet** | Supprimer SW1 |
+| Renoncer | `cancel` | mot gris ; fond gris | Annuler, Garder, Passer, Fermer l'assistant |
+| Basculer | attribut `aria-pressed` | case ; pleine et fond surligné si actif | Plusieurs ports, Explications, Détails des réseaux |
+| Outil au carré | `icon-btn` (32px) | icône grise sans cadre ; fond surligné. `aria-label` répété en `title` | Monter, Descendre, Fermer |
 
-- **Tailles :** normale (40px) pour les actions d'écran et l'ajout d'une ligne ; `small` (34px, la hauteur d'un champ) pour ce qui touche une ligne, un bloc ou un réglage ; `icon-btn` (30px). Au doigt, 44px au moins. Deux exceptions : la corbeille d'un équipement réduite à son icône (32px, formulaire étroit) et « Tout déplier », à la hauteur de la ligne « Options » (38px).
-- **Variantes :** `primary`, `add` (pointillés), `remove` (neutre au repos, rouge au survol), `danger` (plein, seulement dans une confirmation).
+- **Taille :** `small` à la hauteur d'un champ (34px) ; au doigt, 44px au moins.
+- **États :** focus en anneau d'accent de 3px décalé de 2px ; appui d'1px vers le bas et teinte plus foncée ; désactivé à 50 %, sans survol. Aucune action n'attend le réseau : pas d'état de chargement.
+- Les boutons de la barre du projet gardent leur surligneur (`MarkerButton`). Cartes, onglets, ports et plaques du rail sont de la navigation, pas des boutons d'action.
 - Un libellé long ne va pas dans la grille `.entry`, qui le coince dans une colonne : `.actions`.
 
 ### Choix accolés
-Deux à quatre options courtes (modèle, usage d'un port, rôle NAT, taille de clé) : boutons radio accolés dans un cadre de 8px, plaque pleine et gras pour l'option choisie. Au-delà, ou si les libellés sont longs, une liste.
+Deux à quatre options courtes (modèle, usage d'un port, rôle NAT, taille de clé) : boutons radio accolés dans un cadre de 8px, surligné et gras pour l'option choisie (la plaque pleine est réservée à « Décider »). Au-delà, ou si les libellés sont longs, une liste.
 
 ### Brin en marge
 Barre de 4px à gauche de la ligne (`inset 4px 0 0`) : cellule ID du plan, ligne de port d'accès, ligne de configuration. Sur la configuration, la strophe entière (ligne de tête et lignes indentées) prend le brin du VLAN qu'elle cite seul ; commentaires et trunks n'en ont pas. Le brin est continu d'une ligne à l'autre et ne change pas le texte copié.
@@ -292,7 +298,15 @@ Une seule ligne repliable « Options » (filet, 6px, flèche de dépliage) qui r
 La page « Configurations » (barre de gauche, projet complet) reprend ce panneau avec deux groupes de plus : les blocs à inclure partout (pastilles ; à moitié pleine quand le bloc est exclu sur une partie seulement des équipements qui l'ont) et le nombre de fichiers. Les équipements y sont côte à côte sur grand écran, repliés à l'arrivée dès qu'il y en a plusieurs ; copier et télécharger restent visibles. « Tout télécharger » n'existe que là.
 
 ### Page « Paramètres »
-Même découpe que l'écran de travail : barre en haut (retour, titre, recherche), rail vert des catégories, contenu à droite. Une catégorie à la fois (une recherche montre les réponses de toutes) : une carte à filet, une ligne par option : libellé et aide à gauche, contrôle à droite. Interrupteur pour oui/non, choix accolés pour une liste (jamais de liste déroulante), curseur appliqué en relâchant. « Rétablir » n'apparaît que sur une option changée. L'effacement est à part, cadre rouge et confirmation. Une option nouvelle s'ajoute dans `settings-list.ts` ; la page en découle.
+Trois zones : rail vert des catégories (avec le nombre de réglages changés), réglages, puis l'aperçu et la liste des changements. Une catégorie à la fois ; une recherche montre les réponses de toutes.
+
+**Un réglage est une phrase.** Deux niveaux nets : son nom, grand et gras, sur sa ligne ; dessous, une phrase grise que le choix termine (« Koala s'affiche **en sombre** »). Chaque choix porte un trait de surligneur à main levée, gris s'il est libre, vert et gras s'il est pris : jamais d'interrupteur, les deux issues d'un oui ou non sont écrites. Curseur appliqué en relâchant ; vignettes pour les décorations.
+
+**L'aperçu** (`SettingsPreview.svelte`) est Koala en miniature, dessiné avec les réglages en cours : la zone que change le réglage survolé ou au focus est entourée, et sa valeur comparée à celle d'origine. Très grand écran : aperçu et changements côte à côte. Sous 68rem : l'aperçu se réduit et reste collé en haut, les changements passent à la fin.
+
+**Rétablir** revient toujours à la valeur d'origine, et la nomme : « Remettre « comme l'ordinateur » » sous un réglage changé, « Remettre » dans la liste. « Annuler » suit chaque remise et disparaît dès qu'un autre réglage change. « Tout rétablir » liste ce qui va changer avant de le faire.
+
+Une option nouvelle s'ajoute dans `settings-list.ts` avec sa phrase (`say`, et `on` / `off` pour un oui ou non) ; la page en découle.
 
 Thème : `data-theme` sur la page, toujours posé (clair ou sombre). `data-contrast='high'` : textes à 7:1, bordures de champ à 4,5:1. La taille du texte change la taille de la racine et décale d'autant les seuils « écran étroit ».
 
@@ -313,6 +327,16 @@ Chaque écran répond à une question, avec une seule action principale (bouton 
 - **Alertes :** rangées par endroit, erreurs d'abord ; au-delà de six, seul le premier endroit en erreur est ouvert, et rien ne s'ouvre ni ne se ferme tout seul ensuite.
 - **Orange et rouge :** avertissement et erreur seulement, jamais une simple information.
 - **Mise en page stable :** place de la barre de défilement toujours réservée (`scrollbar-gutter`).
+
+## Mouvement
+
+Un mouvement explique un changement d'état, répond au geste tout de suite et se laisse interrompre. L'état de l'application n'attend jamais la fin d'une animation.
+
+- **Durées et courbes** (`theme.css`) : `--motion-fast` (réponse), `--motion-base` (changement d'état), `--motion-slow` (déplacement), `--motion-step` et `--motion-step-max` (cascade), `--ease-out`, `--ease-spring`. Aucune durée écrite dans un composant.
+- **Mouvement réduit** : ces durées valent 0, en CSS comme dans `motion.ts`. Pas de règle `prefers-reduced-motion` par composant pour ce qui les utilise.
+- **Briques** (`src/ui/motion/`) : `motion.ts` (cascade, accordéon, secousse, halo, glissement vers une nouvelle place), `swipe.ts` (glisser de côté pour supprimer), `reorder.ts` (glisser pour déplacer), `ToastStack.svelte` et `toasts.svelte.ts` (messages empilés), `CopyLabel.svelte`, `Ticker.svelte`, `shared.svelte.ts` (d'une vue à l'autre).
+- **Suppression sans question** seulement si elle s'annule ; sinon, une confirmation.
+- **Pas de texte brouillé** : tout texte de Koala se lit tout de suite, et l'effet évoque un terminal.
 
 ## Do's and Don'ts
 

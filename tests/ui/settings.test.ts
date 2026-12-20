@@ -483,11 +483,11 @@ describe('page « Paramètres »', () => {
     expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Paramètres' }));
   });
 
-  it('interrupteur, choix, curseur et texte changent le réglage ; « Rétablir » n’apparaît qu’alors', async () => {
+  it('interrupteur, choix, curseur et texte changent le réglage ; « Remettre » n’apparaît qu’alors', async () => {
     await openPage();
     expect(within(row('contrast')).queryByRole('button')).toBeNull();
-    await fireEvent.click(within(row('contrast')).getByRole('checkbox', { name: 'Contraste renforcé' }));
-    await fireEvent.click(within(row('theme')).getByRole('radio', { name: 'Sombre' }));
+    await fireEvent.click(within(within(row('contrast')).getByRole('radiogroup', { name: 'Contraste renforcé' })).getByRole('radio', { name: 'plus marqués' }));
+    await fireEvent.click(within(row('theme')).getByRole('radio', { name: 'en sombre' }));
     const size = within(row('textSize')).getByRole('slider') as HTMLInputElement;
     size.value = '120';
     await fireEvent.input(size);
@@ -495,9 +495,72 @@ describe('page « Paramètres »', () => {
     expect(row('textSize').textContent).toContain('120 %');
     await fireEvent.change(size);
     expect([settings.contrast, settings.theme, settings.textSize]).toEqual([true, 'dark', 120]);
-    await fireEvent.click(within(row('theme')).getByRole('button', { name: 'Rétablir Thème' }));
+    await fireEvent.click(within(row('theme')).getByRole('button', { name: 'Remettre « comme l’ordinateur » Thème' }));
     expect(settings.theme).toBe('system');
     expect(document.activeElement && row('theme').contains(document.activeElement)).toBe(true);
+  });
+
+  it('le nom du réglage est un titre, séparé de ses choix', async () => {
+    await openPage();
+    for (const id of Object.keys(OPTIONS) as OptionId[]) {
+      const name = within(row(id)).getByRole('heading', { level: 3, name: OPTIONS[id].label });
+      expect(name.querySelector('input'), id).toBeNull();
+      expect(row(id).textContent, id).toContain(OPTIONS[id].say);
+    }
+  });
+
+  it('liste des changements : valeur actuelle et d’origine, remise une à une, annulable', async () => {
+    Object.assign(settings, { theme: 'dark', lineNumbers: true });
+    await openPage();
+    const list = () => screen.getByRole('list', { name: /Ce que tu as changé/ });
+    expect(within(list()).getAllByRole('listitem').map((li) => li.textContent!.replace(/\s+/g, ' ').trim())).toEqual([
+      expect.stringMatching(/^Thème : en sombre.*comme l’ordinateur/), expect.stringMatching(/^Numéros de ligne : numérotées.*sans numéro/),
+    ]);
+    await fireEvent.click(within(list()).getByRole('button', { name: 'Remettre « sans numéro » Numéros de ligne' }));
+    expect(settings.lineNumbers).toBe(false);
+    expect(document.querySelector('.undo')!.textContent).toContain('Numéros de ligne');
+    await fireEvent.click(screen.getByRole('button', { name: 'Annuler' }));
+    expect([settings.lineNumbers, settings.theme]).toEqual([true, 'dark']);
+    expect(screen.queryByRole('button', { name: 'Annuler' })).toBeNull();
+    expect(saved()).toEqual({ theme: 'dark', lineNumbers: true });
+  });
+
+  it('« Annuler » disparaît dès qu’un autre réglage change : il n’écrase jamais un choix plus récent', async () => {
+    settings.theme = 'dark';
+    await openPage();
+    await fireEvent.click(within(row('theme')).getByRole('button'));
+    expect(screen.getByRole('button', { name: 'Annuler' })).toBeTruthy();
+    await fireEvent.click(within(row('contrast')).getByRole('radio', { name: 'plus marqués' }));
+    expect(screen.queryByRole('button', { name: 'Annuler' })).toBeNull();
+  });
+
+  it('aperçu : suit les réglages et le réglage visé', async () => {
+    await openPage();
+    const preview = () => document.querySelector('.preview')!.textContent!;
+    expect(preview()).toContain('SW1');
+    settings.switchPrefix = 'COEUR';
+    settings.hideSecrets = true;
+    await tick();
+    expect(preview()).toContain('hostname COEUR1');
+    expect(preview()).toContain('enable secret ••••••');
+    await fireEvent.focusIn(within(row('theme')).getAllByRole('radio')[0]);
+    expect(preview()).toContain('Thème : comme l’ordinateur. C’est le réglage d’origine.');
+  });
+
+  it('aperçu : fidèle à l’application (copie non masquée, équipement ouvert, nom du fichier, détails du VLAN)', async () => {
+    Object.assign(settings, { hideSecrets: true, comments: true, openPage: 'device', vlanDetails: true });
+    await openPage();
+    const aim = (id: Parameters<typeof row>[0]) => fireEvent.focusIn(row(id).querySelector('input')!);
+    const preview = () => document.querySelector('.preview')!;
+    await fireEvent.click(screen.getByRole('button', { name: /Configuration générée/ }));
+    await aim('comments');
+    expect(preview().textContent).toContain('enable secret Lycee2026');
+    expect(preview().textContent).toMatch(/! VLAN 20 : 172\.16\.0\.128\/26\s*! Masque     : 255\.255\.255\.192\s*vlan 20/);
+    await aim('split');
+    expect(preview().textContent).toContain('Mon-projet-configs.txt');
+    await fireEvent.click(screen.getByRole('button', { name: /Menu et navigation/ }));
+    await aim('openPage');
+    expect(preview().querySelector('.menu .on')!.textContent).toBe('R1');
   });
 
   it('un début de nom refusé est expliqué et n’est pas enregistré', async () => {
@@ -514,12 +577,13 @@ describe('page « Paramètres »', () => {
 
   it('une catégorie à la fois ; la recherche montre les réponses de toutes', async () => {
     await openPage();
-    const titles = () => screen.getAllByRole('heading', { level: 2 }).map((h) => h.textContent);
+    const titles = () => within(screen.getByRole('main')).getAllByRole('heading', { level: 2 }).map((h) => h.textContent);
     expect(titles()).toEqual(['Apparence et lecture']);
     pick('Nouveaux équipements');
     expect(titles()).toEqual(['Nouveaux équipements']);
     await fireEvent.input(screen.getByRole('searchbox'), { target: { value: 'equipement' } });
-    expect(titles().length).toBeGreaterThan(1);
+    expect(titles()).toEqual(['Résultats']);
+    expect(new Set([...document.querySelectorAll('.where')].map((e) => e.textContent)).size).toBeGreaterThan(1);
   });
 
   it('recherche sans accents, dans les libellés et les aides ; rien trouvé : annoncé', async () => {
@@ -543,7 +607,6 @@ describe('page « Paramètres »', () => {
   it('tout rétablir : demandé, puis toutes les options reviennent par défaut', async () => {
     Object.assign(settings, { theme: 'dark', split: true });
     await openPage();
-    pick('Confidentialité et données');
     await fireEvent.click(screen.getByRole('button', { name: 'Tout rétablir' }));
     const dialog = document.querySelector<HTMLElement>('dialog.confirm')!;
     await fireEvent.click(within(dialog).getByRole('button', { name: 'Tout rétablir' }));
@@ -559,12 +622,12 @@ describe('page « Paramètres »', () => {
   });
 
   it('tout rétablir vide aussi un nom refusé ; importer de même', async () => {
+    settings.theme = 'dark';
     await openPage();
     const type = () => fireEvent.input(within(row('switchPrefix')).getByRole('textbox'), { target: { value: 'é' } });
     const shown = () => [(within(row('switchPrefix')).getByRole('textbox') as HTMLInputElement).value, !!row('switchPrefix').querySelector('.field-err')];
     await type();
     expect(shown()).toEqual(['é', true]);
-    pick('Confidentialité et données');
     await fireEvent.click(screen.getByRole('button', { name: 'Tout rétablir' }));
     await fireEvent.click(within(document.querySelector<HTMLElement>('dialog.confirm')!).getByRole('button', { name: 'Tout rétablir' }));
     await tick();

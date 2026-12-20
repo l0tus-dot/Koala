@@ -36,7 +36,7 @@
     {#if req.detail}<p id="{uid}-detail">{req.detail}</p>{/if}
     <div class="row">
       <button type="button" class:danger={req.danger} class:primary={!req.danger} onclick={() => answerConfirm(true)}>{req.confirm}</button>
-      <button type="button" bind:this={cancelButton} onclick={() => answerConfirm(false)}>{req.cancel}</button>
+      <button type="button" class="cancel" bind:this={cancelButton} onclick={() => answerConfirm(false)}>{req.cancel}</button>
     </div>
   {/if}
 </dialog>

@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { spotlight } from './motion/motion';
   import { onMount } from 'svelte';
   import { newProject } from '../model/factories';
   import { loadDraft } from '../persistence/draft';
@@ -76,13 +77,13 @@
         {@render chevron()}
       </button>
     {/if}
-    <button class="act" class:main={!draft} aria-labelledby="start-project" aria-describedby="start-project-desc" onclick={startProject}>
+    <button class="act spot" {@attach spotlight} class:main={!draft} aria-labelledby="start-project" aria-describedby="start-project-desc" onclick={startProject}>
       <svg class="ic" viewBox="0 0 28 28" aria-hidden="true" focusable="false"><g fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><rect x="3" y="4" width="22" height="7" rx="2" /><rect x="3" y="17" width="9" height="7" rx="2" /><rect x="16" y="17" width="9" height="7" rx="2" /><path d="M8 11v6M20 11v6" /></g></svg>
       <span class="txt"><strong id="start-project">Nouveau projet</strong>
         <span class="desc" id="start-project-desc">Des VLANs, des switchs et des routeurs reliés entre eux</span></span>
       {@render chevron()}
     </button>
-    <button class="act" aria-labelledby="start-single" aria-describedby="start-single-desc" aria-expanded={singleChoice}
+    <button class="act spot" {@attach spotlight} aria-labelledby="start-single" aria-describedby="start-single-desc" aria-expanded={singleChoice}
       aria-controls={singleChoice ? 'single-choice' : undefined} onclick={() => (singleChoice = !singleChoice)}>
       <svg class="ic" viewBox="0 0 28 28" aria-hidden="true" focusable="false"><g fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><rect x="3" y="9" width="22" height="10" rx="2" /><path d="M7 14h2M11 14h2M15 14h2M19 14h2" /></g></svg>
       <span class="txt"><strong id="start-single">Un seul équipement</strong>
@@ -95,7 +96,7 @@
         <button onclick={() => startSingle('router')}>Un routeur</button>
       </div>
     {/if}
-    <button class="act" aria-labelledby="start-open" aria-describedby="start-open-desc" onclick={(e) => opener?.open(e)}>
+    <button class="act spot" {@attach spotlight} aria-labelledby="start-open" aria-describedby="start-open-desc" onclick={(e) => opener?.open(e)}>
       <svg class="ic" viewBox="0 0 28 28" aria-hidden="true" focusable="false"><path d="M4 7h7l2 2h11v12H4z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" /></svg>
       <span class="txt"><strong id="start-open">Ouvrir un projet</strong>
         <span class="desc" id="start-open-desc">Un fichier .json, à choisir ou à glisser dans la fenêtre</span></span>
@@ -144,14 +145,14 @@
   .act {
     display: grid; grid-template-columns: 2.5rem 1fr 1rem; align-items: center; gap: 0.9rem; width: 100%; text-align: left;
     padding: 0.85rem 1rem; border: 1px solid var(--border); border-radius: 8px; background: var(--surface);
-    transition: border-color 0.15s, transform 0.15s;
+    transition: border-color var(--motion-fast), transform var(--motion-fast);
   }
   .act:hover { border-color: var(--accent); }
   .txt { display: flex; flex-direction: column; gap: 0.1rem; min-width: 0; }
   .txt strong { font-size: 1.05rem; }
   .desc { color: var(--muted); font-size: 0.9rem; }
   .ic { width: 1.75rem; height: 1.75rem; color: var(--accent); }
-  .chev { width: 1rem; height: 1rem; color: var(--muted); transition: transform 0.15s; }
+  .chev { width: 1rem; height: 1rem; color: var(--muted); transition: transform var(--motion-fast); }
   .chev.open { transform: rotate(90deg); }
   .act.main { background: var(--accent); border-color: var(--accent); color: var(--accent-text); }
   .act.main .ic, .act.main .desc, .act.main .chev { color: var(--accent-text); }
@@ -159,7 +160,6 @@
   .kinds { display: flex; flex-wrap: wrap; gap: 0.6rem; padding-left: 3.4rem; }
   .foot { display: flex; flex-wrap: wrap; align-items: center; gap: 0.6rem 1rem; margin-top: 1.5rem; }
   .version { margin: 0; color: var(--muted); font-size: 0.8rem; }
-  @media (prefers-reduced-motion: reduce) { .act, .chev { transition: none; } }
   /* Écran étroit : le panneau passe au-dessus, plus compact. */
   @media (max-width: 56.25rem) {
     .start { grid-template-columns: 1fr; }

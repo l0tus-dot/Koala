@@ -13,11 +13,12 @@
   import RouterFields from './forms/RouterFields.svelte';
   import Segmented from './forms/Segmented.svelte';
   import SwitchFields from './forms/SwitchFields.svelte';
+  import { shared } from './motion/shared.svelte';
   import { askConfirm } from './confirm.svelte';
   import SectionNav from './SectionNav.svelte';
   import SettingSearch from './SettingSearch.svelte';
   import { focusSetting, type Found } from './setting-index';
-  import { alertFocus, alerts, fieldAlerts, formFocus, outputPosition, planFocus, removeDevice, sectionMemory } from './state.svelte';
+  import { alertFocus, alerts, fieldAlerts, formFocus, outputPosition, planFocus, deleteDevice, sectionMemory } from './state.svelte';
 
   /** Formulaire d'un équipement ; recréé à chaque changement d'équipement (bloc {#key} de Workspace). */
   let { device, project }: { device: Device; project: Project } = $props();
@@ -128,7 +129,7 @@
     const id = device.id;
     const ok = await askConfirm({ title: `Supprimer ${name} ?`, confirm: `Supprimer ${name}`, cancel: 'Garder', danger: true });
     if (!ok) return;
-    removeDevice(id);
+    deleteDevice(id);
     await tick();
     document.querySelector<HTMLElement>('.card[aria-current="true"], .add-switch')?.focus();
   }
@@ -137,7 +138,7 @@
 <section class="device-form" aria-labelledby="{uid}-title" bind:this={root}>
   <div class="device-head {device.kind}" bind:this={head}>
     <DeviceIcon kind={device.kind} />
-    <h2 id="device-title" tabindex="-1" bind:this={titleEl}><span id="{uid}-title">{nameOf(device)}<span class="model-part">{` ${modelName(device.model)}`}</span></span></h2>
+    <h2 id="device-title" tabindex="-1" bind:this={titleEl}><span id="{uid}-title"><span class="shared" style:view-transition-name={shared.id === device.id ? 'koala-device' : null}>{nameOf(device)}</span><span class="model-part">{` ${modelName(device.model)}`}</span></span></h2>
     <SettingSearch {device} {sections} onfound={goTo} />
     <!-- Écran étroit : la configuration est tout en bas de la page ; ce lien y mène directement. -->
     {#if outputPosition() !== 'hidden'}<a class="to-config" href="#col-output" title="Voir la configuration">
@@ -206,6 +207,7 @@
   /* Base de 8 rem : le titre se replie sur lui-même plutôt que de renvoyer les boutons à la ligne. */
   h2 { margin: 0 auto 0 0; font-size: 1.25rem; flex: 1 1 8rem; min-width: 0; overflow-wrap: anywhere; }
   .model-part { margin-left: 0.3rem; font-size: 0.85rem; font-weight: 400; color: var(--muted); }
+  .shared { display: inline-block; }
   .remove { display: inline-flex; align-items: center; gap: 0.35rem; }
   /* Lien vers la configuration : seulement quand elle est sous le formulaire (écran étroit). */
   .to-config { display: none; align-items: center; gap: 0.35rem; font-size: 0.85rem; color: var(--accent); }
@@ -224,7 +226,7 @@
   /* Panneau de catégorie (Section) ou réglages d'un port (PortSettings) : le contenu arrive en glissant à peine. */
   .panel-box > :global(.section) {
     padding: 1.1rem 1.25rem 1.25rem; border: 1px solid var(--border); border-radius: 8px; background: var(--surface);
-    animation: section-in 0.16s ease-out;
+    animation: section-in var(--motion-base) var(--ease-out);
   }
   .panel-box > :global(.section > h3), .panel-box > :global(.section > .head > h3) { margin: 0 0 0.6rem; font-size: 1.05rem; overflow-wrap: anywhere; scroll-margin-bottom: 14rem; }
   /* Le titre visible est celui du panneau ; la légende du fieldset principal reste pour les lecteurs d'écran. */
@@ -238,6 +240,7 @@
    */
   @container device-form (width < 32rem) {
     .remove { justify-content: center; width: 2rem; height: 2rem; padding: 0; }
+    .remove::after { display: none; }
     .remove-text {
       position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap;
     }
@@ -251,6 +254,7 @@
     .model-part { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
     /* Formulaire en pleine largeur : Supprimer et le lien restent des icônes (sinon le texte déborde du carré). */
     .remove { justify-content: center; width: 2rem; height: 2rem; padding: 0; }
+    .remove::after { display: none; }
     .remove-text, .link-text {
       position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap;
     }

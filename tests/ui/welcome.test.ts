@@ -55,7 +55,7 @@ describe('écran de préconfiguration', () => {
     expect([settings.textSize, settings.codeSize, settings.outputPosition]).toEqual([130, 'l', 'below']);
     await fireEvent.click(button('Suivant'));
     for (const id of ['theme', 'textSize', 'outputPosition', 'fitSpace']) expect(document.querySelector(`[data-option="${id}"]`)).not.toBeNull();
-    await fireEvent.click(document.querySelector<HTMLInputElement>('[data-option="fitSpace"] input')!);
+    await fireEvent.click(document.querySelector<HTMLInputElement>('[data-option="fitSpace"] input:not(:checked)')!);
     await fireEvent.click(button('Terminer'));
     expect(welcome.open).toBe(false);
     expect(button('Nouveau projet')).toBeTruthy();

@@ -1,6 +1,8 @@
 <script lang="ts">
   import './ui/theme.css';
   import ConfirmDialog from './ui/ConfirmDialog.svelte';
+  import { onPopState } from './ui/motion/shared.svelte';
+  import ToastStack from './ui/motion/ToastStack.svelte';
   import ProjectBar from './ui/ProjectBar.svelte';
   import SettingsPage from './ui/SettingsPage.svelte';
   import StartScreen from './ui/StartScreen.svelte';
@@ -42,7 +44,7 @@
   }
 </script>
 
-<svelte:window ondragenter={onDragEnter} ondragleave={onDragLeave} ondragover={onDragOver} ondrop={onDrop} />
+<svelte:window ondragenter={onDragEnter} ondragleave={onDragLeave} ondragover={onDragOver} ondrop={onDrop} onpopstate={onPopState} />
 <UpdateBanner />
 <ConfirmDialog />
 
@@ -54,7 +56,7 @@
   {#if notice.error}
     <div class="banner" role="alert">
       <span>{notice.error}</span>
-      <button onclick={() => (notice.error = '')}>Fermer</button>
+      <button class="cancel" onclick={() => (notice.error = '')}>Fermer</button>
     </div>
   {/if}
 {/snippet}
@@ -75,6 +77,9 @@
   {@render error()}
   <StartScreen />
 {/if}
+
+<!-- Après la page : le message survit à un changement de vue. -->
+<ToastStack />
 
 <style>
   .shell { display: flex; flex-direction: column; height: 100dvh; }

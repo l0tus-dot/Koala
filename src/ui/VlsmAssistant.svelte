@@ -1,4 +1,6 @@
 <script lang="ts">
+  import { tick } from 'svelte';
+  import { shake } from './motion/motion';
   import HelpTip from './HelpTip.svelte';
   import Field from './forms/Field.svelte';
   import { computeVlsm, type VlsmError, type VlsmRow } from '../addressing/vlsm';
@@ -22,6 +24,14 @@
   }
   const needs = vlsmInput.needs;
   let result = $state<{ rows: VlsmRow[]; errors: VlsmError[]; needErrors: string[]; unlinked: number } | null>(null);
+
+  const uid = $props.id();
+  let form = $state<HTMLFormElement>();
+  /** Champs en cause, reliés au message qui les concerne. */
+  const badBase = $derived(!!result?.errors.some((e) => e.code !== 'hosts-invalid'));
+  const badHosts = (n: VlsmNeed) => !!result?.errors.some((e) => e.code === 'hosts-invalid') && !(Number.isInteger(n.hosts) && n.hosts! >= 1);
+  const badVlan = (n: VlsmNeed) => !!result && n.kind === 'vlan' && n.vlanId !== null && n.vlanId !== undefined
+    && (!validId(n.vlanId) || needs.filter((x) => x.kind === 'vlan' && x.vlanId === n.vlanId).length > 1);
 
   let needRows = $state<HTMLElement>();
   let addNeedButton = $state<HTMLButtonElement>();
@@ -61,6 +71,7 @@
     );
     const unlinked = out.rows.filter((r) => r.kind === 'vlan' && r.vlanId === undefined).length;
     result = { ...out, needErrors, unlinked: needErrors.length ? 0 : unlinked };
+    tick().then(() => form?.querySelectorAll('[aria-invalid="true"]').forEach(shake));
   }
 
   function useSuggestion(s: string) {
@@ -85,6 +96,7 @@
 
 <form
   novalidate
+  bind:this={form}
   class="assistant"
   aria-label="Assistant VLSM"
   oninput={() => (result = null)}
@@ -93,7 +105,7 @@
 >
   <h3>Assistant VLSM</h3>
   <Field label="Réseau de départ">
-    {#snippet children(id)}<input class="w-cidr" {id} type="text" spellcheck="false" autocapitalize="off" bind:value={vlsmInput.base} placeholder="192.168.1.0/24" />{/snippet}
+    {#snippet children(id)}<input class="w-cidr" {id} type="text" spellcheck="false" autocapitalize="off" aria-invalid={badBase} aria-describedby={badBase ? `${uid}-errors` : undefined} bind:value={vlsmInput.base} placeholder="192.168.1.0/24" />{/snippet}
   </Field>
   <fieldset>
     <legend>Passerelle</legend>
@@ -107,7 +119,7 @@
     <div class="need" data-row>
       <label>Nom <input class="w-name" type="text" aria-label="Nom du besoin {i + 1}" spellcheck="false" autocapitalize="off" bind:value={n.label} /></label>
       <Field label="Hôtes" help="vlsmHosts">
-        {#snippet children(id)}<input class="w-num" {id} aria-label="Hôtes du besoin {i + 1}" type="number" min="1" bind:value={n.hosts} />{/snippet}
+        {#snippet children(id)}<input class="w-num" {id} aria-label="Hôtes du besoin {i + 1}" type="number" min="1" aria-invalid={badHosts(n)} aria-describedby={badHosts(n) ? `${uid}-errors` : undefined} bind:value={n.hosts} />{/snippet}
       </Field>
       <Field label="Type">
         {#snippet children(id)}
@@ -119,7 +131,7 @@
       </Field>
       {#if n.kind === 'vlan'}
         <Field label="VLAN">
-          {#snippet children(id)}<input class="w-num" {id} aria-label="VLAN du besoin {i + 1}" type="number" min="1" max="4094" bind:value={n.vlanId} />{/snippet}
+          {#snippet children(id)}<input class="w-num" {id} aria-label="VLAN du besoin {i + 1}" type="number" min="1" max="4094" aria-invalid={badVlan(n)} aria-describedby={badVlan(n) ? `${uid}-need-errors` : undefined} bind:value={n.vlanId} />{/snippet}
         </Field>
       {/if}
       <button type="button" class="small remove" aria-label="Retirer le besoin {i + 1}" onclick={() => removeNeed(i)}>Retirer</button>
@@ -127,18 +139,19 @@
   {/each}
   </div>
   <div class="row">
-    <button type="button" class="add" bind:this={addNeedButton} onclick={() => { needs.push({ label: '', hosts: null, kind: 'vlan', vlanId: null }); result = null; }}>+ Besoin</button>
+    <button type="button" class="add" bind:this={addNeedButton} onclick={() => { needs.push({ label: '', hosts: null, kind: 'vlan', vlanId: null }); result = null; }}><span class="plus">+</span> Besoin</button>
     <button type="submit" class="primary">Calculer</button>
   </div>
 
   {#if result}
+    <div class="errors" id="{uid}-errors">
     {#each result.errors as e}
       <p class="err" role="alert">
         {#if e.code === 'base-invalid'}
           Réseau de départ illisible (format attendu : 192.168.1.0/24).
         {:else if e.code === 'base-misaligned'}
           Le réseau de départ n'est pas une adresse de réseau.
-          <button type="button" class="small" onclick={() => useSuggestion(e.suggestion)}>Utiliser {e.suggestion}</button>
+          <button type="button" class="quiet" onclick={() => useSuggestion(e.suggestion)}>Utiliser {e.suggestion}</button>
         {:else if e.code === 'hosts-invalid'}
           Indique au moins 1 hôte pour {e.label}.
         {:else}
@@ -146,9 +159,12 @@
         {/if}
       </p>
     {/each}
+    </div>
+    <div class="errors" id="{uid}-need-errors">
     {#each result.needErrors as m}
       <p class="err" role="alert">{m}</p>
     {/each}
+    </div>
     {#if result.rows.length > 0}
       <VlsmTable rows={result.rows} />
     {/if}
@@ -159,15 +175,19 @@
 
   <div class="row">
     {#if result}<button type="button" class="primary" disabled={!canApply} onclick={apply}>Appliquer au plan</button>{/if}
-    <button type="button" onclick={onclose}>Fermer l'assistant</button>
+    <button type="button" class="cancel" onclick={onclose}>Fermer l'assistant</button>
   </div>
 </form>
 
 <style>
   .assistant { display: grid; gap: 0.7rem; }
   h3 { margin: 0; font-size: 0.95rem; }
+  .errors { display: grid; gap: inherit; }
+  .errors:not(:has(p)) { display: none; }
   fieldset { border: 1px solid var(--border); border-radius: 6px; display: flex; flex-wrap: wrap; align-items: center; gap: 0.6rem 1rem; }
   .needs { display: grid; gap: 0.7rem; }
+  /* Seul sur sa ligne : la place du besoin qui va arriver. */
+  .add { flex-basis: 100%; }
   .need { display: flex; flex-wrap: wrap; gap: 0.5rem; align-items: end; padding-bottom: 0.5rem; border-bottom: 1px solid var(--border); }
   .need > label { flex-direction: column; align-items: start; gap: 0.15rem; font-size: 0.85rem; }
   input[type='number'], select { width: 7rem; }

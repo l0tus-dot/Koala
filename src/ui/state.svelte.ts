@@ -3,7 +3,7 @@ import { paneWidths } from './panes.svelte';
 import { resetSettings, settings, settingsPage } from './settings.svelte';
 import type { VlsmRow } from '../addressing/vlsm';
 import { newRouter, newSwitch } from '../model/factories';
-import { untrack } from 'svelte';
+import { tick, untrack } from 'svelte';
 import type { AclBinding, Device, LinkRef, Project, RipConfig, Vlan } from '../model/types';
 import { DRAFT_KEY, isDraft, loadDraft, SAVED_KEY, saveDraft } from '../persistence/draft';
 import { parseProjectFile, projectKey } from '../persistence/file';
@@ -12,6 +12,7 @@ import type { Alert } from '../validation/types';
 import { label as deviceLabel } from '../validation/util';
 import { askConfirm } from './confirm.svelte';
 import { changeModel, deviceName, deviceStatus, renderedSections, sectionFor, type SectionKey } from './devices';
+import { clearToasts, toast } from './motion/toasts.svelte';
 import type { Stash } from './ports';
 
 /** Ce que montre la zone centrale : le plan d'adressage, les configurations de tous les équipements, ou le formulaire de l'équipement sélectionné. */
@@ -73,6 +74,7 @@ export function openProject(p: Project, resumed = false): void {
   clearExcluded();
   // « Reprendre » dans le même onglet : la saisie de l'assistant VLSM reste.
   if (p !== kept) clearVlsm();
+  clearToasts();
   app.project = p;
   // Projet sans équipement : on commence par le plan d'adressage ; équipement seul : toujours son formulaire.
   app.view = p.mode === 'single' ? 'device' : p.devices.length === 0 ? 'plan' : settings.openPage;
@@ -216,6 +218,7 @@ export function closeProject(): void {
   // Retour à l'accueil depuis un projet : le focus ira sur son titre.
   startFocus.pending = !!app.project;
   formFocus.pending = false;
+  clearToasts();
   app.project = null;
   app.selectedDeviceId = null;
   clearExcluded();
@@ -287,7 +290,7 @@ export const startFocus: { pending: boolean } = $state({ pending: false });
 
 const RANK = { error: 0, warning: 1, ok: 2 };
 
-/** Équipements dans l'ordre choisi dans les paramètres ; le projet garde l'ordre d'ajout. */
+/** Équipements dans l'ordre choisi dans les paramètres ; le projet garde celui où on les a placés (moveDevice). */
 export function orderedDevices(project: Project | null = app.project): Device[] {
   const list = project?.devices ?? [];
   switch (settings.deviceSort) {
@@ -342,31 +345,115 @@ export function addDevice(kind: 'switch' | 'router'): void {
   selectDevice(device.id);
 }
 
+/**
+ * Pose un équipement au rang to de la liste du projet, et l'enregistre aussitôt. Si le navigateur refuse, l'ordre précédent
+ * revient, avec un message ; renvoie alors false.
+ */
+export function moveDevice(id: string, to: number): boolean {
+  const project = app.project;
+  const from = project?.devices.findIndex((d) => d.id === id) ?? -1;
+  if (!project || from < 0) return false;
+  const before = [...project.devices];
+  const next = before.filter((d) => d.id !== id);
+  next.splice(to, 0, before[from]);
+  project.devices = next;
+  if (keepDraft(snapshot!)) return true;
+  project.devices = before;
+  toast('Le navigateur n’a pas pu enregistrer le nouvel ordre : l’ordre précédent est rétabli.');
+  return false;
+}
+
 /** Liens (trunks, interfaces, ROAS, ports routés) d'un équipement, pour les parcourir tous. */
 function linkHolders(d: Device): { link?: LinkRef }[] {
   if (d.kind === 'switch') return [...d.trunks, ...(d.l3?.routedPorts ?? [])];
   return [...d.interfaces, ...(d.roas ? [d.roas] : [])];
 }
 
-export function removeDevice(id: string): void {
+/**
+ * Équipements supprimés dans ce projet, encore annulables : ordre de la liste avec eux (slots), et liens à rendre. Permet
+ * d'annuler plusieurs suppressions dans n'importe quel ordre.
+ */
+let removed: { project: Project | null; slots: string[]; links: Map<string, { holder: { link?: LinkRef }; link: LinkRef }[]> } =
+  { project: null, slots: [], links: new Map() };
+
+/** Ordre actuel des équipements, les supprimés gardés à leur place. */
+function syncSlots(project: Project): string[] {
+  const out = project.devices.map((d) => d.id);
+  removed.slots.forEach((id, i) => {
+    // Après l'équipement qui le précédait ; en tête s'il était premier.
+    if (!out.includes(id)) out.splice(i === 0 ? 0 : out.indexOf(removed.slots[i - 1]) + 1, 0, id);
+  });
+  return (removed.slots = out);
+}
+
+/**
+ * Retire un équipement et les liens des autres vers lui. Renvoie l'annulation : l'équipement revient à sa place, avec ses
+ * données, ses liens et ses réglages mis de côté. Sans effet si le projet a été fermé ou remplacé.
+ */
+export function removeDevice(id: string): () => void {
   const project = app.project;
-  if (!project) return;
+  const device = project?.devices.find((d) => d.id === id);
+  if (!project || !device) return () => {};
+  if (removed.project !== project) removed = { project, slots: [], links: new Map() };
+  syncSlots(project);
+  const links: { holder: { link?: LinkRef }; link: LinkRef }[] = [];
+  const stash: [string, unknown][] = [];
+  const unlink = (holder: { link?: LinkRef } | undefined) => {
+    if (holder?.link?.deviceId !== id) return;
+    links.push({ holder, link: holder.link });
+    delete holder.link;
+  };
+  removed.links.set(id, links);
+  const shown = { selected: app.selectedDeviceId === id, view: app.view, section: sectionMemory[id] };
   project.devices = project.devices.filter((d) => d.id !== id);
   // Les liens des autres équipements vers celui-ci ne mènent plus nulle part : retirés.
-  for (const d of project.devices) {
-    for (const h of linkHolders(d)) if (h.link?.deviceId === id) delete h.link;
-  }
+  for (const d of project.devices) linkHolders(d).forEach(unlink);
   for (const [key, v] of portMemory) {
-    if (key.startsWith(`${id} `)) portMemory.delete(key);
-    else {
-      const kept = keptObject(key, v) as { link?: LinkRef } | undefined;
-      if (kept?.link?.deviceId === id) delete kept.link;
-    }
+    if (key.startsWith(`${id} `)) {
+      stash.push([key, v]);
+      portMemory.delete(key);
+    } else unlink(keptObject(key, v) as { link?: LinkRef } | undefined);
   }
   delete sectionMemory[id];
-  if (app.selectedDeviceId === id) app.selectedDeviceId = orderedDevices()[0]?.id ?? null;
+  if (shown.selected) app.selectedDeviceId = orderedDevices()[0]?.id ?? null;
   // Plus aucun équipement : retour au plan (projet complet).
   if (project.devices.length === 0) showPlan();
+  const after = { selected: app.selectedDeviceId, view: app.view };
+
+  return () => {
+    if (app.project !== project || project.devices.some((d) => d.id === id)) return;
+    const slots = syncSlots(project);
+    const next = slots.slice(slots.indexOf(id) + 1).map((x) => project.devices.findIndex((d) => d.id === x)).find((i) => i >= 0);
+    project.devices.splice(next ?? project.devices.length, 0, device);
+    removed.links.delete(id);
+    for (const { holder, link } of links) holder.link ??= link;
+    // Ses propres liens vers un équipement supprimé entre-temps : mis de côté, rendus si celui-ci revient.
+    for (const holder of linkHolders(device)) {
+      const to = holder.link;
+      if (!to || project.devices.some((d) => d.id === to.deviceId)) continue;
+      removed.links.get(to.deviceId)?.push({ holder, link: to });
+      delete holder.link;
+    }
+    for (const [key, v] of stash) portMemory.set(key, v);
+    if (shown.section) sectionMemory[id] = shown.section;
+    // Rien d'autre n'a été ouvert depuis : on revient sur lui.
+    if (shown.selected && app.selectedDeviceId === after.selected && app.view === after.view) {
+      app.selectedDeviceId = id;
+      app.view = shown.view;
+    }
+  };
+}
+
+/** Suppression annulable depuis le message qu'elle affiche. */
+export function deleteDevice(id: string): void {
+  const device = app.project?.devices.find((d) => d.id === id);
+  if (!device) return;
+  const name = deviceName(device);
+  const undo = removeDevice(id);
+  toast(`${name} supprimé`, () => {
+    undo();
+    tick().then(() => document.querySelector<HTMLElement>(`.card[data-device-id="${id}"]`)?.focus());
+  });
 }
 
 /**

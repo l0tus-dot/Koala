@@ -109,7 +109,7 @@ describe('choix dans les Paramètres', () => {
     expect(zones()).toEqual([]);
     expect(JSON.parse(localStorage.getItem(SETTINGS_KEY)!)).toEqual({ decor: 'none' });
 
-    await fireEvent.click(screen.getByRole('button', { name: 'Rétablir Décorations' }));
+    await fireEvent.click(within(document.querySelector<HTMLElement>('[data-option="decor"]')!).getByRole('button', { name: 'Remettre « Bois et collines » Décorations' }));
     expect(settings.decor).toBe(OPTIONS.decor.default);
     expect(localStorage.getItem(SETTINGS_KEY)).toBeNull();
   });

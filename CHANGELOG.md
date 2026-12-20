@@ -1,5 +1,22 @@
 # Notes de version
 
+## À venir
+
+### Ajouté
+
+- **Ordre des équipements** : glisse une carte du menu vers le haut ou le bas pour la poser où tu veux (au doigt ou au clavier, par la petite poignée). L'ordre est enregistré tout seul et suit partout, fichier du projet compris.
+
+### Modifié
+
+- **Paramètres** : chaque réglage se lit comme une phrase (« Koala s’affiche en sombre »), avec son nom en titre et ses choix surlignés. À droite, un aperçu de Koala suit tes réglages, au-dessus de la liste de ce que tu as changé.
+- **Rétablir** : le bouton dit la valeur qui revient, et chaque remise peut être annulée. « Tout rétablir » est avec la liste des changements, et dit ce qu'il remet.
+- **Boutons** : nouvelle famille sur tout le site. L'action principale est pleine, une seule par écran ; ajouter prend la place de la ligne à venir ; retirer se rature en rouge et montre la ligne visée.
+- **Plan d'adressage** : « + VLAN » est au bas de la liste, là où la ligne arrive.
+- **Supprimer un équipement** : glisse sa carte de côté dans le menu, ou appuie sur Suppr. Un message propose « Annuler » (ou Ctrl+Z) : l'équipement revient à sa place, avec ses réglages et ses liaisons. Le bouton « Supprimer » demande toujours confirmation, et s'annule aussi.
+- **Page « Configurations »** : le bouton Précédent du navigateur y ramène après « Modifier », à l'endroit quitté, avec les mêmes équipements dépliés.
+- **Recherche des paramètres** : juste dès la première lettre. Elle regarde le début des mots, met d'abord les noms de réglages, et dit la catégorie de chaque résultat. ↓ ou Entrée mène au premier. Les choix surlignés ne se coupent plus en morceaux.
+- **Mouvements** : « Copier » devient « Copié », les compteurs défilent, les volets s'ouvrent en douceur, un champ refusé se secoue. Rien ne bouge si les animations sont réduites.
+
 ## 1.8.0 (décembre 2026)
 
 ### Modifié

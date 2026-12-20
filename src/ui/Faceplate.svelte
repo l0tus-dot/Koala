@@ -157,7 +157,6 @@
   .block:not(.router *) .flag { position: absolute; top: -4px; right: -4px; }
   .flag.warning { fill: var(--warn-bg); stroke: var(--warn); }
   .tools { display: flex; flex-wrap: wrap; align-items: center; gap: 0.4rem 0.5rem; margin-top: 0.6rem; }
-  .tools button[aria-pressed='true'] { background: var(--accent); color: var(--accent-text); border-color: var(--accent); font-weight: 600; }
   .tools p { margin: 0 0 0 auto; font-size: 0.8rem; }
   @media (forced-colors: active) {
     .strand { forced-color-adjust: none; }

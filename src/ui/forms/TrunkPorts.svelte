@@ -56,6 +56,6 @@
       </div>
     {/each}
   </div>
-  <div class="actions"><button type="button" class="add" bind:this={addButton} onclick={add}>+ Trunk</button></div>
+  <div class="actions"><button type="button" class="add" bind:this={addButton} onclick={add}><span class="plus">+</span> Trunk</button></div>
 </fieldset>
 </Section>

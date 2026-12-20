@@ -124,7 +124,6 @@
     <div class="row">
       {#if hasDetails}<button aria-pressed={planUi.details} onclick={() => (planUi.details = !planUi.details)}>Détails des réseaux</button>{/if}
       <button bind:this={assistantButton} onclick={() => { status = ''; planUi.assistant = true; }}>Assistant VLSM</button>
-      <button bind:this={addButton} class="primary" onclick={() => { status = ''; addVlan(); }}>+ VLAN</button>
     </div>
   {/if}
 </div>
@@ -185,6 +184,7 @@
       {/each}
     </tbody>
   </table>
+  <div class="actions"><button type="button" class="add" bind:this={addButton} onclick={() => { status = ''; addVlan(); }}><span class="plus">+</span> VLAN</button></div>
 {/if}
 
 <style>
@@ -211,6 +211,7 @@
   /* Brin du VLAN, le même que sur les ports et dans la configuration générée. */
   .idcell { box-shadow: inset 4px 0 0 var(--strand, transparent); padding-left: 0.8rem; }
   .c-act { width: 4rem; text-align: right; white-space: nowrap; }
+  .actions { max-width: 60rem; }
   .common { max-width: 60rem; margin: 0 0 1rem; }
   .served { visibility: hidden; }
   td input { width: 100%; min-width: 0; }

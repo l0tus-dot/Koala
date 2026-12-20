@@ -10,7 +10,16 @@
   --warn: #8a4b00; --ok: #1d6b34; --ok-bg: #e6f4ea;
   --switch-tint: #0b7285; --router-tint: var(--text);
   /* Surligneur de la barre du projet : première et seconde couche. */
-  --marker: #bfe6d4; --marker-2: #93d3b6;
+  --marker: #bfe6d4; --marker-2: #93d3b6; --marker-ink: #10241d;
+  /* Trait de surligneur et rature à main levée : masques étirés sur le mot. free : choix possible, pas encore pris. */
+  --stroke: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 30' preserveAspectRatio='none'%3E%3Cpath d='M1 8Q30 2 60 5T99 4L98 14Q99 20 99 25Q60 29 30 26T2 27Q0 18 1 8Z'/%3E%3C/svg%3E");
+  --strike: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 10' preserveAspectRatio='none'%3E%3Cpath d='M0 6Q25 2 50 5T100 4V6.5Q75 8 50 7T0 8Z'/%3E%3C/svg%3E");
+  --stroke-free: color-mix(in srgb, var(--text) 9%, transparent);
+  /* Mouvement : réponse à un geste (fast), changement d'état (base), déplacement (slow) ; cascade : pas et total au plus. */
+  --motion-fast: 120ms; --motion-base: 200ms; --motion-slow: 320ms; --motion-step: 35ms; --motion-step-max: 280ms;
+  --ease-out: cubic-bezier(0.3, 0.7, 0.3, 1);
+  /* Ressort léger : dépasse de 4 % puis se pose. */
+  --ease-spring: linear(0, 0.21 8%, 0.62 20%, 0.9 31%, 1.02 41%, 1.04 50%, 1.02 64%, 1);
   font-family: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
   color-scheme: light dark;
   /* Cases à cocher et boutons radio aux couleurs de l'application (clair comme sombre). */
@@ -43,7 +52,7 @@
   --danger: #f2a29b; --danger-bg: #3a1f1d; --warn-bg: #3a3118;
   --warn: #f5c56b; --ok: #8fd6a1; --ok-bg: #1b3324;
   --switch-tint: #5cc8d8; --router-tint: var(--text);
-  --marker: #2c5a4b; --marker-2: #3a7562;
+  --marker: #2c5a4b; --marker-2: #3a7562; --marker-ink: #ffffff;
 }
 /* Contraste renforcé (paramètres) : textes à 7:1 au moins, bordures à 4,5:1. */
 :root[data-contrast='high'] {
@@ -57,8 +66,14 @@
   --danger: #ffc2bc; --warn: #ffdb9a; --ok: #b5ecc3; --switch-tint: #9be6f1;
   --marker: #1f4438; --marker-2: #306251;
 }
+/* Mouvement réduit, par l'ordinateur ou par les paramètres : durées nulles, en CSS comme dans motion.ts. */
+@media (prefers-reduced-motion: reduce) {
+  :root { --motion-fast: 0ms; --motion-base: 0ms; --motion-slow: 0ms; --motion-step: 0ms; --motion-step-max: 0ms; }
+}
+:root[data-motion='reduced'] { --motion-fast: 0ms; --motion-base: 0ms; --motion-slow: 0ms; --motion-step: 0ms; --motion-step-max: 0ms; }
 /* Animations toujours réduites (paramètres) : partout, quel que soit le réglage de l'ordinateur. */
-:root[data-motion='reduced'] :is(*, ::before, ::after) { transition: none !important; animation: none !important; }
+/* Liste simple : « :is() » ignore les pseudo-éléments. */
+:root[data-motion='reduced'] *, :root[data-motion='reduced'] ::before, :root[data-motion='reduced'] ::after { transition: none !important; animation: none !important; }
 :root[data-motion='reduced'] button:active { translate: none; }
 * { box-sizing: border-box; }
 body { margin: 0; background: var(--bg); color: var(--text); line-height: 1.45; }
@@ -66,27 +81,98 @@ body { margin: 0; background: var(--bg); color: var(--text); line-height: 1.45; 
 ::selection { background: color-mix(in srgb, var(--accent) 28%, transparent); }
 h1, h2 { margin: 0; font-weight: 600; }
 button, input { font: inherit; color: inherit; }
+/*
+ * Boutons : la nature de l'action donne la forme, son importance le remplissage, sa fréquence la discrétion.
+ * Geste commun au survol : un trait qui passe de gauche à droite. Rôles (DESIGN.md, « Boutons ») :
+ * sans classe, produire autre chose ; primary, décider (un par écran) ; quiet, agir sur une ligne ; go, aller ailleurs
+ * (back : revenir) ; add, ajouter ; remove, retirer ; danger, détruire (fenêtre de confirmation) ; cancel, renoncer ;
+ * aria-pressed, basculer ; icon-btn, outil au carré. small : même rôle, à la hauteur d'un champ.
+ */
 button {
-  padding: 0.45rem 0.9rem; border: 1px solid var(--border); border-radius: 6px;
-  background: var(--surface); cursor: pointer; transition: border-color 0.12s, background-color 0.12s;
+  --sweep: var(--motion-base) var(--ease-out);
+  padding: 0.5rem 1rem; border: 1px solid transparent; border-radius: 4px; cursor: pointer;
+  background: linear-gradient(var(--accent), var(--accent)) no-repeat 0 100% / 0 3px color-mix(in srgb, var(--accent) 13%, var(--surface));
+  transition: background-size var(--sweep), background-color var(--motion-fast), border-color var(--motion-fast), color var(--motion-fast);
 }
-button:hover:where(:not(:disabled)) { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 7%, var(--surface)); }
-/* Bouton enfoncé ; les ports de la façade ont leur propre marque. */
-button[aria-pressed='true']:not(.port) { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 14%, var(--surface)); font-weight: 600; }
-button:active:not(:disabled) { translate: 0 1px; }
-/* Bouton d'ajout (« + Trunk ») : pointillés, comme un emplacement libre qu'on vient remplir. */
-button.add { border: 1.5px dashed var(--field-border); background: transparent; font-weight: 600; }
-button.add:hover:where(:not(:disabled)) { border-style: solid; border-color: var(--accent); background: color-mix(in srgb, var(--accent) 7%, transparent); }
-/* Petite taille, à la hauteur d'un champ : action secondaire ou liée à une ligne, un bloc, un réglage. */
-button.small { padding: 0.4rem 0.6rem; font-size: 0.85rem; }
+/* Cartes, onglets, ports et liens gardent la graisse de leur contenu. */
+button:where(:not(.act, .card, .plan-link, .port, .fold, .link, .help-btn, [role='tab'])) { font-weight: 600; }
+button:hover:where(:not(:disabled)) { background-size: 100% 3px; }
+button:active:where(:not(:disabled)) { translate: 0 1px; background-color: color-mix(in srgb, var(--accent) 26%, var(--surface)); }
+button:disabled { opacity: 0.5; cursor: default; }
+button.small { padding: 0.35rem 0.7rem; font-size: 0.9rem; }
+button.primary {
+  padding: 0.6rem 1.3rem; font-weight: 700; color: var(--accent-text);
+  background: linear-gradient(var(--marker), var(--marker)) no-repeat 0 0 / 0 100% var(--accent);
+}
+button.primary:hover:where(:not(:disabled)) { background-size: 100% 100%; color: var(--marker-ink); }
+button.primary:active:where(:not(:disabled)) { background-image: linear-gradient(var(--marker-2), var(--marker-2)); }
+button.quiet {
+  padding: 0.3rem 0.4rem; font-size: 0.92rem; text-decoration: underline 1.5px var(--field-border); text-underline-offset: 5px;
+  background: linear-gradient(var(--marker), var(--marker)) no-repeat 0 60% / 0 72%;
+}
+button.quiet:hover:where(:not(:disabled)) { background-size: 100% 72%; text-decoration-color: transparent; }
+button.quiet:active:where(:not(:disabled)) { background-image: linear-gradient(var(--marker-2), var(--marker-2)); }
+button.go { padding-inline: 0.4rem; background: none; }
+button.go::after, button.back::before {
+  content: ''; display: inline-block; width: 1em; height: 1em; margin-left: 0.3em; vertical-align: -0.15em; rotate: -90deg;
+  background: currentColor; mask: var(--icon-chevron) center / contain no-repeat; transition: translate var(--motion-base);
+}
+button.back::before { margin: 0 0.3em 0 0; rotate: 90deg; }
+button.back::after { display: none; }
+button.go:hover:where(:not(:disabled)) { text-decoration: underline 2px; text-underline-offset: 5px; }
+button.go:hover::after { translate: 4px 0; }
+button.back:hover::before { translate: -4px 0; }
+button.go:active:where(:not(:disabled)) { color: var(--accent); }
+button.add {
+  display: inline-flex; flex: 1 1 auto; align-items: center; gap: 0.55rem; padding: 0.45rem 0.7rem;
+  border: 1.5px dashed var(--field-border); background: none; color: var(--accent); text-align: left;
+}
+button.add .plus { flex: none; display: grid; place-items: center; width: 1.35rem; height: 1.35rem; border-radius: 50%; background: var(--accent); color: var(--accent-text); padding-bottom: 2px; line-height: 1; }
+button.add:hover:where(:not(:disabled)) { border-style: solid; border-color: var(--accent); background: color-mix(in srgb, var(--marker) 45%, transparent); }
+button.add:active:where(:not(:disabled)) { background: var(--marker); color: var(--marker-ink); }
+/* « + Switch » et « + Routeur », dans le menu vert : version simple de l'ajout, sans pastille. */
+button.rail-add { padding: 0.4rem 0.6rem; border: 1.5px dashed var(--field-border); border-radius: 6px; background: none; font-size: 0.85rem; }
+button.rail-add:hover:where(:not(:disabled)) { border-style: solid; border-color: var(--accent); background: color-mix(in srgb, var(--accent) 7%, transparent); }
+button.rail-add:active:where(:not(:disabled)) { background: color-mix(in srgb, var(--accent) 7%, transparent); }
+/* Retrait : gris au repos ; visé, le mot est raturé en rouge et sa ligne se teinte : on voit ce qui va partir. */
+button.remove { position: relative; padding: 0.3rem 0.5rem; background: none; color: var(--muted); font-weight: 500; }
+button.remove::after {
+  content: ''; position: absolute; inset: 50% 0.2rem auto; height: 0.45em; translate: 0 -40%; background: var(--danger); opacity: 0.75;
+  mask: var(--strike) 0 0 / 100% 100%; clip-path: inset(0 100% 0 0); transition: clip-path var(--motion-base);
+}
+button.remove:is(:hover, :focus-visible):where(:not(:disabled)) { color: var(--danger); }
+button.remove:hover:where(:not(:disabled))::after { clip-path: inset(0); }
+button.remove:active:where(:not(:disabled)) { background: var(--danger-bg); }
+:is(.entry, li, tr):has(> .remove:is(:hover, :focus-visible), > td > .remove:is(:hover, :focus-visible)) { background: var(--danger-bg); }
+button.danger { padding: 0.6rem 1.3rem; font-weight: 700; background: var(--danger); color: var(--surface); }
+button.danger:hover:where(:not(:disabled)) { background: color-mix(in srgb, var(--danger) 84%, var(--text)); }
+button.danger:active:where(:not(:disabled)) { background: color-mix(in srgb, var(--danger) 68%, var(--text)); }
+button.cancel { background: none; color: var(--muted); font-weight: 500; }
+button.cancel:hover:where(:not(:disabled)) { color: var(--text); background: color-mix(in srgb, var(--text) 8%, transparent); }
+button.cancel:active:where(:not(:disabled)) { background: color-mix(in srgb, var(--text) 15%, transparent); }
+/* Bascule : une case, pleine quand c'est actif. Les ports de la façade ont leur propre marque. */
+button[aria-pressed]:not(.port) { border-color: var(--field-border); background: none; }
+button[aria-pressed]:not(.port)::before {
+  content: ''; display: inline-block; width: 0.95em; height: 0.95em; margin-right: 0.5em; vertical-align: -0.12em;
+  border: 1.5px solid currentColor; border-radius: 3px;
+}
+button[aria-pressed]:not(.port):hover:where(:not(:disabled)) { border-color: var(--accent); background: color-mix(in srgb, var(--marker) 35%, transparent); }
+button[aria-pressed='true']:not(.port) { border-color: var(--accent); background: var(--marker); color: var(--marker-ink); }
+button[aria-pressed='true']:not(.port)::before { border-color: var(--accent); background: var(--accent) var(--check) center / 100% no-repeat; }
+button[aria-pressed]:not(.port):active:where(:not(:disabled)) { background: var(--marker-2); }
 /* Bouton icône carré (« ↑ », « ✕ ») : nom accessible par aria-label, même texte en title. */
-button.icon-btn { width: 1.9rem; height: 1.9rem; padding: 0; display: inline-grid; place-items: center; line-height: 1; }
-button:disabled { opacity: 0.45; cursor: default; }
-button.primary { background: var(--accent); color: var(--accent-text); border-color: var(--accent); }
-button.primary:hover:where(:not(:disabled)) { background: color-mix(in srgb, var(--accent) 86%, var(--text)); }
-/* Retrait : discret au repos, rouge au survol. « danger » : la confirmation d'une suppression. */
-button.remove:hover { color: var(--danger); border-color: var(--danger); }
-button.danger { background: var(--danger); color: var(--surface); border-color: var(--danger); }
+button.icon-btn { width: 2rem; height: 2rem; padding: 0; display: inline-grid; place-items: center; line-height: 1; background: none; color: var(--muted); }
+button.icon-btn:hover:where(:not(:disabled)) { background: var(--marker); color: var(--marker-ink); }
+button.icon-btn:active:where(:not(:disabled)) { background: var(--marker-2); }
+button.icon-btn.remove::after { display: none; }
+button.icon-btn.remove:hover:where(:not(:disabled)) { background: var(--danger-bg); color: var(--danger); }
+@media (prefers-reduced-motion: reduce) { button, button::before, button::after { transition: none !important; } button:active:where(:not(:disabled)) { translate: none; } }
+@media (forced-colors: active) {
+  button:hover:where(:not(:disabled)) { border-color: Highlight; }
+  button[aria-pressed='true']:not(.port) { outline: 2px solid Highlight; }
+  /* Pointe et rature : un fond découpé, que le système effacerait. */
+  button.go::after, button.back::before, button.remove::after { forced-color-adjust: none; background: ButtonText; }
+}
 /* Bordure des champs : contraste d'au moins 3:1 sur le fond et la surface, en clair comme en sombre. */
 /* Champs « encastrés » : fond du thème (plus creux que la surface), bordure contrastée. */
 input[type='text'] {
@@ -109,7 +195,7 @@ select { appearance: none; padding-right: 2rem; background: var(--bg) var(--chev
 @supports (appearance: base-select) {
   select, select::picker(select) { appearance: base-select; }
   select { display: inline-flex; align-items: center; gap: 0.4rem; padding-right: 0.6rem; background-image: none; white-space: nowrap; overflow: hidden; }
-  select::picker-icon { content: ''; flex: none; width: 0.9rem; height: 0.9rem; margin-left: auto; background: var(--muted); mask: var(--icon-chevron) no-repeat center / contain; transition: rotate 0.15s; }
+  select::picker-icon { content: ''; flex: none; width: 0.9rem; height: 0.9rem; margin-left: auto; background: var(--muted); mask: var(--icon-chevron) no-repeat center / contain; transition: rotate var(--motion-base); }
   select:open::picker-icon { rotate: 180deg; }
   select::picker(select) {
     margin-block: 0.25rem; padding: 0.25rem; border: 1px solid var(--field-border); border-radius: 8px; background: var(--surface); color: var(--text);
@@ -132,7 +218,7 @@ select:disabled { opacity: 0.45; cursor: default; }
 .searchfield:hover { border-color: var(--accent); }
 .searchfield:focus-within { border-color: var(--accent); outline: 2px solid var(--accent); outline-offset: 1px; }
 .searchfield button { flex: none; padding: 0; border: 0; background: none; color: var(--muted); line-height: 1; }
-.searchfield button:hover { background: none; color: var(--text); }
+.searchfield button:hover { background: var(--marker); color: var(--marker-ink); }
 .searchfield kbd { flex: none; padding: 0.05rem 0.4rem; border: 1px solid var(--border); border-radius: 4px; font: 600 0.75rem system-ui; color: var(--muted); }
 mark { background: var(--marker); color: inherit; font-weight: 700; }
 select:hover, input:is([type='text'], [type='number'], [type='password']):hover, textarea:hover { border-color: var(--accent); }
@@ -141,7 +227,7 @@ input[type='number'] { width: 6rem; }
 input[type='checkbox'] {
   appearance: none; width: 18px; height: 18px; margin: 0; flex: none; cursor: pointer;
   border: 1.5px solid var(--field-border); border-radius: 4px; background: var(--surface) no-repeat center / 12px;
-  transition: background-color 0.12s, border-color 0.12s, background-position 0.15s ease-out;
+  transition: background-color var(--motion-fast), border-color var(--motion-fast), background-position var(--motion-base) var(--ease-out);
 }
 input[type='checkbox']:checked { background-color: var(--accent); border-color: var(--accent); background-image: var(--check); }
 /* Option d'un formulaire (« Activer les mots de passe ») : interrupteur, le rond glisse à droite quand c'est activé. */
@@ -248,13 +334,13 @@ dialog::backdrop { overflow: hidden; overscroll-behavior: contain; }
 .chip {
   position: relative; display: inline-flex; align-items: center; gap: 0.45rem; padding: 0.3rem 0.75rem;
   border: 1px solid var(--field-border); border-radius: 999px; background: var(--surface); font-size: 0.9rem;
-  cursor: pointer; transition: background-color 0.12s, border-color 0.12s; min-block-size: var(--target-size);
+  cursor: pointer; transition: background-color var(--motion-fast), border-color var(--motion-fast); min-block-size: var(--target-size);
 }
 .chip:hover { border-color: var(--strand, var(--accent)); }
 .chip > input:is([type='checkbox'], [type='radio']) {
   position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer;
 }
-.chip .dot { width: 0.75rem; height: 0.75rem; border-radius: 50%; border: 2px solid var(--strand, var(--field-border)); flex: none; transition: background-color 0.12s; }
+.chip .dot { width: 0.75rem; height: 0.75rem; border-radius: 50%; border: 2px solid var(--strand, var(--field-border)); flex: none; transition: background-color var(--motion-fast); }
 .chip:has(input:checked) { border-color: var(--strand, var(--accent)); background: color-mix(in srgb, var(--strand, var(--accent)) 12%, var(--surface)); }
 .chip:has(input:checked) .dot { background: var(--strand, var(--accent)); }
 .chip:has(input:focus-visible) { outline: 3px solid var(--accent); outline-offset: 2px; }
@@ -304,11 +390,11 @@ dialog::backdrop { overflow: hidden; overscroll-behavior: contain; }
 :root[data-fields='marker'] :is(select, .searchfield) { padding-left: 0.4rem; border-width: 0 0 2px; border-radius: 0; background-color: transparent; }
 :root[data-fields='marker'] .searchfield {
   background: linear-gradient(var(--marker), var(--marker)) no-repeat 0 100% / 0 62%;
-  transition: background-size 0.25s ease-out, border-color 0.12s;
+  transition: background-size var(--motion-base) var(--ease-out), border-color var(--motion-fast);
 }
 :root[data-fields='marker'] select { font-weight: 600; }
 :root[data-fields='marker'] .searchfield:focus-within { background-size: 100% 62%; border-color: var(--accent); outline: none; }
-:root[data-fields='marker'] option { font-weight: 400; background: linear-gradient(var(--marker), var(--marker)) no-repeat 0 60% / 0 62%; transition: background-size 0.16s; }
+:root[data-fields='marker'] option { font-weight: 400; background: linear-gradient(var(--marker), var(--marker)) no-repeat 0 60% / 0 62%; transition: background-size var(--motion-base); }
 :root[data-fields='marker'] option:is(:hover, :focus):enabled { background-size: 100% 62%; }
 :root[data-fields='marker'] option:checked { font-weight: 700; }
 :root[data-fields='marker'] mark { background: linear-gradient(var(--marker-2), var(--marker-2)) no-repeat 0 85% / 100% 55%; }
@@ -316,7 +402,7 @@ dialog::backdrop { overflow: hidden; overscroll-behavior: contain; }
   option:focus { outline: none; box-shadow: inset 3px 0 var(--accent); }
   /* Ici seulement : ailleurs, ce fond effacerait la flèche. */
   :root[data-fields='marker'] select {
-    background: linear-gradient(var(--marker), var(--marker)) no-repeat 0 100% / 0 62%; transition: background-size 0.25s ease-out, border-color 0.12s;
+    background: linear-gradient(var(--marker), var(--marker)) no-repeat 0 100% / 0 62%; transition: background-size var(--motion-base) var(--ease-out), border-color var(--motion-fast);
   }
   :root[data-fields='marker'] select:focus-visible { background-size: 100% 62%; border-color: var(--accent); outline: none; }
   :root[data-fields='phrase'] select:open { border-bottom-style: solid; border-color: var(--accent); background-color: color-mix(in srgb, var(--accent) 12%, transparent); }
@@ -332,3 +418,32 @@ dialog::backdrop { overflow: hidden; overscroll-behavior: contain; }
   :is(select, option)[style*='--strand']::before { forced-color-adjust: none; }
 }
 @media (prefers-reduced-motion: reduce) { :root[data-fields] :is(select, option, .searchfield), select::picker-icon { transition: none; } }
+
+/*
+ * Accordéon : tout <details> s'ouvre vers sa hauteur réelle et se referme ; ouvert, sa hauteur reste libre. Le clavier, l'état
+ * annoncé et le contenu fermé hors d'atteinte viennent du navigateur. Sans ces propriétés, il s'ouvre d'un coup.
+ */
+@supports selector(::details-content) and (interpolate-size: allow-keywords) {
+  details { interpolate-size: allow-keywords; }
+  details::details-content {
+    height: 0; opacity: 0; overflow: clip;
+    transition: height var(--motion-base) var(--ease-out), opacity var(--motion-base), overflow var(--motion-base) allow-discrete, content-visibility var(--motion-base) allow-discrete;
+  }
+  details[open]::details-content { height: auto; opacity: 1; overflow: visible; }
+}
+
+/* Un équipement passe d'une vue à l'autre (motion/shared.svelte.ts) : lui seul se déplace, le reste de la page change tout de suite. */
+:root { view-transition-name: none; }
+::view-transition { pointer-events: none; }
+::view-transition-group(*) { animation-duration: var(--motion-slow); animation-timing-function: var(--ease-out); }
+::view-transition-old(*), ::view-transition-new(*) { animation-duration: var(--motion-slow); height: 100%; object-fit: contain; object-position: left; }
+
+/* Halo des cartes (motion.ts, spotlight) : sous le contenu, jamais au doigt. */
+.spot { position: relative; isolation: isolate; }
+.spot::after {
+  content: ''; position: absolute; inset: 0; z-index: -1; border-radius: inherit; opacity: 0; pointer-events: none;
+  background: radial-gradient(14rem circle at var(--spot-x, 50%) var(--spot-y, 50%), color-mix(in srgb, currentColor 11%, transparent), transparent 70%);
+  transition: opacity var(--motion-base);
+}
+@media (hover: hover) { .spot:hover::after { opacity: 1; } }
+@media (forced-colors: active) { .spot::after { display: none; } }

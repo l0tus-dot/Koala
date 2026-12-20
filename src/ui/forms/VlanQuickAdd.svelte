@@ -4,6 +4,7 @@
   import type { Project } from '../../model/types';
   import { isUsableVlanId } from '../../model/vlan';
   import { upsertVlan } from '../state.svelte';
+  import { shake } from '../motion/motion';
   import PlanVlanList from './PlanVlanList.svelte';
 
   /**
@@ -30,7 +31,7 @@
       error = 'Numéro de VLAN entre 1 et 4094, hors 1002 à 1005.';
       status = '';
       // Focus sur le champ fautif : le lecteur d'écran lit son nom puis le message, relié par aria-describedby.
-      tick().then(() => idInput?.focus());
+      tick().then(() => { idInput?.focus(); shake(idInput); });
       return;
     }
     const existing = project.vlans.find((v) => v.id === id);

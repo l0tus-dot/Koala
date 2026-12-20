@@ -60,17 +60,17 @@
       "name": "Bouton",
       "kind": "button",
       "refersTo": "button",
-      "description": "Bouton par défaut sur surface, bordure accent au survol.",
-      "html": "<button class=\"ds-btn\">Copier</button>",
-      "css": ".ds-btn { font: inherit; padding: 0.45rem 0.9rem; border: 1px solid var(--border, #dce2e6); border-radius: 6px; background: var(--surface, #fff); color: var(--text, #151a1f); cursor: pointer; } .ds-btn:hover { border-color: var(--accent, #2f5d50); } .ds-btn:focus-visible { outline: 3px solid var(--accent, #2f5d50); outline-offset: 2px; }"
+      "description": "Produire autre chose : plaque pâle, trait sapin au pied au survol.",
+      "html": "<button class=\"ds-btn\">Télécharger .txt</button>",
+      "css": ".ds-btn { font: inherit; font-weight: 600; padding: 0.5rem 1rem; border: 1px solid transparent; border-radius: 4px; cursor: pointer; transition: background-size 0.26s; background: linear-gradient(#2f5d50, #2f5d50) no-repeat 0 100% / 0 3px #e4ebe9; color: var(--text, #151a1f); } .ds-btn:hover { background-size: 100% 3px; } .ds-btn:focus-visible { outline: 3px solid var(--accent, #2f5d50); outline-offset: 2px; }"
     },
     {
       "name": "Bouton principal",
       "kind": "button",
       "refersTo": "button-primary",
-      "description": "Action principale, aplat vert sapin.",
-      "html": "<button class=\"ds-btn-primary\">Tout copier</button>",
-      "css": ".ds-btn-primary { font: inherit; padding: 0.45rem 0.9rem; border: 1px solid var(--accent, #2f5d50); border-radius: 6px; background: var(--accent, #2f5d50); color: var(--accent-text, #fff); cursor: pointer; } .ds-btn-primary:focus-visible { outline: 3px solid var(--accent, #2f5d50); outline-offset: 2px; }"
+      "description": "Décider : une seule par écran. Le surligneur recouvre la plaque sapin au survol.",
+      "html": "<button class=\"ds-btn-primary\">Copier</button>",
+      "css": ".ds-btn-primary { font: inherit; font-weight: 700; padding: 0.6rem 1.3rem; border: 1px solid transparent; border-radius: 4px; cursor: pointer; transition: background-size 0.26s; background: linear-gradient(#bfe6d4, #bfe6d4) no-repeat 0 0 / 0 100% var(--accent, #2f5d50); color: var(--accent-text, #fff); } .ds-btn-primary:hover { background-size: 100% 100%; color: #10241d; } .ds-btn-primary:focus-visible { outline: 3px solid var(--accent, #2f5d50); outline-offset: 2px; }"
     },
     {
       "name": "Champ",

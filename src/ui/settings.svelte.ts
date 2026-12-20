@@ -1,4 +1,4 @@
-import { OPTION_IDS, defaultSettings, isValid, type OptionId, type Settings } from './settings-list';
+import { OPTIONS, OPTION_IDS, defaultSettings, isValid, valueText, type OptionId, type Settings } from './settings-list';
 
 /** Préférences retenues dans ce navigateur, jamais envoyées. Seules les valeurs changées y sont écrites. */
 export const SETTINGS_KEY = 'koala:reglages';
@@ -98,6 +98,30 @@ export function closeWelcome(): void {
 
 export function resetSettings(): void {
   Object.assign(settings, defaultSettings());
+}
+
+/** Dernière remise à l'origine : ce qui a été remis, et les réglages d'avant et d'après, pour l'annuler. */
+const restored: { last: { what: string; before: Settings; after: Settings } | null } = $state({ last: null });
+
+/** Remet une option à sa valeur d'origine, ou toutes sans id. */
+export function restore(id?: OptionId): void {
+  const before = $state.snapshot(settings);
+  if (id) (settings as Record<string, unknown>)[id] = defaultSettings()[id];
+  else resetSettings();
+  restored.last = { what: id ? `${OPTIONS[id].label} : ${valueText(id, settings[id])}.` : 'Tous les paramètres.', before, after: $state.snapshot(settings) };
+}
+
+/** Remise encore annulable : plus rien n'a changé depuis, donc annuler n'écrase aucun choix plus récent. */
+export function undoable(): string | null {
+  const { last } = restored;
+  return last && OPTION_IDS.every((id) => settings[id] === last.after[id]) ? last.what : null;
+}
+export function undoRestore(): void {
+  if (undoable() !== null) Object.assign(settings, restored.last!.before);
+  restored.last = null;
+}
+export function forgetRestore(): void {
+  restored.last = null;
 }
 
 export const exportSettings = (): string => JSON.stringify({ app: FILE_APP, settings: changed(settings) }, null, 2);
