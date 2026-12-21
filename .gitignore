@@ -7,3 +7,14 @@ CLAUDE.md
 coverage
 test-results
 playwright-report
+
+# Ménage : quarantaine à vider à la main, outils locaux, fichiers temporaires
+quarantaine/
+.superpowers/
+.impeccable/hook.cache.json
+*.log
+*.bak
+*.old
+*~
+.DS_Store
+Thumbs.db
