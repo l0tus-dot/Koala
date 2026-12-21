@@ -5,9 +5,9 @@
   import type { Alert } from '../../validation/types';
   import { expandPortSpec } from '../../catalog/ports';
   import { fieldAlerts } from '../state.svelte';
-  import { removeRoutedRow, renameRoutedRow } from '../ports';
+  import { followPort, removeRoutedRow, renameRoutedRow } from '../ports';
   import FieldAlerts from './FieldAlerts.svelte';
-  import { describedBy, firstFreeIface, focusRow } from './helpers';
+  import { describedBy, firstFreeIface, focusRow, roomFor } from './helpers';
   import IfaceSelect from './IfaceSelect.svelte';
   import IfaceFields from './IfaceFields.svelte';
 
@@ -19,6 +19,7 @@
 
   /** Nouveau port : premier port Gigabit libre (lien montant), sinon premier port libre, hors ports routés, trunks et ports d'accès. */
   function add() {
+    if (!roomFor(l3.routedPorts)) return;
     const used = [...l3.routedPorts.map((x) => x.iface), ...sw.trunks.map((t) => t.iface),
       ...sw.access.flatMap((a) => expandPortSpec(a.ports) ?? [])];
     const iface = firstFreeIface(sw.model, used, 'Gi');
@@ -41,7 +42,7 @@
       {@const n = i + 1}
       <div class="entry port">
         <Field label="Interface">
-          {#snippet children(id)}<IfaceSelect {id} bind:value={() => x.iface, (v) => renameRoutedRow(sw, i, v)} model={sw.model} label="Interface du port routé {n}" describedby={desc} />{/snippet}
+          {#snippet children(id)}<IfaceSelect {id} bind:value={() => x.iface, (v) => { followPort(project, sw, x, v); renameRoutedRow(sw, i, v); }} model={sw.model} label="Interface du port routé {n}" describedby={desc} />{/snippet}
         </Field>
         <IfaceFields {x} of="du port routé {n}" to="au port routé {n}" {project} selfId={sw.id} describedby={desc} example="10.0.0.2/30" />
         <button type="button" class="small remove" aria-label="Retirer le port routé {n}" onclick={() => remove(i)}>Retirer</button>

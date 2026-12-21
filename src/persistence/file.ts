@@ -1,6 +1,7 @@
 import { newId, newRouter, newSwitch } from '../model/factories';
-import type { Acl, AclAddr, AclBinding, AclRule, Device, LinkRef, NatConfig, NatRole, NatStatic, Project, RipConfig, SwitchL3, Vlan } from '../model/types';
+import type { Acl, AclAddr, AclBinding, AclRule, Device, LinkRef, NatConfig, NatRole, NatStatic, Project, RipConfig, SwitchL3, Vlan, Zone } from '../model/types';
 import { toIosWord } from '../generators/sanitize';
+import { APP_VERSION } from '../version';
 
 const NOT_KOALA = "Ce fichier n'est pas un projet Koala.";
 
@@ -17,7 +18,16 @@ export function stripPasswords(p: Project): Project {
 }
 
 export function serializeProject(p: Project, opts: { includePasswords: boolean }): string {
-  return JSON.stringify(opts.includePasswords ? p : stripPasswords(p), null, 2);
+  const { app, schemaVersion, ...rest } = opts.includePasswords ? p : stripPasswords(p);
+  return JSON.stringify({ app, schemaVersion, koalaVersion: APP_VERSION, ...rest }, null, 2);
+}
+
+/** Version qui a écrit le fichier, si elle est plus récente que celle-ci ; undefined sinon, ou si elle est absente ou illisible. */
+function newerVersion(v: unknown): string | undefined {
+  if (typeof v !== 'string' || !/^\d{1,4}(\.\d{1,4}){2}$/.test(v)) return undefined;
+  const [file, here] = [v, APP_VERSION].map((x) => x.split('.').map(Number));
+  const i = file.findIndex((n, k) => n !== here[k]);
+  return i >= 0 && file[i] > here[i] ? v : undefined;
 }
 
 /** Contenu d'un projet, à comparer : ni l'ordre des champs, ni un champ vide plutôt qu'absent n'y changent rien. */
@@ -241,8 +251,49 @@ function completeRouter(raw: Record<string, unknown>, device: Record<string, unk
   if (isObject(raw.nat)) device.nat = normalizeNat(raw.nat);
 }
 
+/** Équipements d'un projet : bien au-delà d'un TP, en deçà de ce qui figerait le schéma. L'application n'en crée pas davantage. */
+export const MAX_DEVICES = 500;
+
+/** Bien au-delà d'un vrai projet : un fichier plus gros, ou des listes plus longues, figeraient la page à chaque ouverture. */
+const MAX_TEXT = 5_000_000;
+const MAX_ROWS = 1000;
+/** Lignes de ports d'un équipement : le plus grand modèle a 26 ports. Les boutons « + » s'arrêtent aussi là. */
+export const MAX_PORT_ROWS = 50;
+const PORT_ROWS = new Set(['access', 'trunks', 'interfaces', 'routedPorts']);
+
+/** Longueur de la première liste démesurée ; undefined s'il n'y en a pas. Les numéros de VLAN (4094 au plus) ne comptent pas. */
+function tooLong(root: unknown): number | undefined {
+  const todo: unknown[] = [root];
+  while (todo.length) {
+    const v = todo.pop();
+    if (!v || typeof v !== 'object') continue;
+    for (const [key, x] of Object.entries(v)) {
+      if (Array.isArray(x) && x.length > (PORT_ROWS.has(key) ? MAX_PORT_ROWS : x.every((n) => typeof n === 'number') ? 4094 : MAX_ROWS)) return x.length;
+      if (x && typeof x === 'object') todo.push(x);
+    }
+  }
+  return undefined;
+}
+
+/** Au-delà, une place n'est plus atteignable sur le schéma : l'équipement est replacé. */
+const MAX_PLACE = 1e5;
+
+/** Place et zone du schéma, facultatives : illisibles, elles sont oubliées et l'équipement est replacé. */
+function completePlace(raw: Record<string, unknown>, device: Record<string, unknown>, zones: Set<string>): void {
+  for (const key of ['pos', 'facePos'] as const) {
+    const at = raw[key];
+    if (isObject(at) && isNumber(at.x) && isNumber(at.y) && Math.abs(at.x) <= MAX_PLACE && Math.abs(at.y) <= MAX_PLACE) device[key] = { x: at.x, y: at.y };
+  }
+  if (typeof raw.zone === 'string' && zones.has(raw.zone)) device.zone = raw.zone;
+}
+
+function normalizeZones(raw: unknown): Zone[] {
+  const seen = new Set<string>();
+  return (Array.isArray(raw) ? raw : []).filter(isObject).map((z) => ({ id: uniqueId(z.id, seen), name: typeof z.name === 'string' ? z.name : '' }));
+}
+
 /** Complète un équipement lu dans un fichier : chaque champ, et chaque élément de tableau, a le bon type. */
-function completeDevice(raw: unknown, ids: Set<string>): Device | null {
+function completeDevice(raw: unknown, ids: Set<string>, zones: Set<string>): Device | null {
   if (!isObject(raw)) return null;
   if (raw.kind !== 'switch' && raw.kind !== 'router') return null;
   const defaults: Device = raw.kind === 'switch' ? newSwitch() : newRouter();
@@ -259,6 +310,7 @@ function completeDevice(raw: unknown, ids: Set<string>): Device | null {
   if (raw.kind === 'switch') completeSwitch(raw, device);
   else completeRouter(raw, device);
   completeAcls(raw, device);
+  completePlace(raw, device, zones);
   return device as unknown as Device;
 }
 
@@ -274,7 +326,10 @@ function normalizeVlan(raw: unknown): Vlan | null {
   return v;
 }
 
-export function parseProjectFile(text: string): { ok: true; project: Project } | { ok: false; error: string } {
+/** newer : version de Koala qui a écrit le fichier, quand elle est plus récente que celle-ci. */
+/** own : brouillon écrit par Koala lui-même, déjà relu à son ouverture ; les limites contre les fichiers piégés ne le concernent pas. */
+export function parseProjectFile(text: string, own = false): { ok: true; project: Project; newer?: string } | { ok: false; error: string } {
+  if (!own && text.length > MAX_TEXT) return { ok: false, error: 'Fichier trop gros : Koala ouvre des projets de 5 Mo au plus.' };
   let parsed: unknown;
   try {
     parsed = JSON.parse(text);
@@ -294,15 +349,21 @@ export function parseProjectFile(text: string): { ok: true; project: Project } |
   if (!Array.isArray(parsed.vlans) || !Array.isArray(parsed.devices)) {
     return { ok: false, error: NOT_KOALA };
   }
+  if (parsed.devices.length > MAX_DEVICES) return { ok: false, error: `Ce projet compte ${parsed.devices.length} équipements : Koala en ouvre ${MAX_DEVICES} équipements au plus.` };
+  const long = own ? undefined : tooLong(parsed);
+  if (long) return { ok: false, error: `Ce fichier contient une liste de ${long} lignes, trop longue pour un projet Koala.` };
   const devices: Device[] = [];
   const ids = new Set<string>();
+  const zones = normalizeZones(parsed.zones);
+  const zoneIds = new Set(zones.map((z) => z.id));
   for (const d of parsed.devices) {
-    const device = completeDevice(d, ids);
+    const device = completeDevice(d, ids, zoneIds);
     if (!device) return { ok: false, error: NOT_KOALA };
     devices.push(device);
   }
   return {
     ok: true,
+    newer: newerVersion(parsed.koalaVersion),
     project: {
       app: 'koala',
       schemaVersion: 1,
@@ -310,6 +371,7 @@ export function parseProjectFile(text: string): { ok: true; project: Project } |
       mode: parsed.mode === 'single' ? 'single' : 'project',
       vlans: parsed.vlans.map(normalizeVlan).filter((v): v is Vlan => v !== null),
       devices,
+      ...(zones.length && { zones }),
     },
   };
 }

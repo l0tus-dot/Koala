@@ -4,6 +4,7 @@ import type { RouterDevice, SwitchDevice } from '../../src/model/types';
 import { validateProject } from '../../src/validation';
 import { newAcl, newProject, newRouter, newSwitch, newSwitchL3 } from '../../src/model/factories';
 import { parseProjectFile, projectFileName, serializeProject, stripPasswords } from '../../src/persistence/file';
+import { APP_VERSION } from '../../src/version';
 
 function sample() {
   const p = newProject('Mon projet', 'project');
@@ -511,6 +512,36 @@ describe('fichier projet : switch de niveau 3', () => {
   });
 });
 
+describe('places et zones du schéma', () => {
+  const read = (change: (p: any) => void) => {
+    const raw = JSON.parse(JSON.stringify(newProject('P', 'project')));
+    raw.devices = [JSON.parse(JSON.stringify(newSwitch())), JSON.parse(JSON.stringify(newRouter()))];
+    change(raw);
+    const r = parseProjectFile(JSON.stringify(raw));
+    if (!r.ok) throw new Error(r.error);
+    return r.project;
+  };
+
+  it('gardées à l’enregistrement et à l’ouverture', () => {
+    const p = read((x) => { x.zones = [{ id: 'z', name: 'Bâtiment A' }]; x.devices[0].pos = { x: -120, y: 40 }; x.devices[0].facePos = { x: 300, y: -20 }; x.devices[1].facePos = { x: 'a', y: 1 }; x.devices[0].zone = 'z'; });
+    const back = parseProjectFile(serializeProject(p, { includePasswords: true }));
+    expect(back).toMatchObject({ ok: true, project: { zones: [{ id: 'z', name: 'Bâtiment A' }], devices: [{ pos: { x: -120, y: 40 }, facePos: { x: 300, y: -20 }, zone: 'z' }, {}] } });
+    expect(p.devices[1].facePos).toBeUndefined();
+  });
+
+  it('ancien fichier sans place : rien n’est ajouté', () => {
+    const p = read(() => {});
+    expect('zones' in p || p.devices.some((d) => 'pos' in d || 'zone' in d)).toBe(false);
+  });
+
+  it('place illisible ou démesurée, zone inconnue : ignorées, l’équipement reste', () => {
+    for (const pos of [null, 'ici', { x: 1 }, { x: '1', y: 2 }, { x: 1e9, y: 0 }]) expect(read((x) => { x.devices[0].pos = pos; }).devices[0].pos).toBeUndefined();
+    const p = read((x) => { x.devices[0].zone = '__proto__'; x.devices[1].zone = 'absente'; x.zones = [{ id: 'z', name: 3 }, 'non', { id: 'z', name: 'B' }]; });
+    expect(p.devices.every((d) => d.zone === undefined)).toBe(true);
+    expect(new Set(p.zones!.map((z) => z.id)).size).toBe(p.zones!.length);
+  });
+});
+
 describe('rip', () => {
   const rip = { excluded: ['203.0.113.0'], passive: [{ iface: 'Gi0/1', passive: true }], defaultOriginate: true };
   function load(value?: unknown) {
@@ -852,5 +883,49 @@ describe("type d'ACL illisible : signalé, jamais élargi", () => {
     for (const rules of [[], [{ action: 'deny', src: 5 }], [{ action: 'permit', src: { kind: 'net', cidr: '10.9.9.1/24' } }]]) {
       expect(alerts(load({ type: 'zzz', rules })).map((a) => a.code)).toEqual(['acl-type-invalid']);
     }
+  });
+});
+
+describe('fichier démesuré : refusé avant de figer la page', () => {
+  const file = (change: (p: any) => void) => {
+    const raw = JSON.parse(JSON.stringify(newProject('P', 'project')));
+    raw.devices = [JSON.parse(JSON.stringify(newSwitch()))];
+    change(raw);
+    return parseProjectFile(JSON.stringify(raw));
+  };
+  it('plus de 500 équipements', () => {
+    const r = file((x) => { x.devices = Array.from({ length: 501 }, (_, i) => ({ ...x.devices[0], id: `d${i}` })); });
+    expect(r).toEqual({ ok: false, error: expect.stringContaining('500 équipements') });
+    expect(file((x) => { x.devices = Array.from({ length: 500 }, (_, i) => ({ ...x.devices[0], id: `d${i}` })); }).ok).toBe(true);
+  });
+  it('un port de 80 000 espaces : lu sans figer la page', () => {
+    const t = performance.now();
+    expect(file((x) => { x.devices[0].trunks = [{ iface: 'Gi0/1', allowedVlans: [], nativeVlan: 1, link: { deviceId: 'b', iface: ' '.repeat(80000) } }]; }).ok).toBe(true);
+    expect(performance.now() - t).toBeLessThan(300);
+  });
+});
+
+it('le fichier dit avec quelle version de Koala il a été écrit', () => {
+  for (const includePasswords of [true, false]) {
+    expect(JSON.parse(serializeProject(newProject('TP', 'project'), { includePasswords })).koalaVersion).toBe(APP_VERSION);
+  }
+});
+
+describe('listes et fichiers démesurés : refusés, avec la raison', () => {
+  const raw = () => JSON.parse(serializeProject({ ...newProject('P', 'project'), devices: [newSwitch()] }, { includePasswords: false }));
+  const why = (change: (p: any) => void) => { const p = raw(); change(p); const r = parseProjectFile(JSON.stringify(p)); return r.ok ? null : r.error; };
+  const many = (n: number, x: object) => Array.from({ length: n }, () => x);
+  it('trop de lignes de ports ou de VLAN', () => {
+    expect(why((p) => { p.devices[0].access = many(51, { ports: 'Fa0/1', vlanId: 10 }); })).toContain('51');
+    expect(why((p) => { p.devices[0].access = many(50, { ports: 'Fa0/1', vlanId: 10 }); })).toBeNull();
+    expect(why((p) => { p.vlans = many(1001, { id: 10, name: 'A', network: '', gateway: '' }); })).toContain('1001');
+    expect(why((p) => { p.vlans = Array.from({ length: 1000 }, (_, i) => ({ id: i + 1, name: 'A', network: '', gateway: '' })); })).toBeNull();
+  });
+  it('tous les VLAN possibles sur un trunk : accepté', () => {
+    expect(why((p) => { p.devices[0].trunks = [{ iface: 'Gi0/1', allowedVlans: Array.from({ length: 4094 }, (_, i) => i + 1), nativeVlan: 1 }]; })).toBeNull();
+  });
+  it('fichier de plus de 5 Mo, ou imbriqué à l’excès', () => {
+    expect(why((p) => { p.name = 'x'.repeat(5_000_001); })).toContain('5 Mo');
+    expect(() => parseProjectFile('{"app":"koala","schemaVersion":1,"vlans":[],"devices":[],"x":' + '['.repeat(100000) + ']'.repeat(100000) + '}')).not.toThrow();
   });
 });

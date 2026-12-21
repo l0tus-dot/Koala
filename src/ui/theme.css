@@ -15,8 +15,8 @@
   --stroke: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 30' preserveAspectRatio='none'%3E%3Cpath d='M1 8Q30 2 60 5T99 4L98 14Q99 20 99 25Q60 29 30 26T2 27Q0 18 1 8Z'/%3E%3C/svg%3E");
   --strike: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 10' preserveAspectRatio='none'%3E%3Cpath d='M0 6Q25 2 50 5T100 4V6.5Q75 8 50 7T0 8Z'/%3E%3C/svg%3E");
   --stroke-free: color-mix(in srgb, var(--text) 9%, transparent);
-  /* Mouvement : réponse à un geste (fast), changement d'état (base), déplacement (slow) ; cascade : pas et total au plus. */
-  --motion-fast: 120ms; --motion-base: 200ms; --motion-slow: 320ms; --motion-step: 35ms; --motion-step-max: 280ms;
+  /* Mouvement : réponse à un geste (fast), changement d'état (base), déplacement (slow), traversée du schéma (travel) ; cascade : pas et total au plus. */
+  --motion-fast: 120ms; --motion-base: 200ms; --motion-slow: 320ms; --motion-travel: 520ms; --motion-step: 35ms; --motion-step-max: 280ms;
   --ease-out: cubic-bezier(0.3, 0.7, 0.3, 1);
   /* Ressort léger : dépasse de 4 % puis se pose. */
   --ease-spring: linear(0, 0.21 8%, 0.62 20%, 0.9 31%, 1.02 41%, 1.04 50%, 1.02 64%, 1);
@@ -68,9 +68,9 @@
 }
 /* Mouvement réduit, par l'ordinateur ou par les paramètres : durées nulles, en CSS comme dans motion.ts. */
 @media (prefers-reduced-motion: reduce) {
-  :root { --motion-fast: 0ms; --motion-base: 0ms; --motion-slow: 0ms; --motion-step: 0ms; --motion-step-max: 0ms; }
+  :root { --motion-fast: 0ms; --motion-base: 0ms; --motion-slow: 0ms; --motion-travel: 0ms; --motion-step: 0ms; --motion-step-max: 0ms; }
 }
-:root[data-motion='reduced'] { --motion-fast: 0ms; --motion-base: 0ms; --motion-slow: 0ms; --motion-step: 0ms; --motion-step-max: 0ms; }
+:root[data-motion='reduced'] { --motion-fast: 0ms; --motion-base: 0ms; --motion-slow: 0ms; --motion-travel: 0ms; --motion-step: 0ms; --motion-step-max: 0ms; }
 /* Animations toujours réduites (paramètres) : partout, quel que soit le réglage de l'ordinateur. */
 /* Liste simple : « :is() » ignore les pseudo-éléments. */
 :root[data-motion='reduced'] *, :root[data-motion='reduced'] ::before, :root[data-motion='reduced'] ::after { transition: none !important; animation: none !important; }

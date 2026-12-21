@@ -1,22 +1,27 @@
+import { APP_VERSION } from '../version';
 import { clearExcluded } from './output-prefs.svelte';
 import { paneWidths } from './panes.svelte';
 import { resetSettings, settings, settingsPage } from './settings.svelte';
+import { normalizePortSpec } from '../catalog/ports';
 import type { VlsmRow } from '../addressing/vlsm';
-import { newRouter, newSwitch } from '../model/factories';
+import { newId, newRouter, newSwitch } from '../model/factories';
 import { tick, untrack } from 'svelte';
-import type { AclBinding, Device, LinkRef, Project, RipConfig, Vlan } from '../model/types';
+import type { AclBinding, Device, LinkRef, Place, Project, RipConfig, RouterDevice, Vlan } from '../model/types';
 import { DRAFT_KEY, isDraft, loadDraft, SAVED_KEY, saveDraft } from '../persistence/draft';
-import { parseProjectFile, projectKey } from '../persistence/file';
+import { MAX_DEVICES, parseProjectFile, projectKey } from '../persistence/file';
 import { validateProject } from '../validation';
+import { cabledElsewhere } from '../validation/rules/links';
 import type { Alert } from '../validation/types';
 import { label as deviceLabel } from '../validation/util';
 import { askConfirm } from './confirm.svelte';
 import { changeModel, deviceName, deviceStatus, renderedSections, sectionFor, type SectionKey } from './devices';
+import { ifaceVlan } from './forms/helpers';
 import { clearToasts, toast } from './motion/toasts.svelte';
 import type { Stash } from './ports';
+import { holderOf, wiresOf } from './schema/wires';
 
-/** Ce que montre la zone centrale : le plan d'adressage, les configurations de tous les équipements, ou le formulaire de l'équipement sélectionné. */
-export type View = 'plan' | 'configs' | 'device';
+/** Ce que montre la zone centrale : le plan d'adressage, le schéma du réseau, les configurations de tous les équipements, ou le formulaire de l'équipement sélectionné. */
+export type View = 'plan' | 'schema' | 'configs' | 'device';
 
 export const app: { project: Project | null; selectedDeviceId: string | null; view: View } = $state({
   project: null,
@@ -38,7 +43,7 @@ export const planUi: { assistant: boolean; details: boolean } = $state({ assista
 export const notice: { error: string } = $state({ error: '' });
 
 /** Un besoin de l'assistant VLSM, tel que saisi. */
-export type VlsmNeed = { label: string; hosts: number | null; kind: 'vlan' | 'link'; vlanId: number | null };
+export type VlsmNeed = { label: string; hosts: number | null; kind: 'vlan' | 'link'; vlanId: number | null; wire?: string };
 
 /**
  * Saisie de l'assistant VLSM, gardée quand on le ferme. needs à null : besoins repris du plan à la prochaine ouverture.
@@ -77,7 +82,7 @@ export function openProject(p: Project, resumed = false): void {
   clearToasts();
   app.project = p;
   // Projet sans équipement : on commence par le plan d'adressage ; équipement seul : toujours son formulaire.
-  app.view = p.mode === 'single' ? 'device' : p.devices.length === 0 ? 'plan' : settings.openPage;
+  app.view = p.mode === 'single' ? 'device' : p.devices.length === 0 && settings.openPage !== 'schema' ? 'plan' : settings.openPage;
   settingsPage.open = false;
   alertPanel.open = false;
   planUi.assistant = false;
@@ -173,6 +178,11 @@ function keepDraft(snap: Project): boolean {
   return true;
 }
 
+/** Enregistre tout de suite le projet affiché ; false si le navigateur refuse. */
+export function saveNow(): boolean {
+  return !!snapshot && keepDraft(snapshot);
+}
+
 /**
  * Projet quitté dans cet onglet, si c'est encore lui le brouillon : copie en mémoire avec ses mots de passe, qui ne
  * sont jamais écrits dans le navigateur et disparaissent avec l'onglet.
@@ -238,6 +248,11 @@ export function outputPosition(): 'right' | 'below' | 'hidden' {
 /** Affiche le plan d'adressage (projet complet seulement). */
 export function showPlan(): void {
   if (app.project?.mode === 'project') app.view = 'plan';
+}
+
+/** Affiche le schéma du réseau (projet complet seulement). */
+export function showSchema(): void {
+  if (app.project?.mode === 'project') app.view = 'schema';
 }
 
 /** Affiche les configurations de tous les équipements (projet complet seulement). */
@@ -337,12 +352,72 @@ export function createDevice(kind: 'switch' | 'router', others: Device[] = []): 
   return device;
 }
 
-export function addDevice(kind: 'switch' | 'router'): void {
+/** Projet plein : au-delà, Koala ne saurait plus le rouvrir. Le dit. */
+function isFull(project: Project): boolean {
+  const full = project.devices.length >= MAX_DEVICES;
+  if (full) toast(`Un projet compte ${MAX_DEVICES} équipements au plus.`);
+  return full;
+}
+
+/** Ajoute un équipement et ouvre son formulaire, sauf depuis le schéma, où il apparaît (à la place pos si elle est donnée). */
+export function addDevice(kind: Device['kind'], place: Pick<Device, 'pos' | 'facePos'> = {}): string | null {
   const project = app.project;
-  if (!project) return;
-  const device = createDevice(kind, project.devices);
+  if (!project) return null;
+  if (isFull(project)) return null;
+  const device = Object.assign(createDevice(kind, project.devices), place);
   project.devices.push(device);
-  selectDevice(device.id);
+  if (app.view === 'schema') app.selectedDeviceId = device.id;
+  else selectDevice(device.id);
+  return device.id;
+}
+
+/**
+ * Ajoute une copie d'un équipement juste après lui et l'ouvre. Elle garde les réglages (mots de passe compris, en session
+ * seulement), pas ce qui est propre à l'original : adresses, câbles, et passerelles ou DHCP des VLANs, servis une seule fois.
+ */
+export function duplicateDevice(id: string): void {
+  const project = app.project;
+  const from = project?.devices.find((d) => d.id === id);
+  if (!project || !from || isFull(project)) return;
+  const copy = $state.snapshot(from) as Device;
+  copy.id = newId();
+  // Le schéma lui trouve une place libre.
+  delete copy.pos;
+  delete copy.facePos;
+  copy.hostname = nextName(from.hostname || `${from.kind === 'switch' ? settings.switchPrefix : settings.routerPrefix}0`, project.devices);
+  const ports = copy.kind === 'switch' ? copy.l3?.routedPorts ?? [] : copy.interfaces;
+  for (const x of ports) x.ip = '';
+  for (const x of copy.kind === 'switch' ? [...copy.trunks, ...ports] : ports) delete x.link;
+  const l3 = copy.kind === 'switch' ? copy.l3 : copy;
+  if (l3) l3.dhcp = [];
+  if (copy.kind === 'switch') {
+    if (copy.mgmt) copy.mgmt.ip = '';
+    if (copy.l3) copy.l3.svis = [];
+  } else {
+    delete copy.roas;
+    if (copy.nat) copy.nat.statics = [];
+  }
+  // Interfaces de VLAN disparues avec leurs passerelles (« Vlan10 », « Gi0/0.10 ») : plus rien ne doit les citer.
+  const gone = (x: { iface: string }) => ifaceVlan(x.iface) !== undefined;
+  if (copy.aclBindings) copy.aclBindings = copy.aclBindings.filter((x) => !gone(x));
+  if (l3?.rip) l3.rip.passive = l3.rip.passive.filter((x) => !gone(x));
+  project.devices.splice(project.devices.indexOf(from) + 1, 0, copy);
+  formFocus.pending = true;
+  selectDevice(copy.id);
+  toast(`${copy.hostname} : copie de ${deviceName(from)}, sans adresses`);
+}
+
+/** Prochain nom libre après « SW1 » : SW2, SW3… ; « SW09 » donne SW10. 63 caractères au plus, limite d'IOS. */
+function nextName(name: string, others: Device[]): string {
+  const [, word, digits] = /^(.*?)(\d{0,9})$/s.exec(name)!;
+  const used = new Set(others.map((d) => d.hostname.toLowerCase()));
+  let n = Number(digits || 1) + 1;
+  const at = () => {
+    const end = String(n).padStart(digits.length, '0');
+    return word.slice(0, 63 - end.length) + end;
+  };
+  while (used.has(at().toLowerCase())) n++;
+  return at();
 }
 
 /**
@@ -364,7 +439,8 @@ export function moveDevice(id: string, to: number): boolean {
 }
 
 /** Liens (trunks, interfaces, ROAS, ports routés) d'un équipement, pour les parcourir tous. */
-function linkHolders(d: Device): { link?: LinkRef }[] {
+type LinkHolder = { iface: string; link?: LinkRef };
+function linkHolders(d: Device): LinkHolder[] {
   if (d.kind === 'switch') return [...d.trunks, ...(d.l3?.routedPorts ?? [])];
   return [...d.interfaces, ...(d.roas ? [d.roas] : [])];
 }
@@ -388,7 +464,8 @@ function syncSlots(project: Project): string[] {
 
 /**
  * Retire un équipement et les liens des autres vers lui. Renvoie l'annulation : l'équipement revient à sa place, avec ses
- * données, ses liens et ses réglages mis de côté. Sans effet si le projet a été fermé ou remplacé.
+ * données, ses liens et ses réglages mis de côté. Sans effet si le projet a été fermé ou remplacé, ou s'il est plein. Un câble
+ * dont une prise sert depuis à un autre ne revient pas.
  */
 export function removeDevice(id: string): () => void {
   const project = app.project;
@@ -416,17 +493,32 @@ export function removeDevice(id: string): () => void {
   }
   delete sectionMemory[id];
   if (shown.selected) app.selectedDeviceId = orderedDevices()[0]?.id ?? null;
-  // Plus aucun équipement : retour au plan (projet complet).
-  if (project.devices.length === 0) showPlan();
+  // Plus aucun équipement : retour au plan (projet complet), sauf sur le schéma, qui sait rester vide.
+  if (project.devices.length === 0 && app.view !== 'schema') showPlan();
   const after = { selected: app.selectedDeviceId, view: app.view };
 
   return () => {
     if (app.project !== project || project.devices.some((d) => d.id === id)) return;
+    if (project.devices.length >= MAX_DEVICES) return void toast(`${deviceName(device)} ne revient pas : un projet compte ${MAX_DEVICES} équipements au plus.`);
     const slots = syncSlots(project);
     const next = slots.slice(slots.indexOf(id) + 1).map((x) => project.devices.findIndex((d) => d.id === x)).find((i) => i >= 0);
     project.devices.splice(next ?? project.devices.length, 0, device);
     removed.links.delete(id);
-    for (const { holder, link } of links) holder.link ??= link;
+    const lost = new Set<string>();
+    /** Port occupé entre-temps, à un bout ou à l'autre ; owner : équipement qui décrit ce lien. */
+    const taken = (owner: Device, holder: { iface: string }, link: LinkRef): boolean => {
+      const ends = [{ id: owner.id, port: normalizePortSpec(holder.iface) }, { id: link.deviceId, port: normalizePortSpec(link.iface) }];
+      if (!cabledElsewhere(project, ends[0], ends[1]) && !cabledElsewhere(project, ends[1], ends[0])) return false;
+      lost.add(ends.map((e) => `${e.id} ${e.port}`).sort().join(' ~ '));
+      return true;
+    };
+    for (const holder of linkHolders(device)) if (holder.link && taken(device, holder, holder.link)) delete holder.link;
+    for (const { holder, link } of links) {
+      // Réglage mis de côté (portMemory) : aucun équipement ne le porte, il sera vérifié quand il servira.
+      const owner = project.devices.find((d) => linkHolders(d).includes(holder as LinkHolder));
+      if (!owner || !taken(owner, holder as LinkHolder, link)) holder.link ??= link;
+    }
+    if (lost.size) toast(`${lost.size > 1 ? `${lost.size} câbles de ${deviceName(device)} ne sont pas revenus : leurs prises servent` : `Un câble de ${deviceName(device)} n’est pas revenu : sa prise sert`} à autre chose.`);
     // Ses propres liens vers un équipement supprimé entre-temps : mis de côté, rendus si celui-ci revient.
     for (const holder of linkHolders(device)) {
       const to = holder.link;
@@ -592,8 +684,12 @@ export async function openFile(file: File): Promise<void> {
     return;
   }
   const result = parseProjectFile(text);
-  if (result.ok) openProject(result.project);
-  else notice.error = result.error;
+  if (result.ok) {
+    openProject(result.project);
+    if (result.newer) {
+      notice.error = `Ce fichier a été enregistré avec Koala ${result.newer}, plus récent que le tien (${APP_VERSION}) : certains réglages peuvent manquer. Mets Koala à jour avant d'enregistrer ce projet.`;
+    }
+  } else notice.error = result.error;
 }
 
 let started = false;
@@ -611,9 +707,6 @@ export function initAutosave(): void {
     });
   });
   // Page fermée, rechargée ou passée en arrière-plan : la dernière frappe est enregistrée sans attendre.
-  const saveNow = () => {
-    if (snapshot) keepDraft(snapshot);
-  };
   window.addEventListener('storage', (e) => {
     if (e.key === null || (e.key === DRAFT_KEY && e.newValue === null)) erased = snapshot === kept ? snapshot : null;
   });
@@ -629,8 +722,22 @@ export function initAutosave(): void {
   });
 }
 
-/** Reporte un calcul VLSM dans le plan : met à jour ou crée chaque VLAN ; les liaisons sont ignorées. */
+/** Adresses que le calcul donne aux deux bouts des liaisons qui ont un câble : le port, l'ancienne et la nouvelle. */
+export function linkAddresses(project: Project, rows: VlsmRow[]): { name: string; row: { ip?: string }; before: string; after: string }[] {
+  const wires = wiresOf(project);
+  return rows.flatMap((r) => {
+    const w = r.kind === 'link' ? wires.find((x) => x.id === r.wire && x.kind === 'routed') : undefined;
+    if (!w) return [];
+    return [[w.a, r.firstUsable] as const, [w.b, r.lastUsable] as const].map(([end, ip]) => {
+      const d = project.devices.find((x) => x.id === end.id)!;
+      return { name: `${end.port} de ${deviceName(d)}`, row: holderOf(d, end.port)!, before: end.ip.trim(), after: `${ip}/${r.prefix}` };
+    });
+  });
+}
+
+/** Reporte un calcul VLSM : met à jour ou crée chaque VLAN du plan, et pose les adresses des liaisons qui ont un câble. */
 export function applyVlsm(project: Project, rows: VlsmRow[]): void {
+  for (const x of linkAddresses(project, rows)) x.row.ip = x.after;
   for (const row of rows) {
     if (row.kind !== 'vlan' || row.vlanId === undefined) continue;
     const network = `${row.network}/${row.prefix}`;
@@ -711,6 +818,26 @@ export function giveBack(d: Device, f: Forgotten, rename = (iface: string) => if
     const iface = rename(x.iface);
     if (!rip!.passive.some((y) => sameIface(y.iface, iface))) rip!.passive.push({ ...x, iface });
   }
+}
+
+/** Sous-interfaces du port (« Gi0/0.10 ») : celles d'un VLAN précis, ou toutes. */
+export const roasIfaces = (port: string, id?: number) => (iface: string): boolean =>
+  normalizePortSpec(iface).startsWith(`${normalizePortSpec(port)}.`) && (id === undefined || iface.endsWith(`.${id}`));
+
+/** VLAN décoché du ROAS : sa sous-interface s'en va, avec ses ACL et son choix RIP ; s'il était natif, il ne l'est plus. */
+export function dropRoasVlan(r: RouterDevice, id: number): void {
+  if (!r.roas) return;
+  forgetIfaces(r, roasIfaces(r.roas.iface, id), `roas ${id}`, r.roas.nativeVlan === id);
+  if (r.roas.nativeVlan === id) delete r.roas.nativeVlan;
+}
+
+/** Recoché : ce que le décochage avait retiré revient, sur le port actuel du router-on-a-stick. */
+export function returnRoasVlan(r: RouterDevice, id: number): void {
+  const f = takeForgotten(r, `roas ${id}`);
+  if (!f || !r.roas) return;
+  const port = r.roas.iface;
+  giveBack(r, f, () => `${port}.${id}`);
+  if (f.extra === true && r.roas.nativeVlan === undefined) r.roas.nativeVlan = id;
 }
 
 /**

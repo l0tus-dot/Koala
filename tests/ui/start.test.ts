@@ -40,6 +40,39 @@ describe('accueil', () => {
     expect(screen.queryByRole('button', { name: /Reprendre/ })).toBeNull();
   });
 
+  it('« Voir un exemple » ouvre le réseau du lycée, complet et sans alerte', async () => {
+    render(App);
+    const example = screen.getByRole('button', { name: 'Voir un exemple' });
+    expect(document.getElementById(example.getAttribute('aria-describedby')!)?.textContent).toMatch(/lycée/);
+    await fireEvent.click(example);
+    await waitFor(() => expect(app.project?.devices.map((d) => d.hostname)).toEqual(['R1', 'SW1', 'SW2']));
+    expect(alerts()).toEqual([]);
+  });
+
+  it('« Voir un exemple » rouvre toujours l’exemple d’origine, même modifié avant', async () => {
+    render(App);
+    await fireEvent.click(screen.getByRole('button', { name: 'Voir un exemple' }));
+    app.project!.devices[0].hostname = 'MODIFIE';
+    closeProject();
+    localStorage.clear();
+    await fireEvent.click(await screen.findByRole('button', { name: 'Voir un exemple' }));
+    await waitFor(() => expect(app.project?.devices[0].hostname).toBe('R1'));
+  });
+
+  it('« Voir un exemple » demande avant de remplacer un brouillon', async () => {
+    const p = newProject('Mon TP', 'project');
+    p.devices.push(newSwitch());
+    saveDraft(p);
+    render(App);
+    await fireEvent.click(screen.getByRole('button', { name: 'Voir un exemple' }));
+    await answerDialog('Garder');
+    expect(app.project).toBeNull();
+    expect(loadDraft()?.name).toBe('Mon TP');
+    await fireEvent.click(screen.getByRole('button', { name: 'Voir un exemple' }));
+    await answerDialog('Remplacer le brouillon');
+    await waitFor(() => expect(app.project?.devices).toHaveLength(3));
+  });
+
   it('« Un seul équipement » propose Un switch ou Un routeur (M8)', async () => {
     render(App);
     const single = screen.getByRole('button', { name: 'Un seul équipement' });

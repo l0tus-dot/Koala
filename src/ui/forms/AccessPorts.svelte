@@ -6,7 +6,7 @@
   import type { Alert } from '../../validation/types';
   import { fieldAlerts } from '../state.svelte';
   import FieldAlerts from './FieldAlerts.svelte';
-  import { describedBy, focusRow } from './helpers';
+  import { describedBy, focusRow, roomFor } from './helpers';
   import { localError } from './local-error.svelte';
   import VlanSelect from './VlanSelect.svelte';
   import { fiberOf } from '../fibres';
@@ -20,6 +20,7 @@
   const portsError = localError();
 
   function add() {
+    if (!roomFor(sw.access)) return;
     sw.access.push({ ports: '', vlanId: defaultAccessVlan(project, sw) });
     focusRow(rows, sw.access.length - 1);
   }

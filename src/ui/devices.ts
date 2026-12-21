@@ -3,6 +3,17 @@ import { newSwitchL3 } from '../model/factories';
 import type { Device, Project, RouterDevice } from '../model/types';
 import type { Alert } from '../validation/types';
 
+/**
+ * Types d'équipement que l'on peut ajouter : le menu de gauche, le schéma et ses filtres lisent tous cette liste. Un type
+ * ajouté au modèle sans ligne ici ne compile pas.
+ */
+const KINDS: Record<Device['kind'], { label: string; plural: string; one: string }> = {
+  switch: { label: 'Switch', plural: 'Switchs', one: 'un switch' },
+  router: { label: 'Routeur', plural: 'Routeurs', one: 'un routeur' },
+};
+export const DEVICE_KINDS = (Object.keys(KINDS) as Device['kind'][]).map((kind) => ({ kind, ...KINDS[kind] }));
+export const kindOf = (d: Device): string => KINDS[d.kind].label;
+
 export const plural = (n: number, word: string): string => `${n} ${word}${n > 1 ? 's' : ''}`;
 
 /** Nom affiché d'un équipement (cartes, en-tête, listes). */

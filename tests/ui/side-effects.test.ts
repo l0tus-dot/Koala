@@ -138,8 +138,12 @@ describe('chaque commande d’un formulaire ne modifie que son équipement (et s
         await poke(c, round + i);
         await confirmIfAsked();
         if (!document.querySelector('.device-form')) break; // la catégorie a disparu (ex. modèle changé)
-        // Un lien vers un autre équipement est tenu des deux côtés : seul ce champ peut changer chez l'autre.
-        const outside = changedPaths(before, snapshot()).filter((p) => !p.startsWith(`devices[${index}]`) && !/^devices\[\d+\]\.(interfaces|trunks|l3\.routedPorts)\[\d+\]\.link|^devices\[\d+\]\.roas\.link/.test(p));
+        // Un câble est tenu des deux côtés : changer de port fait suivre le lien chez l'autre, et relier règle aussi son port. Rien d'autre.
+        const link = /^select « (Équipement relié|Interface reliée) /.test(describeControl(c));
+        const other = link
+          ? /^devices\[\d+\]\.(interfaces|trunks|access|roas|vlanIds|l3\.routedPorts)\b/
+          : /^devices\[\d+\]\.((interfaces|trunks|l3\.routedPorts)\[\d+\]|roas)\.link/;
+        const outside = changedPaths(before, snapshot()).filter((p) => !p.startsWith(`devices[${index}]`) && !other.test(p));
         expect(outside, `${describeControl(c)} : changements hors de l'équipement`).toEqual([]);
         if (app.selectedDeviceId !== app.project!.devices[index].id) break;
       }

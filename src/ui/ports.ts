@@ -1,11 +1,13 @@
 import { getModel, isLayer3 } from '../catalog/models';
 import { expandPortSpec, groupContiguous, modelPorts, normalizePortSpec } from '../catalog/ports';
 import { newSwitchL3 } from '../model/factories';
-import type { AclBinding, Device, Project, RouterDevice, RouterIface, RoutedPort, SwitchDevice, TrunkPort } from '../model/types';
+import type { AclBinding, Device, LinkRef, Project, RouterDevice, RouterIface, RoutedPort, SwitchDevice, TrunkPort } from '../model/types';
 import { isVlanId } from '../model/vlan';
+import { cabledElsewhere, linksOf } from '../validation/rules/links';
 import type { Alert } from '../validation/types';
 import { plural } from './devices';
 import { portVlans } from './fibres';
+import { roomFor } from './forms/helpers';
 
 /**
  * Ports d'un équipement vus depuis sa façade. Rien n'est enregistré par port : lire et modifier un port, c'est lire
@@ -102,9 +104,21 @@ function roasHome(r: RouterDevice, stash: Stash): string | undefined {
   return h && h.roas === r.roas ? h.port : undefined;
 }
 
+/** L'équipement d'en face décrit-il encore ce câble, de son port vers celui-ci ? */
+const linkedBack = (p: Project, d: Device, port: string, link: { deviceId: string; iface: string }): boolean =>
+  linksOf(p.devices.find((x) => x.id === link.deviceId) ?? d).some((l) => l.link.deviceId === d.id && normalizePortSpec(l.link.iface) === normalizePortSpec(port) && normalizePortSpec(l.iface) === normalizePortSpec(link.iface));
+
 /** Retient tous les usages présents : un port peut en avoir deux, et garder celui que l'on choisit. */
-function stashPort(d: Device, port: string, stash: Stash): void {
-  const keep = (mode: PortMode, v: unknown) => { if (v !== undefined) stash.set(stashKey(d, port, mode), copy(v)); };
+function stashPort(p: Project, d: Device, port: string, stash: Stash): void {
+  const keep = (mode: PortMode, v: unknown) => {
+    if (v === undefined) return;
+    const c = copy(v);
+    const link = (c as { link?: { deviceId: string; iface: string } } | null)?.link;
+    // Décrit des deux côtés : il ne revient que si l'autre bout le décrit encore (coupé entre-temps, il reste coupé).
+    if (link && linkedBack(p, d, port, link)) stash.set(`${stashKey(d, port, mode)} both`, true);
+    else stash.delete(`${stashKey(d, port, mode)} both`);
+    stash.set(stashKey(d, port, mode), c);
+  };
   keep('routed', routedRows(d)[routedRow(d, port)]);
   if (d.kind === 'router') keep('trunk', d.roas && isPort(d.roas.iface, port) ? d.roas : undefined);
   else {
@@ -160,6 +174,34 @@ export function moveRoas(r: RouterDevice, port: string): void {
 }
 
 /**
+ * La ligne change de port : l'autre bout de son câble suit, et lui seul (le port quitté peut servir à une autre ligne, que
+ * d'autres équipements citent). À appeler avant le changement.
+ */
+export function followPort(p: Project, d: Device, owner: { iface: string; link?: LinkRef }, to: string): void {
+  const from = normalizePortSpec(owner.iface);
+  if (!from) return;
+  const mine = owner.link;
+  // Câble décrit en face seulement : il est à cette ligne si elle est seule sur ce port.
+  if (!mine && portFields(d, from).length > 1) return;
+  for (const x of p.devices) {
+    if (x.id === d.id || (mine && mine.deviceId !== x.id)) continue;
+    for (const { iface, link } of linksOf(x)) {
+      if (link.deviceId !== d.id || normalizePortSpec(link.iface) !== from) continue;
+      if (!mine?.iface.trim() || normalizePortSpec(mine.iface) === normalizePortSpec(iface)) link.iface = to;
+    }
+  }
+}
+
+/** Déménage le router-on-a-stick avec son câble : l'autre bout suit. Port d'arrivée déjà cité par un autre câble : le sien reste sur place, à compléter. */
+function carryRoas(p: Project, r: RouterDevice, port: string): void {
+  const link = r.roas?.link;
+  if (!r.roas) return;
+  if (cabledElsewhere(p, { id: r.id, port }, { id: link?.deviceId ?? '', port: link?.iface ?? '' })) delete r.roas.link;
+  else followPort(p, r, r.roas, port);
+  moveRoas(r, port);
+}
+
+/**
  * ACL appliquées à un port : retirées quand il perd son adresse (elles ne désigneraient plus aucune interface), rendues
  * quand il la retrouve, sauf si l'ACL a été supprimée ou remise à la main entre-temps.
  */
@@ -184,11 +226,19 @@ function moveBindings(d: Device, port: string, mode: PortMode, stash: Stash): vo
 
 /** Donne un usage à ces ports ; ceux qui l'ont déjà gardent leur ligne. */
 export function setPortMode(project: Project, d: Device, ports: string[], mode: PortMode, stash: Stash): void {
+  // Équipement déjà à la limite des lignes de ports : une de plus, et Koala ne rouvrirait plus le fichier.
+  const rows = d.kind === 'switch' ? [d.trunks, d.access, d.l3?.routedPorts ?? []] : [d.interfaces];
+  if (!rows.every(roomFor)) return;
   for (const port of ports) {
     const from = portMode(d, port);
     if (from === mode) continue;
-    stashPort(d, port, stash);
+    stashPort(project, d, port, stash);
     const kept = copy(stash.get(stashKey(d, port, mode)));
+    const cable = (kept as { link?: { deviceId: string; iface: string } } | undefined)?.link;
+    if (cable && ((stash.get(`${stashKey(d, port, mode)} both`) && !linkedBack(project, d, port, cable))
+      // Un des deux ports relié depuis à autre chose : il ne reçoit qu'un câble.
+      || cabledElsewhere(project, { id: cable.deviceId, port: cable.iface }, { id: d.id, port })
+      || cabledElsewhere(project, { id: d.id, port }, { id: cable.deviceId, port: cable.iface }))) delete (kept as { link?: unknown }).link;
     moveBindings(d, port, mode, stash);
     const gone = new Set([port]);
     dropRows(routedRows(d), gone);
@@ -197,13 +247,14 @@ export function setPortMode(project: Project, d: Device, ports: string[], mode: 
         // Un seul router-on-a-stick par routeur : déjà là sur un autre port, il déménage avec ses VLAN.
         const home = d.roas && (roasHome(d, stash) ?? normalizePortSpec(d.roas.iface));
         d.roas ??= (kept as RouterDevice['roas']) ?? { iface: port, vlanIds: [], helperAddress: '' };
-        moveRoas(d, port);
+        if (home) carryRoas(project, d, port);
+        else moveRoas(d, port);
         if (home && home !== port) stash.set(homeKey(d), { port: home, roas: d.roas });
         else stash.delete(homeKey(d));
       } else if (from === 'trunk') {
         const home = roasHome(d, stash);
         stash.delete(homeKey(d));
-        if (home && ifaceList(d).includes(home) && portMode(d, home) === 'free') moveRoas(d, home);
+        if (home && ifaceList(d).includes(home) && portMode(d, home) === 'free') carryRoas(project, d, home);
         else delete d.roas;
       }
       if (mode === 'routed') d.interfaces.push((kept as RouterIface) ?? { iface: port, ip: '', description: '' });
@@ -225,6 +276,15 @@ export function setPortMode(project: Project, d: Device, ports: string[], mode: 
     }
   }
 }
+
+/** Blocs de la façade, comme sur l'appareil : les Fa par douze, puis les ports Gigabit ; un routeur n'a qu'un bloc. */
+export function faceBlocks<T extends { name: string }>(ports: T[]): T[][] {
+  const fa = ports.filter((p) => p.name.startsWith('Fa'));
+  const twelves = Array.from({ length: Math.ceil(fa.length / 12) }, (_, i) => fa.slice(i * 12, i * 12 + 12));
+  return [...twelves, ports.filter((p) => !p.name.startsWith('Fa'))].filter((b) => b.length);
+}
+/** Nom écrit sur le port : « 3 » ou « G1 » sur un switch, entier sur un routeur. */
+export const shortPort = (d: Device, name: string): string => (d.kind === 'switch' ? (name.startsWith('Fa') ? '' : 'G') + name.split('/').at(-1) : name);
 
 /** État de chaque port de la façade, tel que la configuration générée l'écrit. Toujours un texte, jamais la couleur seule. */
 export function facePorts(project: Project, d: Device): FacePort[] {

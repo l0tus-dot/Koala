@@ -41,7 +41,7 @@ export function configText(project: Project, d: Device, noteExcluded = false): s
   return (gone.length ? `! Blocs exclus : ${gone.join(', ')}\n` : '') + renderConfig(kept, { comments: settings.comments });
 }
 
-export function saveText(text: string, name: string, type = 'text/plain'): void {
+export function saveText(text: BlobPart, name: string, type = 'text/plain'): void {
   const url = URL.createObjectURL(new Blob([text], { type }));
   const a = document.createElement('a');
   a.href = url;

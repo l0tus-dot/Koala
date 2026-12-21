@@ -97,6 +97,17 @@ describe('règles des liens', () => {
     expect(a[0].deviceId).toBe('sw1');
   });
 
+  it('link-not-reciprocal : un port d’accès n’a pas de champ pour décrire le lien, il n’est pas signalé', () => {
+    const access = withDefect((p) => {
+      delete r1(p).roas!.link;
+      delete sw1(p).trunks[0].link;
+      r1(p).interfaces[0].link = { deviceId: 'sw1', iface: 'Fa0/1' };
+    });
+    expect(codes(access)).toEqual([]);
+    const trunk = withDefect((p) => { delete sw1(p).trunks[0].link; r1(p).roas!.link = { deviceId: 'sw1', iface: 'Fa0/1' }; });
+    expect(codes(trunk)).toContain('link-not-reciprocal');
+  });
+
   it('link-native-mismatch : trunk et ROAS (ROAS sans natif = VLAN 1)', () => {
     const a = withDefect((p) => { sw1(p).trunks[0].nativeVlan = 10; });
     expect(codes(a)).toEqual(['link-native-mismatch']);

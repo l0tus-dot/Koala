@@ -18,7 +18,7 @@
   import SectionNav from './SectionNav.svelte';
   import SettingSearch from './SettingSearch.svelte';
   import { focusSetting, type Found } from './setting-index';
-  import { alertFocus, alerts, fieldAlerts, formFocus, outputPosition, planFocus, deleteDevice, sectionMemory } from './state.svelte';
+  import { alertFocus, alerts, fieldAlerts, formFocus, outputPosition, planFocus, deleteDevice, duplicateDevice, sectionMemory } from './state.svelte';
 
   /** Formulaire d'un équipement ; recréé à chaque changement d'équipement (bloc {#key} de Workspace). */
   let { device, project }: { device: Device; project: Project } = $props();
@@ -147,6 +147,12 @@
       </svg>
       <span class="link-text">Voir la configuration</span>
     </a>{/if}
+    {#if project.mode === 'project'}<button type="button" class="small duplicate" title="Dupliquer {nameOf(device)} : mêmes réglages, sans ses adresses ni ses câbles" onclick={() => duplicateDevice(device.id)}>
+      <svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true" focusable="false">
+        <path d="M3 10.5V2.5h8M5.5 5h8v8.5h-8zM9.5 7.2v4.1M7.45 9.25h4.1" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round" />
+      </svg>
+      <span class="duplicate-text">Dupliquer{' '}<span class="visually-hidden">{nameOf(device)}</span></span>
+    </button>{/if}
     <button type="button" class="small remove" title="Supprimer {nameOf(device)}" onclick={remove}>
       <svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true" focusable="false">
         <path d="M2.5 4h11M6 4V2.5h4V4M4 4l.7 9.5h6.6L12 4" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round" />
@@ -208,7 +214,7 @@
   h2 { margin: 0 auto 0 0; font-size: 1.25rem; flex: 1 1 8rem; min-width: 0; overflow-wrap: anywhere; }
   .model-part { margin-left: 0.3rem; font-size: 0.85rem; font-weight: 400; color: var(--muted); }
   .shared { display: inline-block; }
-  .remove { display: inline-flex; align-items: center; gap: 0.35rem; }
+  .remove, .duplicate { display: inline-flex; align-items: center; gap: 0.35rem; }
   /* Lien vers la configuration : seulement quand elle est sous le formulaire (écran étroit). */
   .to-config { display: none; align-items: center; gap: 0.35rem; font-size: 0.85rem; color: var(--accent); }
   /* Châssis : le cadre de la façade. */
@@ -234,14 +240,14 @@
   @keyframes section-in { from { opacity: 0; transform: translateY(4px); } }
   @media (prefers-reduced-motion: reduce) { .panel-box > :global(.section) { animation: none; } }
   /*
-   * Formulaire étroit (moins de 32 rem, par exemple à 1024 px de large) : Supprimer devient une
-   * icône de 32 px sur la ligne du titre, l'en-tête reste bas. Son texte reste lu (masqué visuellement
+   * Formulaire étroit (moins de 32 rem, par exemple à 1024 px de large) : Dupliquer et Supprimer deviennent des
+   * icônes de 32 px sur la ligne du titre, l'en-tête reste bas. Leur texte reste lu (masqué visuellement
    * seulement) : le nom accessible ne change pas.
    */
   @container device-form (width < 32rem) {
-    .remove { justify-content: center; width: 2rem; height: 2rem; padding: 0; }
+    .remove, .duplicate { justify-content: center; width: 2rem; height: 2rem; padding: 0; }
     .remove::after { display: none; }
-    .remove-text {
+    .remove-text, .duplicate-text {
       position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap;
     }
   }
@@ -252,10 +258,10 @@
     h2 { font-size: 1.05rem; flex-basis: 3rem; }
     /* Le modèle reste lu avec le titre ; il se voit dans le menu et dans « Général ». */
     .model-part { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
-    /* Formulaire en pleine largeur : Supprimer et le lien restent des icônes (sinon le texte déborde du carré). */
-    .remove { justify-content: center; width: 2rem; height: 2rem; padding: 0; }
+    /* Formulaire en pleine largeur : Dupliquer, Supprimer et le lien restent des icônes (sinon le texte déborde du carré). */
+    .remove, .duplicate { justify-content: center; width: 2rem; height: 2rem; padding: 0; }
     .remove::after { display: none; }
-    .remove-text, .link-text {
+    .remove-text, .duplicate-text, .link-text {
       position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap;
     }
     /* La configuration est sous le formulaire : lien direct, en icône. */

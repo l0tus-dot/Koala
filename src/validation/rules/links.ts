@@ -1,7 +1,7 @@
-import { modelPorts } from '../../catalog/ports';
+import { modelPorts, normalizePortSpec } from '../../catalog/ports';
 import { formatIp, networkOf } from '../../addressing/ip';
 import { l3WrittenSubnets, routedPorts, switchL3, writtenSvis } from '../../generators/cisco-ios/l3';
-import { configuredTrunks, writtenAllowed } from '../../generators/cisco-ios/switch';
+import { configuredAccess, configuredTrunks, writtenAllowed } from '../../generators/cisco-ios/switch';
 import { roasIds, validIface } from '../../generators/cisco-ios/router-ifaces';
 import type { Device, LinkRef, Project } from '../../model/types';
 import { isUsableVlanId } from '../../model/vlan';
@@ -14,7 +14,8 @@ type Link = { iface: string; link: LinkRef; field: string };
 type Endpoint = { native: number; allowed: number[]; written: number[]; kind: 'trunk' | 'roas' };
 type Pair = { a: Device; b: Device; l: Link; ea: Endpoint; eb: Endpoint };
 
-function linksOf(d: Device): Link[] {
+/** Liens décrits par un équipement, avec leur champ. */
+export function linksOf(d: Device): Link[] {
   const out: Link[] = [];
   if (d.kind === 'switch') {
     d.trunks.forEach((t, i) => { if (t.link) out.push({ iface: t.iface, link: t.link, field: `trunks[${i}].link` }); });
@@ -26,8 +27,17 @@ function linksOf(d: Device): Link[] {
   return out;
 }
 
+/** Ce port sert-il à un autre câble que celui qui le relie à `other` ? */
+export function cabledElsewhere(p: Project, end: { id: string; port: string }, other: { id: string; port: string }): boolean {
+  // Port non écrit (ancien fichier) : ce n'est une prise pour personne.
+  if (!normalizePortSpec(end.port)) return false;
+  const is = (e: { id: string; port: string }, id: string, iface: string) => e.id === id && normalizePortSpec(e.port) === normalizePortSpec(iface);
+  return p.devices.some((d) => linksOf(d).some(({ iface, link }) =>
+    (is(end, d.id, iface) && !is(other, link.deviceId, link.iface)) || (is(end, link.deviceId, link.iface) && !is(other, d.id, iface))));
+}
+
 /** Réglages trunk d'une interface : trunk écrit d'un switch, ou ROAS d'un routeur (sans natif = VLAN 1). */
-function endpoint(d: Device, iface: string): Endpoint | null {
+export function endpoint(d: Device, iface: string): Endpoint | null {
   if (d.kind === 'switch') {
     const t = configuredTrunks(d).find((x) => samePort(d, x.trunk.iface, iface))?.trunk;
     return t ? { native: t.nativeVlan, allowed: t.allowedVlans, written: writtenAllowed(t), kind: 'trunk' } : null;
@@ -61,15 +71,50 @@ function linkTargetMissing(p: Project): Alert[] {
       if (!b) {
         out.push(error('link-target-missing', `${label(a)} : le lien de ${iface} pointe vers un équipement qui n'existe plus.`, a.id, field));
       } else if (!portUsable(b, link.iface)) {
-        out.push(error('link-target-missing', `${label(a)} : le lien de ${iface} pointe vers l'interface « ${link.iface} », absente de ${label(b)}.`, a.id, field));
+        out.push(error('link-target-missing', link.iface.trim()
+          ? `${label(a)} : le lien de ${iface} pointe vers l'interface « ${link.iface} », absente de ${label(b)}.`
+          : `${label(a)} : le lien de ${iface} vers ${label(b)} n'indique pas le port d'en face.`, a.id, field));
       }
     }
   }
   return out;
 }
 
+/** Un port d'accès n'a pas de champ « équipement relié » : c'est l'autre bout qui décrit le lien. */
+const accessPort = (p: Project, d: Device, iface: string): boolean =>
+  d.kind === 'switch' && configuredAccess(p, d).some((a) => modelPorts(d.model, a.ports)?.includes(portKey(d, iface)));
+
+type Shared = { d: Device; iface: string; own: number; cables: Map<string, string>; at: { id: string; field: string } };
+const endKey = (d: Device, iface: string): string => `${d.id}|${portKey(d, iface)}`;
+
+/** Ports où arrivent plusieurs câbles. Deux lignes du même équipement sur ce port : iface-used-twice le dit déjà. */
+function sharedPorts(p: Project): Map<string, Shared> {
+  const out = new Map<string, Shared>();
+  for (const { a, b, l } of resolved(p)) {
+    if (a === b || !portUsable(a, l.iface)) continue;
+    const ends = [{ d: a, iface: l.iface }, { d: b, iface: l.link.iface }];
+    ends.forEach(({ d, iface }, i) => {
+      const o = ends[1 - i];
+      const s = out.get(endKey(d, iface)) ?? { d, iface: portKey(d, iface), own: 0, cables: new Map(), at: { id: a.id, field: l.field } };
+      if (d === a) { s.own++; s.at = { id: a.id, field: l.field }; }
+      s.cables.set(endKey(o.d, o.iface), portName(o.d, portKey(o.d, o.iface)));
+      out.set(endKey(d, iface), s);
+    });
+  }
+  return new Map([...out].filter(([, s]) => s.cables.size > 1 && s.own < 2));
+}
+
+function linkPortTwice(p: Project): Alert[] {
+  return [...sharedPorts(p).values()].map(({ d, iface, cables, at }) => error('link-port-twice',
+    `${portName(d, iface)} est relié à plusieurs ports à la fois (${[...cables.values()].join(', ')}) : une prise ne reçoit qu'un câble.`, at.id, at.field));
+}
+
 function linkNotReciprocal(p: Project): Alert[] {
+  const shared = sharedPorts(p);
   return resolved(p)
+    // Port relié plusieurs fois : link-port-twice le dit.
+    .filter(({ a, b, l }) => !shared.has(endKey(a, l.iface)) && !shared.has(endKey(b, l.link.iface)))
+    .filter(({ a, b, l }) => !accessPort(p, b, l.link.iface) || endpoint(a, l.iface) !== null)
     .filter(({ a, b, l }) => !linksOf(b).some((x) => x.link.deviceId === a.id && samePort(a, x.link.iface, l.iface)))
     .map(({ a, b, l }) => warning('link-not-reciprocal',
       `${label(a)} ${l.iface} est relié à ${label(b)} ${l.link.iface}, mais ${label(b)} ne pointe pas vers ${label(a)}.`, a.id, l.field));
@@ -218,6 +263,9 @@ function linkAddressMismatch(p: Project): Alert[] {
   });
 }
 
+/** L'équipement est la passerelle du VLAN par une sous-interface (ROAS) ou une SVI de routage. */
+export const serves = (p: Project, d: Device, v: number): boolean => d.kind === 'router' ? roasIds(d).ids.includes(v) : writtenSvis(p, d).includes(v);
+
 /**
  * Postes d'un VLAN coupés de leur passerelle par un trunk intermédiaire qui ne le transporte pas : le switch est bien relié
  * par des trunks à l'équipement qui dessert le VLAN (ROAS, SVI de routage), mais aucun de ces chemins n'autorise le VLAN.
@@ -236,12 +284,11 @@ function linkVlanIsolated(p: Project): Alert[] {
     }
     return seen;
   };
-  const serves = (d: Device, v: number): boolean => d.kind === 'router' ? roasIds(d).ids.includes(v) : writtenSvis(p, d).includes(v);
   return p.devices.flatMap((sw) => {
     if (sw.kind !== 'switch' || !pairs.some((x) => x.a === sw || x.b === sw)) return [];
     const linked = reach(sw.id, () => true);
     return [...new Set(sw.access.map((a) => a.vlanId))].flatMap((v) => {
-      const servers = p.devices.filter((d) => linked.has(d.id) && serves(d, v));
+      const servers = p.devices.filter((d) => linked.has(d.id) && serves(p, d, v));
       if (servers.length === 0 || servers.includes(sw)) return [];
       // Trunk sans aucun VLAN coché : trunk-no-vlan le signale déjà, il compte comme passant.
       const path = reach(sw.id, (x) => [x.ea, x.eb].some((e) => (e.kind === 'trunk' && e.allowed.length === 0) || e.written.includes(v) || e.native === v));
@@ -255,6 +302,7 @@ function linkVlanIsolated(p: Project): Alert[] {
 
 export const linkRules: Rule[] = [
   { name: 'link-target-missing', run: linkTargetMissing },
+  { name: 'link-port-twice', run: linkPortTwice },
   { name: 'link-not-reciprocal', run: linkNotReciprocal },
   { name: 'link-mask-mismatch', run: linkAddressMismatch },
   { name: 'trunk-no-vlan', run: trunkNoVlan },

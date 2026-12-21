@@ -11,9 +11,10 @@
   import { openConfigs } from './motion/shared.svelte';
   import Ticker from './motion/Ticker.svelte';
   import PlanPanel from './PlanPanel.svelte';
+  import SchemaView from './schema/SchemaView.svelte';
   import { tick } from 'svelte';
   import { deviceName, plural } from './devices';
-  import { app, formFocus, neighbourDevice, outputPosition, selectedDevice, showPlan, stepDevice, switchToFullProject } from './state.svelte';
+  import { app, formFocus, neighbourDevice, outputPosition, selectedDevice, showPlan, showSchema, stepDevice, switchToFullProject } from './state.svelte';
 
   let planLink = $state<HTMLButtonElement>();
 
@@ -30,7 +31,9 @@
   const planView = $derived(!single && app.view === 'plan');
   /** Vue « Configurations » : celles de tous les équipements, sur la même largeur. */
   const configsView = $derived(!single && app.view === 'configs');
-  const wide = $derived(planView || configsView);
+  /** Vue « Schéma » : le réseau dessiné, sur toute la zone, sans marge ni défilement. */
+  const schemaView = $derived(!single && app.view === 'schema');
+  const wide = $derived(planView || configsView || schemaView);
 
   const output = $derived(outputPosition());
 
@@ -104,6 +107,15 @@
               <small><Ticker value={app.project.vlans.length} />{plural(app.project.vlans.length, 'VLAN').replace(/^\d+/, '')}</small>
             </span>
           </button>
+          <button type="button" class="plan-link" class:current={schemaView} aria-current={schemaView ? 'true' : undefined}
+            title={settings.menuCollapsed ? 'Schéma' : undefined} onclick={showSchema}>
+            <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" focusable="false">
+              <path d="M8.5 3h7v5h-7zM3 16h7v5H3zM14 16h7v5h-7zM12 8v4M6.5 16v-4h11v4" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" />
+            </svg>
+            <span class="plan-names">
+              <strong>Schéma</strong>
+            </span>
+          </button>
           <button type="button" class="plan-link" class:current={configsView} aria-current={configsView ? 'true' : undefined}
             title={settings.menuCollapsed ? 'Configurations' : undefined} onclick={openConfigs}>
             <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" focusable="false">
@@ -132,9 +144,12 @@
           <PlanPanel project={app.project} />
         {/key}
       </div>
+    {:else if schemaView}
+      <div class="pane draw">{#key app.project}<SchemaView />{/key}</div>
     {:else if configsView}
       <div class="pane editor plan">
-        <ConfigsPanel project={app.project} />
+        <!-- Même raison : coches du plan de câblage et défilement sont ceux du projet. -->
+        {#key app.project}<ConfigsPanel project={app.project} />{/key}
       </div>
     {:else}
       <!-- svelte-ignore a11y_no_static_element_interactions -->
@@ -199,6 +214,7 @@
   @media (min-height: 700px) {
     .editor { scroll-padding-top: calc(var(--device-head-h, 4rem) + 0.5rem); }
   }
+  .draw { display: flex; flex-direction: column; padding: 0; overflow: hidden; scrollbar-gutter: auto; }
   .editor.plan { container: plan / inline-size; padding: 1.25rem 2rem 2rem; }
   h2 { font-size: 0.8rem; font-weight: 600; color: var(--muted); text-transform: uppercase; letter-spacing: 0.04em; }
   .side h2 { margin: 1.25rem 0.25rem 0.5rem; }
@@ -277,6 +293,7 @@
     .side { border-bottom: none; }
     .output { border-left: none; border-top: 1px solid var(--border); }
     .editor.plan { padding: 1rem; }
+    .draw { overflow: visible; }
   }
   /* Écran étroit et assez haut (en-tête collant) : la page défile, même marge que .editor. */
   @media (max-width: 56.25rem) and (min-height: 700px) {

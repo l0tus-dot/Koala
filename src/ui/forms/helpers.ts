@@ -5,6 +5,8 @@ import { inRange } from '../../generators/cisco-ios/acl';
 import { l3Active, poolExclusions, switchL3 } from '../../generators/cisco-ios/l3';
 import { vlanGateway } from '../../generators/cisco-ios/router-ifaces';
 import { firstFreeAclNumber } from '../../model/factories';
+import { MAX_PORT_ROWS } from '../../persistence/file';
+import { toast } from '../motion/toasts.svelte';
 import type { Acl, Project, SwitchDevice, Vlan } from '../../model/types';
 import type { Alert } from '../../validation/types';
 
@@ -134,4 +136,11 @@ export function changeAclType(acl: Acl, type: Acl['type'], siblings: Acl[], rese
 export function changeAclNaming(acl: Acl, naming: Acl['naming'], siblings: Acl[], reserved: number[] = []): void {
   acl.naming = naming;
   renumberIfOutOfRange(acl, siblings, reserved);
+}
+
+/** Encore une ligne de ports possible ? Au-delà, Koala refuserait de rouvrir le fichier. Le dit. */
+export function roomFor(rows: unknown[]): boolean {
+  if (rows.length < MAX_PORT_ROWS) return true;
+  toast(`${MAX_PORT_ROWS} lignes au plus : regroupe des ports sur une même ligne (Fa0/1-10).`);
+  return false;
 }

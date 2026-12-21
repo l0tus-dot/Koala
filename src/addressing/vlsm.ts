@@ -1,11 +1,13 @@
 import { parseCidr, networkOf, broadcastOf, formatIp, prefixToMask } from './ip';
 
-export type VlsmRequest = { label: string; hosts: number; kind: 'vlan' | 'link'; vlanId?: number };
+export type VlsmRequest = { label: string; hosts: number; kind: 'vlan' | 'link'; vlanId?: number; wire?: string };
 
+/** wire : câble dont les deux bouts reçoivent la première et la dernière adresse du bloc (liaison seulement). */
 export type VlsmRow = {
   label: string;
   kind: 'vlan' | 'link';
   vlanId?: number;
+  wire?: string;
   hostsWanted: number;
   blockSize: number;
   prefix: number;
@@ -90,6 +92,7 @@ export function computeVlsm(
       nearlyFull: r.kind === 'vlan' && usagePct > 90,
     };
     if (r.vlanId !== undefined) row.vlanId = r.vlanId;
+    if (r.wire !== undefined) row.wire = r.wire;
     cursor += blockSize;
     return row;
   });

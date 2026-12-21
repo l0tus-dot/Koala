@@ -26,7 +26,7 @@ export function loadDraft(key = DRAFT_KEY): Project | null {
   try {
     const text = localStorage.getItem(key);
     if (text === null) return null;
-    const r = parseProjectFile(text);
+    const r = parseProjectFile(text, true);
     return r.ok ? r.project : null;
   } catch {
     return null;

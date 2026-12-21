@@ -138,11 +138,11 @@ describe('mise en page', () => {
     expect(ui('forms/RoutedPorts.svelte')).toMatch(/@container device-form \(width < 25rem\)/);
   });
 
-  it('écran étroit (formulaire pleine largeur) : Supprimer et « Voir la configuration » toujours en icônes', () => {
+  it('écran étroit (formulaire pleine largeur) : Dupliquer, Supprimer et « Voir la configuration » toujours en icônes', () => {
     const src = ui('DeviceForm.svelte');
     const narrow = src.split('@media (max-width: 56.25rem) {')[1] ?? '';
-    expect(narrow).toMatch(/\.remove-text, \.link-text \{[^}]*clip-path/);
-    expect(narrow).toMatch(/\.remove \{[^}]*width: 2rem/);
+    expect(narrow).toMatch(/\.remove-text, \.duplicate-text, \.link-text \{[^}]*clip-path/);
+    expect(narrow).toMatch(/\.remove, \.duplicate \{[^}]*width: 2rem/);
   });
 
   it('titres équilibrés, paragraphes sans mot orphelin', () => {

@@ -1,7 +1,7 @@
 <script lang="ts">
   import type { Project } from '../model/types';
   import DeviceIcon from './DeviceIcon.svelte';
-  import { deviceName, modelName } from './devices';
+  import { DEVICE_KINDS, deviceName, modelName } from './devices';
   import { settings } from './settings.svelte';
   import StatusBadge from './StatusBadge.svelte';
   import { tick, untrack } from 'svelte';
@@ -73,8 +73,9 @@
 {/if}
 {#if canAdd}
   <div class="actions">
-    <button type="button" class="rail-add add-switch" onclick={() => addDevice('switch')}>+ Switch</button>
-    <button type="button" class="rail-add add-router" onclick={() => addDevice('router')}>+ Routeur</button>
+    {#each DEVICE_KINDS as k (k.kind)}
+      <button type="button" class="rail-add add-{k.kind}" onclick={() => addDevice(k.kind)}>+ {k.label}</button>
+    {/each}
   </div>
 {/if}
 

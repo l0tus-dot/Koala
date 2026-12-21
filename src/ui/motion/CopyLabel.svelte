@@ -14,8 +14,9 @@
 </span>
 
 <style>
-  .copy { display: inline-flex; align-items: center; gap: 0.45em; }
-  svg { flex: none; width: 1em; height: 1em; overflow: visible; }
+  /* Alignés sur le mot, pas sur l’icône : un texte qui suit (« le tableau ») reste sur la même ligne. */
+  .copy { display: inline-flex; align-items: baseline; gap: 0.45em; }
+  svg { flex: none; align-self: center; width: 1em; height: 1em; overflow: visible; }
   path { fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; transition: d var(--motion-base) var(--ease-out), opacity var(--motion-fast); }
   .done .sheet { d: path('M3 8.5L6.5 12L13 4.5L13 4.5L13 4.5'); }
   .done .back { d: path('M3 8.5L3 8.5L3 8.5'); opacity: 0; }

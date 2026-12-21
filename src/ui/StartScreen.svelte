@@ -1,14 +1,16 @@
 <script lang="ts">
   import { spotlight } from './motion/motion';
   import { onMount } from 'svelte';
+  import example from '../../docs/exemples/lycee-koala.json?raw';
   import { newProject } from '../model/factories';
   import { loadDraft } from '../persistence/draft';
+  import { parseProjectFile } from '../persistence/file';
   import { APP_VERSION, BUILD_DATE } from '../version';
   import { KOALA } from './logo';
   import Decor from './Decor.svelte';
   import OpenFile from './OpenFile.svelte';
   import SettingsButton from './SettingsButton.svelte';
-  import { confirmReplace, createDevice, hasPasswords, keptCopy, openProject, startFocus } from './state.svelte';
+  import { confirmReplace, createDevice, hasPasswords, keptCopy, notice, openProject, startFocus } from './state.svelte';
   import { plural } from './devices';
 
   let draft = $state.raw(loadDraft());
@@ -26,6 +28,12 @@
 
   async function startProject() {
     if (await confirmReplace()) openProject(newProject('Mon projet', 'project'));
+  }
+  /** Le TP du lycée (docs/exemples), relu à chaque fois : toujours l'exemple d'origine. Ses mots de passe sont fictifs. */
+  async function startExample() {
+    const result = parseProjectFile(example);
+    if (!result.ok) notice.error = result.error;
+    else if (await confirmReplace()) openProject(result.project);
   }
   let singleChoice = $state(false);
 
@@ -96,6 +104,12 @@
         <button onclick={() => startSingle('router')}>Un routeur</button>
       </div>
     {/if}
+    <button class="act spot" {@attach spotlight} aria-labelledby="start-example" aria-describedby="start-example-desc" onclick={startExample}>
+      <svg class="ic" viewBox="0 0 28 28" aria-hidden="true" focusable="false"><g fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 14s4-7 11-7 11 7 11 7-4 7-11 7S3 14 3 14z" /><circle cx="14" cy="14" r="3" /></g></svg>
+      <span class="txt"><strong id="start-example">Voir un exemple</strong>
+        <span class="desc" id="start-example-desc">Le réseau d’un lycée, déjà configuré : 1 routeur, 2 switchs</span></span>
+      {@render chevron()}
+    </button>
     <button class="act spot" {@attach spotlight} aria-labelledby="start-open" aria-describedby="start-open-desc" onclick={(e) => opener?.open(e)}>
       <svg class="ic" viewBox="0 0 28 28" aria-hidden="true" focusable="false"><path d="M4 7h7l2 2h11v12H4z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" /></svg>
       <span class="txt"><strong id="start-open">Ouvrir un projet</strong>

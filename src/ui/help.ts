@@ -35,7 +35,7 @@ export const HELP: Record<HelpKey, string> = {
   trunkNative:
     "VLAN dont les trames passent sans étiquette 802.1Q (1 par défaut) ; il doit être identique aux deux bouts, sinon CDP signale un « native VLAN mismatch ». Commande : « switchport trunk native vlan 99 ».",
   link:
-    "Équipement et interface branchés en face : Koala vérifie que les deux bouts concordent (lien réciproque, VLAN natif, VLANs autorisés). Aucune commande n'est générée.",
+    "Équipement et port branchés en face. Koala règle aussi ce port pour le même usage, et vérifie que les deux bouts concordent (VLAN natif, VLANs autorisés).",
   parkEnable:
     "Les ports ni d'accès ni trunk vont dans un VLAN inutilisé puis sont éteints, pour qu'une prise oubliée ne donne pas accès au réseau. Commandes : « switchport access vlan 999 » puis « shutdown ».",
   mgmtGateway:

@@ -123,7 +123,7 @@ function slotsOf(d: Device): Slot[] {
   ];
 }
 
-function usablePorts(d: Device, s: Slot): string[] | null {
+function usablePorts(d: Device, s: Slot): readonly string[] | null {
   const ports = modelPorts(d.model, s.spec);
   return ports && (!s.single || ports.length === 1) ? ports : null;
 }

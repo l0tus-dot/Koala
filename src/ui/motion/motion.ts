@@ -5,7 +5,7 @@ import { fade, fly, slide, type TransitionConfig } from 'svelte/transition';
  * Langage de mouvement : durées et courbes sont dans theme.css (--motion-*, --ease-*), lues ici pour ce que le CSS ne sait
  * pas faire seul. Mouvement réduit : ces durées valent 0 (theme.css), donc rien ne bouge, ici comme en CSS.
  */
-export type Duration = '--motion-fast' | '--motion-base' | '--motion-slow' | '--motion-step' | '--motion-step-max';
+export type Duration = '--motion-fast' | '--motion-base' | '--motion-slow' | '--motion-travel' | '--motion-step' | '--motion-step-max';
 
 const token = (name: string): string => getComputedStyle(document.documentElement).getPropertyValue(name).trim();
 

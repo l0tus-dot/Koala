@@ -20,6 +20,8 @@ function load(text: string): Project {
   return r.project;
 }
 const save = () => serializeProject(projectSnapshot()!, { includePasswords: true });
+/** Un fichier d'avant la 1.10 ne dit pas la version qui l'a écrit. */
+const content = (text: string) => ({ ...JSON.parse(text), koalaVersion: undefined });
 
 // Deux tests parcourent tout un gros projet : plus longs quand la machine est chargée.
 vi.setConfig({ testTimeout: 30_000 });
@@ -35,7 +37,7 @@ describe('projet enregistré avant la refonte', () => {
     openProject(load(FILE));
     render(App);
     const before = save();
-    expect(JSON.parse(before)).toEqual(JSON.parse(FILE));
+    expect(content(before)).toEqual(content(FILE));
     for (const d of app.project!.devices) {
       selectDevice(d.id);
       await tick();
@@ -53,7 +55,7 @@ describe('projet enregistré avant la refonte', () => {
     await fireEvent.click([...panel().querySelectorAll('[role="radiogroup"] .chip')].find((c) => /^\s*80/.test(c.textContent!))!.querySelector('input')!);
     // Les lignes d'accès sont regroupées par VLAN : comparées port par port.
     const byPort = (text: string) => {
-      const p = JSON.parse(text);
+      const p = content(text);
       const ports = p.devices[0].access.flatMap((a: { ports: string; vlanId: number }) => expandPortSpec(a.ports)!.map((x) => [x, a.vlanId]));
       p.devices[0].access = Object.fromEntries(ports);
       return p;

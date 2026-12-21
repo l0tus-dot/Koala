@@ -5,13 +5,13 @@
   import type { Alert } from '../../validation/types';
   import { fieldAlerts } from '../state.svelte';
   import FieldAlerts from './FieldAlerts.svelte';
-  import { describedBy, firstFreeIface, focusRow } from './helpers';
+  import { describedBy, firstFreeIface, focusRow, roomFor } from './helpers';
   import IfaceSelect from './IfaceSelect.svelte';
   import LinkPicker from './LinkPicker.svelte';
   import VlanChecks from './VlanChecks.svelte';
   import { isLayer3 } from '../../catalog/models';
   import { expandPortSpec } from '../../catalog/ports';
-  import { newTrunk } from '../ports';
+  import { followPort, newTrunk } from '../ports';
   import VlanIdInput from './VlanIdInput.svelte';
 
   let { sw, project, all }: { sw: SwitchDevice; project: Project; all: Alert[] } = $props();
@@ -27,6 +27,7 @@
   }
 
   function add() {
+    if (!roomFor(sw.trunks)) return;
     sw.trunks.push(newTrunk(sw, firstFreeIface(sw.model, usedIfaces(), 'Gi')));
     focusRow(rows, sw.trunks.length - 1);
   }
@@ -46,7 +47,7 @@
       {@const desc = describedBy(list, `${uid}-${i}`)}
       <div class="entry">
         <Field label="Interface">
-          {#snippet children(id)}<IfaceSelect {id} bind:value={t.iface} model={sw.model} label="Interface du trunk {i + 1}" describedby={desc} />{/snippet}
+          {#snippet children(id)}<IfaceSelect {id} bind:value={() => t.iface, (v) => { followPort(project, sw, t, v); t.iface = v; }} model={sw.model} label="Interface du trunk {i + 1}" describedby={desc} />{/snippet}
         </Field>
         <VlanIdInput bind:value={t.nativeVlan} text="VLAN natif" label="VLAN natif du trunk {i + 1}" help="trunkNative" helpLabel="VLAN natif (trunk {i + 1})" describedby={desc} />
         <LinkPicker owner={t} {project} selfId={sw.id} what="au trunk {i + 1}" />

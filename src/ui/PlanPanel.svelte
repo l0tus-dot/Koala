@@ -134,7 +134,7 @@
 {#if assistant}
   <div class="assistant-wrap">
     <VlsmAssistant {project} onclose={closeAssistant}
-      onapplied={(n) => { closeAssistant(); status = `Plan mis à jour : ${plural(n, 'VLAN')}.`; }} />
+      onapplied={(n, links) => { closeAssistant(); status = `Plan mis à jour : ${[n ? plural(n, 'VLAN') : '', links ? `adresses posées sur ${plural(links, 'liaison')}` : ''].filter(Boolean).join(', ')}.`; }} />
   </div>
 {:else}
   {#if grouped}

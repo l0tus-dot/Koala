@@ -4,7 +4,7 @@
   import type { Alert } from '../validation/types';
   import { deviceName } from './devices';
   import { fiberOf } from './fibres';
-  import { facePorts, portAlerts, portMode } from './ports';
+  import { faceBlocks, facePorts, portAlerts, portMode, shortPort } from './ports';
 
   /**
    * Façade de l'équipement, telle que la configuration générée l'écrit : chaque port porte le brin de couleur de son
@@ -18,15 +18,10 @@
   const flags = $derived(portAlerts(device, alerts));
   const chosen = $derived(new Set(picked));
   const many = $derived(device.kind === 'switch');
-  /** Blocs de 12 ports comme sur un 2960, puis les ports Gigabit ; un routeur n'a qu'un bloc. */
-  const blocks = $derived.by(() => {
-    const fa = ports.filter((p) => p.name.startsWith('Fa'));
-    return [fa.slice(0, 12), fa.slice(12), ports.filter((p) => !p.name.startsWith('Fa'))].filter((b) => b.length);
-  });
+  const blocks = $derived(faceBlocks(ports));
   /** Légende des seules marques présentes sur la façade. */
   const legend = $derived([['trunk', 'T trunk'], ['routed', 'R port routé'], ['park', '× éteint']].filter(([k]) => ports.some((p) => p.kind === k)).map(([, t]) => t).join(', '));
   const free = $derived(ports.map((p) => p.name).filter((n) => portMode(device, n) === 'free'));
-  const short = (name: string) => (many ? (name.startsWith('Fa') ? '' : 'G') + name.split('/').at(-1) : name);
   const said = (p: { name: string; said: string }) => {
     const flag = flags.get(p.name);
     return `${p.name} : ${p.said}${flag === 'error' ? ', en erreur' : flag ? ', avertissement' : ''}`;
@@ -102,7 +97,7 @@
             {@const fiber = p.vlan === undefined ? null : fiberOf(project.vlans, p.vlan)}
             <button type="button" class="port {p.kind}" data-port={p.name} data-vlan={p.vlan} aria-label={said(p)} aria-pressed={chosen.has(p.name)}
               tabindex={p.name === stop ? 0 : -1} style:--strand={fiber ? `var(--fiber-${fiber})` : null} onclick={(e) => pick(p.name, e)}>
-              <span class="num">{short(p.name)}</span>
+              <span class="num">{shortPort(device, p.name)}</span>
               <span class="strand"></span>
               <span class="mark">{p.mark}{#if flags.has(p.name)}<svg class="flag {flags.get(p.name)}" viewBox="0 0 14 14" width="11" height="11" aria-hidden="true" focusable="false"><path d="M7 1.5l6 10.5H1z" /><path d="M7 5.5v3M7 10.2v.1" /></svg>{/if}</span>
             </button>

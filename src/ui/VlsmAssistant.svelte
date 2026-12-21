@@ -6,11 +6,13 @@
   import { computeVlsm, type VlsmError, type VlsmRow } from '../addressing/vlsm';
   import type { Project } from '../model/types';
   import { isUsableVlanId } from '../model/vlan';
-  import { applyVlsm, vlsmInput, vlsmPlanKey, type VlsmNeed } from './state.svelte';
+  import { askConfirm } from './confirm.svelte';
+  import { endName, wiresOf } from './schema/wires';
+  import { applyVlsm, linkAddresses, vlsmInput, vlsmPlanKey, type VlsmNeed } from './state.svelte';
   import VlsmTable from './VlsmTable.svelte';
   import { focusRow } from './forms/helpers';
 
-  let { project, onclose, onapplied }: { project: Project; onclose: () => void; onapplied: (count: number) => void } = $props();
+  let { project, onclose, onapplied }: { project: Project; onclose: () => void; onapplied: (vlans: number, links: number) => void } = $props();
 
   // Saisie gardée hors du composant : fermer l'assistant ne la perd pas. Sans saisie en cours, ou si le plan a changé
   // depuis (VLAN supprimé, renommé, ajouté), besoins repris du plan ; base et passerelle gardées.
@@ -23,7 +25,16 @@
       .map((v) => ({ label: v.name, hosts: v.hostsWanted ?? null, kind: 'vlan', vlanId: v.id }));
   }
   const needs = vlsmInput.needs;
-  let result = $state<{ rows: VlsmRow[]; errors: VlsmError[]; needErrors: string[]; unlinked: number } | null>(null);
+  let result = $state<{ rows: VlsmRow[]; errors: VlsmError[]; needErrors: string[]; unlinked: number; uncabled: number } | null>(null);
+
+  /** Câbles qui portent une adresse à chaque bout : ceux qu'une liaison peut recevoir. */
+  const cables = $derived(wiresOf(project).filter((w) => w.kind === 'routed'));
+  const cableOf = (n: VlsmNeed) => (n.kind === 'link' && cables.some((w) => w.id === n.wire) ? n.wire : undefined);
+  const badCable = (n: VlsmNeed) => !!result && !!cableOf(n) && needs.filter((x) => cableOf(x) === n.wire).length > 1;
+  function pickCable(n: VlsmNeed, id: string) {
+    n.wire = id || undefined;
+    if (id) n.hosts ??= 2; // une adresse à chaque bout
+  }
 
   const uid = $props.id();
   let form = $state<HTMLFormElement>();
@@ -59,6 +70,9 @@
       }
       seen.add(n.vlanId);
     });
+    for (const w of cables) {
+      if (needs.filter((n) => cableOf(n) === w.id).length > 1) needErrors.push(`Le câble ${endName(project, w.a)} – ${endName(project, w.b)} apparaît dans plusieurs besoins.`);
+    }
     const out = computeVlsm(
       vlsmInput.base.trim(),
       needs.map((n, i) => ({
@@ -66,11 +80,13 @@
         hosts: n.hosts ?? 0,
         kind: n.kind,
         ...(n.kind === 'vlan' && validId(n.vlanId) ? { vlanId: n.vlanId as number } : {}),
+        ...(cableOf(n) ? { wire: cableOf(n) } : {}),
       })),
       vlsmInput.gateway,
     );
     const unlinked = out.rows.filter((r) => r.kind === 'vlan' && r.vlanId === undefined).length;
-    result = { ...out, needErrors, unlinked: needErrors.length ? 0 : unlinked };
+    const uncabled = out.rows.filter((r) => r.kind === 'link' && !r.wire).length;
+    result = { ...out, needErrors, unlinked: needErrors.length ? 0 : unlinked, uncabled: needErrors.length ? 0 : uncabled };
     tick().then(() => form?.querySelectorAll('[aria-invalid="true"]').forEach(shake));
   }
 
@@ -79,16 +95,25 @@
     compute();
   }
 
-  function apply() {
+  async function apply() {
     if (!result || result.errors.length > 0 || result.needErrors.length > 0) return;
-    applyVlsm(project, result.rows);
+    const { rows } = result;
+    const addresses = linkAddresses(project, rows);
+    const replaced = addresses.filter((x) => x.before && x.before !== x.after);
+    if (replaced.length && !(await askConfirm({
+      title: replaced.length > 1 ? `Remplacer ${replaced.length} adresses déjà saisies ?` : 'Remplacer une adresse déjà saisie ?',
+      detail: `${replaced.map((x) => `${x.name} : ${x.before} devient ${x.after}`).join(' ; ')}.`,
+      confirm: 'Remplacer',
+      cancel: 'Annuler',
+    }))) return;
+    applyVlsm(project, rows);
     // Nom saisi reporté aussi sur un VLAN déjà au plan ; nom vide : le VLAN garde le sien.
     for (const n of needs) {
       const v = n.kind === 'vlan' && n.label.trim() ? project.vlans.find((x) => x.id === n.vlanId) : undefined;
       if (v) v.name = n.label.trim();
     }
     vlsmInput.needs = null;
-    onapplied(result.rows.filter((r) => r.kind === 'vlan' && r.vlanId !== undefined).length);
+    onapplied(rows.filter((r) => r.kind === 'vlan' && r.vlanId !== undefined).length, addresses.length / 2);
   }
 
   const canApply = $derived(!!result && result.errors.length === 0 && result.needErrors.length === 0 && result.rows.length > 0);
@@ -134,6 +159,17 @@
           {#snippet children(id)}<input class="w-num" {id} aria-label="VLAN du besoin {i + 1}" type="number" min="1" max="4094" aria-invalid={badVlan(n)} aria-describedby={badVlan(n) ? `${uid}-need-errors` : undefined} bind:value={n.vlanId} />{/snippet}
         </Field>
       {/if}
+      {#if n.kind === 'link' && cables.length}
+        <Field label="Câble">
+          {#snippet children(id)}
+          <select class="cable" {id} aria-label="Câble du besoin {i + 1}" aria-invalid={badCable(n)} aria-describedby={badCable(n) ? `${uid}-need-errors` : undefined}
+            value={cableOf(n) ?? ''} onchange={(e) => pickCable(n, e.currentTarget.value)}>
+            <option value="">aucun</option>
+            {#each cables as w (w.id)}<option value={w.id}>{endName(project, w.a)} – {endName(project, w.b)}</option>{/each}
+          </select>
+          {/snippet}
+        </Field>
+      {/if}
       <button type="button" class="small remove" aria-label="Retirer le besoin {i + 1}" onclick={() => removeNeed(i)}>Retirer</button>
     </div>
   {/each}
@@ -171,6 +207,9 @@
     {#if result.unlinked > 0}
       <p class="warn">{result.unlinked} besoin(s) sans numéro de VLAN ne seront pas appliqués au plan.</p>
     {/if}
+    {#if result.uncabled > 0}
+      <p class="warn">{result.uncabled > 1 ? `${result.uncabled} liaisons n'ont pas de câble : leurs adresses ne seront pas posées.` : "Une liaison n'a pas de câble : ses adresses ne seront pas posées."}{cables.length ? '' : ' Relie d’abord deux interfaces routées, dans « Équipement relié ».'}</p>
+    {/if}
   {/if}
 
   <div class="row">
@@ -191,6 +230,7 @@
   .need { display: flex; flex-wrap: wrap; gap: 0.5rem; align-items: end; padding-bottom: 0.5rem; border-bottom: 1px solid var(--border); }
   .need > label { flex-direction: column; align-items: start; gap: 0.15rem; font-size: 0.85rem; }
   input[type='number'], select { width: 7rem; }
+  .need .cable { width: auto; max-width: 100%; }
   .row { display: flex; gap: 0.6rem; flex-wrap: wrap; }
   .warn { margin: 0; padding: 0.5rem 0.7rem; background: var(--warn-bg); border-radius: 6px; }
   .err { margin: 0; padding: 0.5rem 0.7rem; background: var(--danger-bg); color: var(--danger); border-radius: 6px; }

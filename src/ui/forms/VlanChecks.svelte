@@ -6,9 +6,10 @@
   import { fiberOf } from '../fibres';
 
   /** ids est modifié sur place (tableau réactif de l'équipement) ; onremove est appelé après un décochage, onadd après un cochage ;
-   * also : autres listes (trunks choisis ensemble) qui suivent chaque changement ; un VLAN est coché s'il est dans toutes. */
-  let { ids, also = [], vlans, legend, onremove, onadd, describedby, help }:
-    { ids: number[]; also?: number[][]; vlans: Vlan[]; legend: string; onremove?: (id: number) => void; onadd?: (id: number) => void; describedby?: string; help?: HelpKey } = $props();
+   * also : autres listes (trunks choisis ensemble) qui suivent chaque changement ; un VLAN est coché s'il est dans toutes ;
+   * native : VLAN natif qui passe de toute façon : montré coché et verrouillé ; il se change dans « VLAN natif ». */
+  let { ids, also = [], vlans, legend, onremove, onadd, describedby, help, native }:
+    { ids: number[]; also?: number[][]; vlans: Vlan[]; legend: string; onremove?: (id: number) => void; onadd?: (id: number) => void; describedby?: string; help?: HelpKey; native?: number } = $props();
 
   const lists = $derived([ids, ...also]);
   const orphans = $derived([...new Set(lists.flat())].filter((id) => !vlans.some((v) => v.id === id)));
@@ -30,8 +31,8 @@
     {#if help}<HelpTip {help} label={legend} />{/if}
     {#each vlans.filter((x) => !Number.isNaN(x.id)) as v (v)}
       {@const fiber = fiberOf(vlans, v.id)}
-      <label class="chip" data-vlan={v.id} style:--strand={fiber ? `var(--fiber-${fiber})` : null}><input type="checkbox" checked={lists.every((l) => l.includes(v.id))}
-        onchange={(e) => toggle(v.id, e.currentTarget.checked)} /><span class="dot" aria-hidden="true"></span>{vlanLabel(v)}</label>
+      <label class="chip" data-vlan={v.id} style:--strand={fiber ? `var(--fiber-${fiber})` : null}><input type="checkbox" checked={v.id === native || lists.every((l) => l.includes(v.id))} disabled={v.id === native}
+        onchange={(e) => toggle(v.id, e.currentTarget.checked)} /><span class="dot" aria-hidden="true"></span>{vlanLabel(v)}{v.id === native ? ' (natif)' : ''}</label>
     {/each}
     {#each orphans as id (String(id))}
       <label class="chip"><input type="checkbox" checked onchange={() => toggle(id, false)} /><span class="dot" aria-hidden="true"></span>{Number.isNaN(id) ? 'numéro illisible (décoche-le)' : `${id} (absent du plan)`}</label>

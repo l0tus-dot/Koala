@@ -89,7 +89,8 @@ function csp(html: string): Record<string, string[]> {
 }
 
 /** Adresses http(s) tolérées dans le code construit : des textes (espaces de noms, liens des messages d'erreur), jamais des requêtes. */
-const adressesAutorisees = [/^http:\/\/www\.w3\.org\//, /^https:\/\/svelte\.dev\/e\//, /^https:\/\/bit\.ly\/wb-precache$/];
+/** Svelte Flow (schéma) : liens d'aide de ses messages d'erreur, et sa mention, un lien que seul un clic ouvre. Rien n'est chargé. */
+const adressesAutorisees = [/^http:\/\/www\.w3\.org\//, /^https:\/\/svelte\.dev\/e\//, /^https:\/\/bit\.ly\/wb-precache$/, /^https:\/\/(svelteflow|\$\{\w+\}flow)\.dev(\/(error#\d+)?|\?utm_source=attribution)$/];
 
 describe('fichier HTML unique, construit à neuf', () => {
   let html = '';

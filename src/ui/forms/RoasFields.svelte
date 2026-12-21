@@ -5,9 +5,9 @@
   import Section from './Section.svelte';
   import type { Project, RouterDevice } from '../../model/types';
   import type { Alert } from '../../validation/types';
-  import { fieldAlerts, forgetIfaces, giveBack, takeForgotten } from '../state.svelte';
+  import { dropRoasVlan, fieldAlerts, forgetIfaces, giveBack, returnRoasVlan, roasIfaces, takeForgotten } from '../state.svelte';
   import { modelPorts, normalizePortSpec } from '../../catalog/ports';
-  import { moveRoas } from '../ports';
+  import { followPort, moveRoas } from '../ports';
   import FieldAlerts from './FieldAlerts.svelte';
   import { addSorted, describedBy, firstFreeIface, joinIds } from './helpers';
   import IfaceSelect from './IfaceSelect.svelte';
@@ -31,29 +31,9 @@
         giveBack(r, f);
       } else r.roas = { iface: firstFreeIface(r.model, r.interfaces.map((x) => x.iface)), vlanIds: [], helperAddress: '' };
     } else if (r.roas) {
-      forgetIfaces(r, subOf(r.roas.iface), 'roas', r.roas);
+      forgetIfaces(r, roasIfaces(r.roas.iface), 'roas', r.roas);
       delete r.roas;
     }
-  }
-
-  /** Sous-interfaces du port (« Gi0/0.10 ») : celles d'un VLAN précis, ou toutes. */
-  const subOf = (port: string, id?: number) => (iface: string) =>
-    normalizePortSpec(iface).startsWith(`${normalizePortSpec(port)}.`) && (id === undefined || iface.endsWith(`.${id}`));
-
-  /** Décocher un VLAN retire sa sous-interface : ses ACL et son choix RIP aussi ; s'il était natif, il ne l'est plus. */
-  function unchecked(id: number) {
-    if (!r.roas) return;
-    forgetIfaces(r, subOf(r.roas.iface, id), `roas ${id}`, r.roas.nativeVlan === id);
-    if (r.roas.nativeVlan === id) delete r.roas.nativeVlan;
-  }
-
-  /** Recoché : ce que le décochage avait retiré revient, sur le port actuel du router-on-a-stick. */
-  function checked(id: number) {
-    const f = takeForgotten(r, `roas ${id}`);
-    if (!f || !r.roas) return;
-    const port = r.roas.iface;
-    giveBack(r, f, () => `${port}.${id}`);
-    if (f.extra === true && r.roas.nativeVlan === undefined) r.roas.nativeVlan = id;
   }
 
   function setNatInside(on: boolean) {
@@ -81,7 +61,7 @@
     {@const desc = describedBy(list, `${uid}-roas`)}
     <div class="entry">
       <Field label="Interface">
-        {#snippet children(id)}<IfaceSelect {id} bind:value={() => roas.iface, (port) => moveRoas(r, port)} model={r.model} label="Interface ROAS" describedby={desc} />{/snippet}
+        {#snippet children(id)}<IfaceSelect {id} bind:value={() => roas.iface, (port) => { followPort(project, r, roas, port); moveRoas(r, port); }} model={r.model} label="Interface ROAS" describedby={desc} />{/snippet}
       </Field>
       <Field label="VLAN natif" help="roasNative">
         {#snippet children(id)}
@@ -109,7 +89,7 @@
         <label><input type="checkbox" checked={roas.natInside === true} onchange={(e) => setNatInside(e.currentTarget.checked)} />
           Sous-interfaces côté LAN (NAT inside)</label>
       </div>
-      <VlanChecks ids={roas.vlanIds} vlans={project.vlans} legend="VLANs du ROAS" onremove={unchecked} onadd={checked} />
+      <VlanChecks ids={roas.vlanIds} vlans={project.vlans} legend="VLANs du ROAS" onremove={(id) => dropRoasVlan(r, id)} onadd={(id) => returnRoasVlan(r, id)} />
       <FieldAlerts {list} id="{uid}-roas" />
     </div>
     {#if project.mode === 'single'}

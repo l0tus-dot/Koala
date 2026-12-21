@@ -9,8 +9,8 @@ const FULL: Record<string, string> = { Fa: 'FastEthernet', Gi: 'GigabitEthernet'
  * (« fa0/1 - 10 » → « Fa0/1-10 », « GI 0/1 » → « Gi0/1 »).
  */
 export function normalizePortSpec(spec: string): string {
-  return spec.trim()
-    .replace(/\s*-\s*/g, '-')
+  // Découpe au tiret plutôt que /\s*-\s*/ : sur des milliers d'espaces, cette expression mettait des secondes.
+  return spec.trim().split('-').map((part, i, all) => (i === 0 ? part.trimEnd() : i === all.length - 1 ? part.trimStart() : part.trim())).join('-')
     .replace(/^(fa|gi)\s*/i, (t) => `${t[0].toUpperCase()}${t[1].toLowerCase()}`);
 }
 
@@ -60,7 +60,18 @@ export function groupContiguous(ifaces: string[]): string[] {
 }
 
 /** Ports développés d'une saisie, ou null si illisible ou (modèle connu) si un port n'existe pas sur ce modèle. */
-export function modelPorts(modelKey: string, spec: string): string[] | null {
+export function modelPorts(modelKey: string, spec: string): readonly string[] | null {
+  // Appelée des milliers de fois par la validation des câbles : même saisie, même réponse.
+  const key = `${modelKey}\n${spec}`;
+  if (known.has(key)) return known.get(key)!;
+  if (known.size > 20_000) known.clear();
+  const out = readPorts(modelKey, spec);
+  known.set(key, out && Object.freeze(out));
+  return out;
+}
+const known = new Map<string, readonly string[] | null>();
+
+function readPorts(modelKey: string, spec: string): string[] | null {
   const ports = expandPortSpec(spec);
   if (!ports) return null;
   const model = getModel(modelKey);

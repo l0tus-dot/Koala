@@ -1,5 +1,25 @@
 # Notes de version
 
+## 2.0.0 (décembre 2026)
+
+### Ajouté
+
+- **Schéma du réseau** (menu « Schéma ») : tes équipements et leurs câbles, dessinés. Pose un switch ou un routeur, tire un câble d'un équipement à l'autre, choisis ses deux ports et confirme : Koala règle les deux bouts. Une vue « Réseau » et une vue « Ports », des zones, une recherche, et l'export en image.
+- **Comprendre le réseau** (schéma) : suis le chemin entre deux équipements, mets un VLAN en avant, ou simule une panne pour voir ce qui se coupe.
+- **Annuler et rétablir** (schéma, Ctrl+Z et Ctrl+Y) : chaque modification du projet porte un nom et peut être défaite.
+- **Relier depuis le formulaire** : « Gi0/1 est relié à R1 sur Gi0/0 » écrit le câble des deux côtés.
+- **Port relié plusieurs fois** : une nouvelle erreur le signale, car une prise ne reçoit qu'un câble.
+- **Voir un exemple** (accueil) : ouvre le réseau d'un lycée déjà configuré, à explorer et à modifier. Un travail en cours n'est jamais remplacé sans confirmation.
+- **Dupliquer** (projet complet) : un bouton à côté de « Supprimer » ajoute une copie de l'équipement, avec le prochain nom libre. Les réglages sont repris ; les adresses, les câbles, le router-on-a-stick, les interfaces de VLAN et les pools DHCP ne le sont pas, pour ne rien mettre en double.
+- **Version dans le fichier du projet** : un fichier enregistré avec un Koala plus récent que le tien s'ouvre avec un avertissement, car certains réglages peuvent manquer.
+- **Plan de câblage** (page « Configurations ») : la liste des câbles à brancher, port par port, à cocher au fur et à mesure et à copier en texte.
+- **Assistant VLSM** : une liaison peut recevoir un câble du projet. « Appliquer au plan » écrit alors une adresse à chaque bout, et demande avant de remplacer une adresse déjà saisie.
+
+### Sécurité
+
+- **Fichiers piégés** : un projet de plus de 5 Mo, ou aux listes démesurées, est refusé avec la raison au lieu de figer la page. Un équipement compte 50 lignes de ports au plus. Ton brouillon, lui, se rouvre toujours.
+- **Projets plus rapides** : la vérification des câbles est environ quatre fois plus rapide sur un grand réseau.
+
 ## 1.9.0 (décembre 2026)
 
 ### Ajouté

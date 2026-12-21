@@ -1,6 +1,8 @@
 <script lang="ts">
+  import type { Device } from '../model/types';
+
   /** Pictogramme du type d'équipement : switch (boîtier à ports) ou routeur (cercle à flèches). Décoratif. */
-  let { kind }: { kind: 'switch' | 'router' } = $props();
+  let { kind }: { kind: Device['kind'] } = $props();
 </script>
 
 <svg class="device-icon {kind}" viewBox="0 0 24 24" width="24" height="24" aria-hidden="true" focusable="false">

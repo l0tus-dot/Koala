@@ -86,6 +86,43 @@ await openTab('dhcp');
     expect(within(screen.getByRole('region', { name: /^R1/ })).queryAllByRole('alert')).toEqual([]);
   });
 
+  it('relier depuis le formulaire : aucun port d’office, rien d’écrit avant de le choisir, l’ancien câble reste si l’on abandonne', async () => {
+    routerProject();
+    const [sw, sw2] = [newSwitch(), newSwitch()];
+    sw.hostname = 'SW1';
+    sw2.hostname = 'SW2';
+    app.project!.devices.push(sw, sw2);
+    await fireEvent.click(screen.getByRole('button', { name: '+ Interface' }));
+    const device = () => screen.getByLabelText<HTMLSelectElement>("Équipement relié à l'interface 1");
+    const port = () => screen.getByLabelText<HTMLSelectElement>("Interface reliée à l'interface 1");
+    const abandon = [
+      () => fireEvent.keyDown(port(), { key: 'Escape' }),
+      () => fireEvent.change(device(), { target: { value: router().interfaces[0].link?.deviceId ?? '' } }),
+    ];
+    for (const linked of [false, true]) {
+      if (linked) {
+        await fireEvent.change(device(), { target: { value: sw.id } });
+        await fireEvent.change(port(), { target: { value: 'Gi0/1' } });
+      }
+      const before = JSON.stringify(app.project);
+      for (const leave of abandon) {
+        await fireEvent.change(device(), { target: { value: sw2.id } });
+        expect(device().value).toBe(sw2.id);
+        expect(port().value).toBe('');
+        expect(screen.getByText(/^Pas encore enregistré : choisis le port de SW2\./).textContent!.includes('Le câble vers SW1 reste en place')).toBe(linked);
+        expect(JSON.stringify(app.project)).toBe(before);
+        await leave();
+        expect(device().value).toBe(linked ? sw.id : '');
+        expect(JSON.stringify(app.project)).toBe(before);
+      }
+    }
+    await fireEvent.change(device(), { target: { value: sw2.id } });
+    await fireEvent.change(port(), { target: { value: 'Fa0/3' } });
+    expect(router().interfaces[0].link).toEqual({ deviceId: sw2.id, iface: 'Fa0/3' });
+    expect(JSON.stringify(app.project!.devices[1])).not.toContain('"link"');
+    expect(screen.getByText(/^Écrit des deux côtés/)).toBeTruthy();
+  });
+
   it('relie une interface à un autre équipement via le LinkPicker', async () => {
     routerProject();
     const sw = newSwitch();

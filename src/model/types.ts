@@ -6,9 +6,14 @@ export type Security = {
   passwordsEnabled: boolean;                 // false : ni enable, ni console, ni VTY, ni chiffrement (le compte SSH reste)
   ssh: { enabled: boolean; domainName: string; username: string; userSecret: string; modulus: 1024 | 2048 };
 };
+/** Place d'un équipement sur le schéma : son centre, en pixels à 100 %. */
+export type Place = { x: number; y: number };
+/** Zone du schéma (« Bâtiment A ») : seulement un nom, ses équipements la citent. */
+export type Zone = { id: string; name: string };
 type DeviceBase = {
   id: string; model: string; hostname: string; motd: string;
   noDomainLookup: boolean; loggingSync: boolean; save: boolean; security: Security;
+  pos?: Place; facePos?: Place; zone?: string; // schéma seulement, sans effet sur la configuration ; zone : id dans Project.zones
 };
 export type AccessPort = { ports: string; vlanId: number };          // ports = "Fa0/1-10" ou "Fa0/5"
 export type TrunkPort = { iface: string; allowedVlans: number[]; nativeVlan: number; link?: LinkRef };
@@ -64,4 +69,4 @@ export type RouterDevice = DeviceBase & {
   acls?: Acl[]; aclBindings?: AclBinding[]; vtyAcl?: string;
 };
 export type Device = SwitchDevice | RouterDevice;
-export type Project = { app: 'koala'; schemaVersion: 1; name: string; mode: 'project' | 'single'; vlans: Vlan[]; devices: Device[] };
+export type Project = { app: 'koala'; schemaVersion: 1; name: string; mode: 'project' | 'single'; vlans: Vlan[]; devices: Device[]; zones?: Zone[] };

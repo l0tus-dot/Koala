@@ -69,6 +69,7 @@
       <div class="bar">Koala<span>Enregistrer</span></div>
       <div class="menu">
         <i class:on={page === 'plan'}>{settings.menuCollapsed ? 'Plan' : "Plan d'adressage"}</i>
+        <i class:on={page === 'schema'}>Schéma</i>
         <i class:on={page === 'configs'}>{settings.menuCollapsed ? 'Conf.' : 'Configurations'}</i>
         {#each devices as d (d)}<i class:on={page === 'device' && d.name === name}>{d.name}{#if d.alert && !settings.menuCollapsed}<em>1 alerte</em>{/if}</i>{/each}
       </div>
@@ -81,6 +82,8 @@
           <b>Accueil</b><p>Nouveau projet</p><p>Reprendre « Mon projet »</p><p>Ouvrir un fichier</p>
         {:else if page === 'plan'}
           <b>Plan d'adressage</b><p>10 Admin, 172.16.0.192/27</p><p>20 Profs, 172.16.0.128/26</p>
+        {:else if page === 'schema'}
+          <b>Schéma</b><p>{settings.routerPrefix}1</p><p>{sw}1, {sw}2</p>
         {:else if page === 'configs'}
           <b>Configurations</b><p>{sw}1</p><p>{sw}2</p><p>{settings.routerPrefix}1</p>
         {:else}

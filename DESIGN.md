@@ -313,6 +313,31 @@ Thème : `data-theme` sur la page, toujours posé (clair ou sombre). `data-contr
 ### Bloc de configuration
 Case « Inclure » (sans mot visible), titre du bloc, « Copier » discret, explication repliable, puis le code sur fond `bg`, filet, 6px. Numéros de ligne en CSS (hors du texte copié). Bloc exclu : estompé, titre barré, trait pointillé à gauche.
 
+### Schéma du réseau
+Le réseau dessiné et modifiable (`src/ui/schema/`). C'est une projection du projet : rien n'y est stocké à part, sauf la place (`pos`) et la zone d'un équipement. Toute modification passe par `edit()`, donc par l'historique et l'enregistrement.
+- **Équipement** : plaque de 200 × 80, switch en boîtier, routeur en galet. La forme et le pictogramme disent le type. Nom de plus de 13 caractères : deux lignes, à la place du modèle.
+- **Câble** : gaine à brins pour un trunk (un brin par VLAN, quatre au plus), un seul brin pour un port d'accès, deux traits pour un câble routé, pointillé s'il est incomplet. Les VLAN sont écrits dessus ; à plusieurs entre deux équipements, les câbles s'écartent et les étiquettes du bord se mettent à côté.
+- **Calques**, du fond vers le dessus : cadres des zones, câbles et étiquettes de VLAN, équipements, noms des zones. L'ordre est défini une seule fois, en tête du style de `SchemaCanvas.svelte` (`--layer-*`).
+- **Zones** : contour vert continu de 2px, fond à peine teinté ; seul le nom, posé sur le contour, reçoit la souris et choisit le groupe. `zones.ts` place noms et étiquettes ensemble : ils ne se recouvrent pas tant qu'il reste de la place. Survol : fond plus marqué et nom surligné ; choisie : nom plein et contour doublé.
+- **Niveaux de détail** (`data-lod`) : de loin, formes, câbles et noms de zones ; plus près, noms et alertes ; au plus près, modèle, fonctions, VLAN et ports. Au-delà de six câbles, les ports d'un équipement n'apparaissent que sur le câble regardé.
+- **Regarder** : survol ou choix mettent en avant les câbles concernés, le reste s'estompe (le contenu, pas le fond). Un équipement isolé n'estompe rien.
+- **Tirer un câble** : les arrivées possibles prennent un contour pointillé ; la bulle nomme les deux équipements, ou dit pourquoi c'est refusé. Lâché dans le vide, il propose l'équipement à créer là.
+- **Câble en brouillon** (`draft.ts`, `DraftCard.svelte`, commun aux deux vues) : créer un câble, ou changer ses ports ou son usage, n'écrit rien avant « Confirmer ». Tracé vert en pointillés, carte à contour pointillé près du câble, l'ancien câble estompé. Aucun port n'est choisi d'office ; les ports occupés sont grisés et disent à quoi ils sont reliés. Clic ailleurs, Échap, autre vue ou autre équipement l'abandonnent ; zoomer ou déplacer la vue, non.
+- **Panne simulée** : hachures, câbles en pointillé et mot « Coupé », jamais la couleur seule.
+- **Mouvement** : `--motion-travel` (520 ms) pour ce qui traverse le schéma, 0 en mouvement réduit. Les points qui défilent sur un câble ne servent qu'à un chemin demandé.
+- **Image exportée** : redessinée en SVG (`export-image.ts`) avec la géométrie de l'écran (`cable.ts`) et les couleurs du thème ; toute retouche de l'un se reporte dans l'autre.
+
+#### Vue « Ports »
+Seconde vue du même schéma, choisie en haut à gauche du tableau et retenue dans le navigateur (`koala:schema`). Chaque vue garde ses places (`pos`, `facePos`) : une façade est bien plus large qu'une plaque. Géométrie et trajets dans `face.ts`, partagés par l'écran, « Organiser » et l'image exportée.
+- **Façade** : nom à gauche, ports à droite, dans l'ordre et les blocs de la façade du formulaire (`faceBlocks`). Port occupé : plein ; libre : creux, avec le brin de couleur de son VLAN ; câble sans port connu : emplacement « ? » en pointillé, jamais un port choisi à la place de l'utilisateur.
+- **Câble** : part du bord du port, passe entre deux colonnes s'il doit traverser l'autre rangée, quitte la façade à la verticale. Liseré de la couleur du fond aux croisements. Trunk : tresse aux couleurs de ses VLAN.
+- **Lire** : survol d'un port ou d'un câble, « SW1 port Fa0/3 → R1 port Gi0/1 » ; le câble et ses deux ports ressortent. Cliqué, la phrase reste en bas et dans le panneau.
+- **Relier** : glisser d'un port libre à un autre, ou cliquer l'un puis l'autre. Pendant le geste, seuls les ports qui vont ensemble restent nets ; un port occupé est refusé avec sa raison.
+- **Types d'équipement** : le menu de gauche, les outils du schéma et le filtre lisent `DEVICE_KINDS` (`devices.ts`).
+
+### Relier un câble depuis un formulaire
+Une phrase (`LinkPicker.svelte`) : « Gi0/1 est relié à [R1] sur [Gi0/0] ». Aucun port d'office : l'équipement choisi attend, « Pas encore enregistré », et l'ancien câble reste jusqu'au choix du port (Échap abandonne). Choisir le port écrit les deux bouts, avec les règles du schéma (`plug.ts`, `link-edit.ts`) ; « rien » débranche et garde les réglages. Une ligne discrète dit ce qui a été écrit en face. Un refus donne sa raison et ne change rien.
+
 ### Badges d'état
 Pastille entière, 0.78rem graisse 600, bordure de la couleur du texte, fond pâle de l'état (ok, warn, danger).
 

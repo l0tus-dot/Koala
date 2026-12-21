@@ -85,7 +85,7 @@ describe('annuler la suppression d’un équipement', () => {
     p.devices = [newRouter('R1'), newSwitch('SW1'), newSwitch('SW2'), newSwitch('SW3')];
     ids = p.devices.map((d) => d.id);
     const [r, a, b] = p.devices;
-    if (r.kind === 'router') r.interfaces[0] = { ...r.interfaces[0], link: { deviceId: a.id, iface: 'Gi0/1' } };
+    if (r.kind === 'router') r.interfaces[0] = { iface: 'Gi0/0', ip: '', description: '', link: { deviceId: a.id, iface: 'Gi0/1' } };
     if (a.kind === 'switch') a.trunks.push({ iface: 'Gi0/1', allowedVlans: [], link: { deviceId: r.id, iface: 'Gi0/0' } } as never);
     if (b.kind === 'switch') b.trunks.push({ iface: 'Gi0/2', allowedVlans: [], link: { deviceId: a.id, iface: 'Gi0/2' } } as never);
     openProject(p);
