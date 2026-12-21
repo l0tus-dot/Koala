@@ -246,3 +246,25 @@ test('relier depuis le formulaire : une phrase, les deux bouts écrits, le sché
   await page.keyboard.press('Control+z');
   await expect(page.getByRole('button', { name: /^Trunk entre (SW1 .* et SW3|SW3 .* et SW1)/ })).toHaveCount(0);
 });
+
+test('changer de modèle : ports renommés, câbles gardés dans le schéma, puis Ctrl+Z', async ({ page }) => {
+  await open(page, base);
+  const before = await cables(page).count();
+  await page.locator('.card', { hasText: 'SW1' }).click();
+  await page.locator('.tabs').getByText('Général').click();
+  await page.getByRole('radio', { name: /^3650-24PS/ }).check();
+  await expect(page.getByText('22 ports renommés', { exact: true })).toBeVisible();
+  await expect(page.getByText(/le 3650 arrive éteint/).first()).toBeVisible();
+
+  const links = () => page.evaluate(() => {
+    const p = JSON.parse(Object.values(localStorage).find((v) => v.includes('"devices"'))!);
+    const { devices } = p.project ?? p;
+    return devices.flatMap((d: { trunks?: { iface: string; link?: { iface: string } }[] }) => d.trunks ?? []).map((t: { iface: string; link?: { iface: string } }) => `${t.iface} > ${t.link?.iface}`);
+  });
+  await expect.poll(links).toEqual(['Gi1/1/1 > Gi0/0', 'Gi1/1/2 > Gi0/1', 'Gi0/1 > Gi1/1/2']);
+  await page.getByRole('button', { name: 'Schéma' }).click();
+  await expect(cables(page)).toHaveCount(before);
+  await page.keyboard.press('Control+z');
+  await expect.poll(links).toEqual(['Gi0/1 > Gi0/0', 'Gi0/2 > Gi0/1', 'Gi0/1 > Gi0/2']);
+  await expect(cables(page)).toHaveCount(before);
+});

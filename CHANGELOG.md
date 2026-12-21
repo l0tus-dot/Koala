@@ -11,6 +11,7 @@
 
 ### Modifié
 
+- **Changer de modèle** renomme les ports par leur position (Fa0/1 devient Gi1/0/1 sur un 3650), y compris au bout des câbles chez les autres équipements. Un message dit combien de ports ont changé et permet d'annuler. Une ligne dont un port n'a pas d'équivalent reste telle quelle, avec son alerte.
 - **Exemples de ports** : le champ des ports d'accès montre un exemple qui existe sur le modèle choisi.
 - **Textes** : l'aide et les commentaires parlent de « switch de niveau 3 » au lieu d'un modèle précis.
 

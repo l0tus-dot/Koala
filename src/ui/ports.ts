@@ -1,11 +1,11 @@
-import { getModel, isLayer3, isUplink } from '../catalog/models';
+import { getModel, isLayer3, isUplink, type DeviceModel } from '../catalog/models';
 import { expandPortSpec, groupContiguous, modelPorts, normalizePortSpec } from '../catalog/ports';
 import { newSwitchL3 } from '../model/factories';
 import type { AclBinding, Device, LinkRef, Project, RouterDevice, RouterIface, RoutedPort, SwitchDevice, TrunkPort } from '../model/types';
 import { isVlanId } from '../model/vlan';
 import { cabledElsewhere, linksOf } from '../validation/rules/links';
 import type { Alert } from '../validation/types';
-import { plural } from './devices';
+import { changeModel, plural } from './devices';
 import { portVlans } from './fibres';
 import { roomFor } from './forms/helpers';
 
@@ -222,6 +222,48 @@ function moveBindings(d: Device, port: string, mode: PortMode, stash: Stash): vo
   if (next === all) return;
   if (next.length) d.aclBindings = next;
   else delete d.aclBindings;
+}
+
+/** Port de même position sur l'autre modèle : façade pour façade, liaison pour liaison. */
+function samePlace(from: DeviceModel, to: DeviceModel): Map<string, string> {
+  const split = (m: DeviceModel) => [false, true].map((up) => m.interfaces.filter((x) => isUplink(m.key, x) === up));
+  const target = split(to);
+  return new Map(split(from).flatMap((list, g) => list.slice(0, target[g].length).map((x, i) => [x, target[g][i]] as const)));
+}
+
+/**
+ * Change le modèle d'un équipement et renomme ses ports par leur position, y compris au bout des câbles décrits en face.
+ * Une ligne dont un port n'a pas d'équivalent reste entière, avec son alerte : la couper pourrait dépasser la limite de
+ * lignes. Renvoie le nombre de ports renommés et de lignes que ce changement rend à revoir.
+ */
+export function convertModel(p: Project, d: Device, key: string, stash: Stash): { renamed: number; left: number } {
+  const [from, to] = [getModel(d.model), getModel(key)];
+  changeModel(d, key);
+  if (!from || !to) return { renamed: 0, left: 0 };
+  const map = samePlace(from, to);
+  const renamed = new Set<string>();
+  const next = (spec: string): string => {
+    const ports = expandPortSpec(spec);
+    const moved = ports?.map((x) => map.get(x));
+    if (!ports || !moved?.every((x) => x !== undefined) || moved.every((x, i) => x === ports[i])) return spec;
+    const specs = groupContiguous(moved);
+    if (specs.length !== 1) return spec;
+    for (const x of ports) renamed.add(x);
+    return specs[0];
+  };
+  const wired = (x: Device): { iface: string; link?: LinkRef }[] => (x.kind === 'switch' ? [...x.trunks, ...(x.l3?.routedPorts ?? [])] : [...x.interfaces, ...(x.roas ? [x.roas] : [])]);
+  for (const row of wired(d)) row.iface = next(row.iface);
+  if (d.kind === 'switch') for (const row of d.access) row.ports = next(row.ports);
+  // Bouts d'en face, partie L3 ignorée comprise : un câble peut n'être décrit que là.
+  for (const { link } of p.devices.flatMap(wired)) if (link?.deviceId === d.id) link.iface = next(link.iface);
+  const rip = d.kind === 'router' ? d.rip : d.l3?.rip;
+  for (const x of [...(rip?.passive ?? []), ...(d.aclBindings ?? [])]) {
+    const [port, ...sub] = x.iface.split('.'); // « Gi0/0.10 » : sous-interface
+    x.iface = [next(port), ...sub].join('.');
+  }
+  if (renamed.size) stash.clear(); // réglages mis de côté sous les anciens noms
+  const specs = [...wired(d).map((x) => x.iface), ...(d.kind === 'switch' ? d.access.map((x) => x.ports) : [])];
+  return { renamed: renamed.size, left: specs.filter((x) => modelPorts(from.key, x) && !modelPorts(key, x)).length };
 }
 
 /** Donne un usage à ces ports ; ceux qui l'ont déjà gardent leur ligne. */

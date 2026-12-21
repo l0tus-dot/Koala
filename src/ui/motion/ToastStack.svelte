@@ -94,5 +94,5 @@
     display: flex; align-items: center; gap: 0.5rem; box-sizing: border-box; height: var(--h); padding: 0 0.5rem 0 1rem;
     background: var(--surface); border: 1px solid var(--field-border); border-radius: 6px;
   }
-  .text { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; }
+  .text { flex: 1; min-width: 0; overflow: hidden; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; line-height: 1.25; font-weight: 600; }
 </style>

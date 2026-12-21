@@ -3,7 +3,7 @@
   import { getModel, MODELS } from '../catalog/models';
   import type { Device, Project } from '../model/types';
   import DeviceIcon from './DeviceIcon.svelte';
-  import { alertsBySection, changeModel, defaultSection, deviceName as nameOf, modelName, renderedSections, sectionOf, type SectionContext, type SectionKey } from './devices';
+  import { alertsBySection, defaultSection, deviceName as nameOf, modelName, plural, renderedSections, sectionOf, type SectionContext, type SectionKey } from './devices';
   import Faceplate from './Faceplate.svelte';
   import CommonFields from './forms/CommonFields.svelte';
   import FieldAlerts from './forms/FieldAlerts.svelte';
@@ -15,10 +15,13 @@
   import SwitchFields from './forms/SwitchFields.svelte';
   import { shared } from './motion/shared.svelte';
   import { askConfirm } from './confirm.svelte';
+  import { act, undo, undoLabel } from './history.svelte';
+  import { clearToasts, toast } from './motion/toasts.svelte';
+  import { convertModel } from './ports';
   import SectionNav from './SectionNav.svelte';
   import SettingSearch from './SettingSearch.svelte';
   import { focusSetting, type Found } from './setting-index';
-  import { alertFocus, alerts, fieldAlerts, formFocus, outputPosition, planFocus, deleteDevice, duplicateDevice, sectionMemory } from './state.svelte';
+  import { alertFocus, alerts, fieldAlerts, formFocus, outputPosition, planFocus, deleteDevice, duplicateDevice, portMemory, sectionMemory } from './state.svelte';
 
   /** Formulaire d'un équipement ; recréé à chaque changement d'équipement (bloc {#key} de Workspace). */
   let { device, project }: { device: Device; project: Project } = $props();
@@ -31,6 +34,21 @@
   });
   const uid = $props.id();
 
+  /** Change de modèle en une étape annulable ; dit ce qui a été renommé, puisque d'autres équipements peuvent changer aussi. */
+  function switchModel(key: string) {
+    if (key === device.model) return;
+    const label = `Modèle de ${nameOf(device)}`;
+    let done = { renamed: 0, left: 0 };
+    picked = [];
+    if (!act(label, () => { done = convertModel(project, device, key, portMemory); })) return;
+    clearToasts(); // leur « Annuler » viserait la mauvaise étape, ou d'anciens ports
+    if (!(done.renamed || done.left)) return;
+    const parts = [
+      done.renamed && `${plural(done.renamed, 'port')} ${done.renamed > 1 ? 'renommés' : 'renommé'}`,
+      done.left && `${plural(done.left, 'ligne')} à revoir`,
+    ].filter(Boolean);
+    toast(parts.join(' ; '), () => { if (undoLabel() === label) undo(); });
+  }
   const modelList = $derived(fieldAlerts(all, device.id, 'model'));
 
   /** Alertes de l'équipement par catégorie, regroupées une seule fois. */
@@ -177,7 +195,7 @@
         <div class="model stack" bind:this={modelBox}>
           <span class="field-label">Modèle</span>
           <Segmented label="Modèle" options={models} describedby={describedBy(modelList, `${uid}-model`)}
-            bind:value={() => device.model, (key) => { if (key) { picked = []; changeModel(device, key); } }} />
+            bind:value={() => device.model, (key) => key && switchModel(key)} />
           <FieldAlerts list={modelList} id="{uid}-model" />
           {#if getModel(device.model)?.packetTracer}<p class="hint">{getModel(device.model)?.packetTracer}</p>{/if}
         </div>
