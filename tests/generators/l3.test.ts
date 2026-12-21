@@ -190,7 +190,7 @@ describe('génération du 3560', () => {
     expect(text).not.toContain('NAT');
     expect(text).not.toContain('routeur');
     sw.model = '2960-24TT';
-    expect(generateSwitch(project, sw).find((b) => b.id === 'acl')!.explanation).toContain('2960');
+    expect(generateSwitch(project, sw).find((b) => b.id === 'acl')!.explanation).toContain('switch de niveau 2');
   });
 
   it('explication du bloc mgmt d\'un 3560 : ni « niveau 2 » ni passerelle si le routage est actif', () => {

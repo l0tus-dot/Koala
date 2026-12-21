@@ -69,8 +69,8 @@ interface range FastEthernet0/11 - 20
 ! Un trunk transporte plusieurs VLAN sur un seul câble entre deux équipements,
 ! grâce à l'étiquetage 802.1Q. On limite les VLAN autorisés au strict
 ! nécessaire, et le VLAN natif (non étiqueté) doit être identique des deux
-! côtés. « no shutdown » rallume un port qui aurait été éteint. Un switch de
-! niveau 3 connaît deux encapsulations (ISL et 802.1Q) :
+! côtés. « no shutdown » rallume un port qui aurait été éteint. Ce modèle
+! connaît deux encapsulations (ISL et 802.1Q) :
 ! « switchport trunk encapsulation dot1q » choisit 802.1Q, sans quoi l'IOS
 ! refuse « switchport mode trunk ».
 interface GigabitEthernet0/1

@@ -1,4 +1,6 @@
 <script lang="ts">
+  import { getModel, portExample } from '../catalog/models';
+  import { fullIfaceName } from '../catalog/ports';
   import Decor from './Decor.svelte';
   import { highlightLine, maskSecret } from './highlight';
   import { OPTIONS, defaultSettings, valueText, type OptionId } from './settings-list';
@@ -39,6 +41,8 @@
   const router = $derived(first ? devices[0].router : aim === 'routerModel' || aim === 'routerPrefix');
   const name = $derived(first ? devices[0].name : router ? `${settings.routerPrefix}1` : `${sw}1`);
   const model = $derived(router ? settings.routerModel : settings.switchModel);
+  /** Port montré : un port que ce modèle possède. */
+  const port = $derived(router ? getModel(model)!.interfaces[0] : portExample(model)[1]);
 
   /** Les commentaires n'existent que dans le texte copié : montrés quand on les règle. */
   const copied = $derived(aim === 'comments');
@@ -50,10 +54,10 @@
     settings.encryptPasswords && 'service password-encryption',
     'line console 0',
     settings.loggingSync && ' logging synchronous',
-    ...(router ? ['interface GigabitEthernet0/0', ' no shutdown'] : [
+    ...(router ? [`interface ${fullIfaceName(port)}`, ' no shutdown'] : [
       ...(settings.vlanDetails ? ['! VLAN 20 : 172.16.0.128/26', '! Masque     : 255.255.255.192'] : []),
       'vlan 20',
-      'interface FastEthernet0/2', ' switchport access vlan 20',
+      `interface ${fullIfaceName(port)}`, ' switchport access vlan 20',
     ]),
     'end',
     settings.save && 'write memory',
@@ -88,7 +92,7 @@
           <b>Configurations</b><p>{sw}1</p><p>{sw}2</p><p>{settings.routerPrefix}1</p>
         {:else}
           <b>{name}</b><small>{model}</small>
-          <span class="line">{router ? 'Interface' : 'Ports'}<p>{router ? 'Gi0/0' : 'Fa0/2-6'}</p></span>
+          <span class="line">{router ? 'Interface' : 'Ports'}<p>{port}</p></span>
           <span class="line">{router ? 'Adresse IP' : 'VLAN'}{#if router}<p>172.16.0.254</p>{:else}<u>20 – Profs</u>{/if}</span>
           {#if aim === 'vlanBubble' && settings.vlanBubble}<span class="bubble">VLAN 20, Profs<br />172.16.0.128/26</span>{/if}
         {/if}

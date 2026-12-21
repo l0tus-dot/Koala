@@ -1,5 +1,7 @@
 # Koala v2 — Conception
 
+> « v2 » désigne ici la deuxième étape de conception, livrée dans les versions 1.x. Ce n'est pas la version 2.0 de Koala (décembre 2026, schéma du réseau).
+
 *30/11/2026 — statut : validée, v2 construite*
 
 ## 1. Intention

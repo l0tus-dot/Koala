@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { generateDevice } from '../../src/generators/cisco-ios';
 import { withVlanDetails } from '../../src/generators/cisco-ios/vlan-details';
+import { renderConfig } from '../../src/generators/render';
+import { sw1, validProject } from '../validation/helpers';
 import { newProject, newSwitch } from '../../src/model/factories';
 import type { Vlan } from '../../src/model/types';
 
@@ -35,5 +37,17 @@ describe('détails des VLAN en commentaires', () => {
     expect(out.filter((l) => !l.startsWith('!'))).toEqual(['vlan 10', ' name A', ' exit']);
     expect(out.join('')).not.toContain('?');
     expect(out).toContain('! Adresses   : 16777214, dont 16777213 pour les postes');
+  });
+});
+
+describe('VLAN des ports inutilisés', () => {
+  it('VLAN des ports inutilisés pris dans le plan : pas de détails de réseau du plan au-dessus', () => {
+    const p = validProject();
+    sw1(p).vlanIds = [10];
+    sw1(p).access = [{ ports: 'Fa0/1-10', vlanId: 10 }];
+    sw1(p).parkUnused = { vlanId: 20, name: 'Poubelle' };
+    const text = renderConfig(withVlanDetails(generateDevice(p, sw1(p)), p.vlans), { comments: true });
+    const unused = text.slice(text.indexOf('name Poubelle') - 300, text.indexOf('name Poubelle'));
+    expect(unused).not.toContain('192.168.20.1');
   });
 });

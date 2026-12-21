@@ -108,8 +108,8 @@ export function writtenAllowed(t: TrunkPort): number[] {
 
 function trunkLines(sw: SwitchDevice): string[] {
   const lines: string[] = [];
-  // Un switch de niveau 3 connaît aussi l'ISL : l'encapsulation se choisit avant le mode trunk.
-  const encapsulation = isLayer3(sw.model) ? [' switchport trunk encapsulation dot1q'] : [];
+  // Un switch qui connaît aussi l'ISL demande l'encapsulation avant le mode trunk ; les autres refusent la commande.
+  const encapsulation = getModel(sw.model)?.trunkEncapsulation ? [' switchport trunk encapsulation dot1q'] : [];
   for (const { iface, trunk: t } of configuredTrunks(sw)) {
     const native = isUsableVlanId(t.nativeVlan) ? t.nativeVlan : null;
     const allowed = writtenAllowed(t);
@@ -216,7 +216,7 @@ export function generateSwitch(project: Project, sw: SwitchDevice): Block[] {
     ...head,
     vlanBlock,
     block('access', accessLines(project, sw)),
-    layer3
+    getModel(sw.model)?.trunkEncapsulation
       ? { ...block('trunks', trunkLines(sw)), explanation: `${block('trunks', []).explanation} ${L3_TRUNK_TEXT}` }
       : block('trunks', trunkLines(sw)),
     block('unused', unusedLines(sw, vlans.created)),

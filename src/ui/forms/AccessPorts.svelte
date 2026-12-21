@@ -1,6 +1,7 @@
 <script lang="ts">
   import Field from './Field.svelte';
   import Section from './Section.svelte';
+  import { portExample } from '../../catalog/models';
   import { expandPortSpec } from '../../catalog/ports';
   import type { Project, SwitchDevice } from '../../model/types';
   import type { Alert } from '../../validation/types';
@@ -14,6 +15,7 @@
 
   let { sw, project, all }: { sw: SwitchDevice; project: Project; all: Alert[] } = $props();
   const uid = $props.id();
+  const example = $derived(portExample(sw.model));
   let rows = $state<HTMLElement>();
   let addButton = $state<HTMLButtonElement>();
   /** Saisie de ports illisible : signalée à la sortie du champ, comme les alertes. */
@@ -45,14 +47,14 @@
         <Field label="Ports" help="accessPortsSpec" helpLabel="Ports (ligne {i + 1})">
           {#snippet children(id)}<input class="w-name" {id} type="text" spellcheck="false" autocapitalize="off" aria-label="Ports d'accès {i + 1}" aria-describedby={desc} aria-invalid={bad}
             onfocusin={() => portsError.focusin(unreadable, a)} onfocusout={() => portsError.focusout(a)}
-            bind:value={a.ports} placeholder="Fa0/1-10" />{/snippet}
+            bind:value={a.ports} placeholder={example[0]} />{/snippet}
         </Field>
         <button type="button" class="small remove" aria-label="Retirer les ports d'accès {i + 1}" onclick={() => remove(i)}>Retirer</button>
         <Field label="VLAN">
           {#snippet children(id)}<VlanSelect {id} bind:value={a.vlanId} vlans={project.vlans} label="VLAN des ports d'accès {i + 1}" describedby={desc} />{/snippet}
         </Field>
         {#if bad}
-          <p class="field-err" id="{uid}-p{i}">Saisie illisible : écris par exemple Fa0/1-10 ou Fa0/5.</p>
+          <p class="field-err" id="{uid}-p{i}">Saisie illisible : écris par exemple {example[0]} ou {example[1]}.</p>
         {/if}
         <FieldAlerts {list} id="{uid}-{i}" />
       </div>

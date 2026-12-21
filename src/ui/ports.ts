@@ -1,4 +1,4 @@
-import { getModel, isLayer3 } from '../catalog/models';
+import { getModel, isLayer3, isUplink } from '../catalog/models';
 import { expandPortSpec, groupContiguous, modelPorts, normalizePortSpec } from '../catalog/ports';
 import { newSwitchL3 } from '../model/factories';
 import type { AclBinding, Device, LinkRef, Project, RouterDevice, RouterIface, RoutedPort, SwitchDevice, TrunkPort } from '../model/types';
@@ -277,14 +277,14 @@ export function setPortMode(project: Project, d: Device, ports: string[], mode: 
   }
 }
 
-/** Blocs de la façade, comme sur l'appareil : les Fa par douze, puis les ports Gigabit ; un routeur n'a qu'un bloc. */
-export function faceBlocks<T extends { name: string }>(ports: T[]): T[][] {
-  const fa = ports.filter((p) => p.name.startsWith('Fa'));
-  const twelves = Array.from({ length: Math.ceil(fa.length / 12) }, (_, i) => fa.slice(i * 12, i * 12 + 12));
-  return [...twelves, ports.filter((p) => !p.name.startsWith('Fa'))].filter((b) => b.length);
+/** Blocs de la façade, comme sur l'appareil : les ports par douze, puis les ports de liaison ; un routeur n'a qu'un bloc. */
+export function faceBlocks<T extends { name: string }>(modelKey: string, ports: T[]): T[][] {
+  const front = ports.filter((p) => !isUplink(modelKey, p.name));
+  const twelves = Array.from({ length: Math.ceil(front.length / 12) }, (_, i) => front.slice(i * 12, i * 12 + 12));
+  return [...twelves, ports.filter((p) => isUplink(modelKey, p.name))].filter((b) => b.length);
 }
 /** Nom écrit sur le port : « 3 » ou « G1 » sur un switch, entier sur un routeur. */
-export const shortPort = (d: Device, name: string): string => (d.kind === 'switch' ? (name.startsWith('Fa') ? '' : 'G') + name.split('/').at(-1) : name);
+export const shortPort = (d: Device, name: string): string => (d.kind === 'switch' ? (isUplink(d.model, name) ? 'G' : '') + name.split('/').at(-1) : name);
 
 /** État de chaque port de la façade, tel que la configuration générée l'écrit. Toujours un texte, jamais la couleur seule. */
 export function facePorts(project: Project, d: Device): FacePort[] {

@@ -267,3 +267,38 @@ describe('audit : liens', () => {
     expect(routed('10.0.0.1/30', '10.0.1.2/29').map((a) => a.code)).toEqual(['link-mask-mismatch']);
   });
 });
+
+describe('VLAN isolé et lien écrit autrement', () => {
+  it('VLAN 20 isolé de sa passerelle par un trunk intermédiaire qui ne le transporte pas', () => {
+    const p = validProject();
+    const sw0 = newSwitch();
+    Object.assign(sw0, { id: 'sw0', hostname: 'SW0', vlanIds: [10, 20] });
+    sw0.access = [{ ports: 'Fa0/1-10', vlanId: 10 }, { ports: 'Fa0/11-20', vlanId: 20 }];
+    sw0.trunks = [{ iface: 'Gi0/1', allowedVlans: [10], nativeVlan: 1, link: { deviceId: 'sw1', iface: 'Gi0/2' } }];
+    sw0.security = { ...sw1(p).security };
+    sw1(p).trunks.push({ iface: 'Gi0/2', allowedVlans: [10], nativeVlan: 1, link: { deviceId: 'sw0', iface: 'Gi0/1' } });
+    p.devices.push(sw0);
+    expect(validateProject(p).map((x) => [x.code, x.deviceId, x.field])).toEqual([['link-vlan-isolated', 'sw0', 'access[1].vlanId']]);
+    // Coché sur les deux trunks intermédiaires : plus rien.
+    sw0.trunks[0].allowedVlans = [10, 20];
+    sw1(p).trunks[1].allowedVlans = [10, 20];
+    expect(codes(validateProject(p))).toEqual([]);
+    // Coché d'un seul côté : seule l'incohérence du lien est signalée, pas deux fois la même cause.
+    sw1(p).trunks[1].allowedVlans = [10];
+    expect(codes(validateProject(p))).not.toContain('link-vlan-isolated');
+    // Trunk intermédiaire sans aucun VLAN coché : trunk-no-vlan suffit.
+    sw0.trunks[0].allowedVlans = [];
+    sw1(p).trunks[1].allowedVlans = [];
+    expect(codes(validateProject(p))).toContain('trunk-no-vlan');
+    expect(codes(validateProject(p))).not.toContain('link-vlan-isolated');
+  });
+
+  it('lien ROAS décrit avec une autre casse (« gi0/1 ») : l’alerte désigne un vrai trunk', () => {
+    const p = validProject();
+    r1(p).roas!.link = { deviceId: 'sw1', iface: 'gi0/1' };
+    sw1(p).trunks[0].allowedVlans = [10];
+    p.devices.reverse(); // routeur d'abord : c'est son côté du lien qui est lu
+    const alert = validateProject(p).find((a) => a.code === 'link-roas-vlan-missing');
+    expect(alert?.field).toBe('trunks[0].allowedVlans');
+  });
+});

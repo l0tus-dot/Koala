@@ -22,7 +22,7 @@
     if (!roomFor(l3.routedPorts)) return;
     const used = [...l3.routedPorts.map((x) => x.iface), ...sw.trunks.map((t) => t.iface),
       ...sw.access.flatMap((a) => expandPortSpec(a.ports) ?? [])];
-    const iface = firstFreeIface(sw.model, used, 'Gi');
+    const iface = firstFreeIface(sw.model, used, true);
     l3.routedPorts.push({ iface, ip: '', description: '' });
     focusRow(rows, l3.routedPorts.length - 1);
   }

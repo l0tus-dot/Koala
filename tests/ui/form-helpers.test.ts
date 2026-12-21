@@ -18,8 +18,9 @@ describe('helpers des formulaires', () => {
   it('firstFreeIface', () => {
     expect(firstFreeIface('2911', ['Gi0/0', undefined])).toBe('Gi0/1');
     expect(firstFreeIface('1941', ['Gi0/0', 'Gi0/1'])).toBe('');
-    expect(firstFreeIface('2960-24TT', [], 'Gi')).toBe('Gi0/1');
-    expect(firstFreeIface('2960-24TT', ['Gi0/1', 'Gi0/2'], 'Gi')).toBe('Fa0/1');
+    expect(firstFreeIface('2960-24TT', [], true)).toBe('Gi0/1');
+    expect(firstFreeIface('2960-24TT', ['Gi0/1', 'Gi0/2'], true)).toBe('Fa0/1');
+    expect(firstFreeIface('3650-24PS', ['Gi1/1/1'], true)).toBe('Gi1/1/2');
     expect(firstFreeIface('inconnu', [])).toBe('');
   });
 

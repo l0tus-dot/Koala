@@ -1,5 +1,5 @@
 import { expandPortSpec } from '../catalog/ports';
-import { getModel } from '../catalog/models';
+import { getModel, MODELS } from '../catalog/models';
 import type { Device } from '../model/types';
 import { SECTION_TITLES, type SectionKey } from './devices';
 import type { Finder } from './settings-search';
@@ -9,7 +9,7 @@ import type { Finder } from './settings-search';
  * Le libellé est celui du formulaire : il sert aussi à retrouver le champ une fois la catégorie ouverte.
  */
 export const SETTINGS: Record<SectionKey, [label: string, words?: string][]> = {
-  general: [['Nom (hostname)', 'nom equipement'], ['Bannière (MOTD)', 'banner message accueil'], ['Modèle', 'changer 2960 3560 1941 2911 4321 niveau 3'],
+  general: [['Nom (hostname)', 'nom equipement'], ['Bannière (MOTD)', 'banner message accueil'], ['Modèle', `changer ${MODELS.map((m) => m.key.split('-')[0]).join(' ')} niveau 3`],
     ['Désactiver la résolution DNS des commandes', 'no ip domain-lookup'], ['Messages de console synchronisés', 'logging synchronous'],
     ['Enregistrer la configuration', 'write memory copy running-config startup-config sauvegarde']],
   passwords: [['Activer les mots de passe', 'securite'], ['Mot de passe enable', 'enable secret privilegie'], ['Mot de passe console', 'line con 0 login'],

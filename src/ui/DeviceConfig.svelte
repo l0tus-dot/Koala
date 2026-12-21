@@ -141,7 +141,7 @@
     {#if nested}{@render status()}{/if}
   </div>
   {#if !nested}{@render status()}{/if}
-  {#if !nested}<PasteNotes />{/if}
+  {#if !nested}<PasteNotes devices={[device]} />{/if}
   {#if manual !== null}
     <textarea bind:this={manualArea} class="manual" class:concealed={settings.hideSecrets} readonly rows="10" aria-label={nested ? `Configuration de ${deviceName(device)} à copier` : 'Configuration à copier'} value={manual}></textarea>
   {/if}

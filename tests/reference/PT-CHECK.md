@@ -933,3 +933,13 @@ Dans tout le tableau, « bout en bout » ne comprend pas les connexions SSH et T
 | `options.R1.expected.txt` | à faire | à relever |
 | `options.R2.expected.txt` | à faire | à relever |
 | `options.SW1.expected.txt` | à faire | à relever |
+
+## 3650-24PS et 4331 : essais du 22/12/2026 (Packet Tracer 9.0.1)
+
+Commandes tapées une par une, avant le code de la 2.1 :
+
+- **4331** : ports Gi0/0/0, Gi0/0/1 et Gi0/0/2 ; `line vty 0 4` acceptée.
+- **3650-24PS** : ports Gi1/0/1 à 24 et Gi1/1/1 à 4 ; `switchport trunk encapsulation dot1q` **refusée** (« Invalid input ») ; `switchport mode trunk`, `no switchport`, `ip routing` et `line vty 0 15` acceptées.
+- **3650-24PS** : arrive éteint tant qu'AC-POWER-SUPPLY n'est pas ajouté. Un câble cuivre ne propose que Gi1/0/1 à 24 : Gi1/1/1 à 4 sont des emplacements SFP vides.
+
+**Reste à faire** : coller `materiel-recent.R1`, `materiel-recent.DSW1` et `materiel-recent.SW1` en entier, puis ajouter leurs empreintes ; insérer un module GLC-T dans le 3650 (essai du 22/12 non concluant) ; essayer sur un IOS réel.

@@ -107,3 +107,12 @@ describe('vlan-no-network : passerelle sans réseau', () => {
     none((p) => { p.vlans.push({ id: 30, name: 'X', network: '', gateway: '192.168.30.1' }); });
   });
 });
+
+describe('masque de la passerelle', () => {
+  it('interface qui porte la passerelle avec un autre masque que le plan : le masque est nommé', () => {
+    const p = validProject();
+    r1(p).interfaces.push({ iface: 'Gi0/2', ip: '192.168.20.1/25', description: '' });
+    r1(p).roas!.vlanIds = [10];
+    expect(validateProject(p).filter((a) => a.code === 'gateway-mask-mismatch').map((a) => [a.deviceId, a.field])).toEqual([['r1', 'interfaces[1].ip']]);
+  });
+});

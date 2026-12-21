@@ -1,7 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import { generateDevice } from '../../src/generators/cisco-ios/index';
 import { defaultExclusions, generateRouter } from '../../src/generators/cisco-ios/router';
+import { renderConfig } from '../../src/generators/render';
 import { newProject, newRouter } from '../../src/model/factories';
+import { r1, validProject } from '../validation/helpers';
 import type { Block } from '../../src/generators/types';
 
 function fixture() {
@@ -178,5 +180,14 @@ describe('description en ASCII sans « ? » (I4, M3)', () => {
     const { project, r } = fixture();
     r.interfaces[0].description = 'Vers l’étage ?';
     expect(linesOf(generateRouter(project, r), 'interfaces')).toContain(" description Vers l'etage");
+  });
+});
+
+describe('interface saisie deux fois', () => {
+  it('une interface saisie deux fois (« Gi0/1 », « gi0/1 ») n’est configurée qu’une fois', () => {
+    const p = validProject();
+    r1(p).interfaces.push({ iface: 'gi0/1', ip: '10.1.0.1/24', description: '' });
+    const text = renderConfig(generateDevice(p, r1(p)), { comments: false });
+    expect(text.match(/^interface GigabitEthernet0\/1$/gm)).toHaveLength(1);
   });
 });

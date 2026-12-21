@@ -28,7 +28,7 @@
 
   function add() {
     if (!roomFor(sw.trunks)) return;
-    sw.trunks.push(newTrunk(sw, firstFreeIface(sw.model, usedIfaces(), 'Gi')));
+    sw.trunks.push(newTrunk(sw, firstFreeIface(sw.model, usedIfaces(), true)));
     focusRow(rows, sw.trunks.length - 1);
   }
 

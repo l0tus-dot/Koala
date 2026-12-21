@@ -1,4 +1,4 @@
-import { getModel, isLayer3 } from '../../catalog/models';
+import { getModel, isLayer3, isUplink } from '../../catalog/models';
 import { normalizePortSpec } from '../../catalog/ports';
 import type { Device, LinkRef, Project, SwitchDevice } from '../../model/types';
 import { cabledElsewhere, linksOf } from '../../validation/rules/links';
@@ -39,11 +39,11 @@ export function portsFor(p: Project, d: Device, o: Device, kind: LinkKind, keep?
     if (port !== keep && wired.has(port)) return { list: [], refused: `${name} a déjà son router-on-a-stick sur ${port}, et n’en a qu’un.` };
     if (port !== keep && model.interfaces.includes(port)) return { list: [port], refused: null };
   }
-  /** Rang : trunk déjà prêt ou adresse encore vide, port libre (Gi d'abord), puis port déjà réglé. */
+  /** Rang : trunk déjà prêt ou adresse encore vide, port libre (de liaison d'abord), puis port déjà réglé. */
   const rank = (port: string): number => {
     if (port === keep) return 0;
     const now = portMode(d, port);
-    if (now === 'free') return port.startsWith('Gi') || d.kind === 'switch' && mode === 'access' ? 2 : 3;
+    if (now === 'free') return d.kind === 'router' || mode === 'access' || isUplink(d.model, port) ? 2 : 3;
     if (now !== mode) return -1;
     return mode === 'trunk' || (mode === 'routed' && !holderOf(d, port)?.ip) ? 1 : 4;
   };

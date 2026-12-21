@@ -1,5 +1,6 @@
 <script lang="ts">
   import { tick } from 'svelte';
+  import { isUplink } from '../catalog/models';
   import type { Device, Project } from '../model/types';
   import type { Alert } from '../validation/types';
   import { deviceName } from './devices';
@@ -18,7 +19,7 @@
   const flags = $derived(portAlerts(device, alerts));
   const chosen = $derived(new Set(picked));
   const many = $derived(device.kind === 'switch');
-  const blocks = $derived(faceBlocks(ports));
+  const blocks = $derived(faceBlocks(device.model, ports));
   /** Légende des seules marques présentes sur la façade. */
   const legend = $derived([['trunk', 'T trunk'], ['routed', 'R port routé'], ['park', '× éteint']].filter(([k]) => ports.some((p) => p.kind === k)).map(([, t]) => t).join(', '));
   const free = $derived(ports.map((p) => p.name).filter((n) => portMode(device, n) === 'free'));
@@ -92,7 +93,7 @@
   <div class="face {device.kind}" role="group" aria-label="Façade de {deviceName(device)}" bind:this={root} {onkeydown}>
     <div class="blocks">
       {#each blocks as block (block[0].name)}
-        <div class="block" class:uplinks={many && !block[0].name.startsWith('Fa')}>
+        <div class="block" class:uplinks={isUplink(device.model, block[0].name)}>
           {#each block as p (p.name)}
             {@const fiber = p.vlan === undefined ? null : fiberOf(project.vlans, p.vlan)}
             <button type="button" class="port {p.kind}" data-port={p.name} data-vlan={p.vlan} aria-label={said(p)} aria-pressed={chosen.has(p.name)}

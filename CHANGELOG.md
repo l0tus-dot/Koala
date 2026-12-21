@@ -1,5 +1,23 @@
 # Notes de version
 
+## 2.1.0 (décembre 2026)
+
+### Ajouté
+
+- **Switch Cisco 3650-24PS** (niveau 3) : 24 ports Gigabit et 4 ports de liaison. Koala n'écrit pas « switchport trunk encapsulation dot1q » pour lui, car il refuse cette commande.
+- **Routeur Cisco 4331** : trois ports Gigabit.
+- **Préparation du 3650 dans Packet Tracer** : son formulaire et « Avant de coller » rappellent qu'il arrive éteint, et qu'un câble cuivre sur ses ports de liaison demande un module GLC-T.
+- **Licence MIT** : Koala peut être réutilisé, modifié et redistribué.
+
+### Modifié
+
+- **Exemples de ports** : le champ des ports d'accès montre un exemple qui existe sur le modèle choisi.
+- **Textes** : l'aide et les commentaires parlent de « switch de niveau 3 » au lieu d'un modèle précis.
+
+### À savoir
+
+- Les noms de ports du 3650 et du 4331 et les commandes qui leur sont propres ont été essayés dans Packet Tracer 9.0.1. Une configuration complète n'y a pas encore été collée, et rien n'a été essayé sur de vrais appareils.
+
 ## 2.0.0 (décembre 2026)
 
 ### Ajouté

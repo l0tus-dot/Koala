@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { getModel, MODELS } from '../../../src/catalog/models';
 import type { Project, RouterDevice, SwitchDevice } from '../../../src/model/types';
 import { FACE, faceOf, jackKey, patch, rectOf } from '../../../src/ui/schema/face';
-import { connectPorts, definePort, disconnect, portRefusal, portsFrom, portsToDefine } from '../../../src/ui/schema/link-edit';
+import { connectPorts, definePort, disconnect, portRefusal, portsFor, portsFrom, portsToDefine } from '../../../src/ui/schema/link-edit';
 import { wiresOf } from '../../../src/ui/schema/wires';
 import { createDevice } from '../../../src/ui/state.svelte';
 import { newProject } from '../../../src/model/factories';
@@ -35,6 +35,22 @@ describe('façade', () => {
       }
       expect(f.w % 20).toBe(0);
     }
+  });
+  it('3650 : deux blocs de douze ports puis les ports de liaison, chacun avec son propre numéro', () => {
+    const labels = faceOf(make('switch', '3650-24PS', 'X'), []).jacks.map((j) => j.label);
+    expect(labels).toEqual([...Array.from({ length: 24 }, (_, i) => `${i + 1}`), 'G1', 'G2', 'G3', 'G4']);
+    const x = faceOf(make('switch', '3650-24PS', 'X'), []).jacks.map((j) => j.x);
+    const step = x[2] - x[0];
+    expect(x[12] - x[10]).toBeGreaterThan(step);
+    expect(x[24] - x[22]).toBeGreaterThan(step);
+  });
+  it('3650 : un trunk tracé sur le schéma part d’un port de liaison, un accès d’un port de façade', () => {
+    const p = { ...newProject('lab', 'project'), devices: [make('switch', '3650-24PS', 'A'), make('switch', '2960-24TT', 'B')] };
+    for (const d of p.devices) Object.assign(d, { trunks: [], access: [] });
+    const [a, b] = p.devices;
+    expect(portsFor(p, a, b, 'trunk').list[0]).toBe('Gi1/1/1');
+    expect(portsFor(p, b, a, 'trunk').list[0]).toBe('Gi0/1');
+    expect(portsFor(p, b, a, 'access').list[0]).toBe('Fa0/1');
   });
   it('modèle inconnu : une façade sans port, pas une erreur', () => {
     expect(faceOf(make('switch', 'inconnu', 'X'), []).jacks).toEqual([]);

@@ -22,7 +22,7 @@ function l3Switches(p: Project): { sw: SwitchDevice; l3: SwitchL3 }[] {
 function ignored(p: Project): Alert[] {
   return p.devices.flatMap((d) => d.kind === 'switch' && d.l3 && !isLayer3(d.model)
     ? [warning('l3-ignored',
-      `${label(d)} : ce modèle est un switch de niveau 2 ; la configuration de niveau 3 (routage IP, SVI de routage, ports routés, routes, RIP, DHCP) est ignorée. Choisis un 3560 ou retire-la.`,
+      `${label(d)} : ce modèle est un switch de niveau 2 ; la configuration de niveau 3 (routage IP, SVI de routage, ports routés, routes, RIP, DHCP) est ignorée. Choisis un switch de niveau 3 ou retire-la.`,
       d.id, 'l3')]
     : []);
 }

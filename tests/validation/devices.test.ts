@@ -357,3 +357,43 @@ describe('noms, administration et VLAN hors plan (lot B)', () => {
     expect(codes(remark('Admin ?', 'x'))).not.toContain('text-question-mark');
   });
 });
+
+describe('administration et SSH injoignables', () => {
+  it('SVI d’administration dans un VLAN sans port ni trunk (elle restera down)', () => {
+    const p = validProject();
+    p.vlans.push({ id: 99, name: 'Admin', network: '192.168.99.0/24', gateway: '192.168.99.1' });
+    sw1(p).vlanIds.push(99);
+    sw1(p).mgmt = { vlanId: 99, ip: '192.168.99.2/24', defaultGateway: '192.168.99.1' };
+    expect(validateProject(p).filter((a) => a.deviceId === 'sw1').map((a) => [a.code, a.field])).toEqual([['mgmt-svi-down', 'mgmt.vlanId']]);
+    // Seul trunk sans aucun VLAN coché : trunk-no-vlan le dit déjà, pas une seconde alerte pour la même cause.
+    sw1(p).trunks[0].allowedVlans = [];
+    expect(codes(validateProject(p))).toContain('trunk-no-vlan');
+    expect(codes(validateProject(p))).not.toContain('mgmt-svi-down');
+  });
+
+  it('passerelle d’administration égale à l’adresse du switch lui-même', () => {
+    const p = validProject();
+    sw1(p).mgmt!.defaultGateway = '192.168.10.2';
+    expect(validateProject(p).map((a) => [a.code, a.field])).toEqual([['mgmt-gateway-invalid', 'mgmt.defaultGateway']]);
+  });
+
+  it('SSH activé sur un 2960 sans adresse d’administration', () => {
+    const p = validProject();
+    delete sw1(p).mgmt;
+    sw1(p).security.ssh = { ...sw1(p).security.ssh, enabled: true, userSecret: 'secret1' };
+    expect(validateProject(p).filter((a) => a.code.startsWith('ssh')).map((a) => [a.code, a.field])).toEqual([['ssh-unreachable', 'mgmt.ip']]);
+    // Administration présente mais adresse vide : mgmt-no-ip le dit déjà, pas une seconde alerte sur le même champ.
+    sw1(p).mgmt = { vlanId: 10, ip: '', defaultGateway: '' };
+    expect(codes(validateProject(p))).not.toContain('ssh-unreachable');
+  });
+});
+
+describe('passerelle d’administration inutilisable', () => {
+  it('adresse du réseau : erreur sur le champ de la passerelle ; adresse d’un autre hôte du réseau : rien', () => {
+    const p = validProject();
+    sw1(p).mgmt!.defaultGateway = '192.168.10.0';
+    expect(validateProject(p).map((a) => [a.code, a.field])).toEqual([['mgmt-gateway-invalid', 'mgmt.defaultGateway']]);
+    sw1(p).mgmt!.defaultGateway = '192.168.10.1';
+    expect(codes(validateProject(p))).toEqual([]);
+  });
+});

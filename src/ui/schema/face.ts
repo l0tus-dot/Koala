@@ -30,7 +30,7 @@ export const isMissing = (d: Device, port: string): boolean => !ifaces(d).includ
 export function faceOf(d: Device, wires: Wire[]): Face {
   const many = d.kind === 'switch';
   const lost = wires.flatMap((w) => (['a', 'b'] as const).filter((s) => w[s].id === d.id && isMissing(d, w[s].port)).map((s) => ({ key: jackKey(d, w, s), port: w[s].port })));
-  const blocks = faceBlocks(ifaces(d).map((name) => ({ name }))).map((b) => b.map(({ name }) => ({ key: name, port: name, label: shortPort(d, name), missing: false })));
+  const blocks = faceBlocks(d.model, ifaces(d).map((name) => ({ name }))).map((b) => b.map(({ name }) => ({ key: name, port: name, label: shortPort(d, name), missing: false })));
   if (lost.length) blocks.push(lost.map((x) => ({ ...x, label: '?', missing: true })));
   const jacks: Jack[] = [];
   const w = many ? JACK.switch : JACK.router;

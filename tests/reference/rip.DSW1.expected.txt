@@ -69,13 +69,13 @@ interface range FastEthernet0/11 - 20
 ! « ip routing » transforme le switch en routeur entre ses VLANs. Chaque SVI
 ! de routage (« interface vlan N ») devient la passerelle de son VLAN : son
 ! adresse est celle que les postes du VLAN utilisent comme passerelle. Sur un
-! 3560, la SVI d'un VLAN ne passe à l'état up que si ce VLAN existe sur le
-! switch et qu'au moins un port actif (access ou trunk) le transporte.
-! « no switchport » fait d'un port un port de routeur : il quitte les VLANs et
-! reçoit directement une adresse IP. Avec le routage actif,
+! switch de niveau 3, la SVI d'un VLAN ne passe à l'état up que si ce VLAN
+! existe sur le switch et qu'au moins un port actif (access ou trunk) le
+! transporte. « no switchport » fait d'un port un port de routeur : il quitte
+! les VLANs et reçoit directement une adresse IP. Avec le routage actif,
 ! « ip default-gateway » est ignoré et c'est la route par défaut (« ip route
-! 0.0.0.0 0.0.0.0 … » en statique, ou apprise par RIP) qui compte. Le 3560 ne
-! fait pas de NAT : c'est le routeur de bordure qui s'en charge.
+! 0.0.0.0 0.0.0.0 … » en statique, ou apprise par RIP) qui compte. Ce switch
+! ne fait pas de NAT : c'est le routeur de bordure qui s'en charge.
 ip routing
 interface vlan 10
  description Passerelle VLAN 10

@@ -27,9 +27,9 @@ export const HELP: Record<HelpKey, string> = {
   sshModulus:
     "Taille de la clé RSA : SSH version 2 exige au moins 768 bits, et 2048 est plus sûr. Commande : « crypto key generate rsa general-keys modulus 2048 ».",
   vtyPassword:
-    "Mot de passe des accès à distance (Telnet) sur les lignes VTY ; avec SSH activé, c'est le compte utilisateur qui le remplace. Commandes : « line vty 0 4 » (routeur) ou « line vty 0 15 » (switch 2960 ou 3560), puis « password … » et « login ».",
+    "Mot de passe des accès à distance (Telnet) sur les lignes VTY ; avec SSH activé, c'est le compte utilisateur qui le remplace. Commandes : « line vty 0 4 » (routeur) ou « line vty 0 15 » (switch), puis « password … » et « login ».",
   accessPortsSpec:
-    "Plage « Fa0/1-10 » ou port seul « Fa0/5 », placés dans le VLAN choisi. Commande : « interface range FastEthernet0/1 - 10 » puis « switchport access vlan 10 ».",
+    "Plage « Fa0/1-10 » ou port seul « Fa0/5 » (« Gi1/0/1-10 » sur un switch tout Gigabit), placés dans le VLAN choisi. Commande : « interface range FastEthernet0/1 - 10 » puis « switchport access vlan 10 ».",
   trunkAllowed:
     "VLANs autorisés à traverser le trunk : seulement ceux utiles en face, avec la même liste des deux côtés. Commande : « switchport trunk allowed vlan 10,20 ».",
   trunkNative:
@@ -69,7 +69,7 @@ export const HELP: Record<HelpKey, string> = {
   aclType:
     "Une ACL standard filtre sur la seule adresse source (numéros 1 à 99) ; une étendue filtre sur le protocole, la source, la destination et le port (numéros 100 à 199). Exemple : « access-list 110 permit tcp any host 192.168.20.10 eq 443 ».",
   aclDirection:
-    "In filtre le trafic qui entre dans l'équipement par cette interface (routeur, ou SVI et port routé d'un 3560), out celui qui en sort. Commande : « ip access-group 110 in » sur l'interface.",
+    "In filtre le trafic qui entre dans l'équipement par cette interface (routeur, ou SVI et port routé d'un switch de niveau 3), out celui qui en sort. Commande : « ip access-group 110 in » sur l'interface.",
   aclVty:
     "Limite les adresses autorisées à ouvrir une session SSH ou Telnet sur l'équipement. Commande : « access-class 10 in » sous « line vty … ».",
   vlsmHosts:

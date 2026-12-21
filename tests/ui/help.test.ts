@@ -65,7 +65,9 @@ describe('textes d’aide', () => {
     expect(HELP.roasHelper).toContain('« ip helper-address');
     expect(HELP.defaultRoute).toContain('« ip route 0.0.0.0 0.0.0.0');
     expect(HELP.dhcpExclusions).toContain('« ip dhcp excluded-address');
-    expect(HELP.vtyPassword).toContain('« line vty 0 4 » (routeur) ou « line vty 0 15 » (switch 2960 ou 3560)');
+    expect(HELP.vtyPassword).toContain('« line vty 0 4 » (routeur) ou « line vty 0 15 » (switch)');
+    // Les textes nomment la notion (switch de niveau 3), pas un modèle : le catalogue s'agrandit.
+    expect(Object.values(HELP).join(' ')).not.toMatch(/\b(2960|3560|3650|1941|2911|43[23]1)\b/);
     expect(HELP.accessPortsSpec).toContain('« switchport access vlan 10 »');
     expect(HELP.natRole).toContain('« ip nat inside »');
     expect(HELP.natRole).toContain('« ip nat outside »');
@@ -73,7 +75,7 @@ describe('textes d’aide', () => {
     expect(HELP.aclDirection).toContain('« ip access-group 110 in »');
     // Juste aussi sur un switch 3560 (C6) : on ne parle pas que du routeur.
     expect(HELP.aclDirection).not.toContain('dans le routeur');
-    expect(HELP.aclDirection).toContain('3560');
+    expect(HELP.aclDirection).toContain('switch de niveau 3');
     expect(HELP.aclVty).toContain('« access-class 10 in »');
     expect(HELP.ipRouting).toContain('« ip routing »');
     expect(HELP.ripNetworks).toContain('« network 172.16.0.0 »');

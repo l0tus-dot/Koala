@@ -4,7 +4,7 @@ Koala écrit pour toi la configuration Cisco IOS d'un switch ou d'un routeur (VL
 
 ## Utiliser Koala
 
-**Le fichier unique** : ouvre le fichier `koala-2.0.0.html` dans Chrome, Edge ou Firefox, par un double-clic. Rien à installer. Tu peux le copier sur une clé USB.
+**Le fichier unique** : ouvre le fichier `koala-2.1.0.html` dans Chrome, Edge ou Firefox, par un double-clic. Rien à installer. Tu peux le copier sur une clé USB.
 
 **L'application installée** : si Koala est en ligne, ouvre cette adresse puis clique sur l'icône « Installer » de la barre d'adresse de Chrome ou d'Edge. Koala s'ouvre ensuite comme un programme, depuis le menu Démarrer ou le bureau.
 
@@ -55,3 +55,7 @@ C:\Windows\System32\tar.exe -a -cf ..\release\koala-<version>-pwa.zip *
 N'utilise ni `Compress-Archive` de PowerShell (ses chemins avec `\` cassent l'archive sur un serveur Linux), ni le `tar` de Git Bash (il produit une archive tar, pas un zip, même avec `-a`).
 
 Les nouveautés de chaque version sont dans [CHANGELOG.md](CHANGELOG.md). Les vérifications faites dans Packet Tracer, et celles qui restent à faire, sont dans [tests/reference/PT-CHECK.md](tests/reference/PT-CHECK.md).
+
+## Licence
+
+Koala est sous [licence MIT](LICENSE) : tu peux l'utiliser, le modifier et le redistribuer, en gardant la mention de l'auteur.

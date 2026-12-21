@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { expandPortSpec, fullIfaceName, groupContiguous, modelPorts, rangeCommand } from '../../src/catalog/ports';
-import { MODELS, getModel, isLayer3 } from '../../src/catalog/models';
+import { MODELS, getModel, isLayer3, isUplink, portExample } from '../../src/catalog/models';
 
 describe('expandPortSpec', () => {
   it('développe une plage', () => {
@@ -80,8 +80,8 @@ describe('catalogue', () => {
     expect(getModel('4321')).toMatchObject({ interfaces: ['Gi0/0/0', 'Gi0/0/1'], vtyRange: '0 4' });
     expect(getModel('2960-24TT')?.vtyRange).toBe('0 15');
   });
-  it('contient les 5 modèles', () => {
-    expect(MODELS.map((m) => m.key)).toEqual(['2960-24TT', '3560-24PS', '1941', '2911', '4321']);
+  it('contient les 7 modèles', () => {
+    expect(MODELS.map((m) => m.key)).toEqual(['2960-24TT', '3560-24PS', '3650-24PS', '1941', '2911', '4321', '4331']);
     expect(getModel('2960-24TT')?.interfaces).toHaveLength(26);
     expect(getModel('nope')).toBeUndefined();
   });
@@ -117,7 +117,32 @@ describe('switch de niveau 3', () => {
     expect(isLayer3('inconnu')).toBe(false);
   });
   it('les autres modèles sont de niveau 2', () => {
-    for (const m of MODELS.filter((x) => x.key !== '3560-24PS')) expect(m.layer).toBe(2);
+    for (const m of MODELS.filter((x) => !['3560-24PS', '3650-24PS'].includes(x.key))) expect(m.layer).toBe(2);
+  });
+});
+
+describe('3650 et 4331 (noms relevés dans Packet Tracer 9.0.1)', () => {
+  it('3650 : 24 ports de façade et 4 ports de liaison, tous Gigabit', () => {
+    const m = getModel('3650-24PS')!;
+    expect(m).toMatchObject({ kind: 'switch', layer: 3, vtyRange: '0 15' });
+    expect(m.interfaces).toHaveLength(28);
+    expect([m.interfaces[0], m.interfaces[23], m.interfaces[24], m.interfaces[27]]).toEqual(['Gi1/0/1', 'Gi1/0/24', 'Gi1/1/1', 'Gi1/1/4']);
+  });
+  it('4331 : trois ports', () => {
+    expect(getModel('4331')).toMatchObject({ kind: 'router', interfaces: ['Gi0/0/0', 'Gi0/0/1', 'Gi0/0/2'], vtyRange: '0 4' });
+  });
+  it('ports de liaison : ceux que le catalogue déclare, et eux seuls', () => {
+    const uplinks = (key: string) => getModel(key)!.interfaces.filter((x) => isUplink(key, x));
+    expect(uplinks('2960-24TT')).toEqual(['Gi0/1', 'Gi0/2']);
+    expect(uplinks('3560-24PS')).toEqual(['Gi0/1', 'Gi0/2']);
+    expect(uplinks('3650-24PS')).toEqual(['Gi1/1/1', 'Gi1/1/2', 'Gi1/1/3', 'Gi1/1/4']);
+    expect(uplinks('2911')).toEqual([]);
+    expect(isUplink('inconnu', 'Gi0/1')).toBe(false);
+  });
+  it('exemple de saisie : des ports que le modèle possède', () => {
+    expect(portExample('2960-24TT')).toEqual(['Fa0/1-10', 'Fa0/5']);
+    expect(portExample('3650-24PS')).toEqual(['Gi1/0/1-10', 'Gi1/0/5']);
+    expect(portExample('inconnu')).toEqual(['Fa0/1-10', 'Fa0/5']);
   });
 });
 

@@ -1,6 +1,6 @@
 <script lang="ts">
   import { onMount, setContext, tick, untrack } from 'svelte';
-  import { MODELS } from '../catalog/models';
+  import { getModel, MODELS } from '../catalog/models';
   import type { Device, Project } from '../model/types';
   import DeviceIcon from './DeviceIcon.svelte';
   import { alertsBySection, changeModel, defaultSection, deviceName as nameOf, modelName, renderedSections, sectionOf, type SectionContext, type SectionKey } from './devices';
@@ -30,6 +30,7 @@
     return list.some((m) => m.value === device.model) ? list : [{ value: device.model, label: `${device.model} (inconnu)` }, ...list];
   });
   const uid = $props.id();
+
   const modelList = $derived(fieldAlerts(all, device.id, 'model'));
 
   /** Alertes de l'équipement par catégorie, regroupées une seule fois. */
@@ -178,6 +179,7 @@
           <Segmented label="Modèle" options={models} describedby={describedBy(modelList, `${uid}-model`)}
             bind:value={() => device.model, (key) => { if (key) { picked = []; changeModel(device, key); } }} />
           <FieldAlerts list={modelList} id="{uid}-model" />
+          {#if getModel(device.model)?.packetTracer}<p class="hint">{getModel(device.model)?.packetTracer}</p>{/if}
         </div>
         <FieldAlerts list={loose} id="{uid}-loose" />
         {#if device.kind === 'switch'}<L3Ignored sw={device} {all} onremoved={() => modelBox?.querySelector<HTMLElement>('input:checked')?.focus()} />{/if}
@@ -219,6 +221,7 @@
   .to-config { display: none; align-items: center; gap: 0.35rem; font-size: 0.85rem; color: var(--accent); }
   /* Châssis : le cadre de la façade. */
   .chassis { margin-bottom: 1rem; padding: 0.7rem 0.8rem; border: 1px solid var(--field-border); border-radius: 8px; background: var(--bg); }
+  .hint { margin: 0.3rem 0 0; max-width: 65ch; font-size: 0.85rem; color: var(--muted); }
   .model { display: grid; justify-items: start; gap: 0.25rem; margin-top: 0.9rem; }
   .settings { display: grid; gap: 1rem; align-items: start; }
   .panel-box { min-width: 0; }

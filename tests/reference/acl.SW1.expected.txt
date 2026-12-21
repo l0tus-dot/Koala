@@ -87,9 +87,9 @@ interface GigabitEthernet0/1
 ! correspond s'applique, et un refus implicite (deny implicite) termine la
 ! liste. Le wildcard est l'inverse du masque (/24 donne 0.0.0.255) ; « host »
 ! désigne une seule adresse et « any » toutes. Aucune ACL de filtrage du
-! trafic n'est appliquée ici aux interfaces du 2960. Colle la configuration
-! par la console : en SSH, une ACL qui se reconstruit ligne par ligne peut
-! couper ta session.
+! trafic n'est appliquée ici aux interfaces de ce switch de niveau 2. Colle la
+! configuration par la console : en SSH, une ACL qui se reconstruit ligne par
+! ligne peut couper ta session.
 no access-list 10
 access-list 10 remark Administration depuis le VLAN Serveurs
 access-list 10 permit 192.168.10.0 0.0.0.255

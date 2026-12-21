@@ -56,8 +56,8 @@ vlan 99
 ! Un trunk transporte plusieurs VLAN sur un seul câble entre deux équipements,
 ! grâce à l'étiquetage 802.1Q. On limite les VLAN autorisés au strict
 ! nécessaire, et le VLAN natif (non étiqueté) doit être identique des deux
-! côtés. « no shutdown » rallume un port qui aurait été éteint. Un switch de
-! niveau 3 connaît deux encapsulations (ISL et 802.1Q) :
+! côtés. « no shutdown » rallume un port qui aurait été éteint. Ce modèle
+! connaît deux encapsulations (ISL et 802.1Q) :
 ! « switchport trunk encapsulation dot1q » choisit 802.1Q, sans quoi l'IOS
 ! refuse « switchport mode trunk ».
 interface GigabitEthernet0/2
@@ -72,12 +72,12 @@ interface GigabitEthernet0/2
 ! « ip routing » transforme le switch en routeur entre ses VLANs. Chaque SVI
 ! de routage (« interface vlan N ») devient la passerelle de son VLAN : son
 ! adresse est celle que les postes du VLAN utilisent comme passerelle. Sur un
-! 3560, la SVI d'un VLAN ne passe à l'état up que si ce VLAN existe sur le
-! switch et qu'au moins un port actif (access ou trunk) le transporte.
-! « no switchport » fait d'un port un port de routeur : il quitte les VLANs et
-! reçoit directement une adresse IP. Avec le routage actif,
+! switch de niveau 3, la SVI d'un VLAN ne passe à l'état up que si ce VLAN
+! existe sur le switch et qu'au moins un port actif (access ou trunk) le
+! transporte. « no switchport » fait d'un port un port de routeur : il quitte
+! les VLANs et reçoit directement une adresse IP. Avec le routage actif,
 ! « ip default-gateway » est ignoré et c'est la route par défaut (« ip route
-! 0.0.0.0 0.0.0.0 … ») qui compte. Le 3560 ne fait pas de NAT : c'est le
+! 0.0.0.0 0.0.0.0 … ») qui compte. Ce switch ne fait pas de NAT : c'est le
 ! routeur de bordure qui s'en charge.
 ip routing
 interface vlan 10

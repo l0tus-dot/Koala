@@ -212,6 +212,16 @@ describe('VLAN autorisés écrits en plages', () => {
       ' switchport trunk encapsulation dot1q', ' switchport mode trunk', ' switchport trunk allowed vlan none', ' no shutdown', ' exit']);
   });
 
+  it('3650 : ni commande ni explication d’encapsulation, que son IOS refuse', () => {
+    const { project, sw } = fixture();
+    sw.model = '3650-24PS';
+    sw.trunks = [{ iface: 'Gi1/1/1', allowedVlans: [], nativeVlan: NaN }];
+    const blocks = generateSwitch(project, sw);
+    expect(linesOf(blocks, 'trunks')).toEqual(
+      ['interface GigabitEthernet1/1/1', ' switchport mode trunk', ' switchport trunk allowed vlan none', ' no shutdown', ' exit']);
+    expect(JSON.stringify(blocks.find((b) => b.id === 'trunks'))).not.toContain('encapsulation');
+  });
+
   it('liste longue coupée en « allowed vlan add », sans perdre de VLAN', () => {
     const ids = Array.from({ length: 60 }, (_, i) => 1100 + 2 * i);
     const lines = trunk(ids);

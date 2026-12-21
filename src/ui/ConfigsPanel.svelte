@@ -168,7 +168,7 @@
       <span class="check"><label><input type="checkbox" bind:checked={settings.split} /> Un fichier par équipement</label></span>
     </fieldset>
   </ConfigOptions>
-  <PasteNotes />
+  <PasteNotes devices={project.devices} />
   <CablePlan {project} />
 
   <div class="devices">

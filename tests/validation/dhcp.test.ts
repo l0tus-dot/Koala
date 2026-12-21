@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { newRouter, newSwitch, newSwitchL3 } from '../../src/model/factories';
 import type { Project } from '../../src/model/types';
-import type { Alert } from '../../src/validation';
-import { codes, r1, sw1, withDefect } from './helpers';
+import { validateProject, type Alert } from '../../src/validation';
+import { codes, r1, sw1, validProject, withDefect } from './helpers';
 
 describe('règles DHCP', () => {
   it('dhcp-pool-no-gateway : pool pour un VLAN sans passerelle', () => {
@@ -155,5 +155,13 @@ describe('audit I2 : pools DHCP atteignables et relais', () => {
     });
     expect(dhcpCodes(lab('')).map((x) => x.code)).toEqual(['dhcp-pool-unreachable', 'dhcp-pool-unreachable']);
     expect(dhcpCodes(lab('10.0.0.2'))).toEqual([]);
+  });
+});
+
+describe('pool qui ne sera pas écrit', () => {
+  it('passerelle non écrite (adresse réseau) : pas d’avertissement DHCP sur un pool qui ne sera pas écrit', () => {
+    const p = validProject();
+    p.vlans[0].gateway = '192.168.10.0';
+    expect(codes(validateProject(p))).not.toContain('dhcp-fixed-not-excluded');
   });
 });

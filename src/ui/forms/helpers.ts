@@ -1,6 +1,6 @@
 import { tick } from 'svelte';
 import { broadcastOf, formatIp, inNetwork, networkInfo, networkOf, parseCidr, parseIp } from '../../addressing/ip';
-import { getModel } from '../../catalog/models';
+import { getModel, isUplink } from '../../catalog/models';
 import { inRange } from '../../generators/cisco-ios/acl';
 import { l3Active, poolExclusions, switchL3 } from '../../generators/cisco-ios/l3';
 import { vlanGateway } from '../../generators/cisco-ios/router-ifaces';
@@ -86,11 +86,11 @@ export function addSorted(arr: number[], id: number): void {
   arr.sort((a, b) => (Number.isNaN(a) ? 1 : Number.isNaN(b) ? -1 : a - b));
 }
 
-/** Première interface du modèle non utilisée, de préférence commençant par prefer ; '' si aucune. */
-export function firstFreeIface(modelKey: string, used: Iterable<string | undefined>, prefer?: string): string {
+/** Première interface du modèle non utilisée, de préférence un port de liaison si uplinkFirst ; '' si aucune. */
+export function firstFreeIface(modelKey: string, used: Iterable<string | undefined>, uplinkFirst = false): string {
   const taken = new Set(used);
   const free = (getModel(modelKey)?.interfaces ?? []).filter((n) => !taken.has(n));
-  return (prefer ? free.find((n) => n.startsWith(prefer)) : undefined) ?? free[0] ?? '';
+  return (uplinkFirst ? free.find((n) => isUplink(modelKey, n)) : undefined) ?? free[0] ?? '';
 }
 
 /** Plusieurs identifiants pour aria-describedby (aide visible, bloc d'alertes) ; undefined s'il n'y en a aucun. */

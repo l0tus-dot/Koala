@@ -24,7 +24,7 @@ const STATIC_DEFAULT_TEXT = "c'est la route par défaut (« ip route 0.0.0.0 0.0
 const RIP_DEFAULT_TEXT = "c'est la route par défaut (« ip route 0.0.0.0 0.0.0.0 … » en statique, ou apprise par RIP) qui compte";
 
 const routingCommonText = (defaultRoute: string): string =>
-  `Sur un 3560, la SVI d'un VLAN ne passe à l'état up que si ce VLAN existe sur le switch et qu'au moins un port actif (access ou trunk) le transporte. « no switchport » fait d'un port un port de routeur : il quitte les VLANs et reçoit directement une adresse IP. Avec le routage actif, « ip default-gateway » est ignoré et ${defaultRoute}. Le 3560 ne fait pas de NAT : c'est le routeur de bordure qui s'en charge.`;
+  `Sur un switch de niveau 3, la SVI d'un VLAN ne passe à l'état up que si ce VLAN existe sur le switch et qu'au moins un port actif (access ou trunk) le transporte. « no switchport » fait d'un port un port de routeur : il quitte les VLANs et reçoit directement une adresse IP. Avec le routage actif, « ip default-gateway » est ignoré et ${defaultRoute}. Ce switch ne fait pas de NAT : c'est le routeur de bordure qui s'en charge.`;
 
 const NAT_TEXT =
   "Les adresses privées (RFC 1918 : 10.0.0.0/8, 172.16.0.0/12, 192.168.0.0/16) ne sont pas routées sur Internet : pour sortir, le routeur doit les traduire en adresse publique. « ip nat inside » marque l'interface côté réseau local (LAN) et « ip nat outside » celle côté fournisseur d'accès (FAI). Une liste d'accès standard désigne les réseaux autorisés à être traduits ; son wildcard est l'inverse du masque (/24 donne 0.0.0.255), et « no access-list » permet de repartir d'une liste vide pour ne pas empiler d'anciennes lignes. Avec « overload » (PAT), tous les postes partagent la seule adresse publique de l'interface outside, le routeur les distinguant par les numéros de port.";
@@ -125,9 +125,9 @@ export const EXPLANATIONS: Record<BlockId, { title: string; text: string }> = {
   },
 };
 
-/** Complément de l'explication du bloc trunks sur un switch de niveau 3. */
+/** Complément de l'explication du bloc trunks sur un switch qui connaît aussi l'ISL. */
 export const L3_TRUNK_TEXT =
-  "Un switch de niveau 3 connaît deux encapsulations (ISL et 802.1Q) : « switchport trunk encapsulation dot1q » choisit 802.1Q, sans quoi l'IOS refuse « switchport mode trunk ».";
+  "Ce modèle connaît deux encapsulations (ISL et 802.1Q) : « switchport trunk encapsulation dot1q » choisit 802.1Q, sans quoi l'IOS refuse « switchport mode trunk ».";
 
 /** Explication du bloc acl d'un switch de niveau 3 : filtrage du trafic routé par les SVI et les ports routés. */
 export const L3_SWITCH_ACL_TEXT =
@@ -170,7 +170,7 @@ const VTY_ACL_ONLY_TEXT =
 
 /** Explication du bloc ACL d'un switch : ACL standard réservée aux lignes VTY. */
 export const SWITCH_ACL_TEXT =
-  "Sur ce switch, une ACL standard sert uniquement à filtrer l'accès aux lignes VTY avec « access-class » : elle ne regarde que l'adresse source de l'hôte qui se connecte. Elle est lue de haut en bas, la première règle qui correspond s'applique, et un refus implicite (deny implicite) termine la liste. Le wildcard est l'inverse du masque (/24 donne 0.0.0.255) ; « host » désigne une seule adresse et « any » toutes. Aucune ACL de filtrage du trafic n'est appliquée ici aux interfaces du 2960. Colle la configuration par la console : en SSH, une ACL qui se reconstruit ligne par ligne peut couper ta session.";
+  "Sur ce switch, une ACL standard sert uniquement à filtrer l'accès aux lignes VTY avec « access-class » : elle ne regarde que l'adresse source de l'hôte qui se connecte. Elle est lue de haut en bas, la première règle qui correspond s'applique, et un refus implicite (deny implicite) termine la liste. Le wildcard est l'inverse du masque (/24 donne 0.0.0.255) ; « host » désigne une seule adresse et « any » toutes. Aucune ACL de filtrage du trafic n'est appliquée ici aux interfaces de ce switch de niveau 2. Colle la configuration par la console : en SSH, une ACL qui se reconstruit ligne par ligne peut couper ta session.";
 
 /**
  * Bloc « Sécurité des accès » quand les mots de passe sont désactivés (seul « logging synchronous » peut y rester).

@@ -49,6 +49,8 @@ describe.each(PROJECTS)('projet de référence %s', (name) => {
       throw new Error(`référence absente : ${fichier}. Pour créer une nouvelle référence, relance avec KOALA_NOUVELLE_REFERENCE=1, `
         + 'puis vérifie-la dans Packet Tracer.');
     }
+    // Les commentaires nomment la notion (switch de niveau 3), pas un modèle.
+    expect(config).not.toMatch(/\b(2960|3560|3650)\b/);
     await expect(config).toMatchFileSnapshot(`./${fichier}`);
   });
 });
