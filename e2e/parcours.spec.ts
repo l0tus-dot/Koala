@@ -59,7 +59,7 @@ test('ouvrir le projet d’exemple, l’enregistrer, puis rouvrir le fichier enr
   await page.getByLabel('Fichier projet').setInputFiles('docs/exemples/lycee-koala.json');
   for (const name of ['R1', 'SW1', 'SW2']) await expect(page.getByRole('button', { name: new RegExp(`^${name}\\b`) }).first()).toBeVisible();
   await page.getByRole('button', { name: 'Enregistrer', exact: true }).click();
-  const [download] = await Promise.all([page.waitForEvent('download'), page.getByRole('button', { name: 'Télécharger le projet (.json)' }).click()]);
+  const [download] = await Promise.all([page.waitForEvent('download'), page.getByRole('button', { name: 'Enregistrer le projet (.json)' }).click()]);
   const saved = await download.path();
   const text = readFileSync(saved!, 'utf8');
   const project = JSON.parse(text);

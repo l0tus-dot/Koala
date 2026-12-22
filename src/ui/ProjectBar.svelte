@@ -205,7 +205,7 @@
         <p class="warn" role="alert">Le fichier n’a pas pu être écrit : le projet n’est pas enregistré. Réessaie, ou choisis un autre dossier.</p>
       {/if}
       <div class="row">
-        <button type="submit" class="primary">Télécharger le projet (.json)</button>
+        <button type="submit" class="primary">Enregistrer le projet (.json)</button>
         <button type="button" class="cancel" onclick={closeSave}>Annuler</button>
       </div>
     </form>

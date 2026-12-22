@@ -145,6 +145,9 @@ export function routingExplanation(active: boolean, rip: boolean): string {
   return rip ? `${ROUTING_ON_TEXT} ${routingCommonText(RIP_DEFAULT_TEXT)}` : EXPLANATIONS.routing.text;
 }
 
+/** Titre du bloc nat sans PAT. */
+export const NAT_ONLY_TITLE = "NAT (traduction d'adresses)";
+
 /** Explication du bloc nat : le PAT et le NAT statique ne sont cités que si leurs lignes sont écrites. */
 export function natExplanation(withPat: boolean, withStatic: boolean): string {
   return [NAT_TEXT, withPat && NAT_PAT_TEXT, withStatic && NAT_STATIC_TEXT].filter(Boolean).join(' ');

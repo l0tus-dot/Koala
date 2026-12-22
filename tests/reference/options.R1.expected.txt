@@ -112,7 +112,7 @@ access-list 120 remark Pas de TFTP vers les postes
 access-list 120 deny udp any 192.168.20.0 0.0.0.255 eq 69
 access-list 120 permit ip any any
 !
-! === NAT et PAT (traduction d'adresses) ===
+! === NAT (traduction d'adresses) ===
 ! Les adresses privées (RFC 1918 : 10.0.0.0/8, 172.16.0.0/12, 192.168.0.0/16)
 ! ne sont pas routées sur Internet : pour sortir, le routeur doit les traduire
 ! en adresse publique. « ip nat inside » marque l'interface côté réseau local

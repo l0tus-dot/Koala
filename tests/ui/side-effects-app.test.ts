@@ -96,7 +96,7 @@ describe('Enregistrer le projet', () => {
     URL.createObjectURL = vi.fn((b: Blob) => { blobs.push(b); return 'blob:x'; });
     await fireEvent.click(screen.getByRole('button', { name: 'Enregistrer' }));
     await tick();
-    await fireEvent.click(screen.getByRole('button', { name: 'Télécharger le projet (.json)' }));
+    await fireEvent.click(screen.getByRole('button', { name: 'Enregistrer le projet (.json)' }));
     await vi.waitFor(() => expect(blobs).toHaveLength(1));
     expect(project()).toEqual(before);
     expect(localStorage.getItem(SETTINGS_KEY)).toBe(settings);

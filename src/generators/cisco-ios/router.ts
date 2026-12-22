@@ -4,7 +4,7 @@ import { toShortText } from '../sanitize';
 import type { Block } from '../types';
 import { accessGroupWriter, deviceAclLines, vtyAclRef } from './acl';
 import { block, commonBlocks } from './common';
-import { natExplanation } from './explanations';
+import { NAT_ONLY_TITLE, natExplanation } from './explanations';
 import { ipLine, ownAddresses, poolLines, routeLines } from './l3';
 import { ripConfig, ripLines } from './rip';
 import { generatedRoasIds, natAclWritten, roasIds, routerSubnets, validIface, validPort, writtenIfaceName, writtenSubnets } from './router-ifaces';
@@ -139,6 +139,7 @@ export function generateRouter(project: Project, r: RouterDevice): Block[] {
   const groups = accessGroupWriter(project, r);
   const nat = natLines(r);
   const statics = staticLines(r).length;
+  const pat = nat.length > statics;
   return [
     ...head,
     block('interfaces', interfaceLines(r, written, groups)),
@@ -147,7 +148,7 @@ export function generateRouter(project: Project, r: RouterDevice): Block[] {
     block('routes', routeLines(r, ownAddresses(project, r))),
     ...(ripConfig(r) ? [block('rip', ripLines(project, r))] : []),
     block('acl', deviceAclLines(r)),
-    { ...block('nat', nat), explanation: natExplanation(nat.length > statics, statics > 0) },
+    { ...block('nat', nat), ...(pat ? {} : { title: NAT_ONLY_TITLE }), explanation: natExplanation(pat, statics > 0) },
     vty,
     ...(save ? [save] : []),
   ];

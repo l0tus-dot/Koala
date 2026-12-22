@@ -105,7 +105,7 @@
     } catch {
       // Refus, ou presse-papiers absent (page non sécurisée) : texte complet sélectionné, prêt pour Ctrl+C.
       manual = text;
-      message = `Copie impossible : la configuration est sélectionnée ci-dessous${settings.hideSecrets ? ' (invisible, elle contient les mots de passe)' : ''}, copie-la avec Ctrl+C.${!settings.hideSecrets && hasSecret(text) ? ' Elle contient des mots de passe en clair.' : ''}`;
+      message = `Copie impossible : la configuration est sélectionnée ci-dessous${settings.hideSecrets && hasSecret(text) ? ' (invisible, elle contient les mots de passe)' : ''}, copie-la avec Ctrl+C.${!settings.hideSecrets && hasSecret(text) ? ' Elle contient des mots de passe en clair.' : ''}`;
     }
   }
 
@@ -146,10 +146,10 @@
 <div class="output" class:slim={!nested} class:numbered={settings.lineNumbers} data-size={settings.codeSize}>
   <div class="toolbar" role="group" aria-label={nested ? `Actions sur ${deviceName(device)}` : 'Actions sur la configuration'}>
     <button type="button" class:small={nested} class:primary={!nested} onclick={copy}><CopyLabel done={copied.key === 'all'} />{@render whose()}</button>
-    <button type="button" class:small={nested} onclick={download}>Télécharger .txt{@render whose()}</button>
+    <button type="button" class="small" onclick={download}>Télécharger .txt{@render whose()}</button>
     {#if nested}{#if !folded}{@render toggle()}{/if}{:else}
       <div class="more" {@attach dismiss(closeMore)}>
-        <button bind:this={moreButton} type="button" aria-label="Réglages de la configuration" title="Avant de coller, options, explications" aria-expanded={more} aria-controls="config-more" onclick={() => (more = !more)}>
+        <button bind:this={moreButton} type="button" class="small" aria-label="Réglages de la configuration" title="Avant de coller, options, explications" aria-expanded={more} aria-controls="config-more" onclick={() => (more = !more)}>
           <svg viewBox="0 0 16 16" aria-hidden="true" focusable="false"><circle cx="3" cy="8" r="1.4" /><circle cx="8" cy="8" r="1.4" /><circle cx="13" cy="8" r="1.4" /></svg></button>
         <div id="config-more" hidden={!more}>
           {@render toggle()}
@@ -162,7 +162,7 @@
   </div>
   {#if !nested}{@render status()}{/if}
   {#if manual !== null}
-    <textarea bind:this={manualArea} class="manual" class:concealed={settings.hideSecrets} readonly rows="10" aria-label={nested ? `Configuration de ${deviceName(device)} à copier` : 'Configuration à copier'} value={manual}></textarea>
+    <textarea bind:this={manualArea} class="manual" class:concealed={settings.hideSecrets && hasSecret(manual)} readonly rows="10" aria-label={nested ? `Configuration de ${deviceName(device)} à copier` : 'Configuration à copier'} value={manual}></textarea>
   {/if}
   {#if blocks === null}
     <p class="field-err" role="alert">{FAILED}</p>
@@ -197,15 +197,14 @@
 </div>
 
 <style>
-  /* À l'impression seulement : à l'écran, « Avant de coller » le dit déjà. */
+  /* À l'impression seulement : à l'écran, les messages de copie et de téléchargement le disent. */
   .print-secret { display: none; font-weight: 700; }
   @media print { .print-secret { display: block; } }
   .toolbar { display: flex; flex-wrap: wrap; gap: 0.5rem; }
   .errors { align-self: center; font-size: 0.85rem; font-weight: 600; color: var(--danger); }
   /* Menu « ⋯ » : sous les boutons, sur toute la largeur du panneau. */
   .slim .toolbar { position: relative; gap: 0.4rem; }
-  .slim .toolbar > button { padding-inline: 0.8rem; white-space: nowrap; }
-  .more > button { display: grid; place-items: center; height: 100%; min-width: 44px; padding: 0 0.6rem; }
+  .more > button { display: grid; place-items: center; height: 100%; min-width: 44px; }
   .more svg { width: 1.1rem; height: 1.1rem; fill: currentColor; }
   #config-more:not([hidden]) {
     position: absolute; z-index: 5; top: calc(100% + 0.35rem); left: 0; right: 0; display: grid; justify-items: start; gap: 0.7rem; padding: 0.8rem;

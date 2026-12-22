@@ -68,6 +68,18 @@ it('presse-papiers refusé : la copie à la main avertit aussi, et l’impressio
   expect(document.querySelectorAll('.print-secret')).toHaveLength(1);
 });
 
+it('presse-papiers refusé, mots de passe masqués : le texte n’est caché que s’il en contient', async () => {
+  (navigator.clipboard as unknown as { writeText: unknown }).writeText = vi.fn(async () => { throw new Error('refus'); });
+  settings.hideSecrets = true;
+  const p = without(validProject());
+  for (const d of p.devices) d.security.ssh.enabled = false;
+  open(p);
+  await click(/^Copier$/);
+  await vi.waitFor(() => expect(said()).toContain('Copie impossible'));
+  expect(said()).not.toContain('mots de passe');
+  expect(document.querySelector('textarea.manual')!.classList.contains('concealed')).toBe(false);
+});
+
 it('aucun mot de passe : ni la copie, ni le fichier, ni l’impression n’en parlent', async () => {
   open(without(validProject()));
   await click(/^Copier$/);

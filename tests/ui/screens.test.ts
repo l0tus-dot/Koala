@@ -54,13 +54,13 @@ describe('barre du projet (points 8, 9, 17)', () => {
     expect(screen.getByRole('heading', { level: 1, name: 'Koala' })).toBeTruthy();
   });
 
-  it('la fenêtre Enregistrer a un titre visible, une explication et « Télécharger le projet (.json) »', async () => {
+  it('la fenêtre Enregistrer a un titre visible, une explication et « Enregistrer le projet (.json) »', async () => {
     project();
     await fireEvent.click(screen.getByRole('button', { name: 'Enregistrer' }));
     const dialog = screen.getByRole('dialog', { name: 'Enregistrer le projet' });
     expect(within(dialog).getByRole('heading', { name: 'Enregistrer le projet' })).toBeTruthy();
     expect(within(dialog).getByText(/fichier \.json/)).toBeTruthy();
-    expect(within(dialog).getByRole('button', { name: 'Télécharger le projet (.json)' })).toBeTruthy();
+    expect(within(dialog).getByRole('button', { name: 'Enregistrer le projet (.json)' })).toBeTruthy();
   });
 
   it('le nom du projet rétrécit sous 1184 px ; les groupes passent à la ligne si besoin', () => {

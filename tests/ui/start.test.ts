@@ -273,7 +273,7 @@ describe('barre de projet', () => {
       vi.useFakeTimers();
       await openWithSecret();
       await fireEvent.click(screen.getByRole('button', { name: 'Enregistrer' }));
-      await fireEvent.click(screen.getByRole('button', { name: 'Télécharger le projet (.json)' }));
+      await fireEvent.click(screen.getByRole('button', { name: 'Enregistrer le projet (.json)' }));
       expect(names).toEqual([projectFileName(app.project!)]);
       expect(await blobs[0].text()).not.toContain('topsecret');
       expect(URL.revokeObjectURL).not.toHaveBeenCalled();
@@ -285,7 +285,7 @@ describe('barre de projet', () => {
       await openWithSecret();
       await fireEvent.click(screen.getByRole('button', { name: 'Enregistrer' }));
       await fireEvent.click(screen.getByLabelText('Inclure les mots de passe'));
-      await fireEvent.click(screen.getByRole('button', { name: 'Télécharger le projet (.json)' }));
+      await fireEvent.click(screen.getByRole('button', { name: 'Enregistrer le projet (.json)' }));
       expect(await blobs[0].text()).toContain('topsecret');
     });
 

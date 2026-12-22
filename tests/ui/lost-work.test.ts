@@ -164,6 +164,21 @@ describe('projet remplacé : il se reprend depuis l’accueil', () => {
     expect(loadDraft(PREVIOUS_KEY)!.name).toBe('Très ancien');
   });
 
+  it('remplacement sans suite, puis « Reprendre » le projet modifié entre-temps : le précédent reste', async () => {
+    saveDraft(named('Très ancien'), PREVIOUS_KEY);
+    await start();
+    const asked = confirmReplace();
+    await tick();
+    await answerDialog('Remplacer le projet');
+    expect(await asked).toBe(true);
+    await openFile(new File(['pas un projet'], 'x.json'));
+    await edit('Ici, modifié');
+    closeProject();
+    await tick();
+    await fireEvent.click(screen.getByRole('button', { name: /^Reprendre/ }));
+    expect(loadDraft(PREVIOUS_KEY)!.name).toBe('Très ancien');
+  });
+
   it('même projet rouvert : le précédent reste', async () => {
     saveDraft(named('Très ancien'), PREVIOUS_KEY);
     await start();

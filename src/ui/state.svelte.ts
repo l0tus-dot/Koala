@@ -73,9 +73,12 @@ function clearVlsm(): void {
 
 /** resumed : brouillon repris, donc peut-être modifié depuis son dernier enregistrement ; sinon p est la version de départ. */
 export function openProject(p: Project, resumed = false): void {
-  // Mots de passe à part : la copie n'en a jamais.
-  if (replaced && projectKey(stripPasswords(replaced)) !== projectKey(stripPasswords(p))) saveDraft(replaced, PREVIOUS_KEY);
-  replaced = null;
+  if (replacing) {
+    replacing = false;
+    // Lu maintenant, pas à la question : il a pu changer depuis. Mots de passe à part : la copie n'en a jamais.
+    const left = projectSnapshot() ?? loadDraft();
+    if (left && projectKey(stripPasswords(left)) !== projectKey(stripPasswords(p))) saveDraft(left, PREVIOUS_KEY);
+  }
   if (!resumed) markSaved(p);
   // Copie reprise dans le même onglet : la version enregistrée est encore en mémoire, mots de passe compris.
   else if (p !== kept) {
@@ -138,11 +141,11 @@ function projectHasContent(): boolean {
  * Depuis l'accueil, c'est le brouillon enregistré qui serait écrasé : même confirmation s'il n'est pas vide.
  * Fenêtre de l'application (ConfirmDialog), comme pour les suppressions ; résolu tout de suite sans question.
  */
-/** Projet dont le remplacement est accepté : gardé à part par openProject, quand un autre arrive vraiment. */
-let replaced: Project | null = null;
+/** Remplacement accepté : openProject met le projet en cours de côté quand un autre arrive vraiment. */
+let replacing = false;
 
 export async function confirmReplace(): Promise<boolean> {
-  replaced = null;
+  replacing = false;
   const open = !!app.project;
   const current = open ? projectSnapshot()! : loadDraft();
   if (!current || (open ? !projectHasContent() : current.vlans.length === 0 && current.devices.length === 0)) return true;
@@ -154,7 +157,7 @@ export async function confirmReplace(): Promise<boolean> {
   if (current === erased) return ask('Tu as tout effacé depuis un autre onglet : ce projet ne pourra pas être repris. Enregistre-le d’abord dans un fichier si tu veux le garder.');
   if (canSave(current, PREVIOUS_KEY)) {
     if (!(await ask('Tu pourras le reprendre depuis l’accueil, sans ses mots de passe. Pour tout garder, enregistre-le d’abord dans un fichier.'))) return false;
-    replaced = current;
+    replacing = true;
     return true;
   }
   return ask('Le navigateur ne peut pas en garder une copie : il ne pourra pas être repris. Enregistre-le d’abord dans un fichier si tu veux le garder.');

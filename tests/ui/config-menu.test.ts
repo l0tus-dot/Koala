@@ -37,7 +37,7 @@ it('un clic ailleurs referme le menu', async () => {
   expect(more().getAttribute('aria-expanded')).toBe('false');
 });
 
-it('chaque bloc garde sa case, son explication et sa copie, au clavier aussi', () => {
+it('chaque bloc garde sa case, son explication et sa copie, même sans la souris dessus', () => {
   const block = document.querySelector('article[data-block="base"]')!;
   expect(screen.getByRole('checkbox', { name: /Inclure le bloc Configuration de base/ })).toBeTruthy();
   expect(block.querySelector('details summary')!.textContent).toContain('Explication');

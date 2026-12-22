@@ -33,7 +33,7 @@ const dialog = () => document.querySelector<HTMLDialogElement>('dialog.save')!;
 async function save(picker?: () => Promise<unknown>) {
   if (picker) win.showSaveFilePicker = vi.fn(picker);
   await fireEvent.click(screen.getByRole('button', { name: 'Enregistrer' }));
-  await fireEvent.click(screen.getByRole('button', { name: /^Télécharger le projet/ }));
+  await fireEvent.click(screen.getByRole('button', { name: /^Enregistrer le projet/ }));
   await new Promise((r) => setTimeout(r, 20));
   await tick();
 }

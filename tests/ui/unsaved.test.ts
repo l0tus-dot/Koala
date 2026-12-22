@@ -40,7 +40,7 @@ const rename = (value: string) => fireEvent.input(screen.getByLabelText('Nom du 
 const click = (name: string | RegExp) => fireEvent.click(screen.getByRole('button', { name }));
 async function download() {
   await fireEvent.click(button());
-  await click(/^Télécharger le projet/);
+  await click(/^Enregistrer le projet/);
 }
 
 describe('« Enregistrer » : surligné seulement s’il y a un changement à enregistrer', () => {
