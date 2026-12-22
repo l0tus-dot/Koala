@@ -1,10 +1,9 @@
 <script lang="ts">
   import { tick, untrack } from 'svelte';
   import Field from './Field.svelte';
-  import { ruleText } from '../../generators/cisco-ios/acl';
   import { newAclRule } from '../../model/factories';
   import type { Acl, Project } from '../../model/types';
-  import { decide } from '../../validation/acl-match';
+  import { decide, hasRules } from '../../validation/acl-match';
   import type { Alert } from '../../validation/types';
   import { fieldAlerts } from '../state.svelte';
   import AclRuleRow from './AclRuleRow.svelte';
@@ -17,8 +16,8 @@
    * puis les règles dans l'ordre de lecture. siblings : toutes les ACL de l'équipement ; reserved : numéros pris
    * ailleurs (ACL du NAT) ; tous deux servent à la renumérotation.
    */
-  let { acl, i, deviceId, siblings, reserved, project, all, typed, onremove }: {
-    acl: Acl; i: number; deviceId: string; siblings: Acl[]; reserved: number[]; project: Project; all: Alert[]; typed: boolean;
+  let { acl, i, deviceId, siblings, reserved, project, all, typed, written, onremove }: {
+    acl: Acl; i: number; deviceId: string; siblings: Acl[]; reserved: number[]; project: Project; all: Alert[]; typed: boolean; written: boolean;
     onremove: () => void;
   } = $props();
   const uid = $props.id();
@@ -31,7 +30,7 @@
   /** Paquet essayé sur l'ACL, et la règle qui en décide. */
   let packet = $state(untrack(() => packetOf(deviceId, acl.id)));
   const read = $derived(readPacket(acl, packet));
-  const verdict = $derived(packet.open && typeof read !== 'string' ? decide(acl, read) : null);
+  const verdict = $derived(packet.open && written && typeof read !== 'string' ? decide(acl, read) : null);
   let rows = $state<HTMLElement>();
   let addButton = $state<HTMLButtonElement>();
   /** Focus d'une ligne de règle : son premier champ (pas les boutons ↑ ↓ ✕ de l'en-tête). */
@@ -117,9 +116,9 @@
         lit={verdict?.kind === 'rule' && verdict.k === k} onmove={move} onremove={removeRule} />
     {/each}
   </div>
-  {#if packet.open && acl.type !== '' && acl.rules.some((r) => ruleText(acl, r) !== null)}<p class="hint end" class:lit={verdict?.kind === 'end'}>Fin de l’ACL : tout le reste est refusé (règle invisible).</p>{/if}
+  {#if packet.open && written && acl.type !== '' && hasRules(acl)}<p class="hint end" class:lit={verdict?.kind === 'end'}>Fin de l’ACL : tout le reste est refusé (règle invisible).</p>{/if}
   <div class="actions"><button type="button" class="add" bind:this={addButton} onclick={addRule}><span class="plus">+</span> Règle</button></div>
-  <AclTester {acl} bind:form={packet} missing={typeof read === 'string' ? read : null} {verdict} />
+  <AclTester {acl} {written} bind:form={packet} missing={typeof read === 'string' ? read : null} {verdict} />
 </div>
 
 <style>

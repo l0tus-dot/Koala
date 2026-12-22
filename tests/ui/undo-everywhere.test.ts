@@ -6,7 +6,7 @@ import { newSwitch } from '../../src/model/factories';
 import { act, offerUndo, redo, undo, undoLabel } from '../../src/ui/history.svelte';
 import { toasts, undoToast } from '../../src/ui/motion/toasts.svelte';
 import { schema } from '../../src/ui/schema/schema.svelte';
-import { app, closeProject, deleteDevice, openProject, portMemory, selectDevice, showPlan } from '../../src/ui/state.svelte';
+import { app, closeProject, deleteDevice, openProject, portMemory, sectionMemory, selectDevice, showPlan } from '../../src/ui/state.svelte';
 import { validProject } from '../validation/helpers';
 
 const names = () => app.project!.devices.map((d) => d.hostname);
@@ -105,6 +105,19 @@ describe('Ctrl+Z partout', () => {
     expect(app.project!.devices[2].security.enableSecret).toBe('Tres-Secret-9');
     expect(JSON.stringify({ ...localStorage })).toContain('SW2');
     expect(JSON.stringify([{ ...localStorage }, { ...sessionStorage }])).not.toContain('Tres-Secret-9');
+  });
+
+  it('suppression annulée : la rubrique ouverte revient, même si un autre équipement était affiché', () => {
+    selectDevice('sw2');
+    sectionMemory.sw2 = 'trunks';
+    flushSync();
+    selectDevice('r1');
+    flushSync();
+    deleteDevice('sw2');
+    flushSync();
+    expect(sectionMemory.sw2).toBeUndefined();
+    undo();
+    expect([sectionMemory.sw2, app.selectedDeviceId]).toEqual(['trunks', 'r1']);
   });
 
   it('annuler ne change pas d’équipement affiché quand rien n’est revenu', () => {

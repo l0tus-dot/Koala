@@ -2,8 +2,8 @@ import { afterEach, beforeEach, expect, it } from 'vitest';
 import { cleanup, fireEvent, render, screen } from '@testing-library/svelte';
 import { tick } from 'svelte';
 import App from '../../src/App.svelte';
-import { newProject, newRouter } from '../../src/model/factories';
-import type { Acl, AclRule } from '../../src/model/types';
+import { newProject, newRouter, newSwitch } from '../../src/model/factories';
+import type { Acl, AclRule, Device } from '../../src/model/types';
 import { act, undo } from '../../src/ui/history.svelte';
 import { app, closeProject, openProject } from '../../src/ui/state.svelte';
 import { startAt } from './tab';
@@ -11,9 +11,9 @@ import { startAt } from './tab';
 const rule = (o: Partial<AclRule>): AclRule => ({ action: 'permit', protocol: 'ip', src: { kind: 'any' }, dst: { kind: 'any' }, port: null, remark: '', ...o });
 const rules = () => [rule({ src: { kind: 'net', cidr: '192.168.10.0/24' } }), rule({ action: 'deny', protocol: 'tcp', src: { kind: 'host', ip: '192.168.10.5' }, port: 80 })];
 
-function open(type: Acl['type'], list = rules()) {
+function open(type: Acl['type'], list = rules(), device: Device = newRouter('2911')) {
   const p = newProject('Test', 'project');
-  const r = newRouter('2911');
+  const r = device;
   r.acls = [{ id: 'a', type, naming: 'numbered', number: type === 'standard' ? 10 : 110, name: '', rules: list }];
   p.devices.push(r);
   openProject(p);
@@ -61,6 +61,13 @@ it('le paquet saisi reste après une annulation qui touche l’équipement', asy
   await tick();
   expect((screen.getByLabelText('Source du paquet') as HTMLInputElement).value).toBe('10.1.1.1');
   expect(verdict()).toContain('le refus invisible de la fin');
+});
+
+it('ACL que Koala n’écrit pas (étendue sur un 2960) : aucun verdict, elle ne filtre rien', async () => {
+  open('extended', rules(), newSwitch());
+  const d = await details();
+  expect(d.textContent).toContain('ne sera pas écrite');
+  expect([verdict(), screen.queryByLabelText('Source du paquet'), document.querySelector('.end')]).toEqual([undefined, null, null]);
 });
 
 it('standard : la source seule ; rien ne correspond : le refus de la fin', async () => {

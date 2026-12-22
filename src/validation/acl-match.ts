@@ -26,10 +26,13 @@ export function aims(acl: Acl, r: AclRule, t: Omit<Packet, 'src'>): boolean {
     && dst !== null && inNetwork(t.dst, dst.ip, dst.prefix);
 }
 
+/** Au moins une règle écrite ; sinon tout passe, sans refus à la fin. */
+export const hasRules = (acl: Acl): boolean => acl.rules.some((r) => ruleText(acl, r) !== null);
+
 /** Ce que l'ACL fait de ce paquet. Les règles que Koala n'écrit pas sont sautées. */
 export function decide(acl: Acl, t: Packet): Verdict {
   if (acl.type === '') return { kind: 'unreadable' };
-  if (!acl.rules.some((r) => ruleText(acl, r) !== null)) return { kind: 'empty' };
+  if (!hasRules(acl)) return { kind: 'empty' };
   const k = acl.rules.findIndex((r) => {
     const src = ruleText(acl, r) === null ? null : netOf(r.src);
     return src !== null && inNetwork(t.src, src.ip, src.prefix) && aims(acl, r, t);

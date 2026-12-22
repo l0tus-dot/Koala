@@ -3,15 +3,15 @@ import type { Device, Project } from '../model/types';
 import { projectKey } from '../persistence/file';
 import { deviceName } from './devices';
 import { clearToasts, closeToast, toast } from './motion/toasts.svelte';
-import { app, portMemory, projectSnapshot, saveNow } from './state.svelte';
+import { app, portMemory, projectSnapshot, saveNow, sectionMemory } from './state.svelte';
 
 /**
  * Annuler et rétablir, sur les copies du projet que l'application fait déjà à chaque modification : tout ce qui change le
  * projet y entre, formulaires compris. Mémoire de session seulement, effacée à l'ouverture d'un autre projet.
  */
 type State = { project: Project; at: Shown };
-/** Autour du projet : réglages mis de côté, équipement et page affichés. En mémoire seulement, comme le reste. */
-type Shown = { memory: [string, unknown][]; selected: string | null; view: typeof app.view };
+/** Autour du projet : réglages mis de côté, rubriques ouvertes, équipement et page affichés. En mémoire seulement, comme le reste. */
+type Shown = { memory: [string, unknown][]; sections: typeof sectionMemory; selected: string | null; view: typeof app.view };
 type Step = State & { label: string };
 
 const LIMIT = 100;
@@ -26,7 +26,7 @@ let last = { merge: '', at: 0 };
 /** Message qui propose d'annuler la dernière étape : retiré dès qu'une autre la remplace. */
 let offered: number | null = null;
 
-const shown = (): Shown => ({ memory: [...portMemory].map(([k, v]) => [k, $state.snapshot(v)]), selected: app.selectedDeviceId, view: app.view });
+const shown = (): Shown => ({ memory: [...portMemory].map(([k, v]) => [k, $state.snapshot(v)]), sections: { ...sectionMemory }, selected: app.selectedDeviceId, view: app.view });
 const now = (project: Project | null) => ({ owner: app.project, project, at: shown() });
 
 /** Ce que l'étape a changé, quand personne ne l'a dit (formulaires), et la clé des étapes à réunir : le nom, lui, change pendant la frappe. */
@@ -76,14 +76,14 @@ $effect.root(() => {
   $effect(() => {
     const snap = projectSnapshot();
     // Suivis aussi : une étape retient ce qui était affiché avant elle.
-    void [app.selectedDeviceId, app.view];
+    void [app.selectedDeviceId, app.view, { ...sectionMemory }];
     untrack(() => record(snap));
   });
 });
 
 /**
  * Remet le projet affiché dans cet état. Les équipements inchangés gardent leur objet ; VLAN, zones et nom suivent, avec les
- * réglages mis de côté. Un équipement qui revient est affiché de nouveau s'il l'était. all : retour après un échec, affichage compris.
+ * réglages mis de côté. Un équipement qui revient retrouve sa rubrique, et est affiché de nouveau s'il l'était. all : retour après un échec, affichage compris.
  */
 function restore({ project: to, at }: State, all = false): void {
   const project = app.project!;
@@ -98,6 +98,7 @@ function restore({ project: to, at }: State, all = false): void {
   project.name = to.name;
   portMemory.clear();
   for (const [k, v] of at.memory) portMemory.set(k, structuredClone(v));
+  for (const d of project.devices) if (!known.has(d.id) && at.sections[d.id]) sectionMemory[d.id] = at.sections[d.id];
   if (all) [app.selectedDeviceId, app.view] = [at.selected, at.view];
   else if (at.selected && !known.has(at.selected) && project.devices.some((d) => d.id === at.selected)) {
     app.selectedDeviceId = at.selected;

@@ -35,7 +35,7 @@
   import Field from './Field.svelte';
 
   /** Essai d'un paquet sur l'ACL : dit s'il passe, et quelle règle en décide (AclEditor l'allume). */
-  let { acl, form = $bindable(), missing, verdict }: { acl: Acl; form: PacketForm; missing: string | null; verdict: Verdict | null } = $props();
+  let { acl, written, form = $bindable(), missing, verdict }: { acl: Acl; written: boolean; form: PacketForm; missing: string | null; verdict: Verdict | null } = $props();
   const extended = $derived(acl.type === 'extended');
   const passes = $derived(verdict?.kind === 'empty' || (verdict?.kind === 'rule' && acl.rules[verdict.k].action === 'permit'));
   const text = $derived.by(() => {
@@ -50,6 +50,8 @@
   <summary>Tester cette ACL</summary>
   {#if acl.type === ''}
     <p class="hint">Choisis d’abord le type de l’ACL.</p>
+  {:else if !written}
+    <p class="hint">Cette ACL ne sera pas écrite dans la configuration : elle ne filtre rien. Son alerte dit pourquoi.</p>
   {:else}
     <div class="entry packet">
       <Field label="Source du paquet">
