@@ -8,7 +8,7 @@
   import type { Device } from '../model/types';
   import { FAILED, configText, confirmDespiteErrors, fileWord, saveText } from './config-export';
   import { deviceName, deviceStatus, plural } from './devices';
-  import { highlightLine, maskSecret } from './highlight';
+  import { hasSecret, highlightLine, maskSecret } from './highlight';
   import { fiberOf, lineVlans } from './fibres';
   import PasteNotes from './PasteNotes.svelte';
   import { excludedBlocks, setBlockIncluded } from './output-prefs.svelte';
@@ -90,7 +90,7 @@
       await navigator.clipboard.writeText(text);
       if (started !== version) return;
       manual = null;
-      message = done;
+      message = hasSecret(text) ? `${done} Mots de passe en clair dans le presse-papiers.` : done;
       copied.show(key);
     } catch {
       // Refus, ou presse-papiers absent (page non sécurisée) : texte complet sélectionné, prêt pour Ctrl+C.
@@ -118,7 +118,7 @@
     const text = currentConfig();
     if (text === null) return;
     saveText(text, `${fileWord(device)}.txt`);
-    message = `${fileWord(device)}.txt téléchargé, mots de passe en clair : ne le partage pas.`;
+    message = `${fileWord(device)}.txt téléchargé${hasSecret(text) ? ', mots de passe en clair : ne le partage pas' : ''}.`;
   }
 </script>
 
@@ -155,6 +155,9 @@
     <p class="excluded-note">{plural(excludedShown.length, 'bloc')} {excludedShown.length > 1 ? 'exclus' : 'exclu'} de la copie et du téléchargement.
       {#if sshWithoutBase}Sans le bloc de base, SSH échouera sur un équipement vierge (il faut le nom de l’équipement).{/if}</p>
   {/if}
+  {#if !folded && !settings.hideSecrets && (blocks ?? []).some((b) => hasSecret(b.lines.join('\n')))}
+    <p class="print-secret">Cette page contient des mots de passe en clair : ne la partage pas.</p>
+  {/if}
   {#if !folded}<div class="blocks" id={bodyId} transition:unfold>
   {#each blocks ?? [] as b (b.id)}
     {@const fibers = settings.colors ? lineVlans(b.lines).map((id) => (id === null ? null : fiberOf(app.project?.vlans ?? [], id))) : []}
@@ -178,6 +181,9 @@
 </div>
 
 <style>
+  /* À l'impression seulement : à l'écran, « Avant de coller » le dit déjà. */
+  .print-secret { display: none; font-weight: 700; }
+  @media print { .print-secret { display: block; } }
   .toolbar { display: flex; flex-wrap: wrap; gap: 0.5rem; }
   .errors { align-self: center; font-size: 0.85rem; font-weight: 600; color: var(--danger); }
   /* Zone étroite : « Explications » passe dessous, le panneau garde toute la largeur. */

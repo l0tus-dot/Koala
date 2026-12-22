@@ -284,7 +284,7 @@ describe('choisir les blocs : suites de la relecture', () => {
     await withClipboard(async () => {
       await fireEvent.click(screen.getByRole('button', { name: `Copier le bloc ${ssh!.title}` }));
       await tick();
-      expect(await screen.findByText(`Bloc « ${ssh!.title} » copié. À coller après le bloc de base (nom de l’équipement).`)).toBeTruthy();
+      expect(await screen.findByText(`Bloc « ${ssh!.title} » copié. À coller après le bloc de base (nom de l’équipement). Mots de passe en clair dans le presse-papiers.`)).toBeTruthy();
     });
   });
 

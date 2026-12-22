@@ -7,6 +7,7 @@
   import type { Alert } from '../validation/types';
   import CablePlan from './CablePlan.svelte';
   import ConfigOptions from './ConfigOptions.svelte';
+  import { hasSecret } from './highlight';
   import { FAILED, configText, confirmDespiteErrors, deviceBlocks, fileWord, saveText } from './config-export';
   import Decor from './Decor.svelte';
   import DeviceConfig from './DeviceConfig.svelte';
@@ -102,7 +103,7 @@
     });
   }
 
-  const SECRET = 'Les mots de passe y sont en clair : ne les partage pas.';
+  const secret = (texts: string[]) => (texts.some(hasSecret) ? ' Les mots de passe y sont en clair : ne les partage pas.' : '');
   /** Envoi en plusieurs fichiers en cours : un second clic est ignoré. */
   let sending = false;
   async function downloadAll() {
@@ -122,7 +123,7 @@
     if (!settings.split) {
       saveText(kept.map((d, i) => `! ==================== ${fileWord(d)} ====================\n${texts[i]}`).join('\n'),
         `${projectFileName(snap).replace(/\.json$/, '')}-configs.txt`);
-      message = `Fichier téléchargé. ${SECRET}`;
+      message = `Fichier téléchargé.${secret(texts)}`;
       return;
     }
     sending = true;
@@ -134,7 +135,7 @@
     }
     sending = false;
     message = `${kept.length > 1
-      ? `${kept.length} fichiers téléchargés. S’il en manque, autorise plusieurs téléchargements dans le navigateur.` : 'Fichier téléchargé.'} ${SECRET}`;
+      ? `${kept.length} fichiers téléchargés. S’il en manque, autorise plusieurs téléchargements dans le navigateur.` : 'Fichier téléchargé.'}${secret(texts)}`;
   }
 </script>
 

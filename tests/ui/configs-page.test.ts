@@ -108,7 +108,7 @@ describe('page « Configurations »', () => {
   });
 
   it('un fichier par équipement : un .txt chacun, et le choix est retenu', async () => {
-    await open();
+    await open((p) => (p.devices[1].security.enableSecret = 'Secret1'));
     await fireEvent.click(screen.getByLabelText('Un fichier par équipement'));
     await all();
     await waitFor(() => expect(files.map((f) => f.name)).toEqual(['SW1.txt', 'R1.txt']));

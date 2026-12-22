@@ -30,3 +30,6 @@ export function highlightLine(line: string): Token[] {
 
 /** Mot de passe d'une ligne remplacé par des points, à l'écran seulement (même longueur pour tous : elle ne dit rien). */
 export const maskSecret = (line: string): string => line.replace(/^(enable secret | password |username \S+ secret ).+$/, '$1••••••');
+
+/** Le texte montre au moins un mot de passe. */
+export const hasSecret = (text: string): boolean => text.split('\n').some((l) => maskSecret(l) !== l);

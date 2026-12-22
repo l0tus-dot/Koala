@@ -200,7 +200,7 @@ describe('panneau de configuration', () => {
     render(App);
     expect(document.querySelector<HTMLDetailsElement>('.output .paste')!.open).toBe(false);
     expect(screen.getByText(/^Équipement vierge : réponds « no »/)).toBeTruthy();
-    expect(screen.getByText(/mots de passe en clair/)).toBeTruthy();
+    expect(screen.getByText(/^Le texte et les fichiers contiennent les mots de passe en clair/)).toBeTruthy();
   });
 
   it("état vide sans équipement", () => {
