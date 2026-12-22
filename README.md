@@ -4,7 +4,7 @@ Koala écrit pour toi la configuration Cisco IOS d'un switch ou d'un routeur (VL
 
 ## Utiliser Koala
 
-**Le fichier unique** : ouvre le fichier `koala-2.2.0.html` dans Chrome, Edge ou Firefox, par un double-clic. Rien à installer. Tu peux le copier sur une clé USB.
+**Le fichier unique** : ouvre le fichier `koala-2.3.0.html` dans Chrome, Edge ou Firefox, par un double-clic. Rien à installer. Tu peux le copier sur une clé USB.
 
 **L'application installée** : si Koala est en ligne, ouvre cette adresse puis clique sur l'icône « Installer » de la barre d'adresse de Chrome ou d'Edge. Koala s'ouvre ensuite comme un programme, depuis le menu Démarrer ou le bureau.
 
@@ -19,7 +19,7 @@ Le bouton **Paramètres** (accueil et barre du projet) règle le thème, les dé
 
 La version de Koala est écrite en bas de l'écran d'accueil.
 
-Pour découvrir Koala, **Voir un exemple** (accueil) ouvre un TP complet déjà configuré. Son énoncé est dans [docs/exemples/tp-lycee-koala.md](docs/exemples/tp-lycee-koala.md).
+Pour découvrir Koala, **Voir un exemple** (accueil) propose six réseaux déjà configurés, classés par niveau puis par taille, d'une boulangerie à un transporteur sur quatre villes. L'énoncé de celui du lycée est dans [docs/exemples/tp-lycee-koala.md](docs/exemples/tp-lycee-koala.md).
 
 ## Hors ligne, et rien n'est envoyé
 

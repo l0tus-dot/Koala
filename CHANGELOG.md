@@ -1,5 +1,20 @@
 # Notes de version
 
+## 2.3.0 (décembre 2026)
+
+### Ajouté
+
+- **Voir un exemple** propose six réseaux au lieu d'un, classés par niveau puis par taille : boulangerie, médiathèque, lycée (inchangé), agences immobilières, hôtel et transporteur. Un petit dessin montre la forme de chaque réseau.
+
+### Modifié
+
+- **« Souris et clavier »** (schéma) : chaque description est sous son geste, sur toute la largeur du panneau.
+
+### À savoir
+
+- Les cinq nouveaux réseaux ont été relus, mais pas encore essayés dans Packet Tracer ni sur de vrais appareils.
+- **Transporteur** : branche et allume au moins un serveur à Lyon avant de tester les adresses automatiques de Lille et de Nîmes. Sur un vrai routeur 4331, le lien de secours (port Gi0/0/2) peut demander un module à insérer.
+
 ## 2.2.0 (décembre 2026)
 
 ### Ajouté
