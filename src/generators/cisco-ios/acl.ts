@@ -49,6 +49,18 @@ export function deviceAcls(d: Device): { acl: Acl; ref: string }[] {
   return writtenAcls(d.acls ?? [], natAclWritten(d) ?? undefined);
 }
 
+/** ACL qui restent sur l'équipement après le collage : à référence égale, une seule. */
+export function liveAcls(d: Device): Set<Acl> {
+  const live = new Map<string, Acl>();
+  const kind = (a: Acl) => a.type === 'extended';
+  for (const { acl, ref } of deviceAcls(d)) {
+    const first = live.get(ref);
+    // Nom déjà pris par l'autre type : l'IOS refuse la seconde. Sinon le « no » écrit avant elle efface la première.
+    if (!first || first.naming !== 'named' || kind(first) === kind(acl)) live.set(ref, acl);
+  }
+  return new Set(live.values());
+}
+
 export function addrText(a: AclAddr): string | null {
   if (a.kind === 'any') return 'any';
   if (a.kind === 'host') {

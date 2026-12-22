@@ -51,7 +51,7 @@
   {#if acl.type === ''}
     <p class="hint">Choisis d’abord le type de l’ACL.</p>
   {:else if !written}
-    <p class="hint">Cette ACL ne sera pas écrite dans la configuration : elle ne filtre rien. Son alerte dit pourquoi.</p>
+    <p class="hint">Cette ACL ne sera pas gardée par l’équipement : elle ne filtre rien. Les alertes des ACL disent pourquoi.</p>
   {:else}
     <div class="entry packet">
       <Field label="Source du paquet">

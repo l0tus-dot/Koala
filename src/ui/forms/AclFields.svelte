@@ -2,7 +2,7 @@
   import Field from './Field.svelte';
   import Section from './Section.svelte';
   import { isLayer3 } from '../../catalog/models';
-  import { deviceAcls } from '../../generators/cisco-ios/acl';
+  import { liveAcls } from '../../generators/cisco-ios/acl';
   import { natAclWritten } from '../../generators/cisco-ios/router-ifaces';
   import { newAcl } from '../../model/factories';
   import type { Project, RouterDevice, SwitchDevice } from '../../model/types';
@@ -19,8 +19,8 @@
   const uid = $props.id();
   const router = $derived(d.kind === 'router' ? d : null);
   const typed = $derived(d.kind === 'router' || isLayer3(d.model));
-  /** ACL présentes dans la configuration générée : seules celles-là se testent. */
-  const written = $derived(new Set(deviceAcls(d).map((w) => w.acl)));
+  /** ACL que l'équipement gardera : seules celles-là se testent. */
+  const written = $derived(liveAcls(d));
   const vtyList = $derived(fieldAlerts(all, d.id, 'vtyAcl'));
   /** 2960 avec des applications sur interface (ignorées) : avertissement acl-bindings-ignored. */
   const ignoredList = $derived(typed ? [] : fieldAlerts(all, d.id, 'aclBindings'));

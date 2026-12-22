@@ -4,7 +4,7 @@
 
 ### Ajouté
 
-- **Tester une ACL** : sous ses règles, saisis un paquet (source et, pour une ACL étendue, destination, protocole et port). Koala dit s'il passe et allume la règle qui décide, y compris le refus invisible de la fin. Rien n'est enregistré dans le projet. Une ACL que Koala n'écrit pas dans la configuration ne se teste pas : elle ne filtre rien.
+- **Tester une ACL** : sous ses règles, saisis un paquet (source et, pour une ACL étendue, destination, protocole et port). Koala dit s'il passe et allume la règle qui décide, y compris le refus invisible de la fin. Rien n'est enregistré dans le projet. Une ACL que l'équipement ne gardera pas (non écrite, ou remplacée par une autre de même numéro) ne se teste pas : elle ne filtre rien.
 - **Règle d'ACL qui ne sert jamais** : un avertissement dit quelle règle, plus haut, décide avant elle. Une règle couverte seulement par plusieurs autres réunies n'est pas signalée.
 - **Corriger en un clic** : dans la liste des alertes, un bouton dit ce qu'il va faire, le fait, et un message permet d'annuler. Pour deux oublis : un VLAN que le trunk ne laisse pas passer jusqu'au routeur, et un VLAN utilisé mais pas créé sur le switch.
 - **Annuler et rétablir partout** : deux flèches près du nom du projet, qui nomment l'étape au survol. Elles remplacent celles du schéma.

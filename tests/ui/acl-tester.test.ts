@@ -66,8 +66,27 @@ it('le paquet saisi reste après une annulation qui touche l’équipement', asy
 it('ACL que Koala n’écrit pas (étendue sur un 2960) : aucun verdict, elle ne filtre rien', async () => {
   open('extended', rules(), newSwitch());
   const d = await details();
-  expect(d.textContent).toContain('ne sera pas écrite');
+  expect(d.textContent).toContain('ne sera pas gardée');
   expect([verdict(), screen.queryByLabelText('Source du paquet'), document.querySelector('.end')]).toEqual([undefined, null, null]);
+});
+
+it('deux ACL de même référence : seule celle qui reste sur l’équipement se teste', async () => {
+  const testable = async (acls: Partial<Acl>[]) => {
+    cleanup();
+    const p = newProject('Test', 'project');
+    const r = newRouter('2911');
+    r.acls = acls.map((a, i) => ({ id: `x${i}`, type: 'standard', naming: 'numbered', number: 10, name: '', rules: rules(), ...a }) as Acl);
+    p.devices.push(r);
+    openProject(p);
+    startAt('acl');
+    render(App);
+    return screen.getAllByText('Tester cette ACL').map((s) => !s.closest('details')!.textContent!.includes('ne sera pas gardée'));
+  };
+  // Même numéro : « no access-list 10 » efface la première.
+  expect(await testable([{}, {}, { number: 11 }])).toEqual([false, true, true]);
+  // Même nom, types différents : l'IOS refuse la seconde.
+  expect(await testable([{ naming: 'named', name: 'F' }, { naming: 'named', name: 'F', type: 'extended' }])).toEqual([true, false]);
+  expect(await testable([{ naming: 'named', name: 'F' }, { naming: 'named', name: 'F' }])).toEqual([false, true]);
 });
 
 it('standard : la source seule ; rien ne correspond : le refus de la fin', async () => {
