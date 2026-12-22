@@ -76,8 +76,9 @@
   .dot { display: inline-block; width: 0.7rem; height: 0.7rem; margin-right: 0.35rem; border-radius: 50%; }
   details { margin-top: 1.2rem; font-size: 0.88rem; }
   summary { cursor: pointer; font-weight: 600; }
-  dl { display: grid; grid-template-columns: auto 1fr; gap: 0.25rem 0.8rem; margin: 0.5rem 0 0; }
-  dt { font-weight: 600; }
-  dd { margin: 0; color: var(--muted); }
+  /* Geste au-dessus, description dessous : côte à côte, le plus long geste ne laissait qu'une centaine de pixels au texte. */
+  dl { margin: 0.5rem 0 0; font-size: 0.92rem; line-height: 1.4; }
+  dt { padding-top: 0.45rem; border-top: 1px solid var(--border); font-weight: 600; }
+  dd { margin: 0; padding-bottom: 0.45rem; }
   @media (forced-colors: active) { svg, .dot { forced-color-adjust: none; } }
 </style>

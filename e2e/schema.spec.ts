@@ -52,6 +52,19 @@ async function confirm(page: Page, ports: Record<string, string>) {
 }
 const settled = (page: Page) => page.waitForTimeout(800);
 
+test('aide souris et clavier : chaque description a toute la largeur du panneau, sans texte coupé ni chevauchement', async ({ page }) => {
+  await page.setViewportSize({ width: 1024, height: 768 });
+  await open(page, base);
+  await page.getByRole('radio', { name: 'Ports' }).check();
+  const help = panel(page).locator('details', { hasText: 'Souris et clavier' });
+  await help.locator('summary').click();
+  const faults = await help.locator('dl').evaluate((dl) => [...dl.children].filter((e, i, all) => {
+    const [r, next] = [e.getBoundingClientRect(), all[i + 1]?.getBoundingClientRect()];
+    return r.width < dl.clientWidth - 1 || e.scrollWidth > e.clientWidth || (next && next.top < r.bottom - 0.5);
+  }).map((e) => e.textContent));
+  expect(faults).toEqual([]);
+});
+
 test('créer, relier, modifier, déplacer, recharger, supprimer, annuler', async ({ page }) => {
   await open(page, empty);
   await page.getByRole('button', { name: 'Poser un switch' }).click();
