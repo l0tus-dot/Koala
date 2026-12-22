@@ -8,9 +8,15 @@
 - **Règle d'ACL qui ne sert jamais** : un avertissement dit quelle règle, plus haut, décide avant elle. Une règle couverte seulement par plusieurs autres réunies n'est pas signalée.
 - **Corriger en un clic** : dans la liste des alertes, un bouton dit ce qu'il va faire, le fait, et un message permet d'annuler. Pour deux oublis : un VLAN que le trunk ne laisse pas passer jusqu'au routeur, et un VLAN utilisé mais pas créé sur le switch.
 - **Annuler et rétablir partout** : deux flèches près du nom du projet, qui nomment l'étape au survol. Elles remplacent celles du schéma.
+- **Projet remplacé** : l'accueil propose de revenir au dernier projet remplacé par un autre, sans ses mots de passe.
+- **Travail en danger** : un message prévient tout de suite si le navigateur ne garde plus ton travail, ou si un autre onglet de Koala garde le sien à la place.
 
 ### Modifié
 
+- **Enregistrer** : avec Chrome ou Edge, tu choisis le dossier du fichier, et le projet ne compte comme enregistré qu'une fois le fichier écrit.
+- **Panneau de configuration allégé** : consignes, options et explications sont dans un menu « ⋯ » ; la case, l'explication et la copie d'un bloc apparaissent au survol.
+- **Mots de passe en clair** : la copie et l'impression préviennent aussi, et seulement s'il y en a.
+- **Commentaire du NAT** : il ne parle de la liste d'accès et de « overload » que si la configuration en contient. Aucune commande ne change.
 - **Ctrl+Z** annule toujours la dernière modification, dans les formulaires comme dans le schéma ; Ctrl+Y ou Ctrl+Maj+Z la rétablit. Avant, dans les formulaires, il ne ramenait que l'équipement supprimé dont le message était affiché. Dans un champ de texte, il reste celui du navigateur.
 - **Annuler une suppression** au clavier rend aussi les réglages mis de côté de l'équipement et la rubrique ouverte.
 

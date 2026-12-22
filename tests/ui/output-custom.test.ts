@@ -302,7 +302,7 @@ describe('choisir les blocs : suites de la relecture', () => {
 
 describe('option « Détails des VLAN »', () => {
   const pre = () => document.querySelector('[data-block="vlans"] pre')!.textContent;
-  const option = () => screen.queryByRole('checkbox', { name: 'Détails des VLAN' });
+  const option = () => screen.queryByRole('checkbox', { name: 'Détails des VLAN', hidden: true });
   const DETAILED = [
     '! VLAN 10 : 192.168.10.0/24',
     '! Masque     : 255.255.255.0',

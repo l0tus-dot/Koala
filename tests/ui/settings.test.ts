@@ -359,6 +359,7 @@ describe('configuration générée', () => {
     const all = () => [...document.querySelectorAll<HTMLDetailsElement>('.output article details')];
     expect(all().length).toBeGreaterThan(0);
     expect(all().every((d) => d.open)).toBe(true);
+    await fireEvent.click(screen.getByRole('button', { name: 'Réglages de la configuration' }));
     await fireEvent.click(screen.getByRole('button', { name: 'Explications' }));
     expect(all().some((d) => d.open)).toBe(false);
   });

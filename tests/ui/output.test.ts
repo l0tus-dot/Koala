@@ -155,6 +155,7 @@ describe('panneau de configuration', () => {
     openProject(switchProject());
     render(App);
     const open = () => [...document.querySelectorAll('article details')].map((d) => (d as HTMLDetailsElement).open);
+    await fireEvent.click(screen.getByRole('button', { name: 'Réglages de la configuration' }));
     await fireEvent.click(screen.getByRole('button', { name: 'Explications' }));
     expect(open().every(Boolean)).toBe(true);
     await fireEvent.click(screen.getByRole('button', { name: 'Explications' }));
@@ -176,6 +177,7 @@ describe('panneau de configuration', () => {
   it('la case Commentaires ne touche pas aux explications dépliées', async () => {
     openProject(switchProject());
     render(App);
+    await fireEvent.click(screen.getByRole('button', { name: 'Réglages de la configuration' }));
     await fireEvent.click(screen.getByRole('button', { name: 'Explications' }));
     await fireEvent.click(screen.getByLabelText('Commentaires'));
     await fireEvent.click(screen.getByLabelText('Commentaires'));
