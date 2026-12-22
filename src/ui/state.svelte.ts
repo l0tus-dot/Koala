@@ -7,8 +7,8 @@ import type { VlsmRow } from '../addressing/vlsm';
 import { newId, newRouter, newSwitch } from '../model/factories';
 import { tick, untrack } from 'svelte';
 import type { AclBinding, Device, LinkRef, Place, Project, RipConfig, RouterDevice, Vlan } from '../model/types';
-import { DRAFT_KEY, PREVIOUS_KEY, isDraft, loadDraft, SAVED_KEY, saveDraft } from '../persistence/draft';
-import { MAX_DEVICES, parseProjectFile, projectKey } from '../persistence/file';
+import { canSave, DRAFT_KEY, PREVIOUS_KEY, isDraft, loadDraft, SAVED_KEY, saveDraft } from '../persistence/draft';
+import { MAX_DEVICES, parseProjectFile, projectKey, stripPasswords } from '../persistence/file';
 import { validateProject } from '../validation';
 import { cabledElsewhere } from '../validation/rules/links';
 import type { Alert } from '../validation/types';
@@ -73,6 +73,9 @@ function clearVlsm(): void {
 
 /** resumed : brouillon repris, donc peut-être modifié depuis son dernier enregistrement ; sinon p est la version de départ. */
 export function openProject(p: Project, resumed = false): void {
+  // Mots de passe à part : la copie n'en a jamais.
+  if (replaced && projectKey(stripPasswords(replaced)) !== projectKey(stripPasswords(p))) saveDraft(replaced, PREVIOUS_KEY);
+  replaced = null;
   if (!resumed) markSaved(p);
   // Copie reprise dans le même onglet : la version enregistrée est encore en mémoire, mots de passe compris.
   else if (p !== kept) {
@@ -135,7 +138,11 @@ function projectHasContent(): boolean {
  * Depuis l'accueil, c'est le brouillon enregistré qui serait écrasé : même confirmation s'il n'est pas vide.
  * Fenêtre de l'application (ConfirmDialog), comme pour les suppressions ; résolu tout de suite sans question.
  */
+/** Projet dont le remplacement est accepté : gardé à part par openProject, quand un autre arrive vraiment. */
+let replaced: Project | null = null;
+
 export async function confirmReplace(): Promise<boolean> {
+  replaced = null;
   const open = !!app.project;
   const current = open ? projectSnapshot()! : loadDraft();
   if (!current || (open ? !projectHasContent() : current.vlans.length === 0 && current.devices.length === 0)) return true;
@@ -144,9 +151,11 @@ export async function confirmReplace(): Promise<boolean> {
     title: `Remplacer le ${what} « ${current.name} » ?`, detail, confirm: `Remplacer le ${what}`, cancel: 'Garder', danger: true,
   });
   // Tout effacé depuis un autre onglet : ce projet ne revient pas dans le navigateur.
-  if (current !== erased) {
+  if (current === erased) return ask('Tu as tout effacé depuis un autre onglet : ce projet ne pourra pas être repris. Enregistre-le d’abord dans un fichier si tu veux le garder.');
+  if (canSave(current, PREVIOUS_KEY)) {
     if (!(await ask('Tu pourras le reprendre depuis l’accueil, sans ses mots de passe. Pour tout garder, enregistre-le d’abord dans un fichier.'))) return false;
-    if (saveDraft(current, PREVIOUS_KEY)) return true;
+    replaced = current;
+    return true;
   }
   return ask('Le navigateur ne peut pas en garder une copie : il ne pourra pas être repris. Enregistre-le d’abord dans un fichier si tu veux le garder.');
 }
@@ -211,7 +220,7 @@ function autosave(snap: Project): void {
 
 /** Un autre onglet vient d'écrire le brouillon : si ce n'est pas ce projet, une panne ici le perdrait. */
 function otherTabWrote(): void {
-  if (told.tab || !snapshot || !projectHasContent() || isDraft(snapshot)) return;
+  if (told.tab || !snapshot || !hasChanges() || !projectHasContent() || isDraft(snapshot)) return;
   told.tab = true;
   notice.error = TAB;
 }
@@ -267,6 +276,7 @@ export function closeProject(): void {
   startFocus.pending = !!app.project;
   formFocus.pending = false;
   clearToasts();
+  if (notice.error === TAB || notice.error === REFUSED) notice.error = '';
   app.project = null;
   app.selectedDeviceId = null;
   clearExcluded();

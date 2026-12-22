@@ -125,7 +125,7 @@ describe('panneau de configuration', () => {
     });
     try {
       await fireEvent.click(screen.getByRole('button', { name: 'Copier' }));
-      expect(await screen.findByText('Copie impossible : la configuration est sélectionnée ci-dessous, copie-la avec Ctrl+C.')).toBeTruthy();
+      expect(await screen.findByText('Copie impossible : la configuration est sélectionnée ci-dessous, copie-la avec Ctrl+C. Elle contient des mots de passe en clair.')).toBeTruthy();
       const area = screen.getByLabelText('Configuration à copier') as HTMLTextAreaElement;
       expect(area.value).toBe(expected(false));
       expect(document.activeElement).toBe(area);

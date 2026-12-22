@@ -4,7 +4,9 @@ import { cleanup, fireEvent, render, screen } from '@testing-library/svelte';
 import App from '../../src/App.svelte';
 import { newProject } from '../../src/model/factories';
 import { DRAFT_KEY, PREVIOUS_KEY, loadDraft, saveDraft } from '../../src/persistence/draft';
-import { app, closeProject, initAutosave, notice, openProject } from '../../src/ui/state.svelte';
+import { serializeProject } from '../../src/persistence/file';
+import { app, closeProject, confirmReplace, initAutosave, markSaved, notice, openFile, openProject, projectSnapshot } from '../../src/ui/state.svelte';
+import { settingsPage } from '../../src/ui/settings.svelte';
 import { answerDialog } from './dialog-helpers';
 import { validProject } from '../validation/helpers';
 
@@ -42,6 +44,7 @@ async function start(p = named('Ici')) {
 describe('deux onglets', () => {
   it('un autre onglet garde son travail à la place de celui-ci : c’est dit pendant le travail, une seule fois', async () => {
     await start();
+    await edit('Ici, modifié');
     await otherTab('Ailleurs');
     expect(banner()).toContain('Un autre onglet de Koala');
     await fireEvent.click(screen.getByRole('button', { name: 'Fermer' }));
@@ -57,6 +60,26 @@ describe('deux onglets', () => {
     await otherTab('Ailleurs');
     expect(banner()).toBe('');
   });
+});
+
+it('projet déjà enregistré dans un fichier : un autre onglet ne lui fait rien perdre', async () => {
+  await start();
+  await edit('Modifié');
+  markSaved(projectSnapshot()!);
+  flushSync();
+  await otherTab('Ailleurs');
+  expect(banner()).toBe('');
+});
+
+it('le message ne reste pas à l’accueil, où il n’y a plus de projet à enregistrer', async () => {
+  await start();
+  const spy = refuse();
+  await edit('Un');
+  expect(banner()).not.toBe('');
+  spy.mockRestore();
+  closeProject();
+  await tick();
+  expect(banner()).toBe('');
 });
 
 describe('le navigateur n’enregistre plus', () => {
@@ -129,14 +152,59 @@ describe('projet remplacé : il se reprend depuis l’accueil', () => {
     expect(localStorage.getItem(PREVIOUS_KEY)).toBeNull();
   });
 
-  it('copie impossible : une seconde question le dit avant de remplacer', async () => {
+  it('remplacement accepté mais rien d’ouvert (choix annulé, fichier abîmé) : le précédent reste', async () => {
+    saveDraft(named('Très ancien'), PREVIOUS_KEY);
+    await start();
+    closeProject();
+    await tick();
+    await fireEvent.click(screen.getByRole('button', { name: /^Ouvrir un projet/ }));
+    await answerDialog('Remplacer le brouillon');
+    expect(loadDraft(PREVIOUS_KEY)!.name).toBe('Très ancien');
+    await openFile(new File(['pas un projet'], 'x.json'));
+    expect(loadDraft(PREVIOUS_KEY)!.name).toBe('Très ancien');
+  });
+
+  it('même projet rouvert : le précédent reste', async () => {
+    saveDraft(named('Très ancien'), PREVIOUS_KEY);
+    await start();
+    const file = new File([serializeProject(app.project!, { includePasswords: true })], 'x.json');
+    closeProject();
+    await tick();
+    await fireEvent.click(screen.getByRole('button', { name: /^Ouvrir un projet/ }));
+    await answerDialog('Remplacer le brouillon');
+    await openFile(file);
+    expect(loadDraft(PREVIOUS_KEY)!.name).toBe('Très ancien');
+  });
+
+  it('tout effacé depuis un autre onglet : la raison dite est la vraie', async () => {
+    await start();
+    localStorage.clear();
+    window.dispatchEvent(new StorageEvent('storage', { key: null, newValue: null }));
+    void confirmReplace();
+    await tick();
+    expect(screen.getByRole('dialog').textContent).toContain('Tu as tout effacé depuis un autre onglet');
+    await answerDialog('Garder');
+  });
+
+  it('« Tout effacer » nomme aussi le projet précédent', async () => {
+    saveDraft(named('Très ancien'), PREVIOUS_KEY);
+    await start();
+    settingsPage.open = true;
+    await tick();
+    await fireEvent.input(screen.getByRole('searchbox', { name: 'Rechercher un paramètre' }), { target: { value: 'effacer' } });
+    await tick();
+    await fireEvent.click(screen.getByRole('button', { name: /^Tout effacer/ }));
+    expect(screen.getByRole('dialog').textContent).toContain('« Ici » et « Très ancien »');
+    await answerDialog('Garder');
+    settingsPage.open = false;
+  });
+
+  it('copie impossible : la question le dit avant de remplacer', async () => {
     await start();
     closeProject();
     await tick();
     refuse();
     await newOne();
-    await answerDialog('Remplacer le brouillon');
-    await tick();
     expect(screen.getByRole('dialog').textContent).toContain('ne pourra pas être repris');
     await answerDialog('Garder');
     expect(app.project).toBeNull();

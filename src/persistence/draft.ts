@@ -19,6 +19,19 @@ export function saveDraft(p: Project, key = DRAFT_KEY): boolean {
   }
 }
 
+/** Le navigateur accepterait-il cette copie ? Essai réel, puis remise de ce qu'il y avait. */
+export function canSave(p: Project, key: string): boolean {
+  try {
+    const before = localStorage.getItem(key);
+    const ok = saveDraft(p, key);
+    if (before === null) localStorage.removeItem(key);
+    else localStorage.setItem(key, before);
+    return ok;
+  } catch {
+    return false;
+  }
+}
+
 /** Le brouillon du navigateur est celui de ce projet. Comparés après la même relecture, qui peut changer l'ordre des champs. */
 export function isDraft(p: Project): boolean {
   const r = parseProjectFile(serializeProject(p, { includePasswords: false }));

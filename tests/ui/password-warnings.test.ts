@@ -52,6 +52,22 @@ it('copier avertit que des mots de passe sont en clair ; un bloc sans mot de pas
   expect(said()).not.toContain('Mots de passe');
 });
 
+it('presse-papiers refusé : la copie à la main avertit aussi, et l’impression même zone repliée', async () => {
+  (navigator.clipboard as unknown as { writeText: unknown }).writeText = vi.fn(async () => { throw new Error('refus'); });
+  open(validProject());
+  await click(/^Copier$/);
+  await vi.waitFor(() => expect(said()).toContain('Copie impossible'));
+  expect(said()).toContain('mots de passe en clair');
+  cleanup();
+  settings.hideSecrets = false;
+  open(validProject());
+  await click(/^Configurations/);
+  await click(/^Copier \(SW1\)|^Copier.*SW1/);
+  await vi.waitFor(() => expect(said()).toContain('Copie impossible'));
+  expect(document.querySelector('textarea.manual')).not.toBeNull();
+  expect(document.querySelectorAll('.print-secret')).toHaveLength(1);
+});
+
 it('aucun mot de passe : ni la copie, ni le fichier, ni l’impression n’en parlent', async () => {
   open(without(validProject()));
   await click(/^Copier$/);

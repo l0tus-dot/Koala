@@ -12,7 +12,7 @@
   import { CATEGORIES, OPTIONS, OPTION_IDS, defaultSettings, valueText, type OptionId } from './settings-list';
   import { ACTIONS, searchSettings, type ResultId } from './settings-search';
   import { exportSettings, forgetRestore, importSettings, restore, settings, settingsPage, undoRestore, undoable, welcome } from './settings.svelte';
-  import { app, eraseAll } from './state.svelte';
+  import { app, eraseAll, previousProject } from './state.svelte';
 
   let title = $state<HTMLElement>();
   let relaunchButton = $state<HTMLButtonElement>();
@@ -116,10 +116,10 @@
   }
 
   async function erase() {
-    const name = (app.project ?? loadDraft())?.name;
+    const names = [app.project ?? loadDraft(), previousProject()].flatMap((p) => (p ? [`« ${p.name} »`] : []));
     const ok = await askConfirm({
       title: 'Effacer tout ce que Koala garde dans ce navigateur ?',
-      detail: `${name ? `Le projet « ${name} » et tes réglages seront perdus` : 'Tes réglages seront perdus'}, sans retour possible. Les fichiers déjà téléchargés restent sur ton ordinateur.`,
+      detail: `${names.length > 1 ? `Les projets ${names.join(' et ')}, et tes réglages, seront perdus` : names.length ? `Le projet ${names[0]} et tes réglages seront perdus` : 'Tes réglages seront perdus'}, sans retour possible. Les fichiers déjà téléchargés restent sur ton ordinateur.`,
       confirm: 'Tout effacer', cancel: 'Garder', danger: true,
     });
     if (ok) eraseAll();

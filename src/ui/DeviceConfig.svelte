@@ -95,7 +95,7 @@
     } catch {
       // Refus, ou presse-papiers absent (page non sécurisée) : texte complet sélectionné, prêt pour Ctrl+C.
       manual = text;
-      message = `Copie impossible : la configuration est sélectionnée ci-dessous${settings.hideSecrets ? ' (invisible, elle contient les mots de passe)' : ''}, copie-la avec Ctrl+C.`;
+      message = `Copie impossible : la configuration est sélectionnée ci-dessous${settings.hideSecrets ? ' (invisible, elle contient les mots de passe)' : ''}, copie-la avec Ctrl+C.${!settings.hideSecrets && hasSecret(text) ? ' Elle contient des mots de passe en clair.' : ''}`;
     }
   }
 
@@ -155,7 +155,7 @@
     <p class="excluded-note">{plural(excludedShown.length, 'bloc')} {excludedShown.length > 1 ? 'exclus' : 'exclu'} de la copie et du téléchargement.
       {#if sshWithoutBase}Sans le bloc de base, SSH échouera sur un équipement vierge (il faut le nom de l’équipement).{/if}</p>
   {/if}
-  {#if !folded && !settings.hideSecrets && (blocks ?? []).some((b) => hasSecret(b.lines.join('\n')))}
+  {#if !settings.hideSecrets && (hasSecret(manual ?? '') || (!folded && (blocks ?? []).some((b) => hasSecret(b.lines.join('\n')))))}
     <p class="print-secret">Cette page contient des mots de passe en clair : ne la partage pas.</p>
   {/if}
   {#if !folded}<div class="blocks" id={bodyId} transition:unfold>
