@@ -27,7 +27,10 @@ const routingCommonText = (defaultRoute: string): string =>
   `Sur un switch de niveau 3, la SVI d'un VLAN ne passe à l'état up que si ce VLAN existe sur le switch et qu'au moins un port actif (access ou trunk) le transporte. « no switchport » fait d'un port un port de routeur : il quitte les VLANs et reçoit directement une adresse IP. Avec le routage actif, « ip default-gateway » est ignoré et ${defaultRoute}. Ce switch ne fait pas de NAT : c'est le routeur de bordure qui s'en charge.`;
 
 const NAT_TEXT =
-  "Les adresses privées (RFC 1918 : 10.0.0.0/8, 172.16.0.0/12, 192.168.0.0/16) ne sont pas routées sur Internet : pour sortir, le routeur doit les traduire en adresse publique. « ip nat inside » marque l'interface côté réseau local (LAN) et « ip nat outside » celle côté fournisseur d'accès (FAI). Une liste d'accès standard désigne les réseaux autorisés à être traduits ; son wildcard est l'inverse du masque (/24 donne 0.0.0.255), et « no access-list » permet de repartir d'une liste vide pour ne pas empiler d'anciennes lignes. Avec « overload » (PAT), tous les postes partagent la seule adresse publique de l'interface outside, le routeur les distinguant par les numéros de port.";
+  "Les adresses privées (RFC 1918 : 10.0.0.0/8, 172.16.0.0/12, 192.168.0.0/16) ne sont pas routées sur Internet : pour sortir, le routeur doit les traduire en adresse publique. « ip nat inside » marque l'interface côté réseau local (LAN) et « ip nat outside » celle côté fournisseur d'accès (FAI).";
+
+const NAT_PAT_TEXT =
+  "Une liste d'accès standard désigne les réseaux autorisés à être traduits ; son wildcard est l'inverse du masque (/24 donne 0.0.0.255), et « no access-list » permet de repartir d'une liste vide pour ne pas empiler d'anciennes lignes. Avec « overload » (PAT), tous les postes partagent la seule adresse publique de l'interface outside, le routeur les distinguant par les numéros de port.";
 
 const NAT_STATIC_TEXT =
   "Un NAT statique associe de façon fixe une adresse (et éventuellement un port) privée à une adresse publique : il sert à rendre un serveur joignable depuis l'extérieur.";
@@ -117,7 +120,7 @@ export const EXPLANATIONS: Record<BlockId, { title: string; text: string }> = {
   },
   nat: {
     title: "NAT et PAT (traduction d'adresses)",
-    text: NAT_TEXT,
+    text: `${NAT_TEXT} ${NAT_PAT_TEXT}`,
   },
   save: {
     title: 'Sauvegarde',
@@ -142,9 +145,9 @@ export function routingExplanation(active: boolean, rip: boolean): string {
   return rip ? `${ROUTING_ON_TEXT} ${routingCommonText(RIP_DEFAULT_TEXT)}` : EXPLANATIONS.routing.text;
 }
 
-/** Explication du bloc nat ; le NAT statique n'est cité que si une ligne statique est écrite. */
-export function natExplanation(withStatic: boolean): string {
-  return withStatic ? `${NAT_TEXT} ${NAT_STATIC_TEXT}` : NAT_TEXT;
+/** Explication du bloc nat : le PAT et le NAT statique ne sont cités que si leurs lignes sont écrites. */
+export function natExplanation(withPat: boolean, withStatic: boolean): string {
+  return [NAT_TEXT, withPat && NAT_PAT_TEXT, withStatic && NAT_STATIC_TEXT].filter(Boolean).join(' ');
 }
 
 /** Explication du bloc mgmt d'un switch de niveau 3, selon que le routage est actif ou non. */

@@ -137,6 +137,8 @@ export function generateRouter(project: Project, r: RouterDevice): Block[] {
   const { head, vty, save } = commonBlocks(r, vtyAclRef(r));
   const written = writtenSubnets(project, r);
   const groups = accessGroupWriter(project, r);
+  const nat = natLines(r);
+  const statics = staticLines(r).length;
   return [
     ...head,
     block('interfaces', interfaceLines(r, written, groups)),
@@ -145,7 +147,7 @@ export function generateRouter(project: Project, r: RouterDevice): Block[] {
     block('routes', routeLines(r, ownAddresses(project, r))),
     ...(ripConfig(r) ? [block('rip', ripLines(project, r))] : []),
     block('acl', deviceAclLines(r)),
-    { ...block('nat', natLines(r)), explanation: natExplanation(staticLines(r).length > 0) },
+    { ...block('nat', nat), explanation: natExplanation(nat.length > statics, statics > 0) },
     vty,
     ...(save ? [save] : []),
   ];
