@@ -50,6 +50,8 @@ test('première visite : préconfiguration, puis un switch dont la configuration
 });
 
 test('ouvrir le projet d’exemple, l’enregistrer, puis rouvrir le fichier enregistré dans un navigateur neuf', async ({ page, browser }) => {
+  // Navigateur sans fenêtre de choix : téléchargement. L'autre chemin est dans enregistrer.spec.ts.
+  await page.addInitScript(() => { delete (window as { showSaveFilePicker?: unknown }).showSaveFilePicker; });
   const outside = watchRequests(page);
   const errors = errorsOf(page);
   await page.goto('/');

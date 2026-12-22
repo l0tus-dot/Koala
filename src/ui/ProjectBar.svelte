@@ -3,7 +3,7 @@
   import { projectFileName, serializeProject } from '../persistence/file';
   import AlertBanner from './AlertBanner.svelte';
   import AlertList from './AlertList.svelte';
-  import { saveText } from './config-export';
+  import { saveJson } from './config-export';
   import { redo, redoLabel, undo, undoLabel } from './history.svelte';
   import { KOALA } from './logo';
   import MarkerButton from './MarkerButton.svelte';
@@ -13,7 +13,7 @@
   import { cancelDraft, schema } from './schema/schema.svelte';
   import { dismiss } from './dismiss';
   import { settings, settingsPage } from './settings.svelte';
-  import { alertPanel, app, closeProject, confirmLeave, focusInList, hasChanges, hasPasswords, markSaved, projectSnapshot } from './state.svelte';
+  import { alertPanel, app, closeProject, confirmLeave, focusInList, hasChanges, hasPasswords, markSaved, opened, projectSnapshot } from './state.svelte';
 
   /** Disposition « menu Koala » : Accueil, Ouvrir et Paramètres sont sous le nom. */
   const inMenu = $derived(settings.nav === 'menu');
@@ -109,6 +109,7 @@
     if (!saving) return;
     saving = false;
     includePasswords = false;
+    writeFailed = false;
     if (dialog?.open) dialog.close();
     saveButton?.focus();
   }
@@ -125,11 +126,17 @@
     void opener?.open(button);
   }
 
-  function download() {
+  let writing = false;
+  let writeFailed = $state(false);
+  async function download() {
     const project = projectSnapshot();
-    if (!project) return;
-    saveText(serializeProject(project, { includePasswords }), projectFileName(project), 'application/json');
-    // Le navigateur ne dit pas si le fichier a bien été écrit : téléchargement lancé vaut enregistré.
+    if (!project || writing) return;
+    writing = true;
+    writeFailed = false;
+    const done = await saveJson(serializeProject(project, { includePasswords }), projectFileName(project));
+    writing = false;
+    writeFailed = done === 'failed';
+    if (done !== 'saved') return;
     markSaved(project);
     closeSave();
   }
@@ -182,7 +189,7 @@
 
   <!-- closedby="any" : un clic à côté la ferme aussi (navigateurs qui le gèrent ; sinon Échap suffit). -->
   <dialog bind:this={dialog} class="save" closedby="any" aria-labelledby="save-title" aria-describedby="save-desc save-lost" onclose={() => { if (dialog && !dialog.open) closeSave(); }}>
-    <form onsubmit={(e) => { e.preventDefault(); download(); }}>
+    <form onsubmit={(e) => { e.preventDefault(); void download(); }}>
       <h1 id="save-title">Enregistrer le projet</h1>
       <p id="save-desc" class="desc">Le projet est téléchargé dans un fichier .json, à rouvrir plus tard avec « Ouvrir » (ou en le glissant dans la fenêtre).</p>
       <label><input bind:this={passwordBox} type="checkbox" bind:checked={includePasswords} /> Inclure les mots de passe</label>
@@ -190,6 +197,12 @@
         <p class="warn" role="alert">Le fichier contiendra les mots de passe en clair. Ne le partage pas.</p>
       {:else if hasPasswords(app.project)}
         <p id="save-lost" class="desc" role="status">Les mots de passe ne seront pas dans le fichier : il faudra les ressaisir.</p>
+      {/if}
+      {#if opened.newer}
+        <p class="desc">Ce projet vient de Koala {opened.newer}, plus récent que le tien : certains réglages peuvent manquer. Enregistre-le sous un autre nom pour garder le fichier d’origine.</p>
+      {/if}
+      {#if writeFailed}
+        <p class="warn" role="alert">Le fichier n’a pas pu être écrit : le projet n’est pas enregistré. Réessaie, ou choisis un autre dossier.</p>
       {/if}
       <div class="row">
         <button type="submit" class="primary">Télécharger le projet (.json)</button>

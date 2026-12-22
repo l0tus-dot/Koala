@@ -1,0 +1,35 @@
+import { resolve } from 'node:path';
+import { pathToFileURL } from 'node:url';
+import { expect, test } from '@playwright/test';
+
+/** La fenêtre de choix est celle de Windows : remplacée ici par un vrai fichier du navigateur, écrit et relu. */
+test('enregistrer dans un fichier choisi : écrit en entier, puis plus rien à enregistrer', async ({ page }) => {
+  await page.addInitScript(() => {
+    Object.assign(window, {
+      showSaveFilePicker: async ({ suggestedName }: { suggestedName: string }) =>
+        (await navigator.storage.getDirectory()).getFileHandle(suggestedName, { create: true }),
+    });
+  });
+  await page.goto('/');
+  await page.getByRole('button', { name: 'Passer' }).click();
+  await page.getByRole('button', { name: /^Voir un exemple/ }).click();
+  await page.getByLabel('Nom du projet').fill('Essai');
+  const save = page.getByRole('button', { name: 'Enregistrer', exact: true });
+  await expect(save).toHaveAttribute('title', 'Changements à enregistrer dans un fichier');
+  await save.click();
+  await page.getByRole('button', { name: 'Télécharger le projet (.json)' }).click();
+  await expect(save).toHaveAttribute('title', 'Aucun changement à enregistrer');
+  const project = await page.evaluate(async () => {
+    const root = await navigator.storage.getDirectory();
+    for await (const handle of (root as unknown as { values(): AsyncIterable<FileSystemFileHandle> }).values()) {
+      if (handle.name.endsWith('.json')) return JSON.parse(await (await handle.getFile()).text());
+    }
+  });
+  expect([project.name, project.devices.length]).toEqual(['Essai', 3]);
+});
+
+test('fichier HTML unique ouvert sans serveur : la fenêtre de choix est disponible', async ({ page }) => {
+  await page.goto(pathToFileURL(resolve('dist-single/index.html')).href);
+  await expect(page.locator('#start-title')).toBeAttached();
+  expect(await page.evaluate(() => typeof (window as { showSaveFilePicker?: unknown }).showSaveFilePicker)).toBe('function');
+});

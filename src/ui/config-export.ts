@@ -50,6 +50,34 @@ export function saveText(text: BlobPart, name: string, type = 'text/plain'): voi
   setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
 
+type Picker = (o: object) => Promise<{ createWritable(): Promise<{ write(t: string): Promise<void>; close(): Promise<void> }> }>;
+
+/**
+ * Enregistre un .json là où l'utilisateur le choisit (Chrome, Edge) : 'saved' seulement une fois le fichier écrit.
+ * Fenêtre de choix absente ou refusée : téléchargement, dont le navigateur ne dit pas la fin.
+ */
+export async function saveJson(text: string, name: string): Promise<'saved' | 'cancelled' | 'failed'> {
+  const pick = (window as { showSaveFilePicker?: Picker }).showSaveFilePicker;
+  let file;
+  try {
+    file = await pick?.({ suggestedName: name, types: [{ description: 'Projet Koala', accept: { 'application/json': ['.json'] } }] });
+  } catch (e) {
+    if ((e as Error).name === 'AbortError') return 'cancelled';
+  }
+  if (!file) {
+    saveText(text, name, 'application/json');
+    return 'saved';
+  }
+  try {
+    const out = await file.createWritable();
+    await out.write(text);
+    await out.close();
+    return 'saved';
+  } catch {
+    return 'failed';
+  }
+}
+
 /** Avec des erreurs (errors les compte) : confirmation avant d'agir. Les alertes en attente (frappe en cours) sont calculées d'abord. */
 export async function confirmDespiteErrors(verb: 'Copier' | 'Télécharger', who: string, errors: (list: Alert[]) => number): Promise<boolean> {
   flushAlerts();

@@ -42,6 +42,9 @@ export const planUi: { assistant: boolean; details: boolean } = $state({ assista
 /** Message d'erreur affiché dans le bandeau (ouverture de fichier). */
 export const notice: { error: string } = $state({ error: '' });
 
+/** Version de Koala, plus récente que celle-ci, qui a écrit le fichier ouvert ; vide sinon. */
+export const opened: { newer: string } = $state({ newer: '' });
+
 /** Un besoin de l'assistant VLSM, tel que saisi. */
 export type VlsmNeed = { label: string; hosts: number | null; kind: 'vlan' | 'link'; vlanId: number | null; wire?: string };
 
@@ -90,6 +93,7 @@ export function openProject(p: Project, resumed = false): void {
   portMemory.clear();
   alertFocus.message = null;
   notice.error = '';
+  opened.newer = '';
   told = { tab: false, refused: false };
   // Changement d'écran : le focus ira sur le titre du plan ou de l'équipement affiché.
   formFocus.pending = true;
@@ -727,6 +731,7 @@ export async function openFile(file: File): Promise<void> {
   if (result.ok) {
     openProject(result.project);
     if (result.newer) {
+      opened.newer = result.newer;
       notice.error = `Ce fichier a été enregistré avec Koala ${result.newer}, plus récent que le tien (${APP_VERSION}) : certains réglages peuvent manquer. Mets Koala à jour avant d'enregistrer ce projet.`;
     }
   } else notice.error = result.error;
