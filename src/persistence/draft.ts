@@ -5,6 +5,9 @@ export const DRAFT_KEY = 'koala:draft';
 /** Dernière version enregistrée dans un fichier, ou ouverte : sert à savoir si le brouillon a changé depuis. */
 export const SAVED_KEY = 'koala:enregistre';
 
+/** Projet remplacé en dernier par un autre : l'accueil propose de le reprendre. */
+export const PREVIOUS_KEY = 'koala:precedent';
+
 /** Sauvegarde automatique, jamais de mots de passe ; false si le navigateur refuse (quota dépassé, stockage indisponible). */
 export function saveDraft(p: Project, key = DRAFT_KEY): boolean {
   const text = serializeProject(p, { includePasswords: false });

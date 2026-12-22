@@ -7,7 +7,7 @@ import type { VlsmRow } from '../addressing/vlsm';
 import { newId, newRouter, newSwitch } from '../model/factories';
 import { tick, untrack } from 'svelte';
 import type { AclBinding, Device, LinkRef, Place, Project, RipConfig, RouterDevice, Vlan } from '../model/types';
-import { DRAFT_KEY, isDraft, loadDraft, SAVED_KEY, saveDraft } from '../persistence/draft';
+import { DRAFT_KEY, PREVIOUS_KEY, isDraft, loadDraft, SAVED_KEY, saveDraft } from '../persistence/draft';
 import { MAX_DEVICES, parseProjectFile, projectKey } from '../persistence/file';
 import { validateProject } from '../validation';
 import { cabledElsewhere } from '../validation/rules/links';
@@ -132,25 +132,35 @@ function projectHasContent(): boolean {
  * Fenêtre de l'application (ConfirmDialog), comme pour les suppressions ; résolu tout de suite sans question.
  */
 export async function confirmReplace(): Promise<boolean> {
-  if (app.project) {
-    if (!projectHasContent()) return true;
-    return askConfirm({
-      title: `Remplacer le projet « ${app.project.name} » ?`,
-      detail: "Le projet en cours sera remplacé. Enregistre-le d'abord si tu veux le garder.",
-      confirm: 'Remplacer le projet',
-      cancel: 'Garder',
-      danger: true,
-    });
-  }
-  const draft = loadDraft();
-  if (!draft || (draft.vlans.length === 0 && draft.devices.length === 0)) return true;
-  return askConfirm({
-    title: `Remplacer le brouillon « ${draft.name} » ?`,
-    detail: 'Le brouillon enregistré sera remplacé par le nouveau projet.',
-    confirm: 'Remplacer le brouillon',
-    cancel: 'Garder',
-    danger: true,
+  const open = !!app.project;
+  const current = open ? projectSnapshot()! : loadDraft();
+  if (!current || (open ? !projectHasContent() : current.vlans.length === 0 && current.devices.length === 0)) return true;
+  const what = open ? 'projet' : 'brouillon';
+  const ask = (detail: string) => askConfirm({
+    title: `Remplacer le ${what} « ${current.name} » ?`, detail, confirm: `Remplacer le ${what}`, cancel: 'Garder', danger: true,
   });
+  // Tout effacé depuis un autre onglet : ce projet ne revient pas dans le navigateur.
+  if (current !== erased) {
+    if (!(await ask('Tu pourras le reprendre depuis l’accueil, sans ses mots de passe. Pour tout garder, enregistre-le d’abord dans un fichier.'))) return false;
+    if (saveDraft(current, PREVIOUS_KEY)) return true;
+  }
+  return ask('Le navigateur ne peut pas en garder une copie : il ne pourra pas être repris. Enregistre-le d’abord dans un fichier si tu veux le garder.');
+}
+
+/** Projet remplacé en dernier, s'il est différent du brouillon. */
+export function previousProject(): Project | null {
+  const p = loadDraft(PREVIOUS_KEY);
+  const draft = p && loadDraft();
+  return p && draft && projectKey(p) === projectKey(draft) ? null : p;
+}
+
+/** Reprend le projet remplacé ; celui en cours prend sa place. */
+export async function resumePrevious(p: Project): Promise<void> {
+  if (!(await confirmReplace())) return;
+  openProject(p, true);
+  const left = loadDraft(PREVIOUS_KEY);
+  // Rien n'a pris sa place : il n'est plus que le projet en cours.
+  if (saveNow() && left && projectKey(left) === projectKey(p)) localStorage.removeItem(PREVIOUS_KEY);
 }
 
 /** Dernière copie du projet que cet onglet a réussi à garder dans le brouillon. */

@@ -10,10 +10,11 @@
   import Decor from './Decor.svelte';
   import OpenFile from './OpenFile.svelte';
   import SettingsButton from './SettingsButton.svelte';
-  import { confirmReplace, createDevice, hasPasswords, keptCopy, notice, openProject, startFocus } from './state.svelte';
+  import { confirmReplace, createDevice, hasPasswords, keptCopy, notice, openProject, previousProject, resumePrevious, startFocus } from './state.svelte';
   import { plural } from './devices';
 
   let draft = $state.raw(loadDraft());
+  let previous = $state.raw(previousProject());
   /** Quitté dans cet onglet : repris tel quel, mots de passe compris. */
   const copy = $derived(draft && keptCopy());
   let opener = $state<ReturnType<typeof OpenFile>>();
@@ -48,7 +49,7 @@
 </script>
 
 <!-- Un autre onglet a gardé son travail : « Reprendre » propose celui-là, pas une ancienne copie. -->
-<svelte:window onstorage={() => (draft = loadDraft())} />
+<svelte:window onstorage={() => { draft = loadDraft(); previous = previousProject(); }} />
 
 <!-- Deux zones : à gauche ce que fait Koala (marque, phrase, schéma décoratif), à droite les actions. -->
 <div class="start">
@@ -84,6 +85,10 @@
           <span class="desc" id="start-resume-desc">{plural(draft.vlans.length, 'VLAN')} · {plural(draft.devices.length, 'équipement')} · {hasPasswords(copy) ? 'mots de passe compris jusqu’à la fermeture de l’onglet' : 'sans les mots de passe'}</span></span>
         {@render chevron()}
       </button>
+    {/if}
+    {#if previous}
+      {@const p = previous}
+      <button class="quiet previous" title="Projet remplacé en dernier, gardé dans ce navigateur sans ses mots de passe" onclick={() => resumePrevious(p)}>Revenir à « {p.name} »</button>
     {/if}
     <button class="act spot" {@attach spotlight} class:main={!draft} aria-labelledby="start-project" aria-describedby="start-project-desc" onclick={startProject}>
       <svg class="ic" viewBox="0 0 28 28" aria-hidden="true" focusable="false"><g fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><rect x="3" y="4" width="22" height="7" rx="2" /><rect x="3" y="17" width="9" height="7" rx="2" /><rect x="16" y="17" width="9" height="7" rx="2" /><path d="M8 11v6M20 11v6" /></g></svg>
@@ -171,6 +176,7 @@
   .act.main { background: var(--accent); border-color: var(--accent); color: var(--accent-text); }
   .act.main .ic, .act.main .desc, .act.main .chev { color: var(--accent-text); }
   .act.main:hover { border-color: var(--text); }
+  .previous { align-self: start; justify-self: start; }
   .kinds { display: flex; flex-wrap: wrap; gap: 0.6rem; padding-left: 3.4rem; }
   .foot { display: flex; flex-wrap: wrap; align-items: center; gap: 0.6rem 1rem; margin-top: 1.5rem; }
   .version { margin: 0; color: var(--muted); font-size: 0.8rem; }
