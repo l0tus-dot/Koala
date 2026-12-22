@@ -30,6 +30,7 @@ test('enregistrer dans un fichier choisi : écrit en entier, puis plus rien à e
 
 test('fichier HTML unique ouvert sans serveur : la fenêtre de choix est disponible', async ({ page }) => {
   await page.goto(pathToFileURL(resolve('dist-single/index.html')).href);
-  await expect(page.locator('#start-title')).toBeAttached();
+  await page.getByRole('button', { name: 'Passer' }).click();
+  await expect(page.locator('#start-title')).toBeVisible();
   expect(await page.evaluate(() => typeof (window as { showSaveFilePicker?: unknown }).showSaveFilePicker)).toBe('function');
 });
