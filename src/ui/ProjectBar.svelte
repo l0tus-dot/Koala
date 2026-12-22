@@ -126,17 +126,29 @@
     void opener?.open(button);
   }
 
+  /** Mots de passe déjà dans le fichier : gardés d'office, pour ne pas les effacer sans le vouloir. */
+  function openSave() {
+    includePasswords = !!opened.file?.passwords && hasPasswords(app.project);
+    writeFailed = false;
+    saving = true;
+  }
   let writing = false;
   let writeFailed = $state(false);
-  async function download() {
+  /** other : choisir un autre fichier que celui du dernier enregistrement. */
+  async function download(other = false) {
     const project = projectSnapshot();
     if (!project || writing) return;
     writing = true;
     writeFailed = false;
-    const done = await saveJson(serializeProject(project, { includePasswords }), projectFileName(project));
+    const shown = app.project;
+    const passwords = includePasswords && hasPasswords(project);
+    const { done, file } = await saveJson(serializeProject(project, { includePasswords }), projectFileName(project), other ? null : opened.file?.to);
     writing = false;
+    // Autre projet ouvert pendant l'écriture : ce fichier n'est pas le sien.
+    if (app.project !== shown) return;
     writeFailed = done === 'failed';
     if (done !== 'saved') return;
+    opened.file = file && { to: file, passwords };
     markSaved(project);
     closeSave();
   }
@@ -146,7 +158,7 @@
 {#snippet open()}<MarkerButton onclick={openClick} title="Ouvrir un fichier .json (tu peux aussi le glisser dans la fenêtre)">Ouvrir</MarkerButton>{/snippet}
 {#snippet save()}
   <MarkerButton main={hasChanges()} title={hasChanges() ? 'Changements à enregistrer dans un fichier' : 'Aucun changement à enregistrer'}
-    bind:element={saveButton} onclick={() => (saving = true)}>Enregistrer<span class="dot" class:on={hasChanges()} aria-hidden="true"></span></MarkerButton>
+    bind:element={saveButton} onclick={openSave}>Enregistrer<span class="dot" class:on={hasChanges()} aria-hidden="true"></span></MarkerButton>
 {/snippet}
 {#snippet logo()}<svg viewBox="0 0 256 190" aria-hidden="true" focusable="false"><path fill="currentColor" fill-rule="evenodd" d={KOALA} /></svg>Koala{/snippet}
 {#snippet alertZone()}<div class="alerts" {@attach dismiss(closeAlerts)}><AlertBanner /><AlertList /></div>{/snippet}
@@ -191,21 +203,22 @@
   <dialog bind:this={dialog} class="save" closedby="any" aria-labelledby="save-title" aria-describedby="save-desc save-lost" onclose={() => { if (dialog && !dialog.open) closeSave(); }}>
     <form onsubmit={(e) => { e.preventDefault(); void download(); }}>
       <h1 id="save-title">Enregistrer le projet</h1>
-      <p id="save-desc" class="desc">Le projet est enregistré dans un fichier .json, à rouvrir plus tard avec « Ouvrir » (ou en le glissant dans la fenêtre).</p>
+      <p id="save-desc" class="desc">{#if opened.file}Le projet sera enregistré dans {opened.file.to.name}, à la place de sa version précédente.{:else}Le projet sera enregistré dans un fichier .json, à rouvrir plus tard avec « Ouvrir » (ou en le glissant dans la fenêtre).{/if}</p>
       <label><input bind:this={passwordBox} type="checkbox" bind:checked={includePasswords} /> Inclure les mots de passe</label>
       {#if includePasswords}
         <p class="warn" role="alert">Le fichier contiendra les mots de passe en clair. Ne le partage pas.</p>
       {:else if hasPasswords(app.project)}
-        <p id="save-lost" class="desc" role="status">Les mots de passe ne seront pas dans le fichier : il faudra les ressaisir.</p>
+        <p id="save-lost" class="desc" role="status">{opened.file?.passwords ? `${opened.file.to.name} contient des mots de passe : ils en seront retirés, et il faudra les ressaisir.` : 'Les mots de passe ne seront pas dans le fichier : il faudra les ressaisir.'}</p>
       {/if}
-      {#if opened.newer}
+      {#if opened.newer && !opened.file}
         <p class="desc">Ce projet vient de Koala {opened.newer}, plus récent que le tien : certains réglages peuvent manquer. Enregistre-le sous un autre nom pour garder le fichier d’origine.</p>
       {/if}
       {#if writeFailed}
-        <p class="warn" role="alert">Le fichier n’a pas pu être écrit : le projet n’est pas enregistré. Réessaie, ou choisis un autre dossier.</p>
+        <p class="warn" role="alert">Le fichier n’a pas pu être écrit : le projet n’est pas enregistré. Réessaie, ou choisis un autre {opened.file ? 'fichier avec « Enregistrer sous… »' : 'dossier'}.</p>
       {/if}
       <div class="row">
-        <button type="submit" class="primary">Enregistrer le projet (.json)</button>
+        <button type="submit" class="primary">{opened.file ? `Enregistrer dans ${opened.file.to.name}` : 'Enregistrer le projet (.json)'}</button>
+        {#if opened.file}<button type="button" onclick={() => download(true)}>Enregistrer sous…</button>{/if}
         <button type="button" class="cancel" onclick={closeSave}>Annuler</button>
       </div>
     </form>

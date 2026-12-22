@@ -50,31 +50,32 @@ export function saveText(text: BlobPart, name: string, type = 'text/plain'): voi
   setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
 
-type Picker = (o: object) => Promise<{ createWritable(): Promise<{ write(t: string): Promise<void>; close(): Promise<void> }> }>;
+/** Fichier choisi dans la fenêtre du navigateur (Chrome, Edge). */
+export type ChosenFile = { name: string; createWritable(): Promise<{ write(t: string): Promise<void>; close(): Promise<void> }> };
+type Picker = (o: object) => Promise<ChosenFile>;
 
 /**
- * Enregistre un .json là où l'utilisateur le choisit (Chrome, Edge) : 'saved' seulement une fois le fichier écrit.
+ * Enregistre un .json dans file, sinon là où l'utilisateur le choisit : 'saved' seulement une fois le fichier écrit.
  * Fenêtre de choix absente ou refusée : téléchargement, dont le navigateur ne dit pas la fin.
  */
-export async function saveJson(text: string, name: string): Promise<'saved' | 'cancelled' | 'failed'> {
+export async function saveJson(text: string, name: string, file: ChosenFile | null = null): Promise<{ done: 'saved' | 'cancelled' | 'failed'; file: ChosenFile | null }> {
   const pick = (window as { showSaveFilePicker?: Picker }).showSaveFilePicker;
-  let file;
   try {
-    file = await pick?.({ suggestedName: name, types: [{ description: 'Projet Koala', accept: { 'application/json': ['.json'] } }] });
+    file ??= (await pick?.({ suggestedName: name, types: [{ description: 'Projet Koala', accept: { 'application/json': ['.json'] } }] })) ?? null;
   } catch (e) {
-    if ((e as Error).name === 'AbortError') return 'cancelled';
+    if ((e as Error).name === 'AbortError') return { done: 'cancelled', file: null };
   }
   if (!file) {
     saveText(text, name, 'application/json');
-    return 'saved';
+    return { done: 'saved', file: null };
   }
   try {
     const out = await file.createWritable();
     await out.write(text);
     await out.close();
-    return 'saved';
+    return { done: 'saved', file };
   } catch {
-    return 'failed';
+    return { done: 'failed', file };
   }
 }
 

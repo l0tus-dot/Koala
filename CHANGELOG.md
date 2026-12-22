@@ -13,7 +13,7 @@
 
 ### Modifié
 
-- **Enregistrer** : avec Chrome ou Edge, tu choisis le dossier du fichier, et le projet ne compte comme enregistré qu'une fois le fichier écrit.
+- **Enregistrer** : avec Chrome ou Edge, tu choisis le dossier du fichier, et le projet ne compte comme enregistré qu'une fois le fichier écrit. Les fois suivantes, Koala remplace ce fichier sans redemander ; « Enregistrer sous… » permet d'en choisir un autre. Il l'oublie à la fermeture ou quand tu ouvres un autre projet.
 - **Panneau de configuration allégé** : consignes, options et explications sont dans un menu « ⋯ » ; la case, l'explication et la copie d'un bloc apparaissent au survol.
 - **Mots de passe en clair** : la copie et l'impression préviennent aussi, et seulement s'il y en a.
 - **Commentaire du NAT** : il ne parle de la liste d'accès et de « overload » que si la configuration en contient. Aucune commande ne change.

@@ -1,3 +1,4 @@
+import type { ChosenFile } from './config-export';
 import { APP_VERSION } from '../version';
 import { clearExcluded } from './output-prefs.svelte';
 import { paneWidths } from './panes.svelte';
@@ -42,8 +43,14 @@ export const planUi: { assistant: boolean; details: boolean } = $state({ assista
 /** Message d'erreur affiché dans le bandeau (ouverture de fichier). */
 export const notice: { error: string } = $state({ error: '' });
 
-/** Version de Koala, plus récente que celle-ci, qui a écrit le fichier ouvert ; vide sinon. */
-export const opened: { newer: string } = $state({ newer: '' });
+class Opened {
+  /** Version de Koala, plus récente que celle-ci, qui a écrit le fichier ouvert ; vide sinon. */
+  newer = $state('');
+  /** Fichier du dernier enregistrement, remplacé au suivant ; passwords : il en contient. En mémoire seulement. */
+  file = $state.raw<{ to: ChosenFile; passwords: boolean } | null>(null);
+}
+/** Fichier du projet affiché : oublié à l'ouverture d'un autre projet. */
+export const opened = new Opened();
 
 /** Un besoin de l'assistant VLSM, tel que saisi. */
 export type VlsmNeed = { label: string; hosts: number | null; kind: 'vlan' | 'link'; vlanId: number | null; wire?: string };
@@ -99,7 +106,10 @@ export function openProject(p: Project, resumed = false): void {
   portMemory.clear();
   alertFocus.message = null;
   notice.error = '';
-  opened.newer = '';
+  if (p !== kept) {
+    opened.newer = '';
+    opened.file = null;
+  }
   told = { tab: false, refused: false };
   // Changement d'écran : le focus ira sur le titre du plan ou de l'équipement affiché.
   formFocus.pending = true;
@@ -273,8 +283,12 @@ export async function confirmLeave(): Promise<boolean> {
 
 export function closeProject(): void {
   const snap = projectSnapshot();
-  // Projet non gardé : « Reprendre » rendra le précédent, sans la saisie VLSM de celui-ci.
-  if (snap && !keepDraft(snap)) clearVlsm();
+  // Projet non gardé : « Reprendre » rendra le précédent, sans la saisie VLSM ni le fichier de celui-ci.
+  if (snap && !keepDraft(snap)) {
+    clearVlsm();
+    opened.newer = '';
+    opened.file = null;
+  }
   // Retour à l'accueil depuis un projet : le focus ira sur son titre.
   startFocus.pending = !!app.project;
   formFocus.pending = false;

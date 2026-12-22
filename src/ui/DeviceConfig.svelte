@@ -203,8 +203,8 @@
   .toolbar { display: flex; flex-wrap: wrap; gap: 0.5rem; }
   .errors { align-self: center; font-size: 0.85rem; font-weight: 600; color: var(--danger); }
   /* Menu « ⋯ » : sous les boutons, sur toute la largeur du panneau. */
-  .slim .toolbar { position: relative; gap: 0.4rem; }
-  .more > button { display: grid; place-items: center; height: 100%; min-width: 44px; }
+  .slim .toolbar { position: relative; gap: 0.35rem; }
+  .more > button { display: grid; place-items: center; height: 100%; min-width: 40px; }
   .more svg { width: 1.1rem; height: 1.1rem; fill: currentColor; }
   #config-more:not([hidden]) {
     position: absolute; z-index: 5; top: calc(100% + 0.35rem); left: 0; right: 0; display: grid; justify-items: start; gap: 0.7rem; padding: 0.8rem;
@@ -230,7 +230,7 @@
   article.excluded .btitle { text-decoration: line-through; color: var(--muted); }
   details { flex: 1 0 100%; order: 1; font-size: 0.85rem; color: var(--muted); }
   /* Panneau allégé : case, « ? » et « Copier » d'un bloc au survol ou au clavier ; un bloc exclu garde sa case, une explication ouverte son « ? ». */
-  .slim .bhead { position: relative; flex-wrap: nowrap; }
+  .slim .bhead { position: relative; flex-wrap: nowrap; gap: 0.25rem; }
   .slim .bhead:has(details[open]) { flex-wrap: wrap; }
   .slim .btitle { order: -1; flex: 1 1 0; }
   .slim details { flex: none; order: 0; }

@@ -37,8 +37,8 @@
     if (!hasFiles(e)) return;
     e.preventDefault();
     depth = 0;
-    // Préconfiguration ouverte : rien ne s'ouvre derrière elle (le navigateur n'ouvre pas non plus le fichier, preventDefault).
-    if (welcome.open) return;
+    // Préconfiguration ou « Enregistrer » ouvert : rien ne s'ouvre derrière (le navigateur n'ouvre pas non plus le fichier, preventDefault).
+    if (welcome.open || document.querySelector('dialog.save[open]')) return;
     const file = e.dataTransfer?.files?.[0];
     if (file && (await confirmReplace())) await openFile(file);
   }
