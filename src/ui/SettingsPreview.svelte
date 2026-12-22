@@ -12,12 +12,14 @@
   type Zone = 'menu' | 'form' | 'conf' | 'all';
   /** Zone changée par l'option visée : celle de sa catégorie, sauf exceptions. */
   const ZONES: Partial<Record<OptionId, Zone>> = {
-    decor: 'form', fields: 'form', outputPosition: 'conf', openPage: 'form', start: 'all',
+    nav: 'all', decor: 'form', fields: 'form', outputPosition: 'conf', openPage: 'form', start: 'all',
     switchModel: 'form', routerModel: 'form', switchPrefix: 'form', routerPrefix: 'form',
   };
   const BY_CATEGORY: Record<string, Zone> = { look: 'all', menu: 'menu', work: 'form', output: 'conf', devices: 'conf', data: 'conf' };
   const zone = $derived(aim && (ZONES[aim] ?? BY_CATEGORY[OPTIONS[aim].category]));
 
+  const docked = $derived(settings.nav === 'dock');
+  const collapsed = $derived(settings.menuCollapsed && !docked);
   const sw = $derived(settings.switchPrefix);
   /** Page montrée au milieu : change seulement pour les options qui en décident. */
   const page = $derived(aim === 'openPage' ? settings.openPage : aim === 'start' && settings.start === 'home' ? 'home' : 'device');
@@ -68,17 +70,18 @@
 <div class="preview">
   <h2>Ce que ça donne</h2>
   <div class="frame">
-    <div class="mini {settings.outputPosition} {settings.fields}" class:collapsed={settings.menuCollapsed} class:fixed={!settings.fitSpace} data-size={settings.codeSize}
+    <div class="mini {settings.outputPosition} {settings.fields}" class:docked class:collapsed class:fixed={!settings.fitSpace} data-size={settings.codeSize}
       data-zone={zone} style:--menu={settings.sideWidth === null ? null : `${settings.sideWidth / 16}em`} aria-hidden="true">
-      <div class="bar">Koala<span>Enregistrer</span></div>
+      <div class="bar">{#if settings.nav === 'menu'}<b>Koala ▾</b><s>Mon projet</s><b class="end">Enregistrer</b>{:else}<b>Koala</b>Accueil <span>Ouvrir</span><s>Mon projet</s><b>Enregistrer</b><span class="end">Paramètres</span>{/if}</div>
+      {#if settings.nav === 'menu' && aim === 'nav'}<div class="drop">Accueil<br />Ouvrir<br />Paramètres</div>{/if}
       <div class="menu">
-        <i class:on={page === 'plan'}>{settings.menuCollapsed ? 'Plan' : "Plan d'adressage"}</i>
+        <i class:on={page === 'plan'}>{collapsed ? 'Plan' : "Plan d'adressage"}</i>
         <i class:on={page === 'schema'}>Schéma</i>
-        <i class:on={page === 'configs'}>{settings.menuCollapsed ? 'Conf.' : 'Configurations'}</i>
-        {#each devices as d (d)}<i class:on={page === 'device' && d.name === name}>{d.name}{#if d.alert && !settings.menuCollapsed}<em>1 alerte</em>{/if}</i>{/each}
+        <i class:on={page === 'configs'}>{collapsed ? 'Conf.' : 'Configurations'}</i>
+        {#each devices as d (d)}<i class:on={page === 'device' && d.name === name}>{d.name}{#if d.alert && !collapsed && !docked}<em>1 alerte</em>{/if}</i>{/each}
       </div>
       {#if !settings.contrast}
-        <Decor zone="rail" set={settings.decor} area="2 / 1 / -1 / 2" />
+        {#if !docked}<Decor zone="rail" set={settings.decor} area="2 / 1 / -1 / 2" />{/if}
         <Decor zone="page" set={settings.decor} area="2 / 2 / 3 / 3" />
       {/if}
       <div class="form">
@@ -133,8 +136,19 @@
   b { display: block; font-size: 1.2em; }
   small { color: var(--muted); font-size: 0.9em; }
   .mini p { margin: 0.35em 0 0; padding: 0.3em 0.6em; border: 1px solid var(--border); border-radius: 4px; background: var(--surface); }
-  .bar { grid-column: 1 / -1; display: flex; align-items: center; justify-content: space-between; padding: 0 1em; border-bottom: 1px solid var(--border); background: var(--surface); font-weight: 700; }
+  .bar { grid-column: 1 / -1; display: flex; align-items: center; gap: 0.8em; padding: 0 1em; border-bottom: 1px solid var(--border); background: var(--surface); white-space: nowrap; }
+  .bar b { font-size: 1em; }
+  .bar s { padding: 0.15em 0.6em; border: 1px solid var(--field-border); border-radius: 3px; text-decoration: none; }
+  .end { margin-left: auto; }
+  .mini > .drop { position: absolute; z-index: 1; top: 2.8em; left: 0.6em; padding: 0.4em 1em; border: 1px solid var(--field-border); border-radius: 4px; background: var(--surface); line-height: 1.9; }
+  /* Dock : la colonne du menu à zéro, une rangée de plus en bas. */
+  .mini.docked { --menu: 0px !important; grid-template-rows: 2.6em minmax(0, 1fr) auto; }
+  .mini.docked.below { grid-template-rows: 2.6em minmax(0, 1fr) minmax(0, 1.15fr) auto; }
+  .docked .form { grid-area: 2 / 2; }
+  .docked .conf { grid-area: 2 / 3; }
+  .docked.below .conf { grid-area: 3 / 2; }
   .menu { position: relative; grid-row: 2 / -1; display: flex; flex-direction: column; gap: 0.25em; padding: 0.7em 0.5em; background: var(--rail); color: var(--rail-ink); }
+  .docked .menu { grid-area: -2 / 1 / -1 / -1; flex-direction: row; justify-self: center; margin: 0.4em; padding: 0.3em; border-radius: 0.7em; }
   .menu i { display: flex; justify-content: space-between; gap: 0.5em; padding: 0.3em 0.55em; border-radius: 3px; font-style: normal; white-space: nowrap; overflow: hidden; }
   .menu .on { background: var(--rail-on); color: var(--rail-on-ink); font-weight: 700; }
   .menu em { font-style: normal; font-size: 0.85em; font-weight: 400; }
@@ -159,6 +173,7 @@
   .mini::after { content: ''; display: none; position: absolute; inset: 0; border: 4px solid var(--accent); border-radius: 5px; pointer-events: none; }
   .mini[data-zone]::after { display: block; }
   [data-zone='menu']::after { grid-area: 2 / 1 / -1 / 2; border-color: var(--marker-2); }
+  .docked[data-zone='menu']::after { grid-area: -2 / 1 / -1 / -1; }
   [data-zone='form']::after { grid-area: 2 / 2 / 3 / 3; }
   [data-zone='conf']::after { grid-area: 2 / 3 / 3 / 4; }
   .below[data-zone='conf']::after { grid-area: 3 / 2 / 4 / 3; }

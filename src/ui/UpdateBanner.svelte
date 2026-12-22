@@ -45,7 +45,7 @@
 
 <style>
   .update {
-    position: fixed; bottom: 1rem; left: 50%; transform: translateX(-50%); z-index: 20;
+    position: fixed; bottom: calc(1rem + var(--dock-gap, 0px)); left: 50%; transform: translateX(-50%); z-index: 20;
     display: flex; align-items: center; gap: 0.75rem; width: max-content; max-width: calc(100vw - 2rem);
     padding: 0.6rem 0.8rem 0.6rem 1rem; border: 1px solid var(--border); border-radius: 8px;
     background: var(--surface); color: var(--text); box-shadow: 0 4px 16px rgb(0 0 0 / 0.18);

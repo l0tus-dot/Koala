@@ -544,7 +544,11 @@ export function deleteDevice(id: string): void {
   const undo = removeDevice(id);
   toast(`${name} supprimé`, () => {
     undo();
-    tick().then(() => document.querySelector<HTMLElement>(`.card[data-device-id="${id}"]`)?.focus());
+    tick().then(() => {
+      const card = document.querySelector<HTMLElement>(`.card[data-device-id="${id}"]`);
+      // Dock sur écran étroit : la liste s'est refermée, le focus va au bouton qui la rouvre.
+      (card?.checkVisibility?.() === false ? document.querySelector<HTMLElement>('.sheet') : card)?.focus();
+    });
   });
 }
 

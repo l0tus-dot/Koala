@@ -275,7 +275,7 @@
   /* Écran étroit : c'est la page qui défile, sans marge intérieure à compenser. */
   @media (max-width: 56.25rem) {
     .device-form { max-width: none; }
-    .device-head { top: 0; gap: 0.4rem 0.5rem; padding: 0.5rem 1rem; }
+    .device-head { top: var(--bar-h, 0px); gap: 0.4rem 0.5rem; padding: 0.5rem 1rem; }
     h2 { font-size: 1.05rem; flex-basis: 3rem; }
     /* Le modèle reste lu avec le titre ; il se voit dans le menu et dans « Général ». */
     .model-part { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }

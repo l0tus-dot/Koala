@@ -8,9 +8,13 @@
 - **Routeur Cisco 4331** : trois ports Gigabit.
 - **Préparation du 3650 dans Packet Tracer** : son formulaire et « Avant de coller » rappellent qu'il arrive éteint, et qu'un câble cuivre sur ses ports de liaison demande un module GLC-T.
 - **Licence MIT** : Koala peut être réutilisé, modifié et redistribué.
+- **Disposition des boutons** (Paramètres, « Menu et navigation ») : rangés en haut, dans un menu Koala, ou dans un dock en bas qui laisse toute la largeur au travail.
 
 ### Modifié
 
+- **Barre du haut** rangée par usage : Accueil et Ouvrir à gauche, puis le nom du projet avec Enregistrer et les alertes, et Paramètres au bout. Un point signale les changements à enregistrer.
+- **Liste des alertes** : elle s'ouvre par-dessus la page au lieu de la pousser. Échap ou un clic à côté la referme.
+- **Petites fenêtres** : la barre reste visible quand la page défile, le menu prend moins de place, et l'équipement choisi vient à l'écran.
 - **Changer de modèle** renomme les ports par leur position (Fa0/1 devient Gi1/0/1 sur un 3650), y compris au bout des câbles chez les autres équipements. Un message dit combien de ports ont changé et permet d'annuler. Une ligne dont un port n'a pas d'équivalent reste telle quelle, avec son alerte.
 - **Exemples de ports** : le champ des ports d'accès montre un exemple qui existe sur le modèle choisi.
 - **Textes** : l'aide et les commentaires parlent de « switch de niveau 3 » au lieu d'un modèle précis.

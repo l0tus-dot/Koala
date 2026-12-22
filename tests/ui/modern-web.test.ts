@@ -157,7 +157,7 @@ describe('mise en page', () => {
 
 describe('élément affiché dans la barre latérale', () => {
   it('signalé par une bordure épaissie, pas seulement par la couleur, et visible en couleurs forcées', () => {
-    for (const [f, sel] of [['DeviceList.svelte', '.card.current'], ['Workspace.svelte', '.plan-link.current']]) {
+    for (const [f, sel] of [['DeviceList.svelte', '.card.current'], ['Workspace.svelte', '.plan-link.current::before']]) {
       const src = ui(f);
       expect(src, f).toMatch(new RegExp(`\\${sel} \\{[^}]*box-shadow: inset 0 0 0 1px`));
       expect(src, f).toMatch(/@media \(forced-colors: active\)/);

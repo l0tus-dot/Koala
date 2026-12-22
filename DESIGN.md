@@ -236,19 +236,23 @@ Coins légers et réguliers : 2px pour les brins, 4px pour les cases de port, 4p
 
 ### Navigation (rail vert sapin)
 - **Style :** fond sapin plein ; le rail redéfinit pour lui-même les variables du thème (texte clair, filets et survols translucides, focus clair), ses composants n'ont rien à savoir.
-- **Repos :** cartes transparentes, survol en filet et fond translucides.
+- **Repos :** vues et cartes sans cadre ni fond ; survol en filet et fond translucides.
 - **Affiché :** plaque claire, texte sapin, trait doublé (2px) : une forme pleine, pas une simple teinte. En couleurs forcées, un contour Highlight la remplace.
-- **Plan d'adressage :** bouton en tête du rail, avec le nombre de VLANs.
+- **Vues (Plan d'adressage, Schéma, Configurations) :** en tête du rail. De l'une à l'autre, la plaque claire glisse (`slidePlate`).
+- **Écran étroit (sous 900 px) :** les trois vues sur une ligne, les équipements en grille ; le travail choisi vient à l'écran s'il est trop bas.
+- **Dock (réglage « Disposition des boutons ») :** la même navigation dans une rangée centrée en bas, qui ne recouvre rien. Sous 900 px de large (et si la fenêtre fait au moins 700 px de haut), elle est fixée en bas ; « Équipements » ouvre la liste au-dessus.
 - **État d'un équipement :** un signe (`StateMark`) : coche, ou triangle avec le nombre ; rien quand il n'y a rien à dire. Le détail est dans l'infobulle et lu par les lecteurs d'écran.
 
 ### Barre du projet : le surligneur (signature)
 Les actions sont des mots en gras, sans boîte (`MarkerButton`). Un trait de surligneur vert pâle, au tracé irrégulier, les marque comme dans un cours.
 
-- **Survol, focus, ouvert (`aria-expanded`) :** le trait se tire de gauche à droite (0,26s). Focus : l'anneau d'accent en plus.
-- **Action en attente (`main`, une seule : « Enregistrer ») :** surlignée tant que le projet a changé depuis son dernier enregistrement, au repos sinon ; son infobulle le dit aussi. Le survol repasse une seconde couche, plus soutenue.
+- **Survol, focus, ouvert (`aria-expanded`) :** le trait se tire de gauche à droite (`--motion-base`). Focus : l'anneau d'accent en plus.
+- **Ordre :** sortir du projet (Accueil, Ouvrir), le projet (nom, Enregistrer, alertes), l'application (Paramètres, au bout). Variante « menu Koala » : Accueil, Ouvrir et Paramètres sous le nom Koala.
+- **Hauteur fixe :** une alerte qui arrive ne fait pas bouger la barre, et la liste des alertes s'ouvre par-dessus la page (filet, sans ombre). Échap, un clic à côté ou le focus qui sort la referme (`dismiss`).
+- **Action en attente (`main`, une seule : « Enregistrer ») :** surlignée et marquée d'un point tant que le projet a changé depuis son dernier enregistrement, au repos sinon ; son infobulle le dit aussi. Le survol repasse une seconde couche, plus soutenue.
 - **Appui :** seconde couche et descente d'1px.
 - **« Afficher les alertes » :** plus petit, souligné au repos pour se distinguer du résumé à sa gauche.
-- **Couleurs :** `--marker` et `--marker-2`, réservées à cette barre. Animations réduites : mêmes états, sans mouvement.
+- **Couleurs :** `--marker` et `--marker-2`, reprises par les choix des Paramètres. Animations réduites : mêmes états, sans mouvement.
 
 Les boutons du contenu gardent le style « Boutons ».
 

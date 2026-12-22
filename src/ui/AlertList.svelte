@@ -4,7 +4,7 @@
   import { alertPanel, alerts, app, goToAlert, localMessage, orderedDevices } from './state.svelte';
 
   /**
-   * Liste détaillée des alertes, dépliée sous la barre du projet ; une alerte cliquable mène au champ. Rangées par
+   * Liste détaillée des alertes, dépliée par-dessus la page, sous la barre du projet (qui la referme, voir dismiss) ; une alerte cliquable mène au champ. Rangées par
    * endroit à corriger (le plan, puis chaque équipement dans l'ordre du menu), erreurs d'abord.
    */
   const list = $derived(alerts());
@@ -31,16 +31,14 @@
     goToAlert(a);
   }
 
-  function onKeydown(e: KeyboardEvent) {
-    if (e.key !== 'Escape') return;
-    alertPanel.open = false;
-    document.getElementById('alert-toggle')?.focus();
+  /** Sous le résumé des alertes, sans sortir de la barre (voir left). */
+  function under(node: HTMLElement) {
+    node.style.setProperty('--at', `${document.getElementById('alert-toggle')?.parentElement?.offsetLeft ?? 0}px`);
   }
 </script>
 
 {#if alertPanel.open && list.length}
-  <!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
-  <div id="alert-list" role="group" aria-label="Liste des alertes" onkeydown={onKeydown}>
+  <div id="alert-list" role="group" aria-label="Liste des alertes" {@attach under}>
     {#each groups as g (g.id)}
       <details use:startOpen={!opened || opened.id === g.id}>
         <summary><strong>{g.title}</strong> <span class="count">{[g.errors && plural(g.errors, 'erreur'), g.warnings && plural(g.warnings, 'avertissement')].filter(Boolean).join(', ')}</span></summary>
@@ -61,7 +59,15 @@
 {/if}
 
 <style>
-  #alert-list { padding: 0.5rem 1rem; max-height: min(20rem, 45vh); overflow: auto; background: var(--surface); border-bottom: 1px solid var(--border); }
+  /* Par-dessus la page : l'ouvrir ne fait rien descendre. */
+  #alert-list {
+    --w: min(36rem, 100% - 1rem);
+    position: absolute; top: calc(100% + 0.25rem); left: clamp(0.5rem, var(--at, 0px), 100% - var(--w) - 0.5rem); width: var(--w);
+    padding: 0.5rem 1rem; max-height: min(24rem, 60vh); overflow: auto; overscroll-behavior: contain;
+    background: var(--surface); border: 1px solid var(--field-border); border-radius: 8px;
+    transition: opacity var(--motion-base) var(--ease-out), clip-path var(--motion-base) var(--ease-out);
+    @starting-style { opacity: 0; clip-path: inset(0 0 100% 0); }
+  }
   summary { padding: 0.35rem 0; cursor: pointer; }
   .count { margin-left: 0.4rem; font-size: 0.85rem; color: var(--muted); }
   ul { list-style: none; margin: 0 0 0.5rem; padding: 0 0 0 1rem; }

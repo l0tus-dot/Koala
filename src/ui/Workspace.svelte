@@ -8,14 +8,19 @@
   import PaneSplitter from './PaneSplitter.svelte';
   import { paneWidths } from './panes.svelte';
   import { settings } from './settings.svelte';
+  import { dismiss } from './dismiss';
+  import { slidePlate } from './motion/motion';
   import { openConfigs } from './motion/shared.svelte';
   import Ticker from './motion/Ticker.svelte';
   import PlanPanel from './PlanPanel.svelte';
   import SchemaView from './schema/SchemaView.svelte';
-  import { tick } from 'svelte';
+  import { tick, untrack } from 'svelte';
   import { deviceName, plural } from './devices';
   import { app, formFocus, neighbourDevice, outputPosition, selectedDevice, showPlan, showSchema, stepDevice, switchToFullProject } from './state.svelte';
 
+  let root = $state<HTMLElement>();
+  let rail = $state<HTMLElement>();
+  let content = $state<HTMLElement>();
   let planLink = $state<HTMLButtonElement>();
 
   /** Passe en projet complet : le focus va sur le bouton « Plan d'adressage » qui apparaît. */
@@ -37,9 +42,57 @@
 
   const output = $derived(outputPosition());
 
-  let root = $state<HTMLElement>();
-  let rail = $state<HTMLElement>();
-  let content = $state<HTMLElement>();
+  /** Réglage « Disposition des boutons » sur le dock : le menu passe en bas ; replié ou élargi n'a plus de sens. */
+  const docked = $derived(settings.nav === 'dock');
+  const collapsed = $derived(settings.menuCollapsed && !docked);
+  /** Dock sur écran étroit : la liste des équipements s'ouvre au-dessus. */
+  let sheet = $state(false);
+  let sheetButton = $state<HTMLButtonElement>();
+  function closeSheet(back: boolean) {
+    if (!sheet) return;
+    sheet = false;
+    if (back) sheetButton?.focus();
+  }
+  // Hauteur du dock : la page étroite et les messages lui laissent la place.
+  $effect(() => {
+    if (!docked || !rail || typeof ResizeObserver === 'undefined') return;
+    const el = rail;
+    const observer = new ResizeObserver(() => document.documentElement.style.setProperty('--dock-h', `${el.offsetHeight}px`));
+    observer.observe(el);
+    return () => observer.disconnect();
+  });
+  // Écran étroit : la vue ou l'équipement choisi vient à l'écran s'il commence trop bas (longue liste) ou s'il est déjà dépassé.
+  let last: string | null | undefined;
+  $effect(() => {
+    const id = app.selectedDeviceId;
+    void app.view;
+    untrack(() => {
+      const first = last === undefined;
+      const deleted = !!last && !app.project?.devices.some((d) => d.id === last);
+      last = id;
+      // Suppression : l'équipement suivant n'a pas été choisi, on reste dans la liste.
+      if (first || deleted) return;
+      const work = root?.querySelector<HTMLElement>('.editor, .draw');
+      const y = work?.getBoundingClientRect().top ?? 0;
+      if (!work || (y >= 0 && y <= window.innerHeight / 2)) return;
+      work.scrollIntoView();
+      // Le bouton choisi vient de sortir de l'écran : le focus suit le travail (Alt + flèches le rend ensuite à la carte).
+      if (!docked && rail?.contains(document.activeElement)) (work.querySelector<HTMLElement>('#device-title') ?? work).focus({ preventScroll: true });
+    });
+  });
+
+  /** D'une vue à l'autre, la plaque claire glisse. Vers un équipement ou depuis lui, elle change sur place. */
+  let plate: DOMRect | undefined;
+  $effect.pre(() => {
+    void app.view;
+    plate = untrack(() => root)?.querySelector('.views .current')?.getBoundingClientRect();
+  });
+  $effect(() => {
+    void app.view;
+    const now = untrack(() => root)?.querySelector<HTMLElement>('.views .current');
+    if (now && plate) slidePlate(now, plate);
+  });
+
   const shownId = $derived(wide ? null : device?.id);
   // Autre équipement affiché : formulaire et configuration repartent du haut, et sa carte reste visible dans le menu.
   $effect(() => {
@@ -56,7 +109,7 @@
    * Largeurs choisies à la main, bornées pour que la configuration garde au moins 18rem, même si la fenêtre
    * rétrécit ensuite. null : largeur automatique (feuille de style).
    */
-  const sideWidth = $derived(paneWidths.side === null || settings.menuCollapsed ? null : `clamp(13rem, ${paneWidths.side}px, min(24rem, 100% - 38rem))`);
+  const sideWidth = $derived(paneWidths.side === null || collapsed || docked ? null : `clamp(13rem, ${paneWidths.side}px, min(24rem, 100% - 38rem))`);
   const formWidth = $derived(paneWidths.form === null || output !== 'right' ? null : `clamp(20rem, ${paneWidths.form}px, 100% - var(--side, var(--side-auto)) - 18rem)`);
 
   /**
@@ -83,71 +136,88 @@
   }
 </script>
 
-<main bind:this={root} class="workspace" class:plan-view={wide} class:collapsed={settings.menuCollapsed}
+<main bind:this={root} class="workspace" class:plan-view={wide} class:collapsed class:docked
   class:output-below={!wide && output === 'below'} class:output-hidden={!wide && output === 'hidden'} style:--side={sideWidth} style:--form={formWidth} style:--pane-max={formWidth && 'none'} style:--output-min={formWidth && '18rem'}
   style:--gutter={formWidth && '1.25rem'}>
   {#if app.project}
     <!-- Raccourci délégué : les touches viennent des cartes (interactives) de la barre latérale. -->
     <!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
-    <nav class="side pane" aria-label="Projet" onkeydown={onKeydown} bind:this={rail}>
-      <div bind:this={content}>
+    <nav class="side pane" aria-label="Projet" onkeydown={onKeydown} bind:this={rail} {@attach dismiss(closeSheet)}>
+      <!-- Un choix referme la liste du dock (écran étroit) ; le clic, souris ou clavier, vient des boutons. -->
+      <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions -->
+      <div class="content" bind:this={content} onclick={(e) => {
+        const chosen = (e.target as HTMLElement).closest('.views button, .card, .rail-add');
+        if (chosen) closeSheet(!chosen.matches('.plan-link'));
+      }}>
         {#if single}
           <div class="single-note">
             <p>Mode équipement seul : les VLANs se saisissent dans le formulaire.</p>
             <button type="button" class="small go" onclick={toFullProject}>Passer en projet complet</button>
           </div>
         {:else}
-          <button bind:this={planLink} type="button" class="plan-link" class:current={planView} aria-current={planView ? 'true' : undefined}
-            title={settings.menuCollapsed ? "Plan d'adressage" : undefined} onclick={showPlan}>
+          <div class="views">
+            <button bind:this={planLink} type="button" class="plan-link" class:current={planView} aria-current={planView ? 'true' : undefined}
+              title={collapsed ? "Plan d'adressage" : undefined} onclick={showPlan}>
+              <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" focusable="false">
+                <path d="M4 5h16M4 10h16M4 15h16M4 20h10M9 5v15" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" />
+              </svg>
+              <span class="plan-names">
+                <strong>Plan d'adressage</strong>
+                <small><Ticker value={app.project.vlans.length} />{plural(app.project.vlans.length, 'VLAN').replace(/^\d+/, '')}</small>
+              </span>
+            </button>
+            <button type="button" class="plan-link" class:current={schemaView} aria-current={schemaView ? 'true' : undefined}
+              title={collapsed ? 'Schéma' : undefined} onclick={showSchema}>
+              <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" focusable="false">
+                <path d="M8.5 3h7v5h-7zM3 16h7v5H3zM14 16h7v5h-7zM12 8v4M6.5 16v-4h11v4" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" />
+              </svg>
+              <span class="plan-names">
+                <strong>Schéma</strong>
+              </span>
+            </button>
+            <button type="button" class="plan-link" class:current={configsView} aria-current={configsView ? 'true' : undefined}
+              title={collapsed ? 'Configurations' : undefined} onclick={openConfigs}>
+              <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" focusable="false">
+                <path d="M8 3h8l4 4v10H8zM16 3v4h4M8 7H4v14h12v-4M11.5 10.5h5M11.5 13.5h5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" />
+              </svg>
+              <span class="plan-names">
+                <strong>Configurations</strong>
+              </span>
+            </button>
+          </div>
+        {/if}
+        {#if docked}
+          <button bind:this={sheetButton} type="button" class="plan-link sheet" aria-expanded={sheet} aria-controls="dock-devices" onclick={() => (sheet = !sheet)}>
             <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" focusable="false">
-              <path d="M4 5h16M4 10h16M4 15h16M4 20h10M9 5v15" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" />
+              <path d="M3 5h18v6H3zM3 14h18v6H3zM7 8h.01M7 17h.01" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" />
             </svg>
-            <span class="plan-names">
-              <strong>Plan d'adressage</strong>
-              <small><Ticker value={app.project.vlans.length} />{plural(app.project.vlans.length, 'VLAN').replace(/^\d+/, '')}</small>
-            </span>
-          </button>
-          <button type="button" class="plan-link" class:current={schemaView} aria-current={schemaView ? 'true' : undefined}
-            title={settings.menuCollapsed ? 'Schéma' : undefined} onclick={showSchema}>
-            <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" focusable="false">
-              <path d="M8.5 3h7v5h-7zM3 16h7v5H3zM14 16h7v5h-7zM12 8v4M6.5 16v-4h11v4" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" />
-            </svg>
-            <span class="plan-names">
-              <strong>Schéma</strong>
-            </span>
-          </button>
-          <button type="button" class="plan-link" class:current={configsView} aria-current={configsView ? 'true' : undefined}
-            title={settings.menuCollapsed ? 'Configurations' : undefined} onclick={openConfigs}>
-            <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" focusable="false">
-              <path d="M8 3h8l4 4v10H8zM16 3v4h4M8 7H4v14h12v-4M11.5 10.5h5M11.5 13.5h5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" />
-            </svg>
-            <span class="plan-names">
-              <strong>Configurations</strong>
-            </span>
+            <span class="plan-names"><strong>Équipements</strong></span>
           </button>
         {/if}
-        <h2 id="col-devices">Équipements</h2>
-        <DeviceList project={app.project} current={wide ? null : app.selectedDeviceId} />
+        <div id="dock-devices" class="kit" class:open={sheet}>
+          <h2 id="col-devices">Équipements</h2>
+          <DeviceList project={app.project} current={wide ? null : app.selectedDeviceId} />
+        </div>
       </div>
     </nav>
     <!-- Chaque barre mesure la zone juste avant elle : rien entre les deux. -->
-    {#if !settings.menuCollapsed}<PaneSplitter pane="side" label="Largeur du menu" column={2} />{/if}
-    <Decor zone="rail" area="1 / 1 / -1 / 2" host={rail} after={content} />
+    {#if !collapsed && !docked}<PaneSplitter pane="side" label="Largeur du menu" column={2} />{/if}
+    {#if !docked}<Decor zone="rail" area="1 / 1 / -1 / 2" host={rail} after={content} />{/if}
     <!-- Avant la zone de travail, donc derrière elle ; elle ne défile pas avec. -->
     <Decor zone="page" area="1 / 2 / 2 / 3" />
 
     {#if planView}
       <!-- Le titre et le tableau du plan sont nommés dans PlanPanel : la zone elle-même ne l'est pas, pour ne pas l'annoncer deux fois. -->
-      <div class="pane editor plan">
+      <div class="pane editor plan" tabindex="-1">
         <!-- Un autre projet ouvert : panneau neuf, l'assistant VLSM resté ouvert se ferme. -->
         {#key app.project}
           <PlanPanel project={app.project} />
         {/key}
       </div>
     {:else if schemaView}
-      <div class="pane draw">{#key app.project}<SchemaView />{/key}</div>
+      <div class="pane draw" tabindex="-1">{#key app.project}<SchemaView />{/key}</div>
     {:else if configsView}
-      <div class="pane editor plan">
+      <div class="pane editor plan" tabindex="-1">
         <!-- Même raison : coches du plan de câblage et défilement sont ceux du projet. -->
         {#key app.project}<ConfigsPanel project={app.project} />{/key}
       </div>
@@ -222,16 +292,18 @@
   /* Retour au formulaire : seulement quand la configuration est sous lui (écran étroit). */
   .back { display: none; margin: -0.4rem 0 0.75rem; font-size: 0.85rem; color: var(--accent); }
   .plan-link {
-    width: 100%; display: flex; align-items: center; gap: 0.6rem; text-align: left; padding: 0.5rem 0.6rem;
-    /* Léger fond au repos : on le reconnaît comme un bouton. */
-    border-color: var(--border); background: var(--bg);
+    position: relative; isolation: isolate; width: 100%; min-height: 44px; display: flex; align-items: center; gap: 0.6rem; text-align: left; padding: 0.4rem 0.6rem;
+    /* Sans cadre au repos, comme les cartes des équipements : la plaque claire dit seule où l'on est. */
+    border-color: transparent; border-radius: 6px; background: none;
   }
-  .plan-link + .plan-link { margin-top: 0.4rem; }
-  .plan-link:hover { border-color: var(--accent); }
+  .views { display: flex; flex-direction: column; gap: 0.25rem; }
+  .plan-link:hover { border-color: var(--border); background: var(--bg); }
   /* Affiché : bordure doublée (2 px), pas seulement une couleur (WCAG 1.4.1). */
-  .plan-link.current {
-    border-color: var(--rail-on-ink); box-shadow: inset 0 0 0 1px var(--rail-on-ink);
-    background: var(--rail-on); color: var(--rail-on-ink); --muted: var(--rail-on-muted);
+  .plan-link.current { border-color: transparent; background: none; color: var(--rail-on-ink); --muted: var(--rail-on-muted); }
+  /* La plaque est à part du texte : elle glisse d'une vue à l'autre (slidePlate) sans le déformer. */
+  .plan-link.current::before {
+    content: ''; position: absolute; z-index: -1; inset: -1px; border: 1px solid var(--rail-on-ink); border-radius: inherit; transform-origin: 0 0;
+    box-shadow: inset 0 0 0 1px var(--rail-on-ink); background: var(--rail-on);
   }
   .plan-link.current svg { color: var(--rail-on-ink); }
   /* Couleurs forcées (contraste élevé de Windows) : fonds et ombres disparaissent, un contour les remplace. */
@@ -285,8 +357,53 @@
     .collapsed .single-note { padding: 0.3rem; }
     .collapsed .single-note button { width: 100%; }
   }
+  /*
+   * Dock (réglage « Disposition des boutons ») : la même navigation, en bas. La colonne du menu reste dans la grille, à zéro,
+   * pour que séparateur et décor gardent leurs cases. Une rangée à elle : le dock ne cache jamais le travail.
+   */
+  .docked .side { container-type: normal; }
+  .docked .kit h2 { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  @media (min-width: 56.26rem) {
+    /* --dock-gap : place prise en bas de la fenêtre, laissée libre par les messages et l'avis de mise à jour. */
+    :global(html:has(.workspace.docked)) { --dock-gap: calc(var(--dock-h, 4rem) + 0.5rem); }
+    .workspace.docked { --side: 0px; grid-template-rows: minmax(0, 1fr) auto; }
+    .workspace.docked.output-below { grid-template-rows: minmax(0, 3fr) minmax(0, 2fr) auto; }
+    .docked :is(.editor, .draw) { grid-area: 1 / 2; }
+    .docked .output { grid-area: 1 / 3; }
+    .docked.output-below .output { grid-area: 2 / 2; }
+    .docked :global(.splitter) { grid-row: 1; }
+    .workspace.docked .side {
+      grid-area: -2 / 1 / -1 / -1; justify-self: center; max-width: calc(100% - 2rem); max-height: 35dvh; margin: 0.5rem 1rem;
+      padding: 0.4rem; scrollbar-gutter: auto; border-radius: 12px;
+    }
+    .docked :is(.content, .views, .kit) { display: flex; flex-direction: row; align-items: center; gap: 0.25rem; }
+    .docked .content { gap: 0.5rem; }
+    .docked .kit { min-width: 0; gap: 0.5rem; padding-left: 0.5rem; border-left: 1px solid var(--border); }
+    .docked .plan-link { width: auto; white-space: nowrap; }
+    .docked :is(.sheet, .plan-names small) { display: none; }
+    .docked .single-note { display: flex; align-items: center; gap: 0.6rem; }
+    .docked .single-note p { margin: 0; max-width: 24ch; line-height: 1.25; }
+    .docked .single-note button { flex: none; }
+    .docked :global(.devices) { flex-flow: row wrap; }
+    .docked :global(.card) { min-height: 44px; }
+    .docked :global(.kit .model) { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+    .docked :global(.kit .actions) { flex: none; margin: 0; }
+  }
   /* Écran étroit : les zones s'empilent et la page défile d'un bloc. */
   @media (max-width: 56.25rem) {
+    /* Menu ramassé : les trois vues sur une ligne, les équipements côte à côte. Le travail commence plus haut. */
+    .side { padding: 0.5rem; }
+    .views { display: grid; grid-template-columns: repeat(3, auto); }
+    .plan-link { justify-content: center; }
+    .side h2 { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+    .side :global(.devices) { display: grid; grid-template-columns: repeat(auto-fill, minmax(9.5rem, 1fr)); margin-top: 0.4rem; }
+    .side :global(.actions) { margin-top: 0.4rem; }
+    .side :global(.actions button) { flex: none; }
+    .docked .content { display: grid; grid-template-columns: 1fr auto; gap: 0.25rem; align-items: center; }
+    .docked .plan-names small { display: none; }
+    .docked .sheet[aria-expanded='true'] { background: var(--bg); border-color: var(--border); }
+    .docked .kit { grid-column: 1 / -1; }
+    .docked .kit:not(.open) { display: none; }
     .back { display: inline-block; }
     .workspace, .workspace.plan-view { grid-template-columns: 1fr; }
     .pane { overflow: visible; }
@@ -297,6 +414,20 @@
   }
   /* Écran étroit et assez haut (en-tête collant) : la page défile, même marge que .editor. */
   @media (max-width: 56.25rem) and (min-height: 700px) {
-    :global(html) { scroll-padding-top: calc(var(--device-head-h, 4rem) + 0.5rem); }
+    :global(html) { scroll-padding-top: calc(var(--bar-h, 0px) + var(--device-head-h, 4rem) + 0.5rem); }
+    /* Cette marge est pour les champs : le début du travail, lui, se place juste sous la barre. */
+    .editor, .draw, .editor :global(.device-form) { scroll-margin-top: calc(-1 * (var(--device-head-h, 4rem) + 0.5rem)); }
+    /* Dock : fixé en bas, sa liste d'équipements s'ouvre par-dessus. */
+    :global(html:has(.workspace.docked)) { --dock-gap: calc(var(--dock-h, 4rem) + 0.5rem); scroll-padding-bottom: var(--dock-gap); }
+    .workspace.docked { padding-bottom: var(--dock-gap); }
+    .docked .side { position: fixed; z-index: 7; inset: auto 0 0; padding: 0.25rem; }
+    .docked .kit { position: absolute; inset: auto 0 100%; max-height: 50dvh; overflow: auto; padding: 0.5rem; background: var(--rail); border-top: 1px solid var(--border); }
+  }
+  /* Téléphone : les mots seuls, ils tiennent à trois ; dans le dock, l'icône au-dessus. */
+  @media (max-width: 37.5rem) {
+    .plan-link { padding: 0.3rem 0.2rem; font-size: 0.85rem; text-align: center; }
+    .plan-link .plan-names small { display: none; }
+    .workspace:not(.docked) .plan-link svg { display: none; }
+    .docked .plan-link { flex-direction: column; gap: 0.1rem; font-size: 0.75rem; }
   }
 </style>

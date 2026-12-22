@@ -7,8 +7,7 @@
    * Clic sur un bouton « Ouvrir » : confirmation, puis choix du fichier. Le focus revient d'abord au bouton :
    * c'est là qu'on retombe en quittant le choix du fichier.
    */
-  export async function open(e: MouseEvent) {
-    const button = e.currentTarget as HTMLElement;
+  export async function open(button: HTMLElement) {
     if (!(await confirmReplace())) return;
     button.focus();
     input.click();

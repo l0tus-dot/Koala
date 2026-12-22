@@ -110,7 +110,7 @@
         <span class="desc" id="start-example-desc">Le réseau d’un lycée, déjà configuré : 1 routeur, 2 switchs</span></span>
       {@render chevron()}
     </button>
-    <button class="act spot" {@attach spotlight} aria-labelledby="start-open" aria-describedby="start-open-desc" onclick={(e) => opener?.open(e)}>
+    <button class="act spot" {@attach spotlight} aria-labelledby="start-open" aria-describedby="start-open-desc" onclick={(e) => opener?.open(e.currentTarget)}>
       <svg class="ic" viewBox="0 0 28 28" aria-hidden="true" focusable="false"><path d="M4 7h7l2 2h11v12H4z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" /></svg>
       <span class="txt"><strong id="start-open">Ouvrir un projet</strong>
         <span class="desc" id="start-open-desc">Un fichier .json, à choisir ou à glisser dans la fenêtre</span></span>

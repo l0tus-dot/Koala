@@ -39,6 +39,8 @@ const models = (kind: 'switch' | 'router') => MODELS.filter((m) => m.kind === ki
 /** Début de nom : suivi d'un numéro, il doit donner un hostname écrit tel quel par l'IOS. */
 const prefixError = (v: string) => toHostname(`${v}1`) !== `${v}1` && 'Le nom commence par une lettre, puis lettres, chiffres ou tirets, sans accent ni espace.';
 
+const docked = (s: Record<string, unknown>) => s.nav === 'dock' && 'Sans effet avec le dock : il n’y a plus de menu à gauche.';
+
 export const OPTIONS = {
   theme: {
     category: 'look', type: 'choice', default: 'system', label: 'Thème', say: 'Koala s’affiche', help: '« Comme l’ordinateur » suit le réglage clair ou sombre de ton système.',
@@ -65,12 +67,17 @@ export const OPTIONS = {
     options: [{ value: 'phrase', label: 'se lisent comme une phrase' }, { value: 'marker', label: 'sont passés au surligneur' }],
   },
 
+  nav: {
+    category: 'menu', type: 'choice', default: 'bar', label: 'Disposition des boutons', say: 'Les boutons de Koala sont',
+    help: '« Dans le menu Koala » : Accueil, Ouvrir et Paramètres se rangent sous le nom Koala. « Dans un dock » : le menu vert passe en bas, le travail prend toute la largeur.',
+    options: [{ value: 'bar', label: 'rangés en haut' }, { value: 'menu', label: 'dans le menu Koala' }, { value: 'dock', label: 'dans un dock, en bas' }],
+  },
   menuCollapsed: {
-    category: 'menu', type: 'toggle', default: false, label: 'Menu replié', say: 'Le menu de gauche est', on: 'replié', off: 'ouvert', help: 'Une colonne étroite, avec les icônes et les noms.',
+    category: 'menu', type: 'toggle', default: false, label: 'Menu replié', say: 'Le menu de gauche est', on: 'replié', off: 'ouvert', help: 'Une colonne étroite, avec les icônes et les noms.', idle: docked,
   },
   sideWidth: {
     category: 'menu', type: 'range', default: null, min: 208, max: 384, step: 8, unit: 'px', label: 'Largeur du menu', say: 'Largeur :',
-    help: 'Se règle aussi en glissant le bord du menu.', idle: (s) => s.menuCollapsed === true && 'Sans effet tant que le menu est replié.',
+    help: 'Se règle aussi en glissant le bord du menu.', idle: (s) => docked(s) || (s.menuCollapsed === true && 'Sans effet tant que le menu est replié.'),
   },
   deviceSort: {
     category: 'menu', type: 'choice', default: 'added', label: 'Ordre des équipements', say: 'Les équipements sont rangés',

@@ -76,7 +76,7 @@
 
 <style>
   /* Le plus récent devant, les suivants dépassent derrière lui ; déployée, la pile devient une colonne. */
-  .toasts { --h: 3.25rem; --gap: 0.5rem; position: fixed; right: 1.25rem; bottom: 1.25rem; z-index: 8; width: min(22rem, 100vw - 2.5rem); pointer-events: none; }
+  .toasts { --h: 3.25rem; --gap: 0.5rem; position: fixed; right: 1.25rem; bottom: calc(1.25rem + var(--dock-gap, 0px)); z-index: 8; width: min(22rem, 100vw - 2.5rem); pointer-events: none; }
   /* Longue rafale : la colonne défile, en partant du plus récent (en bas). */
   .scroll { display: flex; flex-direction: column-reverse; max-height: calc(100dvh - 6rem); pointer-events: none; }
   .scroll:has(li) { pointer-events: auto; }

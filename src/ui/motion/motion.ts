@@ -58,6 +58,15 @@ export function glide(els: HTMLElement[], change: () => void): void {
   });
 }
 
+/** Plaque d'un bouton choisi (son ::before) : elle vient de la place du précédent, from. */
+export function slidePlate(el: HTMLElement, from: DOMRect): void {
+  const duration = ms('--motion-base');
+  const to = el.getBoundingClientRect();
+  if (!duration || !to.width || !from.width) return;
+  const start = `translate(${from.x - to.x}px, ${from.y - to.y}px) scale(${from.width / to.width}, ${from.height / to.height})`;
+  el.animate({ transform: [start, 'none'] }, { duration, easing: token('--ease-out'), pseudoElement: '::before' });
+}
+
 /** Entrée ou sortie d'un élément (Svelte : interruptible, repart de l'état affiché). Durée nulle : rien à jouer. */
 const play = (duration: number, build: (o: { duration: number; easing: (t: number) => number }) => TransitionConfig): TransitionConfig =>
   duration ? build({ duration, easing: cubicOut }) : { duration: 0 };

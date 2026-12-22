@@ -63,10 +63,10 @@ describe('barre du projet (points 8, 9, 17)', () => {
     expect(within(dialog).getByRole('button', { name: 'Télécharger le projet (.json)' })).toBeTruthy();
   });
 
-  it('le nom du projet rétrécit sous 1184 px ; les boutons de fichier passent à la ligne si besoin', () => {
+  it('le nom du projet rétrécit sous 1184 px ; les groupes passent à la ligne si besoin', () => {
     const css = source('src', 'ui', 'ProjectBar.svelte');
-    expect(css).toMatch(/\.file \{[^}]*flex-wrap: wrap/);
-    expect(css).toMatch(/@media \(max-width: 74rem\) \{[^@]*\.name input \{[^}]*width/);
+    expect(css).toMatch(/\.bar \{[^}]*flex-wrap: wrap/);
+    expect(css).toMatch(/@media \(max-width: 74rem\) \{[^@]*\.doc \{[^}]*flex-basis: 12rem/);
   });
 });
 
@@ -124,11 +124,10 @@ describe('styles (points 15, 19, 25, 28)', () => {
   it('texte d’exemple lisible en thème sombre', () => {
     expect(theme).toMatch(/::placeholder \{ color: var\(--muted\); opacity: 1; \}/);
   });
-  it('le bouton « Plan d’adressage » a un léger fond au repos', () => {
+  it('les vues du menu : sans cadre au repos, comme les équipements, fond au survol', () => {
     const ws = source('src', 'ui', 'Workspace.svelte');
-    const rule = /\.plan-link \{([^}]*)\}/.exec(ws)![1];
-    expect(rule).not.toMatch(/background: transparent/);
-    expect(rule).toMatch(/background: /);
+    expect(/\.plan-link \{([^}]*)\}/.exec(ws)![1]).toMatch(/border-color: transparent;[^}]*background: none/);
+    expect(ws).toMatch(/\.plan-link:hover \{[^}]*background: var\(--bg\)/);
   });
   it('le bouton d’aide ne déborde plus sur le champ en dessous', () => {
     const help = source('src', 'ui', 'HelpTip.svelte');

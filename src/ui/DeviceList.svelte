@@ -52,7 +52,7 @@
       <span class="bin" aria-hidden="true"><span>Supprimer</span></span>
       <button type="button" class="card {d.kind}" class:current aria-current={current ? 'true' : undefined}
         aria-keyshortcuts="Alt+ArrowUp Alt+ArrowDown Delete" {@attach (el) => swipe(el, () => remove(d.id))}
-        onkeydown={(e) => { if (e.key === 'Delete') { e.preventDefault(); remove(d.id); } }} data-device-id={d.id} title={[settings.menuCollapsed && `${deviceName(d)} (${modelName(d.model)})`, project.devices.length > 1 && 'Alt + ↑/↓ pour changer d’équipement'].filter(Boolean).join('\n') || undefined} onclick={() => selectDevice(d.id)}>
+        onkeydown={(e) => { if (e.key === 'Delete') { e.preventDefault(); remove(d.id); } }} data-device-id={d.id} title={[(settings.menuCollapsed || settings.nav === 'dock') && `${deviceName(d)} (${modelName(d.model)})`, project.devices.length > 1 && 'Alt + ↑/↓ pour changer d’équipement'].filter(Boolean).join('\n') || undefined} onclick={() => selectDevice(d.id)}>
         <DeviceIcon kind={d.kind} />
         <span class="names">
           <span class="line"><strong class="host">{deviceName(d)}</strong><StatusBadge deviceId={d.id} compact /></span>
@@ -95,7 +95,6 @@
   li:global([data-swipe='armed']) .bin { background: #b3261e; color: #fff; }
   li:global([data-swipe]) .card { position: relative; background: var(--rail); border-color: var(--rail-muted); }
   li:global([data-swipe]) .card.current { background: var(--rail-on); }
-  :global(.collapsed) .bin span { display: none; }
   /* Poignée : dans la marge gauche de la carte, sans place à elle. Au doigt, seule à ne pas faire défiler. */
   .grip {
     position: absolute; inset: 0 auto 0 0; width: 1.2rem; display: flex; align-items: center; justify-content: flex-start; padding: 0 0 0 0.15rem;
@@ -138,6 +137,7 @@
   .actions button { flex: 1 0 auto; }
   /* Menu replié (paramètres) : pictogramme, nom court dessous, état réduit à son signe. Le reste est lu et dans l'infobulle. */
   @media (min-width: 56.26rem) {
+    :global(.collapsed) .bin span { display: none; }
     :global(.collapsed) .card { position: relative; flex-direction: column; gap: 0.2rem; padding: 0.4rem 0.2rem; text-align: center; }
     :global(.collapsed) .names { width: 100%; }
     :global(.collapsed) .line { justify-content: center; flex-wrap: nowrap; }

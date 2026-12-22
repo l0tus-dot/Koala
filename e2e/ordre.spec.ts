@@ -182,9 +182,10 @@ test.describe('petit écran tactile', () => {
     await touch('touchEnd');
     expect(await names(page)).toBe(['N11', 'N12', 'N10', ...all.slice(3)].join(' '));
 
-    // Au bord du bas, la page défile jusqu'à la dernière place.
+    // Au bord du bas, la page défile jusqu'à la dernière place, dans la colonne de droite.
     const h = (await grip(page, 'N11').boundingBox())!;
     await swipe(h.x + 12, h.y + h.height / 2, 690);
+    await touch('touchMove', 330, 690);
     await expect.poll(() => page.locator('li[data-drag]').evaluate((e: HTMLElement) => e.style.order), { timeout: 10_000 }).toBe('30');
     await touch('touchEnd');
     expect((await names(page)).endsWith('N25 N11')).toBe(true);
