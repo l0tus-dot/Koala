@@ -90,6 +90,7 @@ export function openProject(p: Project, resumed = false): void {
   portMemory.clear();
   alertFocus.message = null;
   notice.error = '';
+  told = { tab: false, refused: false };
   // Changement d'écran : le focus ira sur le titre du plan ou de l'équipement affiché.
   formFocus.pending = true;
   startFocus.pending = false;
@@ -176,6 +177,29 @@ function keepDraft(snap: Project): boolean {
   if (!saveDraft(snap)) return false;
   kept = snap;
   return true;
+}
+
+const TAB = 'Un autre onglet de Koala garde son travail à la place de celui-ci. Enregistre ce projet dans un fichier, puis ferme l’un des deux onglets.';
+const REFUSED = 'Le navigateur n’arrive plus à garder ton travail (stockage plein ou bloqué). Enregistre ce projet dans un fichier.';
+/** Messages déjà affichés pour ce projet : jamais répétés à chaque touche. */
+let told = { tab: false, refused: false };
+
+/** Sauvegarde automatique : un refus se dit pendant le travail, pas seulement en partant. */
+function autosave(snap: Project): void {
+  if (keepDraft(snap)) {
+    told.refused = false;
+    if (notice.error === REFUSED) notice.error = '';
+  } else if (snap !== erased && !told.refused && projectHasContent()) {
+    told.refused = true;
+    notice.error = REFUSED;
+  }
+}
+
+/** Un autre onglet vient d'écrire le brouillon : si ce n'est pas ce projet, une panne ici le perdrait. */
+function otherTabWrote(): void {
+  if (told.tab || !snapshot || !projectHasContent() || isDraft(snapshot)) return;
+  told.tab = true;
+  notice.error = TAB;
 }
 
 /** Enregistre tout de suite le projet affiché ; false si le navigateur refuse. */
@@ -708,13 +732,14 @@ export function initAutosave(): void {
     $effect(() => {
       const snap = snapshot;
       if (!snap) return;
-      const timer = setTimeout(() => keepDraft(snap), 500);
+      const timer = setTimeout(() => autosave(snap), 500);
       return () => clearTimeout(timer);
     });
   });
   // Page fermée, rechargée ou passée en arrière-plan : la dernière frappe est enregistrée sans attendre.
   window.addEventListener('storage', (e) => {
     if (e.key === null || (e.key === DRAFT_KEY && e.newValue === null)) erased = snapshot === kept ? snapshot : null;
+    else if (e.key === DRAFT_KEY) otherTabWrote();
   });
   window.addEventListener('pagehide', saveNow);
   // Onglet fermé alors que ce travail serait perdu (même règle que « Accueil », plus les mots de passe jamais gardés) :
