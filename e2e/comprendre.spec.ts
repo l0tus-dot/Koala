@@ -7,6 +7,7 @@ test.beforeEach(async ({ page }) => {
   await page.goto('/');
   await page.getByRole('button', { name: 'Passer', exact: true }).click();
   await page.getByRole('button', { name: 'Voir un exemple' }).click();
+  await page.getByRole('button', { name: 'Lycée' }).click();
 });
 
 test('tester une ACL : la règle qui décide s’allume, une règle masquée est signalée', async ({ page }) => {

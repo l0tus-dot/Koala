@@ -43,19 +43,33 @@ describe('accueil', () => {
   it('« Voir un exemple » ouvre le réseau du lycée, complet et sans alerte', async () => {
     render(App);
     const example = screen.getByRole('button', { name: 'Voir un exemple' });
-    expect(document.getElementById(example.getAttribute('aria-describedby')!)?.textContent).toMatch(/lycée/);
+    expect(document.getElementById(example.getAttribute('aria-describedby')!)?.textContent).toMatch(/^6 réseaux/);
+    expect(example.getAttribute('aria-expanded')).toBe('false');
     await fireEvent.click(example);
+    expect(example.getAttribute('aria-expanded')).toBe('true');
+    await fireEvent.click(screen.getByRole('button', { name: 'Lycée' }));
     await waitFor(() => expect(app.project?.devices.map((d) => d.hostname)).toEqual(['R1', 'SW1', 'SW2']));
     expect(alerts()).toEqual([]);
+  });
+
+  it('« Voir un exemple » se replie au second clic', async () => {
+    render(App);
+    const example = screen.getByRole('button', { name: 'Voir un exemple' });
+    await fireEvent.click(example);
+    await fireEvent.click(example);
+    expect(example.getAttribute('aria-expanded')).toBe('false');
+    expect(screen.queryByRole('button', { name: 'Lycée' })).toBeNull();
   });
 
   it('« Voir un exemple » rouvre toujours l’exemple d’origine, même modifié avant', async () => {
     render(App);
     await fireEvent.click(screen.getByRole('button', { name: 'Voir un exemple' }));
+    await fireEvent.click(screen.getByRole('button', { name: 'Lycée' }));
     app.project!.devices[0].hostname = 'MODIFIE';
     closeProject();
     localStorage.clear();
     await fireEvent.click(await screen.findByRole('button', { name: 'Voir un exemple' }));
+    await fireEvent.click(screen.getByRole('button', { name: 'Lycée' }));
     await waitFor(() => expect(app.project?.devices[0].hostname).toBe('R1'));
   });
 
@@ -65,10 +79,11 @@ describe('accueil', () => {
     saveDraft(p);
     render(App);
     await fireEvent.click(screen.getByRole('button', { name: 'Voir un exemple' }));
+    await fireEvent.click(screen.getByRole('button', { name: 'Lycée' }));
     await answerDialog('Garder');
     expect(app.project).toBeNull();
     expect(loadDraft()?.name).toBe('Mon TP');
-    await fireEvent.click(screen.getByRole('button', { name: 'Voir un exemple' }));
+    await fireEvent.click(screen.getByRole('button', { name: 'Lycée' }));
     await answerDialog('Remplacer le brouillon');
     await waitFor(() => expect(app.project?.devices).toHaveLength(3));
   });

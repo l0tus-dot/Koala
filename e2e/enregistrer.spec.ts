@@ -13,6 +13,7 @@ test('enregistrer dans un fichier choisi, puis le remplacer sans redemander où'
   await page.goto('/');
   await page.getByRole('button', { name: 'Passer' }).click();
   await page.getByRole('button', { name: /^Voir un exemple/ }).click();
+  await page.getByRole('button', { name: 'Lycée' }).click();
   await page.getByRole('textbox', { name: 'Nom du projet' }).fill('Essai');
   const save = page.getByRole('button', { name: 'Enregistrer', exact: true });
   await expect(save).toHaveAttribute('title', 'Changements à enregistrer dans un fichier');
@@ -48,6 +49,7 @@ test('panneau de configuration : les outils d’un bloc apparaissent au survol e
   await page.goto('/');
   await page.getByRole('button', { name: 'Passer' }).click();
   await page.getByRole('button', { name: /^Voir un exemple/ }).click();
+  await page.getByRole('button', { name: 'Lycée' }).click();
   await page.locator('.card', { hasText: 'SW1' }).first().click();
   const block = page.locator('article[data-block="base"]');
   const copy = block.getByRole('button', { name: /^Copier/ });

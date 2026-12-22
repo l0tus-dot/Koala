@@ -1,16 +1,16 @@
 <script lang="ts">
   import { spotlight } from './motion/motion';
-  import { onMount } from 'svelte';
-  import example from '../../docs/exemples/lycee-koala.json?raw';
+  import { onMount, tick } from 'svelte';
   import { newProject } from '../model/factories';
   import { loadDraft } from '../persistence/draft';
-  import { parseProjectFile } from '../persistence/file';
   import { APP_VERSION, BUILD_DATE } from '../version';
   import { KOALA } from './logo';
   import Decor from './Decor.svelte';
+  import ExampleList from './ExampleList.svelte';
+  import { EXAMPLES, type Example } from './examples';
   import OpenFile from './OpenFile.svelte';
   import SettingsButton from './SettingsButton.svelte';
-  import { confirmReplace, createDevice, hasPasswords, keptCopy, notice, openProject, previousProject, resumePrevious, startFocus } from './state.svelte';
+  import { confirmReplace, createDevice, hasPasswords, keptCopy, openProject, previousProject, resumePrevious, startFocus } from './state.svelte';
   import { plural } from './devices';
 
   let draft = $state.raw(loadDraft());
@@ -30,11 +30,21 @@
   async function startProject() {
     if (await confirmReplace()) openProject(newProject('Mon projet', 'project'));
   }
-  /** Le TP du lycée (docs/exemples), relu à chaque fois : toujours l'exemple d'origine. Ses mots de passe sont fictifs. */
-  async function startExample() {
-    const result = parseProjectFile(example);
-    if (!result.ok) notice.error = result.error;
-    else if (await confirmReplace()) openProject(result.project);
+  async function startExample(e: Example) {
+    if (!(await confirmReplace())) return;
+    openProject(e.open());
+    // La liste dépasse un petit écran : le projet s'ouvre en haut, pas là où l'on avait défilé.
+    await tick();
+    document.documentElement.scrollTop = 0;
+  }
+  let examples = $state(false);
+  let ask = $state<HTMLElement>();
+  /** Hauteur du titre avant d'ouvrir la liste : la colonne n'est pas recentrée, le bouton reste sous la souris. */
+  let hold = $state(0);
+
+  function toggleExamples() {
+    if (!examples) hold = ask?.offsetTop ?? 0;
+    examples = !examples;
   }
   let singleChoice = $state(false);
 
@@ -49,7 +59,7 @@
 </script>
 
 <!-- Un autre onglet a gardé son travail : « Reprendre » propose celui-là, pas une ancienne copie. -->
-<svelte:window onstorage={() => { draft = loadDraft(); previous = previousProject(); }} />
+<svelte:window onstorage={() => { draft = loadDraft(); previous = previousProject(); }} onresize={() => (hold = 0)} />
 
 <!-- Deux zones : à gauche ce que fait Koala (marque, phrase, schéma décoratif), à droite les actions. -->
 <div class="start">
@@ -76,8 +86,8 @@
   </section>
 
   <Decor zone="page" area="1 / 2 / 2 / 3" />
-  <main class="side">
-    <h2>Que veux-tu faire ?<Decor zone="title" /></h2>
+  <main class="side" class:held={examples && hold > 0} style:--hold="{hold}px">
+    <h2 bind:this={ask}>Que veux-tu faire ?<Decor zone="title" /></h2>
     {#if draft}
       <button class="act main" title={hasPasswords(copy) ? 'Les mots de passe restent tant que cet onglet est ouvert.' : 'Gardé dans ce navigateur, sauf les mots de passe.'} aria-labelledby="start-resume" aria-describedby="start-resume-desc" onclick={() => draft && openProject(copy ?? draft, true)}>
         <svg class="ic" viewBox="0 0 28 28" aria-hidden="true" focusable="false"><g fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M5 14a9 9 0 1 0 3-6.7" /><path d="M5 5v4h4" /></g></svg>
@@ -109,12 +119,14 @@
         <button onclick={() => startSingle('router')}>Un routeur</button>
       </div>
     {/if}
-    <button class="act spot" {@attach spotlight} aria-labelledby="start-example" aria-describedby="start-example-desc" onclick={startExample}>
+    <button class="act spot" {@attach spotlight} aria-labelledby="start-example" aria-describedby="start-example-desc" aria-expanded={examples}
+      aria-controls={examples ? 'example-list' : undefined} onclick={toggleExamples}>
       <svg class="ic" viewBox="0 0 28 28" aria-hidden="true" focusable="false"><g fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 14s4-7 11-7 11 7 11 7-4 7-11 7S3 14 3 14z" /><circle cx="14" cy="14" r="3" /></g></svg>
       <span class="txt"><strong id="start-example">Voir un exemple</strong>
-        <span class="desc" id="start-example-desc">Le réseau d’un lycée, déjà configuré : 1 routeur, 2 switchs</span></span>
-      {@render chevron()}
+        <span class="desc" id="start-example-desc">{EXAMPLES.length} réseaux déjà configurés, du plus simple au plus complexe</span></span>
+      {@render chevron(examples)}
     </button>
+    {#if examples}<div class="examples" id="example-list"><ExampleList onpick={startExample} /></div>{/if}
     <button class="act spot" {@attach spotlight} aria-labelledby="start-open" aria-describedby="start-open-desc" onclick={(e) => opener?.open(e.currentTarget)}>
       <svg class="ic" viewBox="0 0 28 28" aria-hidden="true" focusable="false"><path d="M4 7h7l2 2h11v12H4z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" /></svg>
       <span class="txt"><strong id="start-open">Ouvrir un projet</strong>
@@ -178,8 +190,14 @@
   .act.main:hover { border-color: var(--text); }
   .previous { align-self: start; justify-self: start; }
   .kinds { display: flex; flex-wrap: wrap; gap: 0.6rem; padding-left: 3.4rem; }
+  .side.held { justify-content: flex-start; padding-top: var(--hold); }
+  .examples { padding-left: 3.4rem; }
   .foot { display: flex; flex-wrap: wrap; align-items: center; gap: 0.6rem 1rem; margin-top: 1.5rem; }
   .version { margin: 0; color: var(--muted); font-size: 0.8rem; }
+  /* La liste d'exemples allonge la page : le panneau reste en vue, s'il tient dans la fenêtre. */
+  @media (min-width: 56.26rem) and (min-height: 44rem) {
+    .hero { position: sticky; top: 0; align-self: start; min-height: 100dvh; box-sizing: border-box; }
+  }
   /* Écran étroit : le panneau passe au-dessus, plus compact. */
   @media (max-width: 56.25rem) {
     .start { grid-template-columns: 1fr; }
@@ -190,6 +208,7 @@
   }
   /* Téléphone : le schéma (décoratif) laisse la place aux actions dès le premier écran. */
   @media (max-width: 600px) {
+    .examples { padding-left: 0; }
     .topo { display: none; }
     .lead { font-size: 1.15rem; }
     h1 { font-size: 2rem; }

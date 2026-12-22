@@ -383,3 +383,10 @@ Un mouvement explique un changement d'état, répond au geste tout de suite et s
 - **Don't** laisser un brin sans ID écrit à côté.
 - **Don't** ajouter dégradé, ombre portée ou texture décorative ailleurs que dans `Decor.svelte`.
 - **Don't** charger une police, une image ou un script distant.
+
+### Exemples de l'accueil
+
+- « Voir un exemple » déplie sa liste sur place, comme « Un seul équipement » ; le bouton ne bouge pas.
+- Trois niveaux, puis la taille (Petit : 2 équipements au plus, Moyen : 6 au plus, Grand). Pas de filtre : la liste tient d'un regard.
+- La vignette est le vrai schéma du projet en miniature (rond : routeur, rectangle : switch), jamais un dessin à part.
+- Un nouvel exemple s'ajoute dans `src/ui/examples.ts` ; `tests/ui/examples.test.ts` refuse une alerte, un câble incomplet ou un mauvais rang.

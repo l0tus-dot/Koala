@@ -10,7 +10,10 @@ async function open(page: Page, nav: string, single = false) {
   if (single) {
     await page.locator('[aria-labelledby="start-single"]').click();
     await page.getByRole('button', { name: 'Un switch' }).click();
-  } else await page.getByRole('button', { name: 'Voir un exemple' }).click();
+  } else {
+    await page.getByRole('button', { name: 'Voir un exemple' }).click();
+    await page.getByRole('button', { name: 'Lycée' }).click();
+  }
 }
 
 /** Les trois dispositions des boutons (Paramètres, « Disposition des boutons »), du téléphone au grand écran. */
