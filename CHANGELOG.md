@@ -20,6 +20,10 @@
 - **Ctrl+Z** annule toujours la dernière modification, dans les formulaires comme dans le schéma ; Ctrl+Y ou Ctrl+Maj+Z la rétablit. Avant, dans les formulaires, il ne ramenait que l'équipement supprimé dont le message était affiché. Dans un champ de texte, il reste celui du navigateur.
 - **Annuler une suppression** au clavier rend aussi les réglages mis de côté de l'équipement et la rubrique ouverte.
 
+### À savoir
+
+- Le testeur d'ACL n'a pas été comparé à Packet Tracer, et les configurations complètes du 3650 et du 4331 n'y ont pas encore été collées. Rien n'a été essayé sur de vrais appareils.
+
 ## 2.1.0 (décembre 2026)
 
 ### Ajouté

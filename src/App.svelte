@@ -22,9 +22,11 @@
     const dt = e.dataTransfer;
     return !!dt && ([...(dt.types ?? [])].includes('Files') || (dt.files?.length ?? 0) > 0);
   }
+  const saveOpen = () => !!document.querySelector('dialog.save[open]');
   function onDragEnter(e: DragEvent) {
     if (!hasFiles(e)) return;
     e.preventDefault();
+    if (saveOpen()) return;
     depth++;
   }
   function onDragLeave(e: DragEvent) {
@@ -38,7 +40,7 @@
     e.preventDefault();
     depth = 0;
     // Préconfiguration ou « Enregistrer » ouvert : rien ne s'ouvre derrière (le navigateur n'ouvre pas non plus le fichier, preventDefault).
-    if (welcome.open || document.querySelector('dialog.save[open]')) return;
+    if (welcome.open || saveOpen()) return;
     const file = e.dataTransfer?.files?.[0];
     if (file && (await confirmReplace())) await openFile(file);
   }

@@ -4,7 +4,7 @@ Koala écrit pour toi la configuration Cisco IOS d'un switch ou d'un routeur (VL
 
 ## Utiliser Koala
 
-**Le fichier unique** : ouvre le fichier `koala-2.1.0.html` dans Chrome, Edge ou Firefox, par un double-clic. Rien à installer. Tu peux le copier sur une clé USB.
+**Le fichier unique** : ouvre le fichier `koala-2.2.0.html` dans Chrome, Edge ou Firefox, par un double-clic. Rien à installer. Tu peux le copier sur une clé USB.
 
 **L'application installée** : si Koala est en ligne, ouvre cette adresse puis clique sur l'icône « Installer » de la barre d'adresse de Chrome ou d'Edge. Koala s'ouvre ensuite comme un programme, depuis le menu Démarrer ou le bureau.
 
@@ -12,7 +12,7 @@ Ensuite :
 1. **Nouveau projet** (plusieurs équipements) ou **Un seul équipement** ;
 2. remplis le formulaire ; les alertes indiquent ce qui manque ou ce qui coince ;
 3. **Copier**, puis colle dans la CLI de l'équipement (réponds `no` au dialogue initial d'un routeur neuf) ;
-4. **Enregistrer** garde ton projet dans un fichier `.json`, que tu rouvres avec **Ouvrir** ou en le glissant dans la fenêtre ;
+4. **Enregistrer** garde ton projet dans un fichier `.json` (avec Chrome ou Edge, à l'endroit que tu choisis), que tu rouvres avec **Ouvrir** ou en le glissant dans la fenêtre ;
 5. **Accueil** ramène à l'écran de départ ; ton travail en cours est gardé et se reprend avec **Reprendre**. Les **mots de passe** reviennent aussi tant que l'onglet n'est ni fermé ni rechargé.
 
 Le bouton **Paramètres** (accueil et barre du projet) règle le thème, les décorations, la taille du texte, le menu, la configuration affichée et les valeurs de départ des nouveaux équipements. À la première visite, une courte préconfiguration propose les principaux réglages (elle se relance dans les paramètres). Tes choix restent dans ce navigateur ; **Exporter mes paramètres** les emporte sur un autre ordinateur, **Tout effacer** nettoie un ordinateur partagé. Les options pas encore ajoutées sont listées dans [docs/options-parametres.md](docs/options-parametres.md).

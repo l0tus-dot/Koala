@@ -212,6 +212,8 @@ it('« Annuler » puis échec de l’écriture : pas de vieux message à la réo
 it('fichier déposé pendant que « Enregistrer » est ouvert : ignoré', async () => {
   await openSave();
   const file = new File([JSON.stringify({ ...validProject(), name: 'Déposé' })], 'b.json');
+  await fireEvent.dragEnter(window, { dataTransfer: { files: [file], types: ['Files'] } });
+  expect(document.body.textContent).not.toContain('Dépose le fichier');
   await fireEvent.drop(window, { dataTransfer: { files: [file], types: ['Files'] } });
   await new Promise((r) => setTimeout(r, 20));
   expect(screen.queryByRole('button', { name: 'Remplacer le projet' })).toBeNull();
