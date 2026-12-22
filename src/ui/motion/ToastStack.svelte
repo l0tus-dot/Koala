@@ -34,24 +34,13 @@
     const to = rest ? region?.querySelector<HTMLElement>(`[data-toast="${rest.id}"] .close`) : before;
     if (to?.isConnected) to.focus();
   }
-
-  /** Ctrl+Z hors d'un champ de texte : annule la dernière suppression. */
-  function onkeydown(e: KeyboardEvent) {
-    if (!(e.ctrlKey || e.metaKey) || e.shiftKey || e.altKey || e.key.toLowerCase() !== 'z') return;
-    if ((e.target as Element).closest?.('input:not([type="checkbox"], [type="radio"]), textarea, select, dialog')) return;
-    const last = toasts.list.find((t) => t.undo);
-    if (!last) return;
-    e.preventDefault();
-    undoToast(last.id);
-  }
 </script>
 
-<svelte:window {onkeydown} />
 <svelte:document onvisibilitychange={() => (hidden = document.hidden)} />
 
 <!-- Annonces à part : chaque message y entre une seule fois, quoi que fasse la pile à l'écran. -->
 <div class="visually-hidden" role="log" aria-live="polite" aria-relevant="additions">
-  {#each toasts.list as t (t.id)}<p>{t.text}.{t.undo ? ' Ctrl+Z pour annuler.' : ''}</p>{/each}
+  {#each toasts.list as t (t.id)}<p>{t.text}.</p>{/each}
 </div>
 
 <section bind:this={region} class="toasts" class:open aria-label="Messages" style:--count={toasts.list.length}
@@ -65,7 +54,7 @@
         <div class="toast" transition:rise
           onkeydown={(e) => { if (e.key === 'Escape') { e.stopPropagation(); close(t.id); } }}>
           <span class="text" title={t.text}>{t.text}</span>
-          {#if t.undo}<button type="button" class="quiet" title="Ctrl+Z" aria-label="Annuler : {t.text}" onclick={() => undoToast(t.id)}>Annuler</button>{/if}
+          {#if t.undo}<button type="button" class="quiet" aria-label="Annuler : {t.text}" onclick={() => undoToast(t.id)}>Annuler</button>{/if}
           <button type="button" class="icon-btn close" aria-label="Fermer : {t.text}" title="Fermer" onclick={() => close(t.id)}>✕</button>
         </div>
       </li>

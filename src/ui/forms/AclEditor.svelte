@@ -1,11 +1,14 @@
 <script lang="ts">
-  import { tick } from 'svelte';
+  import { tick, untrack } from 'svelte';
   import Field from './Field.svelte';
+  import { ruleText } from '../../generators/cisco-ios/acl';
   import { newAclRule } from '../../model/factories';
   import type { Acl, Project } from '../../model/types';
+  import { decide } from '../../validation/acl-match';
   import type { Alert } from '../../validation/types';
   import { fieldAlerts } from '../state.svelte';
   import AclRuleRow from './AclRuleRow.svelte';
+  import AclTester, { packetOf, readPacket } from './AclTester.svelte';
   import FieldAlerts from './FieldAlerts.svelte';
   import { aclShortRef, changeAclNaming, changeAclType, describedBy, focusRow } from './helpers';
 
@@ -25,6 +28,10 @@
   /** Règles passées d'étendue à standard : protocole, destination et port sont gardés mais ignorés. */
   const ignored = $derived(acl.type === 'standard' && typed
     && acl.rules.some((r) => r.protocol !== 'ip' || r.dst.kind !== 'any' || (r.port !== null && r.port !== undefined)));
+  /** Paquet essayé sur l'ACL, et la règle qui en décide. */
+  let packet = $state(untrack(() => packetOf(deviceId, acl.id)));
+  const read = $derived(readPacket(acl, packet));
+  const verdict = $derived(packet.open && typeof read !== 'string' ? decide(acl, read) : null);
   let rows = $state<HTMLElement>();
   let addButton = $state<HTMLButtonElement>();
   /** Focus d'une ligne de règle : son premier champ (pas les boutons ↑ ↓ ✕ de l'en-tête). */
@@ -107,16 +114,20 @@
   <div class="rules" bind:this={rows}>
     {#each acl.rules as rule, k (rule)}
       <AclRuleRow {acl} {rule} {k} {project} list={fieldAlerts(all, deviceId, `acls[${i}].rules[${k}]`, true)}
-        onmove={move} onremove={removeRule} />
+        lit={verdict?.kind === 'rule' && verdict.k === k} onmove={move} onremove={removeRule} />
     {/each}
   </div>
+  {#if packet.open && acl.type !== '' && acl.rules.some((r) => ruleText(acl, r) !== null)}<p class="hint end" class:lit={verdict?.kind === 'end'}>Fin de l’ACL : tout le reste est refusé (règle invisible).</p>{/if}
   <div class="actions"><button type="button" class="add" bind:this={addButton} onclick={addRule}><span class="plus">+</span> Règle</button></div>
+  <AclTester {acl} bind:form={packet} missing={typeof read === 'string' ? read : null} {verdict} />
 </div>
 
 <style>
   .acl { display: block; container: acl / inline-size; margin: 0.5rem 0; padding: 0.4rem 0.6rem; border: 1px solid var(--border); border-radius: 6px; }
   .head { display: flex; align-items: center; justify-content: space-between; gap: 0.4rem; }
   .title { font-weight: 600; font-size: 0.9rem; }
+  .end { padding: 0.2rem 0.5rem; border-left: 4px solid transparent; }
+  .end.lit { border-left-color: var(--danger); background: var(--danger-bg); color: var(--danger); }
   /* Autant de colonnes que la largeur le permet (3 au plus) : « standard (source seule) » reste lisible en entier. */
   .ident { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(13rem, 100%), 1fr)); gap: 0.4rem 0.6rem; align-items: end; margin: 0.3rem 0; }
 </style>

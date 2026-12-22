@@ -23,11 +23,12 @@ function run(id: number) {
   t.handle = setTimeout(() => closeToast(id), t.left);
 }
 
-export function toast(text: string, undo?: () => void): void {
+export function toast(text: string, undo?: () => void): number {
   const id = next++;
   toasts.list.unshift({ id, text, undo });
   timers.set(id, { left: TOAST_TIME, since: 0 });
   if (!paused) run(id);
+  return id;
 }
 
 export function closeToast(id: number): void {

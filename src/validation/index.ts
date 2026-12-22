@@ -22,11 +22,36 @@ const RULES: Rule[] = [
   ...planRules, ...deviceRules, ...l3Rules, ...addressRules, ...gatewayRules, ...linkRules, ...dhcpRules, ...securityRules, ...natRules, ...aclRules, ...aclTrafficRules, ...ripRules, ...routeRules,
 ];
 
+/** Alertes du projet. Une correction qui ferait naître une autre alerte n'est pas proposée. */
+export function validateProject(p: Project): Alert[] {
+  const list = check(p);
+  const place = (a: Alert) => JSON.stringify([a.code, a.deviceId, a.field]);
+  const count = (alerts: Alert[]) => {
+    const n = new Map<string, number>();
+    for (const a of alerts) n.set(place(a), (n.get(place(a)) ?? 0) + 1);
+    return n;
+  };
+  const before = count(list);
+  /** Plusieurs alertes proposent souvent la même correction : elle n'est essayée qu'une fois. */
+  const tried = new Map<string, boolean>();
+  for (const a of list) {
+    if (!a.fix) continue;
+    const key = JSON.stringify([a.code, a.deviceId, a.fix.label]);
+    if (!tried.has(key)) {
+      const copy = structuredClone(p);
+      a.fix.apply(copy);
+      tried.set(key, [...count(check(copy))].every(([k, n]) => n <= (before.get(k) ?? 0)));
+    }
+    if (!tried.get(key)) delete a.fix;
+  }
+  return list;
+}
+
 /**
  * Concatène tous les contrôles. Ne lève jamais : un contrôle qui plante est signalé par une alerte
  * « validation-internal » (et journalisé) sans empêcher les autres de s'exécuter.
  */
-export function validateProject(p: Project): Alert[] {
+function check(p: Project): Alert[] {
   const out: Alert[] = [];
   for (const rule of RULES) {
     try {

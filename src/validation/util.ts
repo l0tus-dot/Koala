@@ -1,22 +1,23 @@
 import { broadcastOf, classfulNetwork, isPrivateIp, networkOf, overlaps, parseCidr, parseIp } from '../addressing/ip';
 import { l3Subnets, routingSviVlans, switchL3, writtenRoute } from '../generators/cisco-ios/l3';
 import type { Device, Project, SwitchDevice } from '../model/types';
-import type { Alert, AlertCode } from './types';
+import type { Alert, AlertCode, Fix } from './types';
 
 /** Un contrôle : une fonction pure qui renvoie ses alertes. */
 export type Rule = { name: string; run: (p: Project) => Alert[] };
 
-function make(level: Alert['level'], code: AlertCode, message: string, deviceId?: string, field?: string): Alert {
+function make(level: Alert['level'], code: AlertCode, message: string, deviceId?: string, field?: string, fix?: Fix): Alert {
   const a: Alert = { level, code, message };
   if (deviceId !== undefined) a.deviceId = deviceId;
   if (field !== undefined) a.field = field;
+  if (fix) a.fix = fix;
   return a;
 }
 
-export const error = (code: AlertCode, message: string, deviceId?: string, field?: string): Alert =>
-  make('error', code, message, deviceId, field);
-export const warning = (code: AlertCode, message: string, deviceId?: string, field?: string): Alert =>
-  make('warning', code, message, deviceId, field);
+export const error = (code: AlertCode, message: string, deviceId?: string, field?: string, fix?: Fix): Alert =>
+  make('error', code, message, deviceId, field, fix);
+export const warning = (code: AlertCode, message: string, deviceId?: string, field?: string, fix?: Fix): Alert =>
+  make('warning', code, message, deviceId, field, fix);
 
 /** Nom lisible d'un équipement pour les messages. */
 export const label = (d: Device): string => d.hostname.trim() || '(équipement sans nom)';

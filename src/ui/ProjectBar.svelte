@@ -1,16 +1,19 @@
 <script lang="ts">
-  import { onMount } from 'svelte';
+  import { onMount, tick } from 'svelte';
   import { projectFileName, serializeProject } from '../persistence/file';
   import AlertBanner from './AlertBanner.svelte';
   import AlertList from './AlertList.svelte';
   import { saveText } from './config-export';
+  import { redo, redoLabel, undo, undoLabel } from './history.svelte';
   import { KOALA } from './logo';
   import MarkerButton from './MarkerButton.svelte';
+  import { closeToast, toast } from './motion/toasts.svelte';
   import OpenFile from './OpenFile.svelte';
   import SettingsButton from './SettingsButton.svelte';
+  import { cancelDraft, schema } from './schema/schema.svelte';
   import { dismiss } from './dismiss';
   import { settings, settingsPage } from './settings.svelte';
-  import { alertPanel, app, closeProject, confirmLeave, hasChanges, hasPasswords, markSaved, projectSnapshot } from './state.svelte';
+  import { alertPanel, app, closeProject, confirmLeave, focusInList, hasChanges, hasPasswords, markSaved, projectSnapshot } from './state.svelte';
 
   /** Disposition « menu Koala » : Accueil, Ouvrir et Paramètres sont sous le nom. */
   const inMenu = $derived(settings.nav === 'menu');
@@ -23,6 +26,39 @@
   let saveButton = $state<HTMLButtonElement>();
   let passwordBox = $state<HTMLInputElement>();
   let dialog = $state<HTMLDialogElement>();
+
+  /** Message « Rien à… » affiché : un seul à la fois. */
+  let idle: number | null = null;
+  /** Annule ou rétablit la dernière modification, où qu'elle soit, et la nomme : elle peut toucher un équipement non affiché. */
+  function step(back: boolean) {
+    // Un brouillon de câble n'est pas une étape : il est oublié, rien d'enregistré ne change.
+    if (schema.draft) {
+      cancelDraft();
+      if (back) return;
+    }
+    const had = back ? undoLabel() : redoLabel();
+    const label = back ? undo() : redo();
+    if (idle !== null) closeToast(idle);
+    idle = null;
+    if (label) toast(`${back ? 'Annulé' : 'Rétabli'} : ${label}`);
+    // Refusé par le navigateur : déjà dit par l'historique.
+    else if (!had) idle = toast(back ? 'Rien à annuler' : 'Rien à rétablir');
+  }
+  /** Ctrl+Z, Ctrl+Maj+Z, Ctrl+Y ; dans un champ de texte, ils restent au navigateur. */
+  async function onkeydown(e: KeyboardEvent) {
+    const key = e.key.toLowerCase();
+    if (!app.project || !(e.ctrlKey || e.metaKey) || e.altKey || (key !== 'z' && key !== 'y')) return;
+    if ((e.target as Element).closest?.('input:not([type="checkbox"], [type="radio"]), textarea, dialog')) return;
+    e.preventDefault();
+    const known = new Set(app.project.devices.map((d) => d.id));
+    const inList = !!document.activeElement?.closest('.card');
+    step(key === 'z' && !e.shiftKey);
+    // Depuis la liste : le focus suit l'équipement qui revient.
+    const back = inList && app.project.devices.find((d) => !known.has(d.id));
+    if (!back) return;
+    await tick();
+    focusInList(`.card[data-device-id="${back.id}"]`);
+  }
 
   function closeMenu(back: boolean) {
     if (!menu) return;
@@ -108,6 +144,13 @@
 {#snippet logo()}<svg viewBox="0 0 256 190" aria-hidden="true" focusable="false"><path fill="currentColor" fill-rule="evenodd" d={KOALA} /></svg>Koala{/snippet}
 {#snippet alertZone()}<div class="alerts" {@attach dismiss(closeAlerts)}><AlertBanner /><AlertList /></div>{/snippet}
 
+{#snippet steps(name: string, key: string, label: string | null, back: boolean, path: string)}
+  <button type="button" class="icon-btn" aria-label={label ? `${name} : ${label}` : `Rien à ${name.toLowerCase()}`} title={label ? `${name} : ${label} (${key})` : `Rien à ${name.toLowerCase()}`}
+    aria-disabled={!label} onclick={() => step(back)}><svg viewBox="0 0 20 20" width="18" height="18" aria-hidden="true" focusable="false"><path d={path} /></svg></button>
+{/snippet}
+
+<svelte:window {onkeydown} />
+
 {#if app.project}
   <!-- Rangés par portée : sortir du projet, le projet et ses alertes, l'application. Sur téléphone, le nom passe en première ligne : le clavier suit (reading-flow), sauf sur Firefox et Safari, qui gardent l'ordre du code. -->
   <header class="top" bind:this={top}>
@@ -124,6 +167,11 @@
       <div class="doc">
         <label class="name"><span class="visually-hidden">Nom du projet</span>
           <input type="text" title="Nom du projet" bind:value={app.project.name} /></label>
+        <!-- data-keep-draft : avec un câble en cours, la flèche oublie ce câble et rien d'autre. -->
+        <div class="steps" data-keep-draft>
+          {@render steps('Annuler', 'Ctrl+Z', schema.draft ? 'câble en cours' : undoLabel(), true, 'M7.5 4L3.5 8l4 4M4 8h8a4.5 4.5 0 010 9H8')}
+          {@render steps('Rétablir', 'Ctrl+Y', redoLabel(), false, 'M12.5 4l4 4-4 4M16 8H8a4.5 4.5 0 000 9h4')}
+        </div>
         {#if !inMenu}{@render save()}{/if}
       </div>
       {@render alertZone()}
@@ -165,6 +213,9 @@
   .bar:not(.compact) .doc { padding-left: 1.25rem; border-left: 1px solid var(--border); }
   .name { flex: 1; min-width: 0; }
   .name input { width: 100%; font-weight: 600; text-overflow: ellipsis; }
+  .steps { display: flex; gap: 0.1rem; }
+  .steps [aria-disabled='true'] { opacity: 0.5; cursor: default; }
+  .steps path { fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
   .last, .compact .alerts { margin-left: auto; }
   /* Place réservée : rien ne bouge quand le point apparaît. */
   .dot { display: inline-block; width: 0.5rem; height: 0.5rem; margin-left: 0.4rem; border-radius: 50%; background: var(--accent); opacity: 0; scale: 0.6; transition: opacity var(--motion-base) var(--ease-out), scale var(--motion-base) var(--ease-out); }

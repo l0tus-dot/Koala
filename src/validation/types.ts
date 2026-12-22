@@ -1,3 +1,5 @@
+import type { Project } from '../model/types';
+
 export type AlertCode =
   | 'ip-invalid' | 'vlan-id-invalid' | 'vlan-duplicate' | 'network-overlap'
   | 'gateway-outside-network' | 'ip-duplicate' | 'hostname-invalid' | 'hostname-duplicate'
@@ -18,7 +20,7 @@ export type AlertCode =
   | 'nat-static-steals-pat' | 'nat-no-default-route' | 'nat-static-duplicate' | 'nat-roles-without-nat'
   | 'nat-empty' | 'nat-static-local-duplicate' | 'nat-source-unknown' | 'nat-inside-not-translated'
   | 'acl-type-invalid' | 'acl-number-range' | 'acl-name-invalid' | 'acl-name-changed' | 'acl-duplicate' | 'acl-nat-conflict'
-  | 'acl-empty' | 'acl-no-permit' | 'acl-addr-invalid' | 'acl-addr-misaligned' | 'acl-net-unknown' | 'acl-port-invalid'
+  | 'acl-empty' | 'acl-no-permit' | 'acl-addr-invalid' | 'acl-addr-misaligned' | 'acl-net-unknown' | 'acl-port-invalid' | 'acl-rule-shadowed'
   | 'acl-binding-missing' | 'acl-binding-direction' | 'acl-iface-unknown' | 'acl-binding-duplicate' | 'acl-vty-extended'
   | 'acl-blocks-dhcp' | 'acl-blocks-rip' | 'acl-vty-no-permit' | 'acl-switch-extended' | 'acl-unused' | 'acl-bindings-ignored'
   | 'l3-ignored' | 'l3-svi-not-created' | 'l3-svi-no-gateway' | 'l3-svi-mgmt' | 'l3-svi-duplicate'
@@ -31,10 +33,14 @@ export type AlertCode =
   | 'model-unknown'
   | 'validation-internal';
 
+/** Correction en un clic, quand la réponse ne fait pas de doute. label : tout ce qu'elle fait ; apply : sur le projet reçu, jamais sur la copie validée. */
+export type Fix = { label: string; apply: (p: Project) => void };
+
 export type Alert = {
   level: 'error' | 'warning';
   code: AlertCode;
   message: string;
   deviceId?: string;
   field?: string;
+  fix?: Fix;
 };

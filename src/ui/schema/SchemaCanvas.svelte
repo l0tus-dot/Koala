@@ -5,7 +5,6 @@
   import type { Place } from '../../model/types';
   import { fade } from 'svelte/transition';
   import { DEVICE_KINDS } from '../devices';
-  import { redo, undo } from '../history.svelte';
   import { ms } from '../motion/motion';
   import { facePorts } from '../ports';
   import { alerts } from '../state.svelte';
@@ -298,20 +297,6 @@
     e.preventDefault();
     e.stopPropagation();
   }
-  /** Annuler, rétablir : avant l'annulation des messages (ToastStack), et jamais pendant la saisie d'un texte. */
-  function onhistory(e: KeyboardEvent) {
-    const key = e.key.toLowerCase();
-    if (!(e.ctrlKey || e.metaKey) || e.altKey || (key !== 'z' && key !== 'y')) return;
-    if ((e.target as Element).closest?.('input:not([type="checkbox"], [type="radio"]), textarea, dialog')) return;
-    e.preventDefault();
-    e.stopPropagation();
-    // Un brouillon n'est pas une étape : l'annuler ne touche pas à ce qui est enregistré.
-    if (schema.draft) return cancelDraft();
-    const back = key === 'z' && !e.shiftKey;
-    const label = back ? undo() : redo();
-    schema.said = label ? `${back ? 'Annulé' : 'Rétabli'} : ${label}.` : `Rien à ${back ? 'annuler' : 'rétablir'}.`;
-  }
-
   const A11Y = {
     'node.a11yDescription.default': 'Entrée pour choisir l’équipement, flèches pour le déplacer, L pour tirer un câble, Suppr pour le supprimer, Échap pour renoncer.',
     'node.a11yDescription.keyboardDisabled': '',
@@ -321,7 +306,7 @@
   };
 </script>
 
-<svelte:window onkeydowncapture={(e) => { onescape(e); onhistory(e); }} onpointerdowncapture={outside} onclickcapture={(e) => { if (!e.detail) outside(e); }} {onpointerup} onpointercancel={() => { press = null; if (schema.linkPort) stopLink(); }} />
+<svelte:window onkeydowncapture={onescape} onpointerdowncapture={outside} onclickcapture={(e) => { if (!e.detail) outside(e); }} {onpointerup} onpointercancel={() => { press = null; if (schema.linkPort) stopLink(); }} />
 
 <!-- Raccourcis délégués : les touches viennent des équipements et des câbles, qui sont interactifs. -->
 <!-- svelte-ignore a11y_no_noninteractive_element_interactions -->

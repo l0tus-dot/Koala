@@ -15,8 +15,8 @@
   import SwitchFields from './forms/SwitchFields.svelte';
   import { shared } from './motion/shared.svelte';
   import { askConfirm } from './confirm.svelte';
-  import { act, undo, undoLabel } from './history.svelte';
-  import { clearToasts, toast } from './motion/toasts.svelte';
+  import { act, offerUndo } from './history.svelte';
+  import { clearToasts } from './motion/toasts.svelte';
   import { convertModel } from './ports';
   import SectionNav from './SectionNav.svelte';
   import SettingSearch from './SettingSearch.svelte';
@@ -37,17 +37,16 @@
   /** Change de modèle en une étape annulable ; dit ce qui a été renommé, puisque d'autres équipements peuvent changer aussi. */
   function switchModel(key: string) {
     if (key === device.model) return;
-    const label = `Modèle de ${nameOf(device)}`;
     let done = { renamed: 0, left: 0 };
     picked = [];
-    if (!act(label, () => { done = convertModel(project, device, key, portMemory); })) return;
+    if (!act(`Modèle de ${nameOf(device)}`, () => { done = convertModel(project, device, key, portMemory); })) return;
     clearToasts(); // leur « Annuler » viserait la mauvaise étape, ou d'anciens ports
     if (!(done.renamed || done.left)) return;
     const parts = [
       done.renamed && `${plural(done.renamed, 'port')} ${done.renamed > 1 ? 'renommés' : 'renommé'}`,
       done.left && `${plural(done.left, 'ligne')} à revoir`,
     ].filter(Boolean);
-    toast(parts.join(' ; '), () => { if (undoLabel() === label) undo(); });
+    offerUndo(parts.join(' ; '));
   }
   const modelList = $derived(fieldAlerts(all, device.id, 'model'));
 

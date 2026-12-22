@@ -1,7 +1,10 @@
 <script lang="ts">
+  import { flushSync, tick } from 'svelte';
   import type { Alert } from '../validation/types';
   import { countLevels, deviceName, plural } from './devices';
-  import { alertPanel, alerts, app, goToAlert, localMessage, orderedDevices } from './state.svelte';
+  import { act, offerUndo } from './history.svelte';
+  import { toast } from './motion/toasts.svelte';
+  import { alertPanel, alerts, app, flushAlerts, goToAlert, localMessage, orderedDevices } from './state.svelte';
 
   /**
    * Liste détaillée des alertes, dépliée par-dessus la page, sous la barre du projet (qui la referme, voir dismiss) ; une alerte cliquable mène au champ. Rangées par
@@ -31,6 +34,21 @@
     goToAlert(a);
   }
 
+  /** Corrige en une étape annulable. L'alerte affichée peut dater d'une frappe : elle est recherchée dans la liste à jour. */
+  async function repair(a: Alert, e: MouseEvent) {
+    const buttons = () => [...document.querySelectorAll<HTMLElement>('#alert-list .link')];
+    const at = buttons().findIndex((b) => b.parentElement === (e.currentTarget as HTMLElement).parentElement);
+    flushSync();
+    flushAlerts();
+    const fix = alerts().find((x) => x.code === a.code && x.deviceId === a.deviceId && x.field === a.field && x.fix?.label === a.fix!.label)?.fix;
+    if (!fix) return void toast('Cette alerte est déjà réglée : rien n’a changé');
+    if (!act(fix.label, () => fix.apply(app.project!))) return;
+    offerUndo(`Corrigé : ${fix.label}`);
+    await tick();
+    // L'alerte corrigée n'est plus là : le focus va à la suivante, sinon au bouton « Annuler » de la barre.
+    (buttons()[Math.min(at, buttons().length - 1)] ?? document.querySelector<HTMLElement>('.steps button'))?.focus();
+  }
+
   /** Sous le résumé des alertes, sans sortir de la barre (voir left). */
   function under(node: HTMLElement) {
     node.style.setProperty('--at', `${document.getElementById('alert-toggle')?.parentElement?.offsetLeft ?? 0}px`);
@@ -50,6 +68,7 @@
               {:else}
                 <span><b>{a.level === 'error' ? 'Erreur' : 'Attention'}</b> {localMessage(a)}</span>
               {/if}
+              {#if a.fix}<button type="button" class="small fix" onclick={(e) => repair(a, e)}>{a.fix.label}</button>{/if}
             </li>
           {/each}
         </ul>
@@ -75,6 +94,7 @@
   /* La couleur est sur le mot seul : la liste reste lisible même longue. */
   li > span, li > .link { display: block; width: 100%; padding: 0.3rem 0.5rem; border-radius: 6px; border-color: transparent; background: transparent; text-align: left; color: var(--text); font-weight: 400; }
   li > .link:hover { background: color-mix(in srgb, var(--accent) 10%, transparent); }
+  .fix { margin: 0 0.5rem 0.4rem; }
   b { margin-right: 0.3rem; }
   .err b { color: var(--danger); }
   .warn b { color: var(--warn); }

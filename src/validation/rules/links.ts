@@ -1,11 +1,11 @@
 import { modelPorts, normalizePortSpec } from '../../catalog/ports';
 import { formatIp, networkOf } from '../../addressing/ip';
 import { l3WrittenSubnets, routedPorts, switchL3, writtenSvis } from '../../generators/cisco-ios/l3';
-import { configuredAccess, configuredTrunks, writtenAllowed } from '../../generators/cisco-ios/switch';
+import { configuredAccess, configuredTrunks, createdVlans, writtenAllowed } from '../../generators/cisco-ios/switch';
 import { roasIds, validIface } from '../../generators/cisco-ios/router-ifaces';
 import type { Device, LinkRef, Project } from '../../model/types';
 import { isUsableVlanId } from '../../model/vlan';
-import type { Alert } from '../types';
+import type { Alert, Fix } from '../types';
 import { error, label, planIds, warning } from '../util';
 import type { Rule } from '../util';
 
@@ -147,6 +147,8 @@ function trunkNoVlan(p: Project): Alert[] {
       d.id, `trunks[${d.trunks.indexOf(trunk)}].allowedVlans`)));
 }
 
+const vlans = (ids: number[]): string => `${ids.length > 1 ? 'les VLAN' : 'le VLAN'} ${ids.join(', ')}`;
+
 /** VLAN étiqueté du ROAS que le trunk relié ne transporte pas (absent du plan : vlan-not-in-plan ; trunk vide : trunk-no-vlan). */
 function linkRoasVlanMissing(p: Project): Alert[] {
   const plan = planIds(p);
@@ -156,10 +158,23 @@ function linkRoasVlanMissing(p: Project): Alert[] {
     const { ids, nativeVlan } = roasIds(r);
     const missing = ids.filter((id) => id !== nativeVlan && plan.has(id) && id !== trunk.native && !trunk.allowed.includes(id));
     if (missing.length === 0) return [];
-    const list = `${missing.length > 1 ? 'les VLAN' : 'le VLAN'} ${missing.join(', ')}`;
+    const lost = missing.filter((id) => id !== 1 && !createdVlans(p, sw).includes(id));
+    const create = !lost.length ? '' : lost.length === missing.length ? ` et ${lost.length > 1 ? 'les' : 'le'} créer sur ${label(sw)}`
+      : ` et créer ${vlans(lost)} sur ${label(sw)}`;
+    const fix: Fix | undefined = missing.every(isUsableVlanId) ? {
+      label: `Autoriser ${vlans(missing)} sur ${iface}${create}`,
+      apply: (q) => {
+        const s = q.devices.find((d) => d.id === sw.id);
+        const t = s?.kind === 'switch' && s.trunks.find((x) => samePort(s, x.iface, iface));
+        if (!t) return;
+        t.allowedVlans.push(...missing.filter((id) => !t.allowedVlans.includes(id)));
+        s.vlanIds.push(...lost.filter((id) => !s.vlanIds.includes(id)));
+      },
+    } : undefined;
+    const list = vlans(missing);
     return [warning('link-roas-vlan-missing',
       `${portName(sw, iface)} et ${portName(r, ea.kind === 'trunk' ? l.link.iface : l.iface)} : le routeur dessert ${list} (ROAS), mais le trunk ne ${missing.length > 1 ? 'les ' : "l'"}autorise pas : ${missing.length > 1 ? 'leurs' : 'ses'} postes ne joindront pas leur passerelle.`,
-      sw.id, `trunks[${sw.trunks.findIndex((t) => samePort(sw, t.iface, iface))}].allowedVlans`)];
+      sw.id, `trunks[${sw.trunks.findIndex((t) => samePort(sw, t.iface, iface))}].allowedVlans`, fix)];
   });
 }
 

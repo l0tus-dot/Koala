@@ -19,12 +19,12 @@ beforeEach(() => {
 afterEach(() => { cleanup(); closeProject(); settingsPage.open = settingsPage.back = false; settings.nav = 'bar'; settings.menuCollapsed = false; });
 
 const bar = () => within(screen.getByRole('banner'));
-const names = () => bar().getAllByRole('button').map((b) => b.textContent?.trim());
+const names = () => bar().getAllByRole('button').map((b) => b.textContent?.trim() || b.getAttribute('aria-label'));
 const side = () => within(screen.getByRole('navigation', { name: 'Projet' }));
 
 describe('barre rangée (disposition d’origine)', () => {
   it('sortir à gauche, le projet et ses alertes au milieu, les réglages au bout', () => {
-    expect(names()).toEqual(['Accueil', 'Ouvrir', 'Enregistrer', expect.stringContaining('Afficher les alertes'), 'Paramètres']);
+    expect(names()).toEqual(['Accueil', 'Ouvrir', 'Rien à annuler', 'Rien à rétablir', 'Enregistrer', expect.stringContaining('Afficher les alertes'), 'Paramètres']);
     const save = bar().getByRole('button', { name: 'Enregistrer' });
     expect(save.parentElement!.contains(bar().getByLabelText('Nom du projet'))).toBe(true);
   });
@@ -81,7 +81,7 @@ describe('disposition « menu Koala »', () => {
   beforeEach(async () => { settings.nav = 'menu'; await tick(); });
 
   it('Accueil, Ouvrir et Paramètres sont dans le menu ; Enregistrer et les alertes restent visibles', async () => {
-    expect(names()).toEqual(['Koala', expect.stringContaining('Afficher les alertes'), 'Enregistrer']);
+    expect(names()).toEqual(['Koala', 'Rien à annuler', 'Rien à rétablir', expect.stringContaining('Afficher les alertes'), 'Enregistrer']);
     expect(menu().getAttribute('aria-expanded')).toBe('false');
     await fireEvent.click(menu());
     expect(menu().getAttribute('aria-expanded')).toBe('true');
@@ -118,7 +118,7 @@ describe('disposition « dock »', () => {
     expect(document.querySelector('.workspace.docked')).not.toBeNull();
     for (const name of [/^Plan d'adressage/, 'Schéma', 'Configurations', /^SW1/, /^R1/, '+ Switch', '+ Routeur']) expect(side().getByRole('button', { name })).toBeTruthy();
     expect(screen.queryByRole('separator', { name: 'Largeur du menu' })).toBeNull();
-    expect(names()).toEqual(['Accueil', 'Ouvrir', 'Enregistrer', expect.stringContaining('Afficher les alertes'), 'Paramètres']);
+    expect(names()).toEqual(['Accueil', 'Ouvrir', 'Rien à annuler', 'Rien à rétablir', 'Enregistrer', expect.stringContaining('Afficher les alertes'), 'Paramètres']);
   });
 
   it('« menu replié » n’y change rien, et l’infobulle d’une carte donne le modèle', async () => {

@@ -1,6 +1,5 @@
 <script lang="ts">
   import { onDestroy } from 'svelte';
-  import { redo, redoLabel, undo, undoLabel } from '../history.svelte';
   import { DEVICE_KINDS } from '../devices';
   import DeviceIcon from '../DeviceIcon.svelte';
   import SearchField from '../SearchField.svelte';
@@ -10,7 +9,7 @@
   import { schemaImage } from './export-image';
   import { add, arrange, filterOptions, schema, select } from './schema.svelte';
 
-  /** Outils du schéma, sur une ligne : ajouter, chercher, filtrer, ranger, revenir en arrière, exporter. */
+  /** Outils du schéma, sur une ligne : ajouter, chercher, filtrer, ranger, exporter. */
   const groups = $derived(schema.project ? filterOptions(schema.project) : []);
   const none = $derived(!schema.nodes.length);
   /** Rang du résultat montré ; Entrée passe au suivant. */
@@ -71,12 +70,6 @@
     {/each}
   </select>
   <span class="gap"></span>
-  <button type="button" class="icon-btn" aria-label={undoLabel() ? `Annuler : ${undoLabel()}` : 'Annuler'} title={undoLabel() ? `Annuler : ${undoLabel()} (Ctrl+Z)` : 'Rien à annuler'} disabled={!undoLabel()} onclick={() => undo()}>
-    <svg viewBox="0 0 20 20" width="18" height="18" aria-hidden="true" focusable="false"><path d="M7.5 4L3.5 8l4 4M4 8h8a4.5 4.5 0 010 9H8" /></svg>
-  </button>
-  <button type="button" class="icon-btn" aria-label={redoLabel() ? `Rétablir : ${redoLabel()}` : 'Rétablir'} title={redoLabel() ? `Rétablir : ${redoLabel()} (Ctrl+Y)` : 'Rien à rétablir'} disabled={!redoLabel()} onclick={() => redo()}>
-    <svg viewBox="0 0 20 20" width="18" height="18" aria-hidden="true" focusable="false"><path d="M12.5 4l4 4-4 4M16 8H8a4.5 4.5 0 000 9h4" /></svg>
-  </button>
   <button type="button" class="small" disabled={none} title="Ranger les équipements d’après leurs câbles et leurs zones" onclick={arrangeAll}>Organiser</button>
   <button type="button" class="small" disabled={none || busy} title="Tout le schéma en image PNG" onclick={save}>Exporter l’image</button>
 </div>
@@ -89,5 +82,4 @@
   small { color: var(--muted); white-space: nowrap; }
   select { max-width: 13rem; }
   .gap { flex: 1; }
-  svg path { fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
 </style>

@@ -203,7 +203,13 @@ function vlanNotOnSwitch(p: Project): Alert[] {
     const missing = (id: number, field: string, text: string): void => {
       // Le VLAN 1 existe toujours sur un switch ; le parking crée aussi le sien.
       if (isVlanId(id) && id !== 1 && plan.has(id) && !d.vlanIds.includes(id) && !created.includes(id)) {
-        out.push(error('vlan-not-on-switch', `${label(d)} : ${text} le VLAN ${id}, qui n'est pas créé sur ce switch.`, d.id, field));
+        out.push(error('vlan-not-on-switch', `${label(d)} : ${text} le VLAN ${id}, qui n'est pas créé sur ce switch.`, d.id, field, isUsableVlanId(id) ? {
+          label: `Créer le VLAN ${id} sur ${label(d)}`,
+          apply: (q) => {
+            const s = q.devices.find((x) => x.id === d.id);
+            if (s?.kind === 'switch' && !s.vlanIds.includes(id)) s.vlanIds.push(id);
+          },
+        } : undefined));
       }
     };
     d.access.forEach((a, i) => missing(a.vlanId, `access[${i}].vlanId`, `les ports « ${a.ports} » sont dans`));

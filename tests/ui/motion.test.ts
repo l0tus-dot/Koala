@@ -144,7 +144,7 @@ describe('annuler la suppression d’un équipement', () => {
     await fireEvent.keyDown(card(ids[1])!, { key: 'Delete' });
     await tick();
     expect(document.activeElement).toBe(card(ids[2]));
-    expect(screen.getByRole('log').textContent).toBe('SW1 supprimé. Ctrl+Z pour annuler.');
+    expect(screen.getByRole('log').textContent).toBe('SW1 supprimé.');
     await fireEvent.keyDown(document.activeElement!, { key: 'z', ctrlKey: true });
     await tick();
     expect(order()).toEqual(ids);

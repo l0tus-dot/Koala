@@ -10,9 +10,10 @@
   /**
    * Une règle d'ACL, compacte : en-tête « Règle N » avec ↑ ↓ ✕, puis deux colonnes
    * (Action | Protocole, Source | Destination, Port | Remarque) ; protocole, destination et port en étendue seulement.
+   * lit : elle décide du paquet essayé (AclTester).
    */
-  let { acl, rule, k, project, list, onmove, onremove }: {
-    acl: Acl; rule: AclRule; k: number; project: Project; list: Alert[];
+  let { acl, rule, k, project, list, lit = false, onmove, onremove }: {
+    acl: Acl; rule: AclRule; k: number; project: Project; list: Alert[]; lit?: boolean;
     onmove: (k: number, delta: -1 | 1) => void; onremove: (k: number) => void;
   } = $props();
   const uid = $props.id();
@@ -32,7 +33,7 @@
   }
 </script>
 
-<div class="entry rule">
+<div class="entry rule" class:lit class:deny={rule.action === 'deny'}>
   <div class="head">
     <span class="title">Règle {n}</span>
     <span class="tools">
@@ -78,6 +79,8 @@
 
 <style>
   .rule { grid-template-columns: 1fr 1fr; align-items: start; padding-top: 0.4rem; border-top: 1px dashed var(--border); }
+  .lit { background: var(--ok-bg); box-shadow: inset 4px 0 var(--ok); padding-left: 0.6rem; }
+  .lit.deny { background: var(--danger-bg); box-shadow: inset 4px 0 var(--danger); }
   .head { grid-column: 1 / -1; display: flex; align-items: center; justify-content: space-between; gap: 0.4rem; }
   .title { font-weight: 600; font-size: 0.85rem; }
   .tools { display: inline-flex; gap: 0.25rem; }

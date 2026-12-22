@@ -3,6 +3,7 @@ import { aclRef, aclShortRef, aclTargets, addrText, deviceAcls, inRange, ruleTex
 import { natAclWritten, validPort } from '../../generators/cisco-ios/router-ifaces';
 import { isLayer3 } from '../../catalog/models';
 import type { Acl, AclAddr, AclBinding, Device, Project, RouterDevice } from '../../model/types';
+import { shadowedBy, swallows } from '../acl-match';
 import type { Alert } from '../types';
 import { error, label, unknownPrivateNet, warning } from '../util';
 import type { Rule } from '../util';
@@ -212,6 +213,21 @@ function portInvalid(p: Project): Alert[] {
   }));
 }
 
+/** Règle d'une ACL écrite qui ne décidera jamais rien : une règle au-dessus d'elle vise déjà tout ce qu'elle vise. */
+function ruleShadowed(p: Project): Alert[] {
+  return eachAcl(p, (d, a, i) => (deviceAcls(d).some((w) => w.acl === a) ? a.rules : []).flatMap((r, k) => {
+    const j = shadowedBy(a, k);
+    if (j === null) return [];
+    const [n, by] = [`la règle ${k + 1}`, `la règle ${j + 1}`];
+    const end = swallows(a, r, a.rules[j]) ? `(${a.rules[j].action}) vise exactement le même trafic et décide avant elle. Supprime l'une des deux.`
+      : `(${a.rules[j].action}) décide avant elle. Remonte ${n} au-dessus de ${by}.`;
+    return [warning('acl-rule-shadowed', `${label(d)} : ${n} de ${aclName(a)} ${a.rules[j].action === r.action
+      ? `est inutile : ${by}, au-dessus, couvre déjà tout ce qu'elle vise.`
+      : `(${r.action}) ne s'appliquera jamais : ${by} ${end}`}`,
+      d.id, `acls[${i}].rules[${k}]`)];
+  }));
+}
+
 function bindingMissing(p: Project): Alert[] {
   return p.devices.flatMap((d) => {
     const exists = (id: string) => aclsOf(d).some((a) => a.id === id);
@@ -320,6 +336,7 @@ export const aclRules: Rule[] = [
   { name: 'acl-addr-misaligned', run: addrMisaligned },
   { name: 'acl-net-unknown', run: netUnknown },
   { name: 'acl-port-invalid', run: portInvalid },
+  { name: 'acl-rule-shadowed', run: ruleShadowed },
   { name: 'acl-binding-missing', run: bindingMissing },
   { name: 'acl-iface-unknown', run: ifaceUnknown },
   { name: 'acl-binding-direction', run: bindingDirection },

@@ -186,3 +186,17 @@ for (const width of [1280, 1024]) test(`fenêtre de ${width} px : la carte reste
   expect(c.y + c.height).toBeLessThanOrEqual(s.y + s.height);
   if (width > 1024) for (const n of nodes) expect(c.x < n.x + n.width && n.x < c.x + c.width && c.y < n.y + n.height && n.y < c.y + c.height).toBe(false);
 });
+
+test('flèche « Annuler » de la barre, câble en cours : seul le câble est oublié', async ({ page }) => {
+  await open(page, 'Ports');
+  await page.getByTitle('Nom du projet', { exact: true }).fill('Renommé');
+  await page.getByRole('button', { name: /^Trunk entre SW1 Gi0\/2 et SW2 Gi0\/1/ }).focus();
+  await page.keyboard.press('Enter');
+  await aside(page).getByRole('button', { name: 'Changer les ports ou l’usage' }).click();
+  await expect(card(page)).toHaveCount(1);
+  await page.getByRole('button', { name: 'Annuler : câble en cours' }).click();
+  await expect(card(page)).toHaveCount(0);
+  await expect(page.getByTitle('Nom du projet', { exact: true })).toHaveValue('Renommé');
+  await page.getByRole('button', { name: 'Annuler : Nom du projet' }).click();
+  await expect(page.getByTitle('Nom du projet', { exact: true })).not.toHaveValue('Renommé');
+});

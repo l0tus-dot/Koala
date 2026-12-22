@@ -3,7 +3,8 @@ import { aclTargets, deviceAcls, ruleText } from '../../generators/cisco-ios/acl
 import { l3WrittenSubnets, poolLines, switchL3 } from '../../generators/cisco-ios/l3';
 import { ripActive, ripIfaces } from '../../generators/cisco-ios/rip';
 import type { Subnet } from '../../generators/cisco-ios/router-ifaces';
-import type { Acl, AclAddr, Device, Project } from '../../model/types';
+import type { Acl, Device, Project } from '../../model/types';
+import { aims, covers, type Net, netOf } from '../acl-match';
 import type { Alert } from '../types';
 import { label, warning } from '../util';
 import type { Rule } from '../util';
@@ -12,17 +13,9 @@ import { pools } from './dhcp';
 
 /* ACL en entrée qui rejette un trafic dont l'équipement a besoin : demandes DHCP des postes, mises à jour RIP des voisins. */
 
-type Net = { ip: number; prefix: number };
 /** Trafic UDP reçu ; `src` : toutes les sources possibles. */
 type Traffic = { src: Net; dst: number; port: number };
 
-const netOf = (a: AclAddr): Net | null => {
-  if (a.kind === 'any') return { ip: 0, prefix: 0 };
-  if (a.kind === 'net') return parseCidr(a.cidr);
-  const ip = parseIp(a.ip);
-  return ip === null ? null : { ip, prefix: 32 };
-};
-const covers = (a: Net, b: Net): boolean => a.prefix <= b.prefix && inNetwork(b.ip, a.ip, a.prefix);
 const meets = (a: Net, b: Net): boolean => overlaps({ network: a.ip, prefix: a.prefix }, { network: b.ip, prefix: b.prefix });
 
 /** Rien de ce trafic ne passe. Une ACL sans « permit » écrit (acl-no-permit, acl-empty) n'est pas examinée. */
@@ -30,11 +23,7 @@ function drops(acl: Acl, t: Traffic): boolean {
   const rules = acl.rules.filter((r) => ruleText(acl, r) !== null);
   if (!rules.some((r) => r.action === 'permit')) return false;
   for (const r of rules) {
-    if (acl.type === 'extended') {
-      const dst = netOf(r.dst);
-      const udp = r.protocol === 'ip' || (r.protocol === 'udp' && (r.port ?? t.port) === t.port);
-      if (!udp || !dst || !inNetwork(t.dst, dst.ip, dst.prefix)) continue;
-    }
+    if (!aims(acl, r, { ...t, protocol: 'udp' })) continue;
     const src = netOf(r.src);
     if (src && r.action === 'permit' && meets(src, t.src)) return false;
     if (src && r.action === 'deny' && covers(src, t.src)) return true;
