@@ -230,7 +230,7 @@
             {#if settings.vlanBubble}<VlanBubble project={app.project} />{/if}
           {/key}
         {:else}
-          <p class="empty">Ajoute un équipement avec « + Switch » ou « + Routeur ».</p>
+          <p class="empty">Ajoute un équipement avec « + Switch » ou « + Routeur »<span class="in-sheet">, sous « Équipements »</span>.</p>
         {/if}
       </div>
       {#if output === 'right'}<PaneSplitter pane="form" label="Largeur du formulaire" column={3} />{/if}
@@ -289,6 +289,7 @@
   h2 { font-size: 0.8rem; font-weight: 600; color: var(--muted); text-transform: uppercase; letter-spacing: 0.04em; }
   .side h2 { margin: 1.25rem 0.25rem 0.5rem; }
   .output h2 { margin: 0 0 0.75rem; font-size: 1.15rem; color: inherit; text-transform: none; letter-spacing: normal; overflow-wrap: anywhere; }
+  .in-sheet { display: none; }
   /* Retour au formulaire : seulement quand la configuration est sous lui (écran étroit). */
   .back { display: none; margin: -0.4rem 0 0.75rem; font-size: 0.85rem; color: var(--accent); }
   .plan-link {
@@ -404,6 +405,7 @@
     .docked .sheet[aria-expanded='true'] { background: var(--bg); border-color: var(--border); }
     .docked .kit { grid-column: 1 / -1; }
     .docked .kit:not(.open) { display: none; }
+    .docked .in-sheet { display: inline; }
     .back { display: inline-block; }
     .workspace, .workspace.plan-view { grid-template-columns: 1fr; }
     .pane { overflow: visible; }

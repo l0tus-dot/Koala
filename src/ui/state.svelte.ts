@@ -536,6 +536,12 @@ export function removeDevice(id: string): () => void {
   };
 }
 
+/** Focus dans la liste des équipements. Dock sur écran étroit : liste refermée, il va au bouton qui la rouvre. */
+export function focusInList(selector: string): void {
+  const el = document.querySelector<HTMLElement>(selector);
+  (el?.checkVisibility?.() === false ? document.querySelector<HTMLElement>('.sheet') : el)?.focus();
+}
+
 /** Suppression annulable depuis le message qu'elle affiche. */
 export function deleteDevice(id: string): void {
   const device = app.project?.devices.find((d) => d.id === id);
@@ -544,11 +550,7 @@ export function deleteDevice(id: string): void {
   const undo = removeDevice(id);
   toast(`${name} supprimé`, () => {
     undo();
-    tick().then(() => {
-      const card = document.querySelector<HTMLElement>(`.card[data-device-id="${id}"]`);
-      // Dock sur écran étroit : la liste s'est refermée, le focus va au bouton qui la rouvre.
-      (card?.checkVisibility?.() === false ? document.querySelector<HTMLElement>('.sheet') : card)?.focus();
-    });
+    tick().then(() => focusInList(`.card[data-device-id="${id}"]`));
   });
 }
 

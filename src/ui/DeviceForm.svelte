@@ -21,7 +21,7 @@
   import SectionNav from './SectionNav.svelte';
   import SettingSearch from './SettingSearch.svelte';
   import { focusSetting, type Found } from './setting-index';
-  import { alertFocus, alerts, fieldAlerts, formFocus, outputPosition, planFocus, deleteDevice, duplicateDevice, portMemory, sectionMemory } from './state.svelte';
+  import { alertFocus, alerts, fieldAlerts, formFocus, outputPosition, planFocus, deleteDevice, duplicateDevice, focusInList, portMemory, sectionMemory } from './state.svelte';
 
   /** Formulaire d'un équipement ; recréé à chaque changement d'équipement (bloc {#key} de Workspace). */
   let { device, project }: { device: Device; project: Project } = $props();
@@ -150,7 +150,7 @@
     if (!ok) return;
     deleteDevice(id);
     await tick();
-    document.querySelector<HTMLElement>('.card[aria-current="true"], .add-switch')?.focus();
+    focusInList('.card[aria-current="true"], .add-switch');
   }
 </script>
 

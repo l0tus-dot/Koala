@@ -1,13 +1,16 @@
 import { expect, test, type Page } from '@playwright/test';
 
-async function open(page: Page, nav: string) {
+async function open(page: Page, nav: string, single = false) {
   await page.goto('/');
   await page.getByRole('button', { name: 'Passer', exact: true }).click();
   await page.getByRole('button', { name: 'Paramètres', exact: true }).click();
   await page.getByRole('button', { name: /^Menu et navigation/ }).click();
   await page.locator(`label[data-text="${nav}"]`).click();
   await page.getByRole('button', { name: "Revenir à l'accueil" }).click();
-  await page.getByRole('button', { name: 'Voir un exemple' }).click();
+  if (single) {
+    await page.locator('[aria-labelledby="start-single"]').click();
+    await page.getByRole('button', { name: 'Un switch' }).click();
+  } else await page.getByRole('button', { name: 'Voir un exemple' }).click();
 }
 
 /** Les trois dispositions des boutons (Paramètres, « Disposition des boutons »), du téléphone au grand écran. */
@@ -90,5 +93,27 @@ test.describe('petite fenêtre', () => {
     expect(box.y + box.height).toBeLessThanOrEqual(dock.y);
     await toast.getByRole('button', { name: 'Annuler' }).click();
     await expect(sheet).toBeFocused();
+  });
+
+  test('dock : supprimer depuis le formulaire garde le focus', async ({ page }) => {
+    await open(page, 'dans un dock, en bas');
+    const sheet = page.getByRole('button', { name: 'Équipements', exact: true });
+    await sheet.click();
+    await page.locator('.card', { hasText: 'SW2' }).click();
+    for (let left = await page.locator('.card').count(); left > 0; left--) {
+      await page.locator('.device-form').getByRole('button', { name: /^Supprimer/ }).first().click();
+      await page.getByRole('dialog').getByRole('button', { name: /^Supprimer/ }).click();
+      await expect(page.locator('.card')).toHaveCount(left - 1);
+      await expect(sheet).toBeFocused();
+    }
+  });
+
+  test('dock, équipement seul supprimé : le message dit où sont les boutons', async ({ page }) => {
+    await open(page, 'dans un dock, en bas', true);
+    await page.locator('.device-form').getByRole('button', { name: /^Supprimer/ }).first().click();
+    await page.getByRole('dialog').getByRole('button', { name: /^Supprimer/ }).click();
+    await expect(page.locator('.empty')).toHaveText('Ajoute un équipement avec « + Switch » ou « + Routeur », sous « Équipements ».', { useInnerText: true });
+    await page.setViewportSize({ width: 1440, height: 850 });
+    await expect(page.locator('.empty')).toHaveText('Ajoute un équipement avec « + Switch » ou « + Routeur ».', { useInnerText: true });
   });
 });
