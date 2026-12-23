@@ -256,6 +256,7 @@ export function convertModel(p: Project, d: Device, key: string, stash: Stash): 
   if (d.kind === 'switch') for (const row of d.access) row.ports = next(row.ports);
   // Bouts d'en face, partie L3 ignorée comprise : un câble peut n'être décrit que là.
   for (const { link } of p.devices.flatMap(wired)) if (link?.deviceId === d.id) link.iface = next(link.iface);
+  for (const { link } of p.hosts ?? []) if (link?.deviceId === d.id) link.iface = next(link.iface);
   const rip = d.kind === 'router' ? d.rip : d.l3?.rip;
   for (const x of [...(rip?.passive ?? []), ...(d.aclBindings ?? [])]) {
     const [port, ...sub] = x.iface.split('.'); // « Gi0/0.10 » : sous-interface

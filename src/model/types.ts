@@ -69,4 +69,12 @@ export type RouterDevice = DeviceBase & {
   acls?: Acl[]; aclBindings?: AclBinding[]; vtyAcl?: string;
 };
 export type Device = SwitchDevice | RouterDevice;
-export type Project = { app: 'koala'; schemaVersion: 1; name: string; mode: 'project' | 'single'; vlans: Vlan[]; devices: Device[]; zones?: Zone[] };
+/** Poste ou serveur du schéma : aucune commande Cisco. Son VLAN, son masque et sa passerelle se lisent sur le port où il est branché (hostNet). */
+export type Host = {
+  id: string; name: string; kind: 'pc' | 'server';
+  link?: LinkRef;                            // port du switch ou du routeur ; décrit de ce seul côté
+  dhcp: boolean; ip: string;                 // ip sans masque, gardée mais ignorée en DHCP
+  dns: string;                               // '' : celui du pool DHCP de son réseau
+  pos?: Place; facePos?: Place; zone?: string;
+};
+export type Project = { app: 'koala'; schemaVersion: 1; name: string; mode: 'project' | 'single'; vlans: Vlan[]; devices: Device[]; zones?: Zone[]; hosts?: Host[] };

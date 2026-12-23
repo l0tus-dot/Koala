@@ -20,7 +20,7 @@
     <ul class="rows">
       {#each list as r, i (i)}<li><button type="button" class="row act" onclick={() => r.device && show([r.device])}>{r.text}</button></li>{/each}
     </ul>
-    {#if schema.remarks.length > list.length}<button type="button" class="small quiet" onclick={() => (all = true)}>Voir les {schema.remarks.length - list.length} autres</button>{/if}
+    {#if schema.remarks.length > list.length}<button type="button" class="small quiet" onclick={() => (all = true)}>{schema.remarks.length - list.length > 1 ? `Voir les ${schema.remarks.length - list.length} autres` : 'Voir la dernière'}</button>{/if}
   {:else if p.devices.length > 1}
     <p class="hint">Tout est relié, et aucun équipement n’est un point de passage unique.</p>
   {/if}

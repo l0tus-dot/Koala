@@ -141,10 +141,9 @@ export function eraseAll(): void {
   }
 }
 
-/** Le projet courant contient des VLAN ou des équipements. */
-function projectHasContent(): boolean {
-  return !!app.project && (app.project.vlans.length > 0 || app.project.devices.length > 0);
-}
+/** Un projet contient des VLAN, des équipements ou des machines. */
+const hasContent = (p: Project): boolean => p.vlans.length > 0 || p.devices.length > 0 || !!p.hosts?.length;
+const projectHasContent = (): boolean => !!app.project && hasContent(app.project);
 
 /**
  * Avant de remplacer le projet courant (Ouvrir, glisser-déposer) : confirmation s'il n'est pas vide.
@@ -158,7 +157,7 @@ export async function confirmReplace(): Promise<boolean> {
   replacing = false;
   const open = !!app.project;
   const current = open ? projectSnapshot()! : loadDraft();
-  if (!current || (open ? !projectHasContent() : current.vlans.length === 0 && current.devices.length === 0)) return true;
+  if (!current || !hasContent(open ? app.project! : current)) return true;
   const what = open ? 'projet' : 'brouillon';
   const ask = (detail: string) => askConfirm({
     title: `Remplacer le ${what} « ${current.name} » ?`, detail, confirm: `Remplacer le ${what}`, cancel: 'Garder', danger: true,
@@ -550,6 +549,9 @@ export function removeDevice(id: string): () => void {
   project.devices = project.devices.filter((d) => d.id !== id);
   // Les liens des autres équipements vers celui-ci ne mènent plus nulle part : retirés.
   for (const d of project.devices) linkHolders(d).forEach(unlink);
+  // Ses machines restent, débranchées.
+  const plugged = (project.hosts ?? []).flatMap((h) => (h.link?.deviceId === id ? [{ id: h.id, link: h.link }] : []));
+  for (const h of project.hosts ?? []) if (h.link?.deviceId === id) delete h.link;
   for (const [key, v] of portMemory) {
     if (key.startsWith(`${id} `)) {
       stash.push([key, v]);
@@ -590,6 +592,10 @@ export function removeDevice(id: string): () => void {
       if (!to || project.devices.some((d) => d.id === to.deviceId)) continue;
       removed.links.get(to.deviceId)?.push({ holder, link: to });
       delete holder.link;
+    }
+    for (const { id: host, link } of plugged) {
+      const h = project.hosts?.find((x) => x.id === host);
+      if (h && !h.link) h.link = link;
     }
     for (const [key, v] of stash) portMemory.set(key, v);
     if (shown.section) sectionMemory[id] = shown.section;

@@ -92,7 +92,7 @@
       <button class="act main" title={hasPasswords(copy) ? 'Les mots de passe restent tant que cet onglet est ouvert.' : 'Gardé dans ce navigateur, sauf les mots de passe.'} aria-labelledby="start-resume" aria-describedby="start-resume-desc" onclick={() => draft && openProject(copy ?? draft, true)}>
         <svg class="ic" viewBox="0 0 28 28" aria-hidden="true" focusable="false"><g fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M5 14a9 9 0 1 0 3-6.7" /><path d="M5 5v4h4" /></g></svg>
         <span class="txt"><strong id="start-resume">Reprendre « {draft.name} »</strong>
-          <span class="desc" id="start-resume-desc">{plural(draft.vlans.length, 'VLAN')} · {plural(draft.devices.length, 'équipement')} · {hasPasswords(copy) ? 'mots de passe compris jusqu’à la fermeture de l’onglet' : 'sans les mots de passe'}</span></span>
+          <span class="desc" id="start-resume-desc">{plural(draft.vlans.length, 'VLAN')} · {plural(draft.devices.length, 'équipement')}{draft.hosts?.length ? ` · ${plural(draft.hosts.length, 'machine')}` : ''} · {hasPasswords(copy) ? 'mots de passe compris jusqu’à la fermeture de l’onglet' : 'sans les mots de passe'}</span></span>
         {@render chevron()}
       </button>
     {/if}

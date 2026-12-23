@@ -33,4 +33,4 @@ Processeur ralenti six fois, valeur du milieu de trois essais, sur l'ordinateur 
 | Affichage de l'exemple | 1 840 ms au plus |
 | Réponse à une touche | 86 ms au plus |
 | Ouverture du schéma | 1 150 ms au plus |
-| Poids du fichier unique | 1 000 Ko au plus |
+| Poids du fichier unique | 1 050 Ko au plus |

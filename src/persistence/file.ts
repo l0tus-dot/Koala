@@ -1,5 +1,5 @@
-import { newId, newRouter, newSwitch } from '../model/factories';
-import type { Acl, AclAddr, AclBinding, AclRule, Device, LinkRef, NatConfig, NatRole, NatStatic, Project, RipConfig, SwitchL3, Vlan, Zone } from '../model/types';
+import { newHost, newId, newRouter, newSwitch } from '../model/factories';
+import type { Acl, AclAddr, AclBinding, AclRule, Device, Host, LinkRef, NatConfig, NatRole, NatStatic, Project, RipConfig, SwitchL3, Vlan, Zone } from '../model/types';
 import { toIosWord } from '../generators/sanitize';
 import { APP_VERSION } from '../version';
 
@@ -251,7 +251,7 @@ function completeRouter(raw: Record<string, unknown>, device: Record<string, unk
   if (isObject(raw.nat)) device.nat = normalizeNat(raw.nat);
 }
 
-/** Équipements d'un projet : bien au-delà d'un TP, en deçà de ce qui figerait le schéma. L'application n'en crée pas davantage. */
+/** Équipements d'un projet, et autant de machines : bien au-delà d'un TP, en deçà de ce qui figerait le schéma. L'application n'en crée pas davantage. */
 export const MAX_DEVICES = 500;
 
 /** Bien au-delà d'un vrai projet : un fichier plus gros, ou des listes plus longues, figeraient la page à chaque ouverture. */
@@ -314,6 +314,16 @@ function completeDevice(raw: unknown, ids: Set<string>, zones: Set<string>): Dev
   return device as unknown as Device;
 }
 
+/** Machines : une liste illisible, ou un type inconnu, ne fait pas perdre le projet. */
+function normalizeHosts(raw: unknown, ids: Set<string>, zones: Set<string>): Host[] {
+  return (Array.isArray(raw) ? raw : []).filter(isObject).flatMap((h) => {
+    if (h.kind !== 'pc' && h.kind !== 'server') return [];
+    const host: Host = withLink({ ...normalize(h, newHost(h.kind)), id: uniqueId(h.id, ids) }, h);
+    completePlace(h, host as unknown as Record<string, unknown>, zones);
+    return [host];
+  });
+}
+
 function normalizeVlan(raw: unknown): Vlan | null {
   if (!isObject(raw)) return null;
   const v: Vlan = {
@@ -350,6 +360,7 @@ export function parseProjectFile(text: string, own = false): { ok: true; project
     return { ok: false, error: NOT_KOALA };
   }
   if (parsed.devices.length > MAX_DEVICES) return { ok: false, error: `Ce projet compte ${parsed.devices.length} équipements : Koala en ouvre ${MAX_DEVICES} équipements au plus.` };
+  if (Array.isArray(parsed.hosts) && parsed.hosts.length > MAX_DEVICES) return { ok: false, error: `Ce projet compte ${parsed.hosts.length} machines : Koala en ouvre ${MAX_DEVICES} au plus.` };
   const long = own ? undefined : tooLong(parsed);
   if (long) return { ok: false, error: `Ce fichier contient une liste de ${long} lignes, trop longue pour un projet Koala.` };
   const devices: Device[] = [];
@@ -361,6 +372,7 @@ export function parseProjectFile(text: string, own = false): { ok: true; project
     if (!device) return { ok: false, error: NOT_KOALA };
     devices.push(device);
   }
+  const hosts = normalizeHosts(parsed.hosts, ids, zoneIds);
   return {
     ok: true,
     newer: newerVersion(parsed.koalaVersion),
@@ -372,6 +384,7 @@ export function parseProjectFile(text: string, own = false): { ok: true; project
       vlans: parsed.vlans.map(normalizeVlan).filter((v): v is Vlan => v !== null),
       devices,
       ...(zones.length && { zones }),
+      ...(hosts.length && { hosts }),
     },
   };
 }
