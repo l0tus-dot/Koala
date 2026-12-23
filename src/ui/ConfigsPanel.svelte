@@ -6,6 +6,7 @@
   import { projectFileName } from '../persistence/file';
   import type { Alert } from '../validation/types';
   import CablePlan from './CablePlan.svelte';
+  import HostTable from './HostTable.svelte';
   import ConfigOptions from './ConfigOptions.svelte';
   import { hasSecret } from './highlight';
   import { FAILED, configText, confirmDespiteErrors, deviceBlocks, fileWord, saveText } from './config-export';
@@ -26,7 +27,7 @@
   let title = $state<HTMLElement>();
   // Projet ouvert directement sur cette page (paramètres) : le focus y va, comme sur le plan ou un équipement.
   // Retour sur la page : même défilement, mêmes équipements dépliés. Le volet défile ; sur écran étroit, c'est la page.
-  untrack(() => { if (configsMemory.project !== project) Object.assign(configsMemory, { project, top: 0, folded: {}, plan: false, cabled: {} }); });
+  untrack(() => { if (configsMemory.project !== project) Object.assign(configsMemory, { project, top: 0, folded: {}, plan: false, hosts: false, cabled: {} }); });
   onMount(() => {
     const pane = title?.closest('.pane') ?? document.documentElement;
     if (configsMemory.top) {
@@ -171,6 +172,7 @@
   </ConfigOptions>
   <PasteNotes devices={project.devices} />
   <CablePlan {project} />
+  <HostTable {project} />
 
   <div class="devices">
     {#each orderedDevices(project) as d (d.id)}

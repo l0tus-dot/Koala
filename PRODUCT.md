@@ -18,6 +18,7 @@ Outil local et hors ligne : rien n'est envoyé, mots de passe compris. Chaque bl
 
 ## Operating Context
 - Utilisé à côté de Packet Tracer ou d'une console série : on copie un bloc ou une configuration entière, puis on la colle.
+- Les postes et serveurs dessinés sur le schéma n'ont pas de configuration Cisco : Koala calcule le masque, la passerelle et la plage du DHCP, à écrire ou à vérifier dans « IP Configuration ».
 - Projets enregistrés en fichiers .json, rouverts plus tard ; un brouillon est gardé dans le navigateur.
 - PWA installable et fichier HTML unique (utilisable sans connexion, sur un poste de salle de TP).
 

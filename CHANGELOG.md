@@ -1,5 +1,21 @@
 # Notes de version
 
+## 2.4.0 (en préparation)
+
+### Ajouté
+
+- **Postes et serveurs** sur le schéma : bouton « Machine », ou double-clic dans le vide. Tire un câble jusqu'à un switch : Koala choisit un port libre du bon VLAN. Si ce port n'avait pas encore d'usage, il entre dans le VLAN et un message le dit, car la configuration du switch change.
+- **À écrire dans Packet Tracer** : pour chaque machine, son adresse et, calculés, le masque, la passerelle et le DNS à recopier, ou la plage que le DHCP va distribuer.
+- **Adresses des machines** (page Configurations) : le même tableau pour tout le réseau, à copier dans un compte rendu ou un tableur. Leurs câbles sont aussi dans le plan de câblage.
+- **Alertes des machines** : adresse hors de son réseau, déjà prise ou que le DHCP peut aussi donner (« Exclure » la corrige en un clic), port mal choisi, aucun DHCP pour répondre.
+- **Choisir par le nom** : les champs d'adresse des ACL, du testeur et du NAT proposent les machines à adresse fixe. Si l'une change d'adresse, Koala propose de mettre à jour les règles qui avaient l'ancienne.
+- Les six exemples ont leurs postes et serveurs. Leurs configurations Cisco n'ont pas changé.
+
+### À savoir
+
+- Les noms de champs de la fiche et le port des machines restent à vérifier dans Packet Tracer.
+- Un projet enregistré avec des machines, puis ouvert et réenregistré dans une version plus ancienne de Koala, les perd.
+
 ## 2.3.0 (décembre 2026)
 
 ### Ajouté

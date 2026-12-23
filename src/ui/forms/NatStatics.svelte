@@ -55,7 +55,7 @@
         </Field>
         <Field label="IP locale">
           {#snippet children(id)}<input class="w-ip" {id} type="text" spellcheck="false" autocapitalize="off" aria-label="IP locale du NAT statique {n}" aria-describedby={desc}
-            bind:value={s.localIp} placeholder="172.16.0.200" />{/snippet}
+            list="machines" bind:value={s.localIp} placeholder="172.16.0.200" />{/snippet}
         </Field>
         {#if s.protocol !== 'ip'}
           <Field label="Port local">

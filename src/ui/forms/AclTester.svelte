@@ -55,11 +55,11 @@
   {:else}
     <div class="entry packet">
       <Field label="Source du paquet">
-        {#snippet children(id)}<input class="w-ip" {id} type="text" inputmode="decimal" spellcheck="false" autocomplete="off" bind:value={form.src} placeholder="192.168.10.5" />{/snippet}
+        {#snippet children(id)}<input class="w-ip" {id} type="text" inputmode="decimal" spellcheck="false" autocomplete="off" list="machines" bind:value={form.src} placeholder="192.168.10.5" />{/snippet}
       </Field>
       {#if extended}
         <Field label="Destination du paquet">
-          {#snippet children(id)}<input class="w-ip" {id} type="text" inputmode="decimal" spellcheck="false" autocomplete="off" bind:value={form.dst} placeholder="10.0.0.80" />{/snippet}
+          {#snippet children(id)}<input class="w-ip" {id} type="text" inputmode="decimal" spellcheck="false" autocomplete="off" list="machines" bind:value={form.dst} placeholder="10.0.0.80" />{/snippet}
         </Field>
         <Field label="Protocole du paquet">
           {#snippet children(id)}

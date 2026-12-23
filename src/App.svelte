@@ -3,6 +3,7 @@
   import ConfirmDialog from './ui/ConfirmDialog.svelte';
   import { onPopState } from './ui/motion/shared.svelte';
   import ToastStack from './ui/motion/ToastStack.svelte';
+  import { hostName } from './ui/devices';
   import ProjectBar from './ui/ProjectBar.svelte';
   import SettingsPage from './ui/SettingsPage.svelte';
   import StartScreen from './ui/StartScreen.svelte';
@@ -74,6 +75,10 @@
     {@render error()}
     <ProjectBar />
     <Workspace />
+    <!-- Postes et serveurs à adresse fixe, proposés par leur nom dans les ACL et le NAT ; c'est l'adresse qui est enregistrée. -->
+    <datalist id="machines">
+      {#each app.project.hosts?.filter((h) => !h.dhcp && h.ip.trim()) ?? [] as h (h.id)}<option value={h.ip.trim()}>{hostName(h)}</option>{/each}
+    </datalist>
   </div>
 {:else}
   {@render error()}

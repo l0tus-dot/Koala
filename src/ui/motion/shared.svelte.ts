@@ -11,9 +11,9 @@ import { ms } from './motion';
  */
 export const shared: { id: string | null } = $state({ id: null });
 
-/** Page « Configurations », rendue telle quelle au retour : défilement, équipements dépliés, plan de câblage ouvert, câbles cochés. */
-export const configsMemory: { project: object | null; top: number; folded: Record<string, boolean>; plan: boolean; cabled: Record<string, boolean> } =
-  $state({ project: null, top: 0, folded: {}, plan: false, cabled: {} });
+/** Page « Configurations », rendue telle quelle au retour : défilement, équipements dépliés, plan de câblage et adresses des machines ouverts, câbles cochés. */
+export const configsMemory: { project: object | null; top: number; folded: Record<string, boolean>; plan: boolean; hosts: boolean; cabled: Record<string, boolean> } =
+  $state({ project: null, top: 0, folded: {}, plan: false, hosts: false, cabled: {} });
 
 /** Projet de chaque entrée de l'historique : celles d'un projet fermé ne mènent plus nulle part. */
 const keys = new WeakMap<object, string>();

@@ -19,6 +19,8 @@ Le bouton **Paramètres** (accueil et barre du projet) règle le thème, les dé
 
 La version de Koala est écrite en bas de l'écran d'accueil.
 
+Sur le **Schéma**, **Machine** ajoute un poste ou un serveur : une fois son câble tiré jusqu'à un switch, Koala calcule le masque et la passerelle à écrire dans Packet Tracer à côté de son adresse, ou la plage que lui donnera le DHCP. La page **Configurations** les réunit dans un tableau à copier.
+
 Pour découvrir Koala, **Voir un exemple** (accueil) propose six réseaux déjà configurés, classés par niveau puis par taille, d'une boulangerie à un transporteur sur quatre villes. L'énoncé de celui du lycée est dans [docs/exemples/tp-lycee-koala.md](docs/exemples/tp-lycee-koala.md).
 
 ## Hors ligne, et rien n'est envoyé

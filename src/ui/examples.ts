@@ -1,7 +1,8 @@
 import lycee from '../../docs/exemples/lycee-koala.json?raw';
-import { newAclRule, newNatConfig, newProject, newRouter, newSwitch, newSwitchL3 } from '../model/factories';
+import { newAclRule, newHost, newNatConfig, newProject, newRouter, newSwitch, newSwitchL3 } from '../model/factories';
 import type { Acl, AclAddr, AclRule, DhcpPool, Project, RouterDevice, RouterIface, SwitchDevice, TrunkPort, Vlan } from '../model/types';
 import { parseProjectFile } from '../persistence/file';
+import { onBoard } from './schema/layout';
 import { holderOf } from './schema/wires';
 
 /**
@@ -37,9 +38,9 @@ function site(word: string, domainName: string, motd: string) {
   };
 }
 
-/** Place les équipements sur le schéma, quand le placement automatique brouillerait les sites. */
+/** Place équipements et machines sur le schéma, quand le placement automatique brouillerait les sites. */
 function placed(p: Project, at: Record<string, [number, number]>): Project {
-  for (const d of p.devices) d.pos = { x: at[d.id][0], y: at[d.id][1] };
+  for (const d of onBoard(p)) d.pos = { x: at[d.id][0], y: at[d.id][1] };
   return p;
 }
 
@@ -55,11 +56,24 @@ function wired(p: Project, ...cables: string[]): Project {
   return p;
 }
 
+/** Ajoute les postes et serveurs, « NOM équipement port [adresse fixe] », dans la zone de leur équipement ; SRV- : un serveur. */
+function machines(p: Project, dns: string, ...list: string[]): Project {
+  p.hosts = list.map((line) => {
+    const [name, on, iface, ip] = line.split(' ');
+    const { id: deviceId, zone } = p.devices.find((d) => d.hostname === on)!;
+    return {
+      ...newHost(name.startsWith('SRV-') ? 'server' : 'pc'), id: name, name, dhcp: !ip, ...(ip && { ip, dns }), ...(zone && { zone }),
+      link: { deviceId, iface },
+    };
+  });
+  return p;
+}
+
 /** Un seul réseau : le routeur donne les adresses et partage Internet. */
 function boulangerie(): Project {
   const { sw, router, pool } = site('Fournil', 'boulangerie.local', 'Acces reserve a la gerante');
   const guard = () => ({ acls: [acl('BOUTIQUE', 'standard', rule('SSH depuis la boutique, jamais depuis Internet', { src: net('192.168.1.0/24') }))], vtyAcl: 'BOUTIQUE' });
-  return wired({
+  return machines(wired({
     ...newProject('Boulangerie', 'project'),
     vlans: [vlan(10, 'Boutique', '192.168.1.0/24', '192.168.1.1')],
     devices: [
@@ -77,7 +91,7 @@ function boulangerie(): Project {
         mgmt: { vlanId: 10, ip: '192.168.1.2/24', defaultGateway: '192.168.1.1' },
       }),
     ],
-  }, 'R1 Gi0/0 SW1 Gi0/1');
+  }, 'R1 Gi0/0 SW1 Gi0/1'), '9.9.9.9', 'CAISSE SW1 Fa0/1 192.168.1.10', 'PC-COMPTOIR SW1 Fa0/2', 'PC-FOURNIL SW1 Fa0/3');
 }
 
 /** Personnel, public et catalogue sur deux étages, sans routeur : ils ne se voient pas. */
@@ -87,21 +101,22 @@ function mediatheque(): Project {
   const floor = (host: string, ip: string, access: SwitchDevice['access']) => sw(host, '2960-24TT', {
     vlanIds: [...vlanIds, 98], access, trunks: [trunk('Gi0/1', vlanIds, 98)], mgmt: { vlanId: 99, ip, defaultGateway: '' },
   });
-  return wired({
+  return machines(wired({
     ...newProject('Médiathèque', 'project'),
     vlans: [vlan(10, 'Personnel', '192.168.10.0/24'), vlan(20, 'Public', '192.168.20.0/24'), vlan(30, 'Catalogue', '192.168.30.0/24'), vlan(98, 'Natif'), vlan(99, 'Gestion', '192.168.99.0/24')],
     devices: [
       floor('SW-RDC', '192.168.99.2/24', [{ ports: 'Fa0/1-6', vlanId: 10 }, { ports: 'Fa0/7-16', vlanId: 20 }, { ports: 'Fa0/17-20', vlanId: 30 }, { ports: 'Fa0/24', vlanId: 99 }]),
       floor('SW-ETAGE', '192.168.99.3/24', [{ ports: 'Fa0/1-2', vlanId: 10 }, { ports: 'Fa0/3-18', vlanId: 20 }, { ports: 'Fa0/19-20', vlanId: 30 }]),
     ],
-  }, 'SW-RDC Gi0/1 SW-ETAGE Gi0/1');
+  }, 'SW-RDC Gi0/1 SW-ETAGE Gi0/1'), '',
+  'PC-ACCUEIL SW-RDC Fa0/1 192.168.10.11', 'PC-PUBLIC1 SW-RDC Fa0/7 192.168.20.11', 'SRV-CATALOGUE SW-RDC Fa0/17 192.168.30.10', 'PC-PUBLIC2 SW-ETAGE Fa0/3 192.168.20.12');
 }
 
-/** Le TP du lycée (docs/exemples) : son fichier fait foi, relu comme n'importe quel projet. */
+/** Le TP du lycée (docs/exemples) : son fichier fait foi, relu comme n'importe quel projet ; seules les machines sont ajoutées. */
 function lyceeKoala(): Project {
   const read = parseProjectFile(lycee);
   if (!read.ok) throw new Error(read.error);
-  return read.project;
+  return machines(read.project, '8.8.8.8', 'SRV-FICHIERS SW1 Fa0/1 172.16.0.195', 'PC-PROF SW1 Fa0/5', 'PC-ELEVE1 SW2 Fa0/1', 'PC-ELEVE2 SW2 Fa0/2');
 }
 
 /** Deux villes reliées par une ligne louée et des routes statiques ; Internet sort par le siège. */
@@ -144,7 +159,8 @@ function agences(): Project {
     ],
     zones: [{ id: 'nantes', name: 'Siège de Nantes' }, { id: 'vannes', name: 'Agence de Vannes' }],
   };
-  placed(p, { 'R-NANTES': [0, 0], 'SW-NANTES': [0, 170], 'R-VANNES': [400, 0], 'SW-VANNES': [400, 170] });
+  machines(p, '9.9.9.9', 'PC-CONSEIL SW-NANTES Fa0/1', 'PC-DIRECTION SW-NANTES Fa0/15', 'PC-VANNES SW-VANNES Fa0/1');
+  placed(p, { 'R-NANTES': [0, 0], 'SW-NANTES': [0, 170], 'R-VANNES': [400, 0], 'SW-VANNES': [400, 170], 'PC-CONSEIL': [-85, 330], 'PC-DIRECTION': [115, 330], 'PC-VANNES': [415, 330] });
   return wired(p, 'R-NANTES Gi0/0 SW-NANTES Gi0/1', 'R-NANTES Gi0/1 R-VANNES Gi0/1', 'R-VANNES Gi0/0 SW-VANNES Gi0/1');
 }
 
@@ -202,7 +218,9 @@ function hotel(): Project {
     ],
     zones: [{ id: 'rdc', name: 'Rez-de-chaussée' }, { id: 'etages', name: 'Étages' }],
   };
-  placed(p, { R1: [0, 0], DSW1: [0, 170], 'SW-ACCUEIL': [-240, 340], 'SW-RESTAURANT': [0, 340], 'SW-ETAGE2': [400, 0], 'SW-ETAGE1': [400, 170] });
+  machines(p, '9.9.9.9', 'SRV-SITE DSW1 Fa0/1 10.20.20.10', 'SRV-VIDEO DSW1 Fa0/2 10.20.20.20', 'PC-RECEPTION SW-ACCUEIL Fa0/1', 'PC-CLIENT SW-ETAGE1 Fa0/1');
+  placed(p, { R1: [0, 0], DSW1: [0, 170], 'SW-ACCUEIL': [-240, 340], 'SW-RESTAURANT': [0, 340], 'SW-ETAGE2': [400, 0], 'SW-ETAGE1': [400, 170],
+    'SRV-SITE': [-225, 65], 'SRV-VIDEO': [-225, 185], 'PC-RECEPTION': [-225, 500], 'PC-CLIENT': [415, 330] });
   return wired(p, 'R1 Gi0/0 DSW1 Gi0/1', 'DSW1 Fa0/21 SW-ACCUEIL Gi0/1', 'DSW1 Fa0/22 SW-RESTAURANT Gi0/1', 'DSW1 Fa0/23 SW-ETAGE1 Gi0/1', 'DSW1 Fa0/24 SW-ETAGE2 Gi0/1');
 }
 
@@ -287,10 +305,13 @@ function transporteur(): Project {
     ],
     zones: [{ id: 'lyon', name: 'Siège de Lyon' }, { id: 'lille', name: 'Dépôt de Lille' }, { id: 'nimes', name: 'Dépôt de Nîmes' }, { id: 'rennes', name: 'Agence de Rennes' }],
   };
+  machines(p, '10.1.150.10', 'SRV-DNS DSW-LYON Gi1/0/1 10.1.150.10', 'SRV-SUIVI DSW-LYON Gi1/0/2 10.1.150.20', 'PC-DIRECTION SW-LYON1 Fa0/1',
+    'PC-LILLE SW-LILLE1 Fa0/1', 'PC-NIMES SW-NIMES1 Fa0/1', 'PC-RENNES SW-RENNES Fa0/1');
   placed(p, {
     'R-INTERNET': [0, 0], 'DSW-LYON': [0, 170], 'SW-LYON1': [-320, 170], 'SW-LYON2': [320, 170],
     'R-LILLE': [-480, 520], 'SW-LILLE1': [-480, 690], 'SW-LILLE2': [-480, 860], 'R-NIMES': [0, 520], 'SW-NIMES1': [0, 690], 'SW-NIMES2': [0, 860],
     'R-RENNES': [480, 520], 'SW-RENNES': [480, 690],
+    'SRV-DNS': [-265, 10], 'SRV-SUIVI': [295, 10], 'PC-DIRECTION': [-345, 320], 'PC-LILLE': [-245, 700], 'PC-NIMES': [235, 700], 'PC-RENNES': [495, 850],
   });
   return wired(p,
     'R-INTERNET Gi0/0 DSW-LYON Gi1/0/21', 'DSW-LYON Gi1/0/22 R-LILLE Gi0/0/1', 'DSW-LYON Gi1/0/23 R-NIMES Gi0/0/1', 'DSW-LYON Gi1/0/24 R-RENNES Gi0/0/1',

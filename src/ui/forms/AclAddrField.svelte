@@ -52,7 +52,7 @@
 {#if addr.kind === 'host'}
   <Field label="IP {text}">
     {#snippet children(id)}<input class="w-ip" {id} type="text" spellcheck="false" autocapitalize="off" aria-label="IP {text} de la règle {n}" aria-describedby={desc}
-      bind:value={addr.ip} placeholder="192.168.10.5" />{/snippet}
+      list="machines" bind:value={addr.ip} placeholder="192.168.10.5" />{/snippet}
   </Field>
 {:else if addr.kind === 'net'}
   {#if nets.length}
