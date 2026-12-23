@@ -1,6 +1,6 @@
 import { broadcastOf, classfulNetwork, isPrivateIp, networkOf, overlaps, parseCidr, parseIp } from '../addressing/ip';
 import { l3Subnets, routingSviVlans, switchL3, writtenRoute } from '../generators/cisco-ios/l3';
-import type { Device, Project, SwitchDevice } from '../model/types';
+import type { Device, Host, Project, SwitchDevice } from '../model/types';
 import type { Alert, AlertCode, Fix } from './types';
 
 /** Un contrôle : une fonction pure qui renvoie ses alertes. */
@@ -21,6 +21,7 @@ export const warning = (code: AlertCode, message: string, deviceId?: string, fie
 
 /** Nom lisible d'un équipement pour les messages. */
 export const label = (d: Device): string => d.hostname.trim() || '(équipement sans nom)';
+export const hostLabel = (h: Host): string => h.name.trim() || '(machine sans nom)';
 
 /** Numéro de VLAN dans un message : illisible dans le fichier (NaN), il s'affiche « sans numéro ». */
 export const vlanNo = (id: number): string => (Number.isNaN(id) ? 'sans numéro' : String(id));

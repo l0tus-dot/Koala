@@ -13,7 +13,7 @@ import { MAX_DEVICES, parseProjectFile, projectKey, stripPasswords } from '../pe
 import { validateProject } from '../validation';
 import { cabledElsewhere } from '../validation/rules/links';
 import type { Alert } from '../validation/types';
-import { label as deviceLabel } from '../validation/util';
+import { hostLabel, label as deviceLabel } from '../validation/util';
 import { askConfirm } from './confirm.svelte';
 import { changeModel, deviceName, deviceStatus, renderedSections, sectionFor, type SectionKey } from './devices';
 import { ifaceVlan } from './forms/helpers';
@@ -710,7 +710,8 @@ export const alertKey = (a: Alert): string => `${a.deviceId ?? ''}|${a.field ?? 
  */
 export function localMessage(a: Alert): string {
   const d = a.deviceId ? checked.of?.devices.find((x) => x.id === a.deviceId) : undefined;
-  const prefix = d ? `${deviceLabel(d)} : ` : '';
+  const h = a.deviceId && !d ? checked.of?.hosts?.find((x) => x.id === a.deviceId) : undefined;
+  const prefix = d ? `${deviceLabel(d)} : ` : h ? `${hostLabel(h)} : ` : '';
   if (!prefix || !a.message.startsWith(prefix)) return a.message;
   const rest = a.message.slice(prefix.length);
   return rest.charAt(0).toUpperCase() + rest.slice(1);

@@ -44,6 +44,7 @@ function firstFreeHost(project: Project, sw: SwitchDevice, vlanId: number, net: 
       : d.interfaces.map((x) => x.ip))).map((t) => parseCidr(t)?.ip),
     ...[
       ...pools.map((x) => x.dns),
+      ...(project.hosts ?? []).map((h) => (h.dhcp ? '' : h.ip)),
       ...carriers.flatMap((c) => [c.defaultRoute, ...c.staticRoutes.map((x) => x.nextHop), ...('svis' in c ? c.svis.map((x) => x.helperAddress) : [])]),
       ...project.devices.flatMap((d) => (d.kind === 'router' ? [d.roas?.helperAddress ?? '', ...(d.nat?.statics ?? []).map((x) => x.localIp)] : [])),
     ].map(parseIp),

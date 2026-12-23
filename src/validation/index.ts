@@ -5,6 +5,7 @@ import { addressRules } from './rules/addresses';
 import { dhcpRules } from './rules/dhcp';
 import { deviceRules } from './rules/devices';
 import { gatewayRules } from './rules/gateways';
+import { hostRules } from './rules/hosts';
 import { l3Rules } from './rules/l3';
 import { linkRules } from './rules/links';
 import { natRules } from './rules/nat';
@@ -19,7 +20,7 @@ import type { Rule } from './util';
 export type { Alert, AlertCode } from './types';
 
 const RULES: Rule[] = [
-  ...planRules, ...deviceRules, ...l3Rules, ...addressRules, ...gatewayRules, ...linkRules, ...dhcpRules, ...securityRules, ...natRules, ...aclRules, ...aclTrafficRules, ...ripRules, ...routeRules,
+  ...planRules, ...deviceRules, ...l3Rules, ...addressRules, ...gatewayRules, ...linkRules, ...dhcpRules, ...securityRules, ...natRules, ...aclRules, ...aclTrafficRules, ...hostRules, ...ripRules, ...routeRules,
 ];
 
 /** Alertes du projet. Une correction qui ferait naître une autre alerte n'est pas proposée. */
@@ -35,7 +36,7 @@ export function validateProject(p: Project): Alert[] {
   /** Plusieurs alertes proposent souvent la même correction : elle n'est essayée qu'une fois. */
   const tried = new Map<string, boolean>();
   for (const a of list) {
-    if (!a.fix) continue;
+    if (!a.fix || a.fix.safe) continue;
     const key = JSON.stringify([a.code, a.deviceId, a.fix.label]);
     if (!tried.has(key)) {
       const copy = structuredClone(p);

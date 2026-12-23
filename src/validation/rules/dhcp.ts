@@ -53,6 +53,34 @@ function exclusionOutside(p: Project): Alert[] {
   return out;
 }
 
+export type Range = { from: number; to: number };
+
+/** Adresses que ce pool distribue vraiment. all : tous les pools écrits ; les exclusions d'un équipement valent pour tous les siens. */
+export function freeRanges({ r, vlan }: Entry, all: Entry[]): Range[] {
+  const net = vlan ? parseCidr(vlan.network) : null;
+  if (!net) return [];
+  const out: Range[] = [];
+  let from = networkOf(net.ip, net.prefix) + 1;
+  const last = broadcastOf(from, net.prefix) - 1;
+  const excluded = all.filter((e) => e.r === r).flatMap((e) => poolExclusions(e.pool)).sort((a, b) => a.from - b.from);
+  for (const x of [...excluded, { from: last + 1, to: last + 1 }]) {
+    if (x.from > from && from <= last) out.push({ from, to: Math.min(x.from - 1, last) });
+    from = Math.max(from, x.to + 1);
+  }
+  return out;
+}
+
+/** Adresse fixe que ce pool distribue aussi ; la correction l'ajoute aux exclusions, sauf si c'est la dernière qui lui reste. */
+export function notExcluded({ r, at, pool }: Entry, ranges: Range[], ip: number, what: string): Alert {
+  const text = formatIp(ip);
+  const only = ranges.every((x) => x.from === ip && x.to === ip);
+  return warning('dhcp-fixed-not-excluded',
+    `${label(r)} : ${what} est dans le pool DHCP du VLAN ${vlanNo(pool.vlanId)} sans être exclue ; elle pourrait être distribuée.`, r.id, `${at}.excluded`, only ? undefined : {
+      safe: true, label: `Exclure ${text}`,
+      apply: (q) => void pools(q).find((e) => e.r.id === r.id && e.at === at)?.pool.excluded.push({ from: text, to: text }),
+    });
+}
+
 function fixedNotExcluded(p: Project): Alert[] {
   const out: Alert[] = [];
   const mgmts = p.devices.flatMap((d) => {
@@ -61,20 +89,19 @@ function fixedNotExcluded(p: Project): Alert[] {
     return c ? [{ name: label(d), ip: c.ip }] : [];
   });
   // Pool non écrit (passerelle illisible…) : rien ne sera distribué, rien à exclure.
-  for (const { r, at, pool, vlan } of writtenPools(p)) {
+  const all = writtenPools(p);
+  for (const entry of all) {
+    const { vlan } = entry;
     const net = vlan?.network.trim() ? parseCidr(vlan.network) : null;
     const gw = vlan?.gateway?.trim() ? parseIp(vlan.gateway) : null;
     if (!vlan || !net || gw === null) continue;
-    const excluded = poolExclusions(pool);
+    const ranges = freeRanges(entry, all);
     const fixed = [
       { what: `la passerelle ${formatIp(gw)}`, ip: gw },
       ...mgmts.map((m) => ({ what: `l'adresse d'administration de ${m.name} (${formatIp(m.ip)})`, ip: m.ip })),
     ];
     for (const f of fixed) {
-      if (inNetwork(f.ip, net.ip, net.prefix) && !excluded.some((x) => f.ip >= x.from && f.ip <= x.to)) {
-        out.push(warning('dhcp-fixed-not-excluded',
-          `${label(r)} : ${f.what} est dans le pool DHCP du VLAN ${vlanNo(vlan.id)} sans être exclue ; elle pourrait être distribuée.`, r.id, `${at}.excluded`));
-      }
+      if (ranges.some((x) => f.ip >= x.from && f.ip <= x.to)) out.push(notExcluded(entry, ranges, f.ip, f.what));
     }
   }
   return out;
@@ -113,17 +140,14 @@ function helperInvalid(p: Project): Alert[] {
 
 /** Pool écrit dont toutes les adresses sont exclues, par lui ou par un autre pool de l'équipement (les exclusions sont globales). */
 function allExcluded(p: Project): Alert[] {
-  const all = pools(p).filter(({ pool }) => poolLines(p, pool).length > 0);
-  return all.flatMap(({ r, at, vlan }) => {
+  const all = writtenPools(p);
+  return all.flatMap((entry) => {
+    const { r, at, vlan } = entry;
     const net = vlan ? parseCidr(vlan.network) : null;
     if (!vlan || !net) return [];
     const first = networkOf(net.ip, net.prefix) + 1;
     const last = broadcastOf(networkOf(net.ip, net.prefix), net.prefix) - 1;
-    let free = first;
-    for (const { from, to } of all.filter((e) => e.r === r).flatMap((e) => poolExclusions(e.pool)).sort((a, b) => a.from - b.from)) {
-      if (from <= free && to >= free) free = to + 1;
-    }
-    return free <= last ? [] : [warning('dhcp-all-excluded',
+    return freeRanges(entry, all).length ? [] : [warning('dhcp-all-excluded',
       `${label(r)} : toutes les adresses du pool DHCP du VLAN ${vlanNo(vlan.id)} (${formatIp(first)} à ${formatIp(last)}) sont exclues ; aucun poste ne recevra d'adresse. Réduis les exclusions.`,
       r.id, `${at}.excluded`)];
   });
@@ -133,7 +157,7 @@ function allExcluded(p: Project): Alert[] {
 type Relay = { d: Device; helper: number; vlans: number[]; field: string };
 
 /** Relais réellement écrits : sous-interfaces ROAS avec adresse, SVI de routage écrites d'un 3560. */
-function relays(p: Project): Relay[] {
+export function relays(p: Project): Relay[] {
   return p.devices.flatMap((d): Relay[] => {
     if (d.kind === 'router') {
       const helper = d.roas ? parseIp(d.roas.helperAddress) : null;
@@ -156,7 +180,7 @@ function addressesOf(p: Project, d: Device): number[] {
 }
 
 /** Pools réellement écrits. */
-const writtenPools = (p: Project): Entry[] => pools(p).filter(({ pool }) => poolLines(p, pool).length > 0);
+export const writtenPools = (p: Project): Entry[] => pools(p).filter(({ pool }) => poolLines(p, pool).length > 0);
 
 /**
  * Pool écrit qu'aucun poste n'atteint : l'équipement n'a aucune interface écrite dans le réseau du VLAN,

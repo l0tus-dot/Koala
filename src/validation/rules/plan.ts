@@ -4,7 +4,7 @@ import { parkNameWritten, vlanName } from '../../generators/cisco-ios/switch';
 import type { Project } from '../../model/types';
 import { isBuiltinVlan, isUsableVlanId } from '../../model/vlan';
 import type { Alert } from '../types';
-import { checkIp, error, label, vlanNo, warning, writtenMgmtCidr } from '../util';
+import { checkIp, error, hostLabel, label, vlanNo, warning, writtenMgmtCidr } from '../util';
 import type { Rule } from '../util';
 
 function ipInvalid(p: Project): Alert[] {
@@ -86,6 +86,8 @@ function ipDuplicate(p: Project): Alert[] {
   const add = (ip: number | null, use: Use): void => {
     if (ip !== null) uses.set(ip, [...(uses.get(ip) ?? []), use]);
   };
+  // Les machines d'abord : l'alerte se place sur la première, souvent celle à corriger.
+  for (const h of p.hosts ?? []) if (!h.dhcp) add(parseIp(h.ip), { owner: hostLabel(h), deviceId: h.id, field: 'ip' });
   p.vlans.forEach((v, i) => {
     const gw = v.gateway?.trim() ? parseIp(v.gateway) : null;
     const net = v.network.trim() ? parseCidr(v.network) : null;

@@ -1,7 +1,7 @@
 <script lang="ts">
   import { flushSync, tick } from 'svelte';
   import type { Alert } from '../validation/types';
-  import { countLevels, deviceName, plural } from './devices';
+  import { countLevels, deviceName, hostName, plural } from './devices';
   import { act, offerUndo } from './history.svelte';
   import { toast } from './motion/toasts.svelte';
   import { alertPanel, alerts, app, flushAlerts, goToAlert, localMessage, orderedDevices } from './state.svelte';
@@ -18,9 +18,10 @@
       return { id, title, errors, warnings, items: items.toSorted((a, b) => Number(b.level === 'error') - Number(a.level === 'error')) };
     };
     const devices = orderedDevices(app.project);
-    const known = new Set(devices.map((d) => d.id));
+    const places = [...devices.map((d) => ({ id: d.id, name: deviceName(d) })), ...(app.project.hosts ?? []).map((h) => ({ id: h.id, name: hostName(h) }))];
+    const known = new Set(places.map((x) => x.id));
     return [of('', app.project.mode === 'single' ? 'Projet' : "Plan d'adressage", list.filter((a) => !a.deviceId || !known.has(a.deviceId))),
-      ...devices.map((d) => of(d.id, deviceName(d), list.filter((a) => a.deviceId === d.id)))].filter((g) => g.items.length);
+      ...places.map((x) => of(x.id, x.name, list.filter((a) => a.deviceId === x.id)))].filter((g) => g.items.length);
   });
   /** Peu d'alertes : toutes visibles. Beaucoup : le premier endroit en erreur seulement. */
   const opened = $derived(list.length <= 6 ? null : groups.find((g) => g.errors) ?? groups[0]);

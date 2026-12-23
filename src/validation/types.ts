@@ -31,10 +31,12 @@ export type AlertCode =
   | 'next-hop-self' | 'next-hop-invalid' | 'next-hop-unreachable' | 'route-multicast'
   | 'network-misaligned' | 'vlan-name-changed' | 'l3-svi-down'
   | 'model-unknown'
+  | 'host-unplugged' | 'host-port' | 'host-ip' | 'host-no-network' | 'host-no-dhcp'
   | 'validation-internal';
 
-/** Correction en un clic, quand la réponse ne fait pas de doute. label : tout ce qu'elle fait ; apply : sur le projet reçu, jamais sur la copie validée. */
-export type Fix = { label: string; apply: (p: Project) => void };
+/** Correction en un clic, quand la réponse ne fait pas de doute. label : tout ce qu'elle fait ; apply : sur le projet reçu, jamais sur la copie validée.
+ * safe : elle ne peut faire naître aucune alerte, inutile de l'essayer. */
+export type Fix = { label: string; apply: (p: Project) => void; safe?: true };
 
 export type Alert = {
   level: 'error' | 'warning';
