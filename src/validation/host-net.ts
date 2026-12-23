@@ -13,7 +13,7 @@ export type HostNet = {
   vlan?: Vlan;
   net: { ip: number; prefix: number } | null;
   gateway: number | null;
-  /** DNS saisi, sinon celui du pool ; '' : aucun. */
+  /** Adresse fixe : DNS saisi, sinon celui du pool ; DHCP : celui du pool. '' : aucun. */
   dns: string;
   /** Premier pool DHCP écrit de son VLAN, et adresses qu'il distribue. */
   pool: ReturnType<typeof writtenPools>[number] | undefined;
@@ -21,7 +21,7 @@ export type HostNet = {
 };
 
 type Plugged = { vlan?: Vlan; net: { ip: number; prefix: number }; gateway: number | null };
-type Refused = { cause: NonNullable<HostNet['cause']>; why: string };
+type Refused = { vlan?: Vlan; cause: NonNullable<HostNet['cause']>; why: string };
 
 /** Réseau et passerelle que donne un port, avec les priorités du générateur : port routé, trunk, puis accès. */
 function netOfPort(p: Project, d: Device, port: string): Plugged | Refused {
@@ -46,7 +46,7 @@ function netOfPort(p: Project, d: Device, port: string): Plugged | Refused {
   if (id === undefined) return { cause: 'host-port', why: d.parkUnused ? `${at} n'a aucun VLAN et sera éteint avec les ports inutilisés` : `${at} n'a aucun VLAN attribué : il reste dans le VLAN 1` };
   const vlan = p.vlans.find((v) => v.id === id);
   const c = vlan && parseCidr(vlan.network);
-  if (!c) return { cause: 'host-no-network', why: `le VLAN ${id} n'a pas de réseau dans le plan d'adressage` };
+  if (!c) return { cause: 'host-no-network', why: `le VLAN ${id} n'a pas de réseau dans le plan d'adressage`, vlan };
   return { vlan, net: { ip: networkOf(c.ip, c.prefix), prefix: c.prefix }, gateway: vlanGateway(vlan)?.ip ?? null };
 }
 
@@ -60,7 +60,8 @@ function plug(p: Project, h: Host): Plugged | Refused {
 
 /** Ce qu'une machine reçoit du port où elle est branchée : calculé, jamais enregistré. */
 export function hostNet(p: Project, h: Host): HostNet {
-  const own = h.dns.trim();
+  // En DHCP, le DNS saisi du temps de l'adresse fixe ne sert pas.
+  const own = h.dhcp ? '' : h.dns.trim();
   const at = plug(p, h);
   if ('why' in at) return { ...at, net: null, gateway: null, dns: own, pool: undefined, ranges: [] };
   const { vlan } = at;

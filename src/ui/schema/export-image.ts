@@ -1,10 +1,10 @@
 import type { Place, Project } from '../../model/types';
-import { deviceName, modelName } from '../devices';
+import { deviceName, hostName, modelName } from '../devices';
 import { fiberOf } from '../fibres';
 import { facePorts } from '../ports';
-import { FACE, faceOf, jackKey, patch, rectOf } from './face';
+import { FACE, faceOf, HOST_FACE, jackKey, patch, rectOf } from './face';
 import { fits, line, run, strands } from './cable';
-import { LONG, NODE } from './layout';
+import { HOST, LONG, NODE, onBoard } from './layout';
 import { featureLine, schema, type View } from './schema.svelte';
 import { touches, wireText, type Wire } from './wires';
 import { dots, NAME, placeNames, placeTags, tagRect, zoneFrames, type Rect } from './zones';
@@ -49,7 +49,8 @@ export type Measure = (text: string, size: number, weight: number) => number;
 /** color : valeur d'une couleur du thème (« --text », ou « var(--fiber-1) »). */
 export function schemaSvg(whole: Project, all: Wire[], at: Map<string, Place>, color: (name: string) => string, measure: Measure, view: View = 'net'): { svg: string; width: number; height: number } {
   // Seulement ce qui a une place : un équipement sans place (ou un câble vers lui) ne casse pas l'image.
-  const p = { ...whole, devices: whole.devices.filter((d) => at.has(d.id)) };
+  const p = { ...whole, devices: whole.devices.filter((d) => at.has(d.id)), hosts: (whole.hosts ?? []).filter((h) => at.has(h.id)) };
+  const machines = new Set(p.hosts.map((h) => h.id));
   const wires = all.filter((w) => at.has(w.a.id) && at.has(w.b.id));
   const c = (name: string) => esc(color(name));
   const text = (x: number, y: number, s: string, size: number, o: { fill?: string; weight?: number; anchor?: string; halo?: boolean } = {}) =>
@@ -59,7 +60,7 @@ export function schemaSvg(whole: Project, all: Wire[], at: Map<string, Place>, c
   let [l, t, r, b] = [Infinity, Infinity, -Infinity, -Infinity];
   const cover = (x: number, y: number, w: number, h: number) => { [l, t, r, b] = [Math.min(l, x), Math.min(t, y), Math.max(r, x + w), Math.max(b, y + h)]; };
   const faces = new Map(view === 'ports' ? p.devices.map((d) => [d.id, faceOf(d, wires.filter((w) => touches(w, d.id)))]) : []);
-  const rect = (id: string) => rectOf(at.get(id)!, faces.get(id) ?? NODE);
+  const rect = (id: string) => rectOf(at.get(id)!, machines.has(id) ? HOST : faces.get(id) ?? NODE);
   for (const id of at.keys()) { const q = rect(id); cover(q.l, q.t, q.r - q.l, q.b - q.t); }
 
   const frames = zoneFrames(p, rect);
@@ -70,7 +71,7 @@ export function schemaSvg(whole: Project, all: Wire[], at: Map<string, Place>, c
   /** Mêmes places qu'à l'écran vu de près ; dessinés en dernier, au-dessus de tout. */
   const titles = (tags: Rect[], lines: Place[][]) => {
     const { font, h, pad } = NAME.near;
-    const names = placeNames(frames, 'near', (s) => measure(s, font, 600) + 4, { plates: p.devices.map((d) => rect(d.id)), tags, cables: lines });
+    const names = placeNames(frames, 'near', (s) => measure(s, font, 600) + 4, { plates: onBoard(p).map((d) => rect(d.id)), tags, cables: lines });
     const svg = frames.map(({ id, name }) => {
       const q = names.get(id)!;
       cover(q.l, q.t, q.r - q.l, h);
@@ -100,12 +101,13 @@ export function schemaSvg(whole: Project, all: Wire[], at: Map<string, Place>, c
     const lines: Place[][] = [];
     for (const w of wires) {
       const [a, b] = (['a', 'b'] as const).map((s) => {
-        const face = faces.get(w[s].id)!;
-        return { at: at.get(w[s].id)!, face, jack: face.jacks.find((j) => j.key === jackKey(byId.get(w[s].id)!, w, s)) };
+        const d = byId.get(w[s].id);
+        const face = d ? faces.get(d.id)! : HOST_FACE;
+        return { at: at.get(w[s].id)!, face, jack: d ? face.jacks.find((j) => j.key === jackKey(d, w, s)) : face.jacks[0] };
       });
       if (!a.jack || !b.jack) continue;
       const [ja, jb] = [{ ...a, jack: a.jack }, { ...b, jack: b.jack }];
-      const q = patch(ja, jb, p.devices.filter((d) => !touches(w, d.id)).map((d) => rect(d.id)));
+      const q = patch(ja, jb, onBoard(p).filter((d) => !touches(w, d.id)).map((d) => rect(d.id)));
       lines.push(q.dots);
       cover(q.mid.x - 10, q.mid.y - 10, 20, 20);
       cables.push(path(q.body, c('--bg'), 12), strand(w, q.body));
@@ -114,7 +116,7 @@ export function schemaSvg(whole: Project, all: Wire[], at: Map<string, Place>, c
     titled = titles([], lines);
   } else {
     const all = [...pairs.values()].flatMap((group) => group.map((w, i) => {
-      const q = run(at.get(w.a.id)!, at.get(w.b.id)!, i, group.length);
+      const q = run(at.get(w.a.id)!, at.get(w.b.id)!, i, group.length, machines.has(w.b.id) ? HOST : NODE);
       return { id: w.id, w, run: q, width: measure(wireText(w), 12, 600) + 8 };
     }));
     const tags = all.filter((x) => fits(x.run, wireText(x.w)));
@@ -132,7 +134,7 @@ export function schemaSvg(whole: Project, all: Wire[], at: Map<string, Place>, c
         cover(m.x - wide / 2, m.y - 9, wide, 18);
         labels.push(`<rect x="${m.x - wide / 2}" y="${m.y - 9}" width="${wide}" height="18" rx="3" fill="${c('--bg')}"/>`, text(m.x, m.y + 4, wireText(w), 12, { weight: 600, anchor: 'middle' }));
       }
-      if (q.free >= 90) [w.a, w.b].forEach((e, k) => wires.filter((x) => touches(x, e.id)).length <= 6 && labels.push(text(q.ports[k].x, q.ports[k].y, e.port || 'port ?', 11, { anchor: q.ports[k].anchor, halo: true, fill: c('--muted') })));
+      if (q.free >= 90) [w.a, w.b].forEach((e, k) => wires.filter((x) => touches(x, e.id)).length <= 6 && labels.push(text(q.ports[k].x, q.ports[k].y, e.port || (machines.has(e.id) ? '' : 'port ?'), 11, { anchor: q.ports[k].anchor, halo: true, fill: c('--muted') })));
     }
   }
 
@@ -175,13 +177,23 @@ export function schemaSvg(whole: Project, all: Wire[], at: Map<string, Place>, c
       + (does ? text(tx, base + 31, clip(does, room, (s) => measure(s, 12, 400)), 12) : '');
   });
 
+  const hosts = p.hosts.map((h) => {
+    const { l: x, t: y } = rect(h.id);
+    const room = HOST.w - 54;
+    const icon = h.kind === 'pc' ? '<path d="M3 5h18v11H3zM8.5 20h7M12 16v4"/>' : '<path d="M7 3h10v18H7zM10 7h4M10 10.5h4M12 16.5v1"/>';
+    return `<rect x="${x}" y="${y}" width="${HOST.w}" height="${HOST.h}" rx="14" fill="${c('--surface')}" stroke="${c('--field-border')}" stroke-width="1.5"/>`
+      + `<g transform="translate(${x + 11} ${y + HOST.h / 2 - 12})" fill="none" stroke="${c('--text')}" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round">${icon}</g>`
+      + text(x + 43, y + HOST.h / 2 - 2, clip(hostName(h), room, (s) => measure(s, 13.6, 600)), 13.6, { weight: 600 })
+      + text(x + 43, y + HOST.h / 2 + 14, clip(h.dhcp ? 'DHCP' : h.ip.trim() || 'sans adresse', room, (s) => measure(s, 12, 400)), 12, { fill: c('--muted') });
+  });
+
   // Rien à dessiner : une image vide, pas des dimensions infinies.
   if (!Number.isFinite(l)) [l, t, r, b] = [0, 0, 0, 0];
   const [w, h] = [r - l + 2 * PAD, b - t + 2 * PAD];
   return {
     width: w, height: h,
     svg: `<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}" viewBox="${l - PAD} ${t - PAD} ${w} ${h}" font-family="${FONT}">`
-      + `<rect x="${l - PAD}" y="${t - PAD}" width="${w}" height="${h}" fill="${c('--bg')}"/>${zones.join('')}${cables.join('')}${devices.join('')}${labels.join('')}${titled.svg.join('')}</svg>`,
+      + `<rect x="${l - PAD}" y="${t - PAD}" width="${w}" height="${h}" fill="${c('--bg')}"/>${zones.join('')}${cables.join('')}${devices.join('')}${hosts.join('')}${labels.join('')}${titled.svg.join('')}</svg>`,
   };
 }
 

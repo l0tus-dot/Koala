@@ -2,13 +2,13 @@
   import type { EdgeProps } from '@xyflow/svelte';
   import { fits, labelAt, line, run, strands } from './cable';
   import PatchCable from './PatchCable.svelte';
-  import { schema, type CableEdge } from './schema.svelte';
+  import { schema, sizeOf, type CableEdge } from './schema.svelte';
   import { wireText } from './wires';
 
   /** Câble : gaine à brins pour un trunk, un brin pour un port d'accès, deux traits pour un câble routé, pointillé s'il est à compléter. */
   let { id, sourceX, sourceY, targetX, targetY, data, selected }: EdgeProps<CableEdge> = $props();
   const wire = $derived(schema.wireById.get(id));
-  const r = $derived(run({ x: sourceX, y: sourceY }, { x: targetX, y: targetY }, data?.index ?? 0, data?.count ?? 1));
+  const r = $derived(run({ x: sourceX, y: sourceY }, { x: targetX, y: targetY }, data?.index ?? 0, data?.count ?? 1, wire && sizeOf(wire.b.id)));
   const d = $derived(line(r));
   const text = $derived(wire ? wireText(wire) : '');
   const wide = $derived(text.length * 6.6 + 8);
@@ -37,7 +37,7 @@
       <rect x={-wide / 2} y="-9" width={wide} height="18" rx="3" /><text y="4" text-anchor="middle">{text}</text>
     </g></g>
     {#each [wire.a, wire.b] as e, i (i)}
-      <text class="port" class:tight={r.free < 90 || schema.busy.has(e.id)} x={r.ports[i].x} y={r.ports[i].y} text-anchor={r.ports[i].anchor}>{e.port || 'port ?'}</text>
+      <text class="port" class:tight={r.free < 90 || schema.busy.has(e.id)} x={r.ports[i].x} y={r.ports[i].y} text-anchor={r.ports[i].anchor}>{e.port || (schema.hostById.has(e.id) ? '' : 'port ?')}</text>
     {/each}
   </g>
 {/if}

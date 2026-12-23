@@ -1,7 +1,8 @@
 import { untrack } from 'svelte';
 import type { Device, Host, Project } from '../model/types';
 import { projectKey } from '../persistence/file';
-import { deviceName, hostName } from './devices';
+import { countThings, thingName } from './devices';
+import { onBoard } from './schema/layout';
 import { clearToasts, closeToast, toast } from './motion/toasts.svelte';
 import { app, portMemory, projectSnapshot, saveNow, sectionMemory } from './state.svelte';
 
@@ -31,33 +32,28 @@ const now = (project: Project | null) => ({ owner: app.project, project, at: sho
 
 /** Ce que l'étape a changé, quand personne ne l'a dit (formulaires), et la clé des étapes à réunir : le nom, lui, change pendant la frappe. */
 function describe(before: Project, after: Project): { text: string; merge: string } {
-  const changed = things(after).filter((d) => !same(d, things(before).find((x) => x.id === d.id)));
+  const changed = onBoard(after).filter((d) => !same(d, onBoard(before).find((x) => x.id === d.id)));
   const text = labelOf(before, after, changed);
   // Un équipement supprimé débranche ses voisins : ce n'est pas la suite de la frappe sur l'un d'eux.
   return { text, merge: changed.length === 1 && text.startsWith('Modification') ? changed[0].id : text };
 }
 
 function labelOf(before: Project, after: Project, changed: Thing[]): string {
-  const [was, is] = [things(before), things(after)];
+  const [was, is] = [onBoard(before), onBoard(after)];
   const old = new Set(was.map((d) => d.id));
   const added = is.filter((d) => !old.has(d.id));
-  if (added.length) return added.length === 1 ? `Ajout de ${nameOf(added[0])}` : `Ajout de ${count(added)}`;
+  if (added.length) return added.length === 1 ? `Ajout de ${thingName(added[0])}` : `Ajout de ${count(added)}`;
   const now = new Set(is.map((d) => d.id));
   const gone = was.filter((d) => !now.has(d.id));
-  if (gone.length) return gone.length === 1 ? `Suppression de ${nameOf(gone[0])}` : `Suppression de ${count(gone)}`;
-  if (changed.length) return changed.length === 1 ? `Modification de ${nameOf(changed[0])}` : `Modification de ${count(changed)}`;
+  if (gone.length) return gone.length === 1 ? `Suppression de ${thingName(gone[0])}` : `Suppression de ${count(gone)}`;
+  if (changed.length) return changed.length === 1 ? `Modification de ${thingName(changed[0])}` : `Modification de ${count(changed)}`;
   if (JSON.stringify(before.vlans) !== JSON.stringify(after.vlans)) return 'Modification du plan d’adressage';
   return before.name === after.name ? 'Modification des équipements' : 'Nom du projet';
 }
 
 /** Équipements et machines : une étape peut toucher les uns comme les autres. */
 type Thing = Device | Host;
-const things = (p: Project): Thing[] => [...p.devices, ...(p.hosts ?? [])];
-const nameOf = (x: Thing): string => ('hostname' in x ? deviceName(x) : hostName(x));
-const count = (list: Thing[]): string => {
-  const machines = list.filter((x) => !('hostname' in x)).length;
-  return `${list.length} ${!machines ? 'équipements' : machines === list.length ? 'machines' : 'éléments'}`;
-};
+const count = (list: Thing[]): string => countThings(list.length, list.filter((x) => !('hostname' in x)).length);
 
 const same = (a: Thing, b: Thing | undefined): boolean => a === b || JSON.stringify(a) === JSON.stringify(b);
 

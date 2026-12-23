@@ -5,9 +5,9 @@ import { paneWidths } from './panes.svelte';
 import { resetSettings, settings, settingsPage } from './settings.svelte';
 import { normalizePortSpec } from '../catalog/ports';
 import type { VlsmRow } from '../addressing/vlsm';
-import { newId, newRouter, newSwitch } from '../model/factories';
+import { newHost, newId, newRouter, newSwitch } from '../model/factories';
 import { tick, untrack } from 'svelte';
-import type { AclBinding, Device, LinkRef, Place, Project, RipConfig, RouterDevice, Vlan } from '../model/types';
+import type { AclBinding, Device, Host, LinkRef, Place, Project, RipConfig, RouterDevice, Vlan } from '../model/types';
 import { canSave, DRAFT_KEY, PREVIOUS_KEY, isDraft, loadDraft, SAVED_KEY, saveDraft } from '../persistence/draft';
 import { MAX_DEVICES, parseProjectFile, projectKey, stripPasswords } from '../persistence/file';
 import { validateProject } from '../validation';
@@ -330,8 +330,15 @@ export const planFocus: { index: number | null } = $state({ index: null });
 /** Message de l'alerte choisie, consommé par le formulaire : le focus va sur le champ qui la porte. */
 export const alertFocus: { message: string | null } = $state({ message: null });
 
-/** Va à l'endroit d'une alerte : ligne du plan pour un champ « vlans[N] », sinon champ de l'équipement. */
+/** Machine à montrer sur le schéma, et champ de son panneau à viser ; consommé par le schéma. */
+export const hostFocus: { at: { id: string; field: string } | null } = $state({ at: null });
+
+/** Va à l'endroit d'une alerte : machine sur le schéma, ligne du plan pour un champ « vlans[N] », sinon champ de l'équipement. */
 export function goToAlert(a: Alert): void {
+  if (app.project?.hosts?.some((h) => h.id === a.deviceId)) {
+    hostFocus.at = { id: a.deviceId!, field: a.field ?? '' };
+    return showSchema();
+  }
   const row = /^vlans\[(\d+)\]/.exec(a.field ?? '');
   if (!row || app.project?.mode === 'single') selectDevice(a.deviceId ?? app.selectedDeviceId);
   const device = selectedDevice();
@@ -435,6 +442,20 @@ export function addDevice(kind: Device['kind'], place: Pick<Device, 'pos' | 'fac
   return device.id;
 }
 
+/** Ajoute un poste ou un serveur ; like : nom de la machine copiée. */
+export function addHost(kind: Host['kind'], set: Partial<Host> = {}, like = kind === 'pc' ? 'PC0' : 'SRV0'): string | null {
+  const project = app.project;
+  if (!project) return null;
+  const hosts = project.hosts ?? [];
+  if (hosts.length >= MAX_DEVICES) {
+    toast(`Un projet compte ${MAX_DEVICES} machines au plus.`);
+    return null;
+  }
+  const host = { ...newHost(kind), name: nextName(like, hosts.map((h) => h.name)), ...set };
+  project.hosts = [...hosts, host];
+  return host.id;
+}
+
 /**
  * Ajoute une copie d'un équipement juste après lui et l'ouvre. Elle garde les réglages (mots de passe compris, en session
  * seulement), pas ce qui est propre à l'original : adresses, câbles, et passerelles ou DHCP des VLANs, servis une seule fois.
@@ -448,7 +469,7 @@ export function duplicateDevice(id: string): void {
   // Le schéma lui trouve une place libre.
   delete copy.pos;
   delete copy.facePos;
-  copy.hostname = nextName(from.hostname || `${from.kind === 'switch' ? settings.switchPrefix : settings.routerPrefix}0`, project.devices);
+  copy.hostname = nextName(from.hostname || `${from.kind === 'switch' ? settings.switchPrefix : settings.routerPrefix}0`, project.devices.map((d) => d.hostname));
   const ports = copy.kind === 'switch' ? copy.l3?.routedPorts ?? [] : copy.interfaces;
   for (const x of ports) x.ip = '';
   for (const x of copy.kind === 'switch' ? [...copy.trunks, ...ports] : ports) delete x.link;
@@ -472,9 +493,9 @@ export function duplicateDevice(id: string): void {
 }
 
 /** Prochain nom libre après « SW1 » : SW2, SW3… ; « SW09 » donne SW10. 63 caractères au plus, limite d'IOS. */
-function nextName(name: string, others: Device[]): string {
+function nextName(name: string, others: string[]): string {
   const [, word, digits] = /^(.*?)(\d{0,9})$/s.exec(name)!;
-  const used = new Set(others.map((d) => d.hostname.toLowerCase()));
+  const used = new Set(others.map((x) => x.toLowerCase()));
   let n = Number(digits || 1) + 1;
   const at = () => {
     const end = String(n).padStart(digits.length, '0');

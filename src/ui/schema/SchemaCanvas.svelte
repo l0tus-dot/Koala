@@ -12,6 +12,7 @@
   import CableEdge from './CableEdge.svelte';
   import CableLine from './CableLine.svelte';
   import DeviceNode from './DeviceNode.svelte';
+  import HostNode from './HostNode.svelte';
   import DraftCard from './DraftCard.svelte';
   import DraftLine from './DraftLine.svelte';
   import { GRID } from './layout';
@@ -22,7 +23,7 @@
   import ZoneLayer from './ZoneLayer.svelte';
 
   const flow = useSvelteFlow();
-  const nodeTypes = { device: DeviceNode };
+  const nodeTypes = { device: DeviceNode, host: HostNode };
   const edgeTypes = { cable: CableEdge };
   let box = $state<HTMLElement>();
   const FIT = { padding: { x: '48px', top: '84px', bottom: '76px' }, maxZoom: 1 } as const;
@@ -122,6 +123,10 @@
       if (!schema.target && jack && jack.key !== schema.linkPort) return say(p, 'Un équipement ne se relie pas à lui-même.', true);
     }
     if (!schema.target) return void (schema.bubble = null);
+    if (schema.hostById.has(schema.target) || schema.hostById.has(from)) {
+      const why = schema.verdicts?.get(schema.target);
+      return say(p, why ?? `${nameOf(from)}${schema.linkPort ? ` port ${schema.linkPort}` : ''} vers ${nameOf(schema.target)}`, !!why);
+    }
     if (schema.linkPort) {
       const [a, b, to] = [schema.byId.get(from)!, schema.byId.get(schema.target)!, schema.targetPort];
       const why = to ? portRefusal(schema.project!, a, schema.linkPort, b, to) : schema.verdicts?.get(b.id);
@@ -132,7 +137,8 @@
   }
   function finish(from: string, to: string | null, p: Place) {
     const port = schema.linkPort;
-    const jack = port ? jackAt(p) : null;
+    // Depuis une machine, un port visé suffit : elle n'en a pas à elle.
+    const jack = port || schema.hostById.has(from) ? jackAt(p) : null;
     stopLink();
     if (!to) return void (schema.bubble = null);
     if (to === from) {
@@ -140,7 +146,7 @@
       return void (schema.bubble = null);
     }
     if (jack?.id === to && !jack.port) return say(p, NO_PORT, true, true);
-    const why = link(from, to, port ? { from: port, to: jack?.id === to ? jack.port : undefined } : undefined);
+    const why = link(from, to, port || jack ? { from: port ?? '', to: jack?.id === to ? jack.port : undefined } : undefined);
     if (why) say(p, why, true, true);
     else schema.bubble = null;
   }
@@ -155,7 +161,7 @@
   };
   function openMenu(p: Place, from: string | null = null, port: string | null = null) {
     const r = box!.getBoundingClientRect();
-    schema.menu = { x: Math.min(p.x - r.x, r.width - 190), y: Math.min(p.y - r.y, r.height - 130), at: flow.screenToFlowPosition(p, { snapToGrid: false }), from, port };
+    schema.menu = { x: Math.min(p.x - r.x, r.width - 190), y: Math.min(p.y - r.y, r.height - 210), at: flow.screenToFlowPosition(p, { snapToGrid: false }), from, port };
   }
 
   /* ---------- Vue « Ports » : tirer un câble d'un port, lire un port ou un câble ---------- */
@@ -205,7 +211,8 @@
     const wire = wireAt(spot);
     if (schema.linkFrom) finish(schema.linkFrom, spot.id, at(e));
     else if (wire) {
-      if (spot.port) select([], [wire.id]);
+      if (schema.hostById.has(wire.b.id)) select([wire.b.id]);
+      else if (spot.port) select([], [wire.id]);
       else editWire(wire.id);
     } else startLink(spot.id, false, spot.port!);
   }
@@ -245,7 +252,7 @@
   // Autre chose de choisi que ce câble et ses deux équipements : on est passé à autre chose.
   $effect(() => {
     const d = schema.draft;
-    if (d && (schema.devices.some((id) => !draftSide(id)) || schema.cables.some((id) => id !== d.wire))) cancelDraft();
+    if (d && (schema.picked.some((id) => !draftSide(id)) || schema.cables.some((id) => id !== d.wire))) cancelDraft();
   });
   /** Clic ailleurs. Dans le dessin, un appui peut commencer un déplacement de la vue : les clics y sont jugés à part (onpaneclick, sélection). */
   function outside(e: Event) {
@@ -288,9 +295,9 @@
     if (schema.linkFrom && id && (e.key === 'Enter' || e.key === ' ')) {
       const r = document.activeElement!.getBoundingClientRect();
       finish(schema.linkFrom, id, { x: r.x, y: r.bottom + 8 });
-    } else if ((e.key === 'l' || e.key === 'L') && (id ?? schema.devices[0]) && (id || !(e.target as Element).closest('button'))) startLink(id ?? schema.devices[0]);
+    } else if ((e.key === 'l' || e.key === 'L') && (id ?? schema.picked[0]) && (id || !(e.target as Element).closest('button'))) startLink(id ?? schema.picked[0]);
     else if ((e.key === 'Delete' || e.key === 'Backspace') && !(e.target as Element).closest('button:not(.svelte-flow__node *)')) removeSelection();
-    else if (e.key === 'Enter' && ((id && schema.devices.includes(id)) || schema.cables.includes(document.activeElement?.closest<HTMLElement>('.svelte-flow__edge')?.dataset.id ?? ''))) {
+    else if (e.key === 'Enter' && ((id && schema.picked.includes(id)) || schema.cables.includes(document.activeElement?.closest<HTMLElement>('.svelte-flow__edge')?.dataset.id ?? ''))) {
       schema.panel = true;
       void tick().then(() => document.getElementById('schema-panel-title')?.focus());
     } else return;
@@ -336,6 +343,7 @@
     onnodeclick={({ node, event }) => { const [from, p] = [schema.linkFrom, at(event)]; if (from && !schema.byDrag) void tick().then(() => finish(from, node.id, p)); }}
     onpaneclick={() => { cancelDraft(); stopLink(); schema.menu = null; schema.bubble = null; }}
     onnodepointerenter={({ node }) => hover({ device: node.id })} onnodepointerleave={() => hover(null)}
+    onedgeclick={({ edge }) => { const w = schema.wireById.get(edge.id); if (w && schema.hostById.has(w.b.id)) select([w.b.id]); }}
     onedgepointerenter={({ edge }) => hover({ wire: edge.id })} onedgepointerleave={() => hover(null)}>
     <!-- Grille seulement pendant un déplacement : elle montre où l'équipement s'aligne. -->
     {#if schema.moving}<Background variant={BackgroundVariant.Dots} gap={GRID * 2} size={1.4} />{/if}
@@ -344,7 +352,7 @@
     <DraftLine />
     {#if schema.mapShown && schema.nodes.length}
       <MiniMap position="bottom-left" pannable zoomable width={180} height={120} nodeBorderRadius={14}
-        nodeClass={(n) => `${schema.byId.get(n.id)?.kind ?? ''}${n.selected ? ' on' : ''}${schema.lit && !schema.lit.devices.has(n.id) ? ' off' : ''}`} />
+        nodeClass={(n) => `${schema.byId.get(n.id)?.kind ?? 'host'}${n.selected ? ' on' : ''}${schema.lit && !schema.lit.devices.has(n.id) ? ' off' : ''}`} />
     {/if}
   </SvelteFlow>
 

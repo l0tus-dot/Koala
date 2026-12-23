@@ -64,15 +64,15 @@ async function wired(page: Page, want: string[]) {
 
 test('poser, relier port à port, refuser, déplacer, recharger', async ({ page }) => {
   await open(page, { ...base, devices: [] });
-  // Les mêmes types au menu de gauche et dans les outils du schéma ; chacun pose un équipement avec ses ports.
+  // Les mêmes types au menu de gauche et dans les outils du schéma, qui a les machines en plus ; chacun pose un équipement avec ses ports.
   const tools = page.getByRole('toolbar', { name: 'Outils du schéma' });
   const rail = page.locator('.rail-add');
   const types = (await rail.allInnerTexts()).map((t) => t.replace(/^\+ /, ''));
-  expect((await tools.locator('.add').allInnerTexts()).map((t) => t.replace(/^\+\s*/, ''))).toEqual(types);
+  expect((await tools.locator('.add').allInnerTexts()).map((t) => t.replace(/^\+\s*/, ''))).toEqual([...types, 'Machine']);
   for (const t of types) await tools.getByRole('button', { name: t, exact: true }).click();
   await rail.first().click();
   await expect(page.locator('.svelte-flow__node')).toHaveCount(3);
-  await expect(page.locator('.device-icon')).toHaveCount(3 + 3 + types.length);
+  await expect(page.locator('.device-icon')).toHaveCount(3 + 3 + types.length + 1);
   await expect(node(page, 'SW1').locator('[data-port]')).toHaveCount(26);
   await expect(node(page, 'R1').locator('[data-port]')).toHaveText(await node(page, 'R1').locator('[data-port]').evaluateAll((l) => l.map((x) => (x as HTMLElement).dataset.port!)));
   await page.getByRole('button', { name: 'Organiser' }).click();

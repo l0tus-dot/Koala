@@ -1,6 +1,7 @@
 import { getModel } from '../../catalog/models';
 import type { Project } from '../../model/types';
-import { deviceName } from '../devices';
+import { normalizePortSpec } from '../../catalog/ports';
+import { deviceName, hostName } from '../devices';
 import { facePorts, portMode, type Stash } from '../ports';
 import { isMissing, type Side } from './face';
 import { connectPorts, definePort, linkOptions, movePort, portsToDefine, settle, type LinkKind, type LinkOption } from './link-edit';
@@ -48,6 +49,8 @@ export function portChoices(p: Project, wires: Wire[], d: Draft, side: Side): Po
   const said = new Map(facePorts(p, device).map((x) => [x.name, x.said]));
   return (getModel(device.model)?.interfaces ?? []).map((port): PortChoice => {
     if (open.has(port)) return portMode(device, port) === 'free' ? { port, state: 'free', said: '' } : { port, state: 'ready', said: said.get(port) ?? '' };
+    const machine = p.hosts?.find((h) => h.link?.deviceId === device.id && normalizePortSpec(h.link.iface) === port);
+    if (machine) return { port, state: 'used', said: `pris par ${hostName(machine)}` };
     const plug = wires.find((w) => w.id !== d.wire && touches(w, device.id) && (w.a.id === device.id ? w.a : w.b).port === port);
     if (!plug) return { port, state: 'other', said: said.get(port) ?? '' };
     const o = plug.a.id === device.id ? plug.b : plug.a;

@@ -1,7 +1,6 @@
 <script lang="ts">
   import { ViewportPortal } from '@xyflow/svelte';
-  import { plural } from '../devices';
-  import { schema, select } from './schema.svelte';
+  import { countIds, schema, select } from './schema.svelte';
   import { NAME } from './zones';
 
   /**
@@ -11,7 +10,7 @@
   let over = $state<string | null>(null);
   const zones = $derived(schema.frames.map((f) => ({
     ...f, at: schema.names.get(f.id)!, over: over === f.id, fresh: schema.fresh.has(f.id),
-    on: schema.devices.length === f.ids.length && f.ids.every((id) => schema.devices.includes(id)),
+    on: schema.picked.length === f.ids.length && f.ids.every((id) => schema.picked.includes(id)),
   })));
   const size = $derived(NAME[schema.lod]);
 </script>
@@ -23,7 +22,7 @@
 </ViewportPortal>
 <ViewportPortal target="front">
   {#each zones as z (z.id)}
-    <button type="button" class="act title nopan nodrag" class:on={z.on} class:fresh={z.fresh} aria-current={z.on || undefined} title="{z.name || 'Zone sans nom'} : choisir ses {plural(z.ids.length, 'équipement')}"
+    <button type="button" class="act title nopan nodrag" class:on={z.on} class:fresh={z.fresh} aria-current={z.on || undefined} title="{z.name || 'Zone sans nom'} : choisir ses {countIds(z.ids)}"
       style:translate="{z.at.l}px {z.at.t}px" style:max-width="{z.at.r - z.at.l}px" style:height="{size.h}px" style:padding-inline="{size.pad - 2}px" style:font-size="{size.font}px"
       onpointerenter={() => (over = z.id)} onpointerleave={() => (over = null)} onfocus={() => (over = z.id)} onblur={() => (over = null)} onclick={() => select(z.ids)}><span>{z.name || 'Zone sans nom'}</span></button>
   {/each}

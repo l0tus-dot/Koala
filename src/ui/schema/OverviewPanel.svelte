@@ -1,19 +1,19 @@
 <script lang="ts">
   import { plural } from '../devices';
   import { strandOf } from '../fibres';
-  import { schema, select, show, zoneMembers } from './schema.svelte';
+  import { countIds, schema, select, show, zoneMembers } from './schema.svelte';
 
   /** Le réseau entier : ce qu'il contient, ce qui mérite un regard, et comment lire le dessin. */
   const p = $derived(schema.project);
   let all = $state(false);
   const list = $derived(all ? schema.remarks : schema.remarks.slice(0, 5));
-  const used = $derived(p ? p.vlans.filter((v) => schema.wires.some((w) => w.vlans.includes(v.id))).slice(0, 10) : []);
-  const kinds = $derived(new Set(schema.wires.map((w) => w.kind)));
+  const used = $derived(p ? p.vlans.filter((v) => schema.links.some((w) => w.vlans.includes(v.id))).slice(0, 10) : []);
+  const kinds = $derived(new Set(schema.links.map((w) => w.kind)));
 </script>
 
 {#if p}
   <h2 id="schema-panel-title" tabindex="-1">Le réseau</h2>
-  <p class="sub">{plural(p.devices.length, 'équipement')}, {plural(schema.wires.length, 'câble')}</p>
+  <p class="sub">{plural(p.devices.length, 'équipement')}, {p.hosts ? `${plural(p.hosts.length, 'machine')}, ` : ''}{plural(schema.links.length, 'câble')}</p>
 
   {#if schema.remarks.length}
     <h3>À examiner</h3>
@@ -27,10 +27,10 @@
 
   {#if p.zones?.length}
     <h3>Zones</h3>
-    <ul class="rows">{#each p.zones as z (z.id)}<li><button type="button" class="row act" onclick={() => show(zoneMembers(z.id))}>{z.name}<small>{plural(zoneMembers(z.id).length, 'équipement')}</small></button></li>{/each}</ul>
+    <ul class="rows">{#each p.zones as z (z.id)}<li><button type="button" class="row act" onclick={() => show(zoneMembers(z.id))}>{z.name}<small>{countIds(zoneMembers(z.id))}</small></button></li>{/each}</ul>
   {/if}
 
-  {#if schema.wires.length}
+  {#if schema.links.length}
     <h3>Lire les câbles</h3>
     <ul class="legend">
       {#if kinds.has('trunk')}<li><svg viewBox="0 0 44 14" width="44" height="14" aria-hidden="true"><path d="M0 7h44" class="sheath" /><path d="M0 7h44" class="core" /><path d="M0 5h44" class="s1" /><path d="M0 9h44" class="s2" /></svg>Trunk : plusieurs VLAN, un brin chacun</li>{/if}
@@ -46,7 +46,7 @@
   <details>
     <summary>Souris et clavier</summary>
     <dl>
-      <dt>Double-clic dans le vide</dt><dd>poser un équipement</dd>
+      <dt>Double-clic dans le vide</dt><dd>poser un équipement ou une machine</dd>
       {#if schema.view === 'ports'}<dt>Glisser d’un port libre à un autre</dt><dd>tirer un câble ; ou un clic sur chacun</dd>{/if}
       <dt>Maj + glisser, Ctrl + clic</dt><dd>en choisir plusieurs</dd>
       <dt>Tab, puis Entrée</dt><dd>atteindre un équipement ; Entrée encore : ses détails</dd>

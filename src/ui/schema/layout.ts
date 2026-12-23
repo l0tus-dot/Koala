@@ -1,4 +1,4 @@
-import type { Place, Project } from '../../model/types';
+import type { Device, Host, Place, Project } from '../../model/types';
 import type { Wire } from './wires';
 
 /**
@@ -6,6 +6,10 @@ import type { Wire } from './wires';
  * Multiples de deux cases : le coin et le centre tombent tous deux sur la grille.
  */
 export const NODE = { w: 200, h: 80 };
+/** Un poste ou un serveur, plus petit (HostNode). */
+export const HOST = { w: 170, h: 60 };
+/** Tout ce qui a une place sur le schéma. */
+export const onBoard = (p: Project): (Device | Host)[] => [...p.devices, ...(p.hosts ?? [])];
 /** Au-delà, un nom passe sur deux lignes. */
 export const LONG = 13;
 const GAP = { x: 40, y: 84 };
@@ -23,7 +27,8 @@ const MAX_TREE = 9 * (NODE.w + GAP.x);
 export const GRID = 10;
 export const snap = (n: number): number => Math.round(n / GRID) * GRID;
 
-type Box = { id: string; w: number; h: number; root: number };
+/** of : équipement où cette machine est branchée. */
+type Box = { id: string; w: number; h: number; root: number; of?: string };
 type Placed = { at: Map<string, Place>; w: number; h: number };
 
 /** Décale les places pour que le cadre qui les entoure commence en 0, 0, et le mesure. */
@@ -160,8 +165,31 @@ function shelve(parts: Placed[]): Map<string, Place> {
 }
 
 const UP: Place = { x: 0, y: -1 };
+/** Au-delà, les machines d'un équipement se rangent sur plusieurs lignes, en un seul bloc sous lui. */
+const ROW = 4;
 /** gate : d'où viennent les câbles du dehors. */
-function arrange(boxes: Box[], pairs: [string, string][], plan: Plan, gate = UP): Placed {
+function arrange(all: Box[], links: [string, string][], plan: Plan, gate = UP): Placed {
+  const ids = new Set(all.map((b) => b.id));
+  const groups = new Map<string, Box[]>();
+  for (const b of all) if (b.of && ids.has(b.of)) groups.set(b.of, [...(groups.get(b.of) ?? []), b]);
+  const blocks = [...groups].filter(([, list]) => list.length > ROW).map(([of, list]) => {
+    let id = `zone machines ${of}`;
+    while (ids.has(id)) id = `zone _${id}`;
+    const [w, h] = [list[0].w + GAP.x, list[0].h + GAP.x];
+    const cols = Math.max(ROW, Math.ceil(Math.sqrt(list.length * 2)));
+    return { id, of, list, cols, w, h, box: { id, w: cols * w - GAP.x, h: Math.ceil(list.length / cols) * h - GAP.x, root: 0 } };
+  });
+  if (!blocks.length) return lay(all, links, plan, gate);
+  const inBlock = new Set(blocks.flatMap((b) => b.list.map((x) => x.id)));
+  const out = lay([...all.filter((b) => !inBlock.has(b.id)), ...blocks.map((b) => b.box)], [...links, ...blocks.map((b): [string, string] => [b.of, b.id])], plan, gate);
+  for (const { id, list, cols, w, h, box } of blocks) {
+    const c = out.at.get(id)!;
+    out.at.delete(id);
+    list.forEach((x, i) => out.at.set(x.id, { x: c.x - box.w / 2 + (i % cols) * w + x.w / 2, y: c.y - box.h / 2 + Math.floor(i / cols) * h + x.h / 2 }));
+  }
+  return out;
+}
+function lay(boxes: Box[], pairs: [string, string][], plan: Plan, gate: Place): Placed {
   const box = new Map(boxes.map((b) => [b.id, b]));
   const near = new Map<string, string[]>(boxes.map((b) => [b.id, []]));
   for (const [a, b] of pairs) {
@@ -192,25 +220,27 @@ function arrange(boxes: Box[], pairs: [string, string][], plan: Plan, gate = UP)
 /** Place calculée de chaque équipement. Les équipements d'une même zone restent ensemble. */
 export function layout(p: Project, wires: Wire[], plan = NET): Map<string, Place> {
   const out = new Map<string, Place>();
-  if (!p.devices.length) return out;
+  const all = onBoard(p);
+  if (!all.length) return out;
+  const boxOf = (d: Device | Host): Box => ({ id: d.id, ...plan.size(d.id), root: root(d.kind), of: 'link' in d ? d.link?.deviceId : undefined });
   const pairs = wires.map((w): [string, string] => [w.a.id, w.b.id]);
   const root = (kind: string) => Number(kind === 'router');
   const inZone = new Map<string, Placed>();
   const outer: Box[] = [];
   const blockOf = new Map<string, string>();
-  for (const d of p.devices) {
+  for (const d of all) {
     if (!d.zone) {
-      outer.push({ id: d.id, ...plan.size(d.id), root: root(d.kind) });
+      outer.push(boxOf(d));
       blockOf.set(d.id, d.id);
       continue;
     }
     // Nom du bloc distinct de tout identifiant d'équipement, même celui d'un fichier écrit à la main.
     let block = `zone ${d.zone}`;
-    while (p.devices.some((x) => x.id === block)) block = `_${block}`;
+    while (all.some((x) => x.id === block)) block = `_${block}`;
     blockOf.set(d.id, block);
     if (inZone.has(block)) continue;
-    const members = p.devices.filter((x) => x.zone === d.zone);
-    const part = arrange(members.map((m) => ({ id: m.id, ...plan.size(m.id), root: root(m.kind) })), pairs, plan);
+    const members = all.filter((x) => x.zone === d.zone);
+    const part = arrange(members.map(boxOf), pairs, plan);
     inZone.set(block, part);
     outer.push({ id: block, w: part.w + 2 * ZONE.pad, h: part.h + 2 * ZONE.pad + ZONE.title, root: Math.max(...members.map((m) => root(m.kind))) });
   }
@@ -224,7 +254,7 @@ export function layout(p: Project, wires: Wire[], plan = NET): Map<string, Place
     // Sa place est connue : le passage de ses câbles se tourne vers l'équipement ou la zone d'en face.
     const other = pairs.flatMap(([a, b]) => [[a, b], [b, a]]).find(([a, b]) => blockOf.get(a) === id && blockOf.get(b) !== id);
     const to = other && whole.at.get(blockOf.get(other[1])!)!;
-    const members = p.devices.filter((d) => blockOf.get(d.id) === id).map((m) => ({ id: m.id, ...plan.size(m.id), root: root(m.kind) }));
+    const members = all.filter((d) => blockOf.get(d.id) === id).map(boxOf);
     const part = to ? arrange(members, pairs, plan, { x: to.x - c.x, y: to.y - c.y }) : inZone.get(id)!;
     for (const [m, q] of part.at) out.set(m, { x: snap(c.x - w / 2 + ZONE.pad + q.x), y: snap(c.y - h / 2 + ZONE.pad + ZONE.title + q.y) });
   }
@@ -257,23 +287,24 @@ export function freeSpot(taken: Iterable<Taken>, near: Place, size: { w: number;
  */
 export function places(p: Project, wires: Wire[], auto: Map<string, Place>, plan = NET): Map<string, Place> {
   const out = new Map<string, Place>();
-  for (const d of p.devices) {
+  const all = onBoard(p);
+  for (const d of all) {
     const at = d[plan.key] ?? auto.get(d.id);
     if (at) out.set(d.id, at);
   }
-  const missing = p.devices.filter((d) => !out.has(d.id));
+  const missing = all.filter((d) => !out.has(d.id));
   if (missing.length && !out.size) {
     for (const [id, at] of layout(p, wires, plan)) auto.set(id, at);
-    return new Map(p.devices.map((d) => [d.id, auto.get(d.id)!]));
+    return new Map(all.map((d) => [d.id, auto.get(d.id)!]));
   }
   for (const d of missing) {
     const friend = wires.map((w) => (w.a.id === d.id ? w.b.id : w.b.id === d.id ? w.a.id : '')).find((id) => out.has(id));
-    const all = [...out].map(([id, at]) => ({ ...at, ...plan.size(id) }));
+    const taken = [...out].map(([id, at]) => ({ ...at, ...plan.size(id) }));
     const size = plan.size(d.id);
     const near = friend
       ? { x: out.get(friend)!.x, y: out.get(friend)!.y + (plan.size(friend).h + size.h) / 2 + plan.gapY }
-      : { x: all.reduce((sum, q) => sum + q.x, 0) / all.length, y: Math.max(...all.map((q) => q.y)) + size.h + plan.gapY };
-    const at = freeSpot(all, near, size);
+      : { x: taken.reduce((sum, q) => sum + q.x, 0) / taken.length, y: Math.max(...taken.map((q) => q.y)) + size.h + plan.gapY };
+    const at = freeSpot(taken, near, size);
     auto.set(d.id, at);
     out.set(d.id, at);
   }

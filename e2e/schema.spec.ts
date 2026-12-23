@@ -212,9 +212,9 @@ test('enregistrement refusé par le navigateur : l’équipement revient à sa p
 
 test('chercher, filtrer sans résultat, simuler une panne, exporter', async ({ page }) => {
   await open(page, base);
-  await page.getByLabel('Chercher un équipement').fill('sw2');
+  await page.getByLabel('Chercher un équipement ou une machine').fill('sw2');
   await expect(page.locator('.plate.dim')).toHaveCount(2);
-  await page.getByLabel('Chercher un équipement').fill('');
+  await page.getByLabel('Chercher un équipement ou une machine').fill('');
   await page.getByLabel('Mettre en avant').selectOption('has:rip');
   await expect(page.getByText('Aucun équipement ne correspond.')).toBeVisible();
   await page.getByRole('button', { name: 'Tout montrer' }).click();

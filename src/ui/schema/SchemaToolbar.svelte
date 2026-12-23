@@ -58,10 +58,14 @@
       ondragstart={(e) => { e.dataTransfer!.setData('application/x-koala', kind); e.dataTransfer!.effectAllowed = 'copy'; }} onclick={() => add(kind)}>
       <span aria-hidden="true">+</span><DeviceIcon {kind} />{label}</button>
   {/each}
+  <button type="button" class="add" aria-label="Machine" aria-haspopup="menu" aria-expanded={schema.menu?.only === 'host'} title="Ajouter un poste ou un serveur"
+    onmousedown={(e) => e.preventDefault() /* sinon le menu se ferme en perdant le focus, et le clic le rouvre */}
+    onclick={(e) => { schema.menu = schema.menu?.only ? null : { x: e.currentTarget.offsetLeft, y: 6, from: null, only: 'host' }; }}>
+    <span aria-hidden="true">+</span><DeviceIcon kind="pc" />Machine</button>
   <div class="find">
-    <SearchField aria-label="Chercher un équipement" placeholder="Chercher un équipement" {onkeydown} disabled={none}
+    <SearchField aria-label="Chercher un équipement ou une machine" placeholder="Chercher un équipement" {onkeydown} disabled={none}
       bind:value={() => schema.query, (q) => { schema.query = q; at = 0; clearTimeout(still); still = setTimeout(() => go(0), 450); }} />
-    {#if found}<small role="status">{found.length ? `${at + 1} sur ${found.length}` : 'Aucun équipement'}</small>{/if}
+    {#if found}<small role="status">{found.length ? `${at + 1} sur ${found.length}` : 'Aucun résultat'}</small>{/if}
   </div>
   <select aria-label="Mettre en avant" bind:value={schema.filter} disabled={none}>
     <option value="">Tout montrer</option>
@@ -70,13 +74,16 @@
     {/each}
   </select>
   <span class="gap"></span>
-  <button type="button" class="small" disabled={none} title="Ranger les équipements d’après leurs câbles et leurs zones" onclick={arrangeAll}>Organiser</button>
+  <button type="button" class="small" disabled={none} title="Ranger tout le schéma d’après ses câbles et ses zones" onclick={arrangeAll}>Organiser</button>
   <button type="button" class="small" disabled={none || busy} title="Tout le schéma en image PNG" onclick={save}>Exporter l’image</button>
 </div>
 
 <style>
   .bar { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; padding: 0.6rem 1rem; border-bottom: 1px solid var(--border); background: var(--surface); }
-  .add { flex: none; display: inline-flex; align-items: center; gap: 0.4rem; cursor: grab; }
+  .add { flex: none; display: inline-flex; align-items: center; gap: 0.4rem; }
+  .add[draggable] { cursor: grab; }
+  /* Petit écran de PC : sans les dessins, la barre tient sur une ligne. */
+  @media (max-width: 1360px) { .add :global(svg) { display: none; } }
   .find { position: relative; display: flex; align-items: center; gap: 0.5rem; width: min(16.5rem, 100%); }
   .find :global(.searchfield) { flex: 1; min-width: 0; }
   small { color: var(--muted); white-space: nowrap; }

@@ -2,7 +2,7 @@ import { networkOf, formatIp, parseCidr } from '../../addressing/ip';
 import { normalizePortSpec } from '../../catalog/ports';
 import type { Device, LinkRef, NatRole, Project } from '../../model/types';
 import { endpoint, linksOf } from '../../validation/rules/links';
-import { deviceName } from '../devices';
+import { deviceName, hostName } from '../devices';
 import { accessRow, portMode, routedRow, trunkRow, type PortMode } from '../ports';
 
 /**
@@ -91,7 +91,10 @@ export function wiresOf(p: Project): Wire[] {
 }
 
 /** Bout d'un câble, tel qu'on l'écrit dans une liste : « SW1 Gi0/2 ». */
-export const endName = (p: Project, e: End): string => `${deviceName(p.devices.find((d) => d.id === e.id)!)} ${e.port || '(port à choisir)'}`;
+export function endName(p: Project, e: End): string {
+  const host = p.hosts?.find((h) => h.id === e.id);
+  return host ? hostName(host) : `${deviceName(p.devices.find((d) => d.id === e.id)!)} ${e.port || '(port à choisir)'}`;
+}
 export const otherEnd = (w: Wire, id: string): End => (w.a.id === id ? w.b : w.a);
 export const touches = (w: Wire, id: string): boolean => w.a.id === id || w.b.id === id;
 

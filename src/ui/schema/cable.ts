@@ -8,8 +8,8 @@ export type Label = { x: number; y: number; anchor: 'start' | 'middle' | 'end' }
 /** side : câble en bord de faisceau vertical, son étiquette se met à côté (-1 à gauche, 1 à droite) et non dessus. */
 export type Run = { from: Place; to: Place; normal: Place; mid: Label; side: -1 | 0 | 1; ports: [Label, Label]; free: number; steep: boolean };
 
-/** Droite de centre à centre. Câbles parallèles : écartés, sans sortir des équipements. */
-export function run(a: Place, b: Place, index: number, count: number): Run {
+/** Droite de centre à centre. Câbles parallèles : écartés, sans sortir des équipements. size : celle de ce qui est en b. */
+export function run(a: Place, b: Place, index: number, count: number, size = NODE): Run {
   const length = Math.hypot(b.x - a.x, b.y - a.y) || 1;
   const u = { x: (b.x - a.x) / length, y: (b.y - a.y) / length };
   const normal = { x: -u.y, y: u.x };
@@ -19,12 +19,12 @@ export function run(a: Place, b: Place, index: number, count: number): Run {
   const from = { x: a.x + normal.x * shift, y: a.y + normal.y * shift };
   const to = { x: b.x + normal.x * shift, y: b.y + normal.y * shift };
   /** Longueur cachée sous un équipement, du centre décalé jusqu'à son bord dans la direction du câble. */
-  const hidden = (s: number) => Math.min(
-    u.x ? (NODE.w / 2 - Math.sign(u.x) * s * normal.x * shift) / Math.abs(u.x) : Infinity,
-    u.y ? (NODE.h / 2 - Math.sign(u.y) * s * normal.y * shift) / Math.abs(u.y) : Infinity,
+  const hidden = (s: number, box = NODE) => Math.min(
+    u.x ? (box.w / 2 - Math.sign(u.x) * s * normal.x * shift) / Math.abs(u.x) : Infinity,
+    u.y ? (box.h / 2 - Math.sign(u.y) * s * normal.y * shift) / Math.abs(u.y) : Infinity,
   );
   // Deux équipements au même endroit : rien n'est caché qui se mesure, le câble est un point.
-  const [start, end] = Number.isFinite(hidden(1)) ? [hidden(1), length - hidden(-1)] : [length / 2, length / 2];
+  const [start, end] = Number.isFinite(hidden(1)) ? [hidden(1), length - hidden(-1, size)] : [length / 2, length / 2];
   const free = Math.max(0, end - start);
   const at = (t: number): Place => ({ x: from.x + u.x * t, y: from.y + u.y * t });
   // Parallèles : étiquettes l'une sous l'autre plutôt que côte à côte.

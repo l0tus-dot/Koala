@@ -3,19 +3,20 @@
   import { schema } from './schema.svelte';
   import CablePanel from './CablePanel.svelte';
   import DevicePanel from './DevicePanel.svelte';
+  import HostPanel from './HostPanel.svelte';
   import GroupPanel from './GroupPanel.svelte';
   import OverviewPanel from './OverviewPanel.svelte';
 
   /** Détails de ce qui est choisi ; rien de choisi : le réseau entier. */
-  const one = $derived(schema.devices.length === 1 && !schema.cables.length ? schema.devices[0] : null);
-  const cable = $derived(schema.cables.length === 1 && !schema.devices.length ? schema.cables[0] : null);
+  const one = $derived(schema.picked.length === 1 && !schema.cables.length ? schema.picked[0] : null);
+  const cable = $derived(schema.cables.length === 1 && !schema.picked.length ? schema.cables[0] : null);
   /**
    * Le panneau change sous le focus (une remarque, un câble, « Supprimer »…) : le bouton disparu le laissait retomber au début de
    * la page. Il passe au titre du nouveau panneau, mais seulement s'il était dans le panneau.
    */
   let aside = $state<HTMLElement>();
   let inside = false;
-  const shown = $derived(one ?? cable ?? (schema.devices.length || schema.cables.length ? 'groupe' : 'réseau'));
+  const shown = $derived(one ?? cable ?? (schema.picked.length || schema.cables.length ? 'groupe' : 'réseau'));
   $effect(() => {
     void shown;
     void tick().then(() => {
@@ -33,9 +34,9 @@
 <svelte:window onfocusin={(e) => (inside = !!aside?.contains(e.target as Node))} onpointerdown={(e) => (inside = !!aside?.contains(e.target as Node))} />
 <!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
 <aside bind:this={aside} aria-labelledby="schema-panel-title" {onkeydown}>
-  {#if one}{#key one}<DevicePanel id={one} />{/key}
+  {#if one}{#key one}{#if schema.hostById.has(one)}<HostPanel id={one} />{:else}<DevicePanel id={one} />{/if}{/key}
   {:else if cable}{#key cable}<CablePanel id={cable} />{/key}
-  {:else if schema.devices.length || schema.cables.length}<GroupPanel />
+  {:else if schema.picked.length || schema.cables.length}<GroupPanel />
   {:else}<OverviewPanel />{/if}
 </aside>
 

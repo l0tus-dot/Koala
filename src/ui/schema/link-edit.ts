@@ -14,11 +14,12 @@ export type LinkKind = 'trunk' | 'access' | 'routed';
 /** refused : pourquoi cet usage est impossible ; sinon les ports proposés, le meilleur en premier. */
 export type LinkOption = { kind: LinkKind; label: string; ports: [string[], string[]]; refused: string | null };
 
-/** Ports déjà pris par un câble, des deux bouts. Un lien vers un équipement disparu ne prend rien. */
+/** Ports déjà pris par un câble, des deux bouts, ou par une machine. Un lien vers un équipement disparu ne prend rien. */
 export function wiredPorts(p: Project, d: Device): Set<string> {
   const here = linksOf(d).filter((l) => p.devices.some((x) => x.id === l.link.deviceId)).map((l) => l.iface);
   const there = p.devices.flatMap((x) => (x === d ? [] : linksOf(x).filter((l) => l.link.deviceId === d.id).map((l) => l.link.iface)));
-  return new Set([...here, ...there].map(normalizePortSpec));
+  const machines = (p.hosts ?? []).flatMap((h) => (h.link?.deviceId === d.id ? [h.link.iface] : []));
+  return new Set([...here, ...there, ...machines].map(normalizePortSpec));
 }
 
 /** Usage du port de d pour ce câble vers o. « Accès » : port d'accès du switch, port à adresse IP en face (routeur, ou 3560 vers un 2960). */

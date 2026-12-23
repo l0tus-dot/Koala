@@ -1,6 +1,7 @@
 import { getModel } from '../../catalog/models';
 import type { Device, Place } from '../../model/types';
 import { faceBlocks, shortPort } from '../ports';
+import { HOST } from './layout';
 import type { Wire } from './wires';
 import type { Rect } from './zones';
 
@@ -47,6 +48,9 @@ export function faceOf(d: Device, wires: Wire[]): Face {
   const width = Math.ceil((jacks.length ? x - BLOCK_GAP + FACE.pad : FACE.name + 2 * FACE.pad) / 20) * 20;
   return { w: width, h: FACE.h, jacks: jacks.map((j) => ({ ...j, x: j.x - width / 2 })) };
 }
+
+/** Machine : pas de façade à ports, son câble arrive au milieu d'un bord. */
+export const HOST_FACE: Face = { ...HOST, jacks: [{ key: 'machine', port: '', label: '', x: 0, y: 0, w: 0, h: HOST.h, row: null, missing: false }] };
 
 /* ---------- Trajet d'un câble ---------- */
 

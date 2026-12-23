@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { deviceName, modelName, plural, SECTION_TITLES, type SectionKey } from '../devices';
+  import { deviceName, modelName, plural, SECTION_TITLES, thingName, type SectionKey } from '../devices';
   import Field from '../forms/Field.svelte';
   import FieldAlerts from '../forms/FieldAlerts.svelte';
   import StatusBadge from '../StatusBadge.svelte';
@@ -15,7 +15,7 @@
   const device = $derived(app.project?.devices.find((d) => d.id === id));
   const plain = $derived(schema.byId.get(id));
   const mine = $derived(alerts().filter((a) => a.deviceId === id));
-  const cables = $derived(schema.wires.filter((w) => touches(w, id)));
+  const cables = $derived(schema.links.filter((w) => touches(w, id)));
   const features = $derived(plain && schema.project ? featuresOf(plain, schema.project) : []);
   const others = $derived(schema.project?.devices.filter((d) => d.id !== id) ?? []);
   const targets = $derived(plain ? others.map((d) => ({ id: d.id, name: deviceName(d), why: refusal(schema.project!, plain, d) })) : []);
@@ -49,7 +49,7 @@
     <ul class="rows">
       {#each cables as w (w.id)}
         {@const o = otherEnd(w, id)}
-        <li><button type="button" class="row act" onclick={() => select([], [w.id])}>{w.a.id === id ? w.a.port : w.b.port} vers {nameOf(o.id)} {o.port}<small>{wireTitle(w, schema.project!)}, {wireText(w)}</small></button></li>
+        <li><button type="button" class="row act" onclick={() => (schema.hostById.has(o.id) ? select([o.id]) : select([], [w.id]))}>{w.a.id === id ? w.a.port : w.b.port} vers {nameOf(o.id)} {o.port}<small>{wireTitle(w, schema.project!)}, {wireText(w)}</small></button></li>
       {/each}
     </ul>
   {:else}<p class="hint">Aucun câble : cet équipement est isolé.</p>{/if}
@@ -72,13 +72,13 @@
 
   <ZonePicker ids={[id]} />
 
-  {#if others.length && cables.length}
+  {#if cables.length}
     <h3>Comprendre</h3>
     <Field label="Chemin vers">
       {#snippet children(f)}
         <select id={f} bind:value={schema.pathTo} onchange={() => (schema.broken = false)}>
           <option value={null}>Aucun</option>
-          {#each others as d (d.id)}<option value={d.id}>{deviceName(d)}</option>{/each}
+          {#each [...others, ...(schema.project?.hosts ?? [])] as d (d.id)}<option value={d.id}>{thingName(d)}</option>{/each}
         </select>
       {/snippet}
     </Field>

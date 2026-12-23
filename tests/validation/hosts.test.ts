@@ -25,8 +25,9 @@ describe('hostNet : ce qu’une machine reçoit de son port', () => {
     expect(sheet(p)).toEqual({ why: null, vlan: 10, prefix: 24, gateway: '192.168.10.1', dns: '8.8.8.8', ranges: ['192.168.10.11-192.168.10.99', '192.168.10.111-192.168.10.254'] });
   });
 
-  it('DNS saisi : il l’emporte ; VLAN sans pool : ni DNS ni plage', () => {
-    expect(sheet(lab(host({ dns: ' 1.1.1.1 ' }))).dns).toBe('1.1.1.1');
+  it('DNS saisi : il l’emporte en adresse fixe, pas en DHCP ; VLAN sans pool : ni DNS ni plage', () => {
+    expect(sheet(lab(host({ dhcp: false, dns: ' 1.1.1.1 ' }))).dns).toBe('1.1.1.1');
+    expect(sheet(lab(host({ dns: ' 1.1.1.1 ' }))).dns).toBe('8.8.8.8');
     expect(sheet(lab(host({ link: { deviceId: 'sw1', iface: 'fa0/11' } })))).toMatchObject({ why: null, vlan: 20, dns: '', ranges: [] });
   });
 
@@ -186,6 +187,13 @@ describe('alertes des machines', () => {
     expect(sheet(p).vlan).toBe(10);
     sw1(p).access = [{ ports: 'Fa0/1', vlanId: 99 }];
     expect(sheet(p).why).toMatch(/VLAN 99/);
+  });
+
+  it('VLAN sans réseau : pas d’adresse à calculer, mais le VLAN est connu', () => {
+    const p = lab(host());
+    p.vlans[0].network = '';
+    const n = hostNet(p, p.hosts![0]);
+    expect([n.cause, n.vlan?.id]).toEqual(['host-no-network', 10]);
   });
 
   it('adresse d’administration proposée : pas celle d’une machine', () => {

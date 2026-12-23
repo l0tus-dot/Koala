@@ -2,18 +2,18 @@
   import { tick } from 'svelte';
   import Field from '../forms/Field.svelte';
   import { app } from '../state.svelte';
-  import { edit, schema, setZone, zoneMembers } from './schema.svelte';
+  import { edit, schema, setZone, thing, zoneMembers } from './schema.svelte';
 
   /** Zone d'un ou de plusieurs équipements : existante, nouvelle, ou aucune. */
   let { ids }: { ids: string[] } = $props();
   const zones = $derived(schema.project?.zones ?? []);
-  const now = $derived([...new Set(ids.map((id) => schema.byId.get(id)?.zone ?? ''))]);
+  const now = $derived([...new Set(ids.map((id) => thing(id)?.zone ?? ''))]);
   let naming = $state(false);
   let name = $state('');
   let input = $state<HTMLInputElement>();
   let picker = $state<HTMLSelectElement>();
   /** Exactement les équipements d'une zone, même un seul : son nom se change ici. */
-  const whole = $derived(zones.find((z) => zoneMembers(z.id).length === ids.length && ids.every((x) => schema.byId.get(x)?.zone === z.id)));
+  const whole = $derived(zones.find((z) => zoneMembers(z.id).length === ids.length && ids.every((x) => thing(x)?.zone === z.id)));
   function rename(field: HTMLInputElement) {
     const [z, name] = [whole, field.value.trim()];
     if (!z) return;

@@ -12,13 +12,23 @@ const KINDS: Record<Device['kind'], { label: string; plural: string; one: string
   router: { label: 'Routeur', plural: 'Routeurs', one: 'un routeur' },
 };
 export const DEVICE_KINDS = (Object.keys(KINDS) as Device['kind'][]).map((kind) => ({ kind, ...KINDS[kind] }));
-export const kindOf = (d: Device): string => KINDS[d.kind].label;
+/** Postes et serveurs, ajoutés depuis le schéma seulement. */
+const HOSTS: Record<Host['kind'], { label: string; plural: string; one: string }> = {
+  pc: { label: 'Poste', plural: 'Postes', one: 'un poste' },
+  server: { label: 'Serveur', plural: 'Serveurs', one: 'un serveur' },
+};
+export const HOST_KINDS = (Object.keys(HOSTS) as Host['kind'][]).map((kind) => ({ kind, ...HOSTS[kind] }));
+export const kindOf = (d: Device | Host): string => ({ ...KINDS, ...HOSTS })[d.kind].label;
 
 export const plural = (n: number, word: string): string => `${n} ${word}${n > 1 ? 's' : ''}`;
+/** « 3 équipements », « 3 machines », ou « 3 éléments » s'ils sont mêlés. */
+export const countThings = (n: number, machines: number): string => plural(n, !machines ? 'équipement' : machines === n ? 'machine' : 'élément');
 
 /** Nom affiché d'un équipement (cartes, en-tête, listes). */
 export const deviceName = (d: Pick<Device, 'hostname'>): string => d.hostname || '(sans nom)';
 
+/** Nom affiché d'un équipement ou d'une machine. */
+export const thingName = (x: Device | Host): string => ('hostname' in x ? deviceName(x) : hostName(x));
 export const hostName = (h: Pick<Host, 'name'>): string => h.name || '(sans nom)';
 
 /** « Switch 2960-24TT » : tous les modèles sont des Cisco. */

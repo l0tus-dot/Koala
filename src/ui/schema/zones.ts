@@ -1,6 +1,6 @@
 import type { Place, Project } from '../../model/types';
 import { labelAt, type Run } from './cable';
-import { ZONE } from './layout';
+import { onBoard, ZONE } from './layout';
 
 /**
  * Cadres des zones, et place des textes qui se disputent le vide entre les équipements : noms des zones et étiquettes des
@@ -20,7 +20,7 @@ const around = ({ x, y }: Place, w: number, h: number): Rect => ({ l: x - w / 2,
 /** Cadre de chaque zone, autour des équipements qu'elle contient ; une zone sans équipement placé n'en a pas. */
 export function zoneFrames(p: Project, boxOf: (id: string) => Rect | undefined): Frame[] {
   return (p.zones ?? []).flatMap((z) => {
-    const inside = p.devices.flatMap((d) => { const box = d.zone === z.id && boxOf(d.id); return box ? [{ id: d.id, box }] : []; });
+    const inside = onBoard(p).flatMap((d) => { const box = d.zone === z.id && boxOf(d.id); return box ? [{ id: d.id, box }] : []; });
     if (!inside.length) return [];
     const side = (k: keyof Rect, pick: (...n: number[]) => number) => pick(...inside.map(({ box }) => box[k]));
     return [{ id: z.id, name: z.name, ids: inside.map((x) => x.id), l: side('l', Math.min) - ZONE.pad, t: side('t', Math.min) - ZONE.pad - ZONE.title, r: side('r', Math.max) + ZONE.pad, b: side('b', Math.max) + ZONE.pad }];

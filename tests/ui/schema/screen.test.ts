@@ -202,7 +202,7 @@ describe('zones', () => {
 describe('outils', () => {
   it('chercher : le nombre de résultats, puis Entrée choisit le suivant', async () => {
     await openBoard(lycee());
-    const box = screen.getByLabelText('Chercher un équipement');
+    const box = screen.getByLabelText('Chercher un équipement ou une machine');
     await fireEvent.input(box, { target: { value: 'SW' } });
     await tick();
     expect(document.querySelector('.find')!.textContent).toContain('1 sur 2');
@@ -211,7 +211,7 @@ describe('outils', () => {
     expect(schema.devices).toHaveLength(1);
     await fireEvent.input(box, { target: { value: 'introuvable' } });
     await tick();
-    expect(document.querySelector('.find')!.textContent).toContain('Aucun équipement');
+    expect(document.querySelector('.find')!.textContent).toContain('Aucun résultat');
   });
 
   it('ajouter un routeur, puis organiser : chacun à sa place', async () => {

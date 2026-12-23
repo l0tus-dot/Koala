@@ -1,8 +1,8 @@
 <script lang="ts">
   import { SvelteFlowProvider } from '@xyflow/svelte';
-  import { onMount } from 'svelte';
-  import { formFocus } from '../state.svelte';
-  import { clearAnalysis, schema, setView, VIEWS } from './schema.svelte';
+  import { onMount, tick, untrack } from 'svelte';
+  import { formFocus, hostFocus } from '../state.svelte';
+  import { clearAnalysis, schema, setView, show, VIEWS } from './schema.svelte';
   import SchemaCanvas from './SchemaCanvas.svelte';
   import SchemaPanel from './SchemaPanel.svelte';
   import Segmented from '../forms/Segmented.svelte';
@@ -15,10 +15,22 @@
     formFocus.pending = false;
   });
   // Autre chose de choisi : le chemin et la panne simulée ne le concernent plus.
-  const picked = $derived([...schema.devices, ...schema.cables].join('\n'));
+  const picked = $derived([...schema.picked, ...schema.cables].join('\n'));
   $effect(() => {
     void picked;
     return clearAnalysis;
+  });
+  // Alerte d'une machine choisie dans la barre : elle est montrée, et le focus va au champ à corriger.
+  $effect(() => {
+    const at = hostFocus.at;
+    if (!at || !schema.nodes.some((n) => n.id === at.id)) return;
+    hostFocus.at = null;
+    schema.panel = true;
+    untrack(() => show([at.id]));
+    void tick().then(() => {
+      const field = document.querySelector<HTMLElement>(`[data-host-field="${CSS.escape(at.field)}"]`);
+      (field?.matches('input, select') ? field : field?.querySelector<HTMLElement>('input:checked') ?? document.getElementById('schema-panel-title'))?.focus();
+    });
   });
   const nothing = $derived(schema.kept && !schema.kept.devices.size);
   const map = $derived(schema.mapShown);
