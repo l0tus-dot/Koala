@@ -1,0 +1,27 @@
+// Profil des calculs purs : node bench/nodeprof.mjs <version> <équipements/machines> <validation|generation|…> [modifications]
+import { Session } from 'node:inspector/promises';
+import { campus, fixIds, loadCore } from './projects.mjs';
+const [version = 'new', size = '500/500', job = 'validation', reps = '3'] = process.argv.slice(2);
+const reset = fixIds();
+const c = await loadCore(version);
+reset();
+const [d, h] = size.split('/').map(Number);
+let p = c.parseProjectFile(JSON.stringify(campus(d, h))).project;
+const renamed = () => { p = { ...p, devices: p.devices.map((x, i) => (i === 1 ? { ...structuredClone(x), hostname: `N${Math.random().toString(36).slice(2, 8)}` } : x)) }; c.settle?.(p); };
+const run = { pas: () => { renamed(); c.validateProject(p); }, validation: () => c.validateProject(p), generation: () => p.devices.map((x) => c.renderConfig(c.generateDevice(p, x), { comments: true })), cables: () => [...c.wiresOf(p), ...c.cordsOf(p)], cle: () => c.projectKey(p) }[job];
+run();
+const s = new Session();
+s.connect();
+await s.post('Profiler.enable');
+await s.post('Profiler.setSamplingInterval', { interval: 200 });
+await s.post('Profiler.start');
+const t = performance.now();
+for (let i = 0; i < Number(reps); i++) run();
+const ms = performance.now() - t;
+const { profile } = await s.post('Profiler.stop');
+const self = new Map(), total = new Map(), byId = new Map(profile.nodes.map((n) => [n.id, n])), parent = new Map();
+for (const n of profile.nodes) for (const k of n.children ?? []) parent.set(k, n.id);
+const nm = (n) => `${n.callFrame.functionName || '?'}:${n.callFrame.lineNumber + 1}`;
+profile.samples.forEach((id, i) => { const dt = profile.timeDeltas[i] / 1000 / reps; const k = nm(byId.get(id)); self.set(k, (self.get(k) ?? 0) + dt); const seen = new Set(); for (let x = id; x !== undefined; x = parent.get(x)) { const y = nm(byId.get(x)); if (!seen.has(y)) { seen.add(y); total.set(y, (total.get(y) ?? 0) + dt); } } });
+const top = (m) => [...m].sort((a, b) => b[1] - a[1]).slice(0, 32).map(([k, v]) => `${k} ${v.toFixed(1)}`).join('; ');
+console.log(`${job} ${size} ${version} : ${(ms / reps).toFixed(1)} ms\nPROPRE ${top(self)}\nTOTAL ${top(total)}`);
