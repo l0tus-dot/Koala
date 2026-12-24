@@ -1,5 +1,6 @@
 import { getModel, isLayer3, isUplink } from '../../catalog/models';
 import { normalizePortSpec } from '../../catalog/ports';
+import { ofProject } from '../../model/memo';
 import type { Device, LinkRef, Project, SwitchDevice } from '../../model/types';
 import { cabledElsewhere, linksOf } from '../../validation/rules/links';
 import { deviceName } from '../devices';
@@ -15,12 +16,22 @@ export type LinkKind = 'trunk' | 'access' | 'routed';
 export type LinkOption = { kind: LinkKind; label: string; ports: [string[], string[]]; refused: string | null };
 
 /** Ports déjà pris par un câble, des deux bouts, ou par une machine. Un lien vers un équipement disparu ne prend rien. */
-export function wiredPorts(p: Project, d: Device): Set<string> {
-  const here = linksOf(d).filter((l) => p.devices.some((x) => x.id === l.link.deviceId)).map((l) => l.iface);
-  const there = p.devices.flatMap((x) => (x === d ? [] : linksOf(x).filter((l) => l.link.deviceId === d.id).map((l) => l.link.iface)));
-  const machines = (p.hosts ?? []).flatMap((h) => (h.link?.deviceId === d.id ? [h.link.iface] : []));
-  return new Set([...here, ...there, ...machines].map(normalizePortSpec));
-}
+export const wiredPorts = (p: Project, d: Device): Set<string> => new Set(wired(p).get(d.id));
+
+/** Équipement → ports pris. Lu en une fois pour tous : chacun demande de parcourir les liens de tous les autres. */
+const wired = ofProject((p: Project) => {
+  const out = new Map(p.devices.map((d) => [d.id, new Set<string>()]));
+  const take = (id: string, iface: string) => out.get(id)?.add(normalizePortSpec(iface));
+  for (const d of p.devices) {
+    for (const { iface, link } of linksOf(d)) {
+      if (!out.has(link.deviceId)) continue;
+      take(d.id, iface);
+      if (link.deviceId !== d.id) take(link.deviceId, link.iface);
+    }
+  }
+  for (const h of p.hosts ?? []) if (h.link) take(h.link.deviceId, h.link.iface);
+  return out;
+});
 
 /** Usage du port de d pour ce câble vers o. « Accès » : port d'accès du switch, port à adresse IP en face (routeur, ou 3560 vers un 2960). */
 const modeFor = (d: Device, o: Device, kind: LinkKind): PortMode =>

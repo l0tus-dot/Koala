@@ -2,8 +2,9 @@ import { isHostAddress, networkOf, parseCidr } from '../addressing/ip';
 import { modelPorts } from '../catalog/ports';
 import { switchL3 } from '../generators/cisco-ios/l3';
 import { vlanGateway } from '../generators/cisco-ios/router-ifaces';
+import { deviceOf, ofProject } from '../model/memo';
 import type { Device, Host, Project, Vlan } from '../model/types';
-import { freeRanges, writtenPools, type Range } from './rules/dhcp';
+import { writtenRanges, type writtenPools, type Range } from './rules/dhcp';
 import { label } from './util';
 
 export type HostNet = {
@@ -52,7 +53,7 @@ function netOfPort(p: Project, d: Device, port: string): Plugged | Refused {
 
 function plug(p: Project, h: Host): Plugged | Refused {
   if (!h.link?.iface.trim()) return { cause: 'host-unplugged', why: "elle n'est branchée à aucun port" };
-  const d = p.devices.find((x) => x.id === h.link!.deviceId);
+  const d = deviceOf(p, h.link.deviceId);
   if (!d) return { cause: 'host-port', why: "l'équipement où elle était branchée n'existe plus" };
   const ports = modelPorts(d.model, h.link.iface);
   return ports?.length === 1 ? netOfPort(p, d, ports[0]) : { cause: 'host-port', why: `le port ${h.link.iface.trim()} n'existe pas sur ${label(d)}` };
@@ -65,7 +66,13 @@ export function hostNet(p: Project, h: Host): HostNet {
   const at = plug(p, h);
   if ('why' in at) return { ...at, net: null, gateway: null, dns: own, pool: undefined, ranges: [] };
   const { vlan } = at;
-  const all = vlan ? writtenPools(p) : [];
-  const pool = all.find((e) => e.vlan === vlan);
-  return { why: null, cause: null, ...at, dns: own || pool?.pool.dns.trim() || '', pool, ranges: pool ? freeRanges(pool, all) : [] };
+  const { e: pool, ranges = [] } = (vlan && firstPool(p).get(vlan)) ?? {};
+  return { why: null, cause: null, ...at, dns: own || pool?.pool.dns.trim() || '', pool, ranges };
 }
+
+/** VLAN → premier pool écrit qui le sert. */
+const firstPool = ofProject((p: Project) => {
+  const out = new Map<Vlan, ReturnType<typeof writtenRanges>[number]>();
+  for (const x of writtenRanges(p)) if (x.e.vlan && !out.has(x.e.vlan)) out.set(x.e.vlan, x);
+  return out;
+});

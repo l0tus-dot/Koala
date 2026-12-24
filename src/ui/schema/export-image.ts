@@ -215,8 +215,12 @@ export async function schemaImage(): Promise<Blob | null> {
   const { svg, width, height } = schemaSvg(p, schema.wires, new Map(schema.nodes.map((n) => [n.id, n.position])), color, measure, schema.view);
   try {
     const img = new Image();
-    img.src = `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`;
-    await img.decode();
+    // Pas decode() : il dessinerait une première fois l'image entière pour rien, drawImage la dessine à la bonne taille.
+    await new Promise((done, failed) => {
+      img.onload = done;
+      img.onerror = failed;
+      img.src = `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`;
+    });
     const scale = Math.min(2, MAX_SIDE / Math.max(width, height), Math.sqrt(MAX_AREA / (width * height)));
     ctx.canvas.width = Math.round(width * scale);
     ctx.canvas.height = Math.round(height * scale);

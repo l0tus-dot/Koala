@@ -6,9 +6,10 @@ import { resetSettings, settings, settingsPage } from './settings.svelte';
 import { normalizePortSpec } from '../catalog/ports';
 import type { VlsmRow } from '../addressing/vlsm';
 import { newHost, newId, newRouter, newSwitch } from '../model/factories';
+import { settle } from '../model/memo';
 import { tick, untrack } from 'svelte';
 import type { AclBinding, Device, Host, LinkRef, Place, Project, RipConfig, RouterDevice, Vlan } from '../model/types';
-import { canSave, DRAFT_KEY, PREVIOUS_KEY, isDraft, loadDraft, SAVED_KEY, saveDraft } from '../persistence/draft';
+import { canSave, DRAFT_KEY, hasDraft, PREVIOUS_KEY, isDraft, loadDraft, SAVED_KEY, saveDraft } from '../persistence/draft';
 import { MAX_DEVICES, parseProjectFile, projectKey, stripPasswords } from '../persistence/file';
 import { validateProject } from '../validation';
 import { cabledElsewhere } from '../validation/rules/links';
@@ -208,7 +209,7 @@ export function markSaved(p: Project): void {
  */
 function keepDraft(snap: Project): boolean {
   if (snap === erased) return false;
-  if (snap === kept && loadDraft()) return true;
+  if (snap === kept && hasDraft()) return true;
   if (!saveDraft(snap)) return false;
   kept = snap;
   return true;
@@ -646,11 +647,51 @@ export function deleteDevice(id: string): void {
   });
 }
 
+/** Élément du projet affiché → sa copie, refaite seulement quand il change. */
+const copies = new WeakMap<object, () => unknown>();
+function copyOf<T>(live: T): T {
+  if (typeof live !== 'object' || live === null) return live;
+  let read = copies.get(live);
+  if (!read) {
+    // Hors du composant qui la demande en premier : elle lui survit.
+    $effect.root(() => {
+      const copy = $derived($state.snapshot(live));
+      read = () => copy;
+    });
+    copies.set(live, read!);
+  }
+  return read!() as T;
+}
+
 /**
- * Copie du projet, faite une seule fois par modification et partagée par la validation, la configuration
- * générée et le brouillon.
+ * Copie du projet, faite une seule fois par modification et partagée par la validation, la configuration générée, le brouillon et
+ * « Annuler ». D'une copie à la suivante, les équipements et les machines qui n'ont pas changé sont les mêmes objets : ce qui en a
+ * été calculé est gardé (model/memo.ts). Ne jamais la modifier.
  */
-const snapshot: Project | null = $derived(app.project ? ($state.snapshot(app.project) as Project) : null);
+const snapshot: Project | null = $derived.by(() => {
+  if (paused) return copied;
+  if (!app.project) return (copied = null);
+  const copy = Object.fromEntries(Object.entries(app.project).map(([k, v]) => [k, (k === 'devices' || k === 'hosts') && Array.isArray(v) ? v.map(copyOf) : copyOf(v)]));
+  return (copied = settle(copy as Project));
+});
+let copied: Project | null = null;
+let paused = $state(false);
+
+/**
+ * Change beaucoup de choses d'un coup. La copie n'est refaite, et l'écran prévenu, qu'une fois à la fin : run ne doit pas la lire.
+ * Sans cela, chaque place écrite préviendrait un par un tous les équipements du schéma.
+ */
+export function allAtOnce(run: () => void): void {
+  void snapshot;
+  paused = true;
+  // Relue en pause, elle ne suit plus le projet.
+  void snapshot;
+  try {
+    run();
+  } finally {
+    paused = false;
+  }
+}
 
 export function projectSnapshot(): Project | null {
   return snapshot;

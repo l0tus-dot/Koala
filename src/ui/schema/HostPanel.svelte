@@ -1,7 +1,7 @@
 <script lang="ts">
   import { formatIp, parseIp } from '../../addressing/ip';
   import { hostNet } from '../../validation/host-net';
-  import { deviceName, hostName, kindOf, thingName } from '../devices';
+  import { alertsOf, deviceName, hostName, kindOf, thingName } from '../devices';
   import Field from '../forms/Field.svelte';
   import { vlanLabel } from '../forms/helpers';
   import FieldAlerts from '../forms/FieldAlerts.svelte';
@@ -21,7 +21,7 @@
   const host = $derived(app.project?.hosts?.find((h) => h.id === id));
   const plain = $derived(schema.hostById.get(id));
   const p = $derived(schema.project);
-  const mine = $derived(alerts().filter((a) => a.deviceId === id));
+  const mine = $derived(alertsOf(alerts(), id));
   const net = $derived(p && plain ? hostNet(p, plain) : null);
   const cord = $derived(schema.links.find((w) => w.b.id === id));
   const device = $derived(cord && schema.byId.get(cord.a.id));

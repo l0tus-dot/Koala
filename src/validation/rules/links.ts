@@ -3,10 +3,11 @@ import { formatIp, networkOf } from '../../addressing/ip';
 import { l3WrittenSubnets, routedPorts, switchL3, writtenSvis } from '../../generators/cisco-ios/l3';
 import { configuredAccess, configuredTrunks, createdVlans, writtenAllowed } from '../../generators/cisco-ios/switch';
 import { roasIds, validIface } from '../../generators/cisco-ios/router-ifaces';
+import { deviceOf, ofDevice, ofProject } from '../../model/memo';
 import type { Device, LinkRef, Project } from '../../model/types';
 import { isUsableVlanId } from '../../model/vlan';
 import type { Alert, Fix } from '../types';
-import { error, label, planIds, warning } from '../util';
+import { error, label, planIds, ranks, warning } from '../util';
 import type { Rule } from '../util';
 
 type Link = { iface: string; link: LinkRef; field: string };
@@ -15,7 +16,7 @@ type Endpoint = { native: number; allowed: number[]; written: number[]; kind: 't
 type Pair = { a: Device; b: Device; l: Link; ea: Endpoint; eb: Endpoint };
 
 /** Liens décrits par un équipement, avec leur champ. */
-export function linksOf(d: Device): Link[] {
+export const linksOf = ofDevice((d: Device): Link[] => {
   const out: Link[] = [];
   if (d.kind === 'switch') {
     d.trunks.forEach((t, i) => { if (t.link) out.push({ iface: t.iface, link: t.link, field: `trunks[${i}].link` }); });
@@ -25,7 +26,7 @@ export function linksOf(d: Device): Link[] {
     if (d.roas?.link) out.push({ iface: d.roas.iface, link: d.roas.link, field: 'roas.link' });
   }
   return out;
-}
+});
 
 /** Ce port sert-il à un autre câble que celui qui le relie à `other` ? */
 export function cabledElsewhere(p: Project, end: { id: string; port: string }, other: { id: string; port: string }): boolean {
@@ -56,18 +57,18 @@ const portKey = (d: Device, iface: string): string => modelPorts(d.model, iface)
 const samePort = (d: Device, x: string, y: string): boolean => portKey(d, x) === portKey(d, y);
 
 /** Liens dont la cible existe et dont l'interface est utilisable. */
-export function resolved(p: Project): { a: Device; b: Device; l: Link }[] {
+export const resolved = ofProject((p: Project): { a: Device; b: Device; l: Link }[] => {
   return p.devices.flatMap((a) => linksOf(a).flatMap((l) => {
-    const b = p.devices.find((d) => d.id === l.link.deviceId);
+    const b = deviceOf(p, l.link.deviceId);
     return b && portUsable(b, l.link.iface) ? [{ a, b, l }] : [];
   }));
-}
+});
 
 function linkTargetMissing(p: Project): Alert[] {
   const out: Alert[] = [];
   for (const a of p.devices) {
     for (const { iface, link, field } of linksOf(a)) {
-      const b = p.devices.find((d) => d.id === link.deviceId);
+      const b = deviceOf(p, link.deviceId);
       if (!b) {
         out.push(error('link-target-missing', `${label(a)} : le lien de ${iface} pointe vers un équipement qui n'existe plus.`, a.id, field));
       } else if (!portUsable(b, link.iface)) {
@@ -88,7 +89,7 @@ type Shared = { d: Device; iface: string; own: number; cables: Map<string, strin
 const endKey = (d: Device, iface: string): string => `${d.id}|${portKey(d, iface)}`;
 
 /** Ports où arrivent plusieurs câbles. Deux lignes du même équipement sur ce port : iface-used-twice le dit déjà. */
-function sharedPorts(p: Project): Map<string, Shared> {
+const sharedPorts = ofProject((p: Project): Map<string, Shared> => {
   const out = new Map<string, Shared>();
   for (const { a, b, l } of resolved(p)) {
     if (a === b || !portUsable(a, l.iface)) continue;
@@ -102,7 +103,7 @@ function sharedPorts(p: Project): Map<string, Shared> {
     });
   }
   return new Map([...out].filter(([, s]) => s.cables.size > 1 && s.own < 2));
-}
+});
 
 function linkPortTwice(p: Project): Alert[] {
   return [...sharedPorts(p).values()].map(({ d, iface, cables, at }) => error('link-port-twice',
@@ -121,7 +122,7 @@ function linkNotReciprocal(p: Project): Alert[] {
 }
 
 /** Liens trunk (ou ROAS) dont les deux extrémités sont configurées, une fois par paire. */
-function trunkPairs(p: Project): Pair[] {
+const trunkPairs = ofProject((p: Project): Pair[] => {
   const done = new Set<string>();
   const out: Pair[] = [];
   for (const { a, b, l } of resolved(p)) {
@@ -133,7 +134,7 @@ function trunkPairs(p: Project): Pair[] {
     if (ea && eb) out.push({ a, b, l, ea, eb });
   }
   return out;
-}
+});
 
 const portName = (d: Device, iface: string): string => `${label(d)} ${iface}`;
 const names = (a: Device, b: Device, l: Link): string => `${portName(a, l.iface)} et ${portName(b, l.link.iface)}`;
@@ -261,7 +262,7 @@ function linkAddressMismatch(p: Project): Alert[] {
   const done = new Set<string>();
   return resolved(p).flatMap(({ a, b, l }) => {
     const ends = [{ d: a, iface: l.iface }, { d: b, iface: l.link.iface }]
-      .sort((x, y) => p.devices.indexOf(x.d) - p.devices.indexOf(y.d));
+      .sort((x, y) => ranks(p).get(x.d)! - ranks(p).get(y.d)!);
     const key = ends.map(({ d, iface }) => `${d.id}|${validIface(d, iface)}`).join('~');
     if (a === b || done.has(key)) return [];
     done.add(key);
@@ -281,6 +282,17 @@ function linkAddressMismatch(p: Project): Alert[] {
 /** L'équipement est la passerelle du VLAN par une sous-interface (ROAS) ou une SVI de routage. */
 export const serves = (p: Project, d: Device, v: number): boolean => d.kind === 'router' ? roasIds(d).ids.includes(v) : writtenSvis(p, d).includes(v);
 
+/** VLAN → équipements qui en sont la passerelle, dans l'ordre du projet. */
+const servers = ofProject((p: Project) => {
+  const out = new Map<number, Device[]>();
+  for (const d of p.devices) for (const v of new Set(d.kind === 'router' ? roasIds(d).ids : writtenSvis(p, d))) {
+    const list = out.get(v);
+    if (list) list.push(d);
+    else out.set(v, [d]);
+  }
+  return out;
+});
+
 /**
  * Postes d'un VLAN coupés de leur passerelle par un trunk intermédiaire qui ne le transporte pas : le switch est bien relié
  * par des trunks à l'équipement qui dessert le VLAN (ROAS, SVI de routage), mais aucun de ces chemins n'autorise le VLAN.
@@ -288,28 +300,42 @@ export const serves = (p: Project, d: Device, v: number): boolean => d.kind === 
  */
 function linkVlanIsolated(p: Project): Alert[] {
   const pairs = trunkPairs(p);
-  const reach = (from: string, carries: (x: Pair) => boolean): Set<string> => {
-    const seen = new Set([from]);
-    for (let grew = true; grew;) {
-      grew = false;
-      for (const x of pairs) {
-        if (!carries(x) || seen.has(x.a.id) === seen.has(x.b.id)) continue;
-        seen.add(x.a.id); seen.add(x.b.id); grew = true;
-      }
-    }
-    return seen;
+  const at = new Map<string, Pair[]>();
+  for (const x of pairs) for (const { id } of [x.a, x.b]) at.set(id, [...at.get(id) ?? [], x]);
+  /** Équipements qui se joignent par les trunks retenus : le même ensemble pour tous ceux qui en font partie. */
+  const groups = (carries: (x: Pair) => boolean) => {
+    const of = new Map<string, Set<string>>();
+    return (from: string): Set<string> => {
+      if (of.has(from)) return of.get(from)!;
+      const seen = new Set([from]);
+      for (const id of seen) for (const x of at.get(id) ?? []) if (carries(x)) seen.add(x.a.id).add(x.b.id);
+      for (const id of seen) of.set(id, seen);
+      return seen;
+    };
   };
+  const linkedTo = groups(() => true);
+  // Trunk sans aucun VLAN coché : trunk-no-vlan le signale déjà, il compte comme passant.
+  const perVlan = new Map<number, { servers: Device[]; path: (from: string) => Set<string> }>();
+  const forVlan = (v: number) => {
+    const known = perVlan.get(v) ?? {
+      servers: servers(p).get(v) ?? [],
+      path: groups((x) => [x.ea, x.eb].some((e) => (e.kind === 'trunk' && e.allowed.length === 0) || e.written.includes(v) || e.native === v)),
+    };
+    perVlan.set(v, known);
+    return known;
+  };
+  const paired = new Set(pairs.flatMap((x) => [x.a, x.b]));
   return p.devices.flatMap((sw) => {
-    if (sw.kind !== 'switch' || !pairs.some((x) => x.a === sw || x.b === sw)) return [];
-    const linked = reach(sw.id, () => true);
+    if (sw.kind !== 'switch' || !paired.has(sw)) return [];
+    const linked = linkedTo(sw.id);
     return [...new Set(sw.access.map((a) => a.vlanId))].flatMap((v) => {
-      const servers = p.devices.filter((d) => linked.has(d.id) && serves(p, d, v));
-      if (servers.length === 0 || servers.includes(sw)) return [];
-      // Trunk sans aucun VLAN coché : trunk-no-vlan le signale déjà, il compte comme passant.
-      const path = reach(sw.id, (x) => [x.ea, x.eb].some((e) => (e.kind === 'trunk' && e.allowed.length === 0) || e.written.includes(v) || e.native === v));
-      if (servers.some((d) => path.has(d.id))) return [];
+      const { servers: all, path } = forVlan(v);
+      const near = all.filter((d) => linked.has(d.id));
+      if (near.length === 0 || near.includes(sw)) return [];
+      const reached = path(sw.id);
+      if (near.some((d) => reached.has(d.id))) return [];
       return [warning('link-vlan-isolated',
-        `${label(sw)} : les postes du VLAN ${v} ne joindront pas leur passerelle (${servers.map(label).join(', ')}) : un trunk sur le chemin n'autorise pas le VLAN ${v}. Coche-le sur chaque trunk entre les deux.`,
+        `${label(sw)} : les postes du VLAN ${v} ne joindront pas leur passerelle (${near.map(label).join(', ')}) : un trunk sur le chemin n'autorise pas le VLAN ${v}. Coche-le sur chaque trunk entre les deux.`,
         sw.id, `access[${sw.access.findIndex((a) => a.vlanId === v)}].vlanId`)];
     });
   });
@@ -320,7 +346,7 @@ export const linkRules: Rule[] = [
   { name: 'link-port-twice', run: linkPortTwice },
   { name: 'link-not-reciprocal', run: linkNotReciprocal },
   { name: 'link-mask-mismatch', run: linkAddressMismatch },
-  { name: 'trunk-no-vlan', run: trunkNoVlan },
+  { name: 'trunk-no-vlan', run: trunkNoVlan, each: true },
   { name: 'link-roas-vlan-missing', run: linkRoasVlanMissing },
   { name: 'link-trunk-routed', run: linkTrunkRouted },
   { name: 'link-native-mismatch', run: linkNativeMismatch },

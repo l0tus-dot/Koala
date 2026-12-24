@@ -106,11 +106,10 @@ function insideNotTranslated(p: Project): Alert[] {
     const srcs = nat.sources.map(parseCidr);
     // Source illisible, ACL non écrite, pas d'outside : déjà signalés.
     if (natAclWritten(r) === null || srcs.includes(null) || !natOutsideIface(r)) return [];
-    const others = p.devices.filter((d) => d !== r).flatMap((d) => l3WrittenSubnets(p, d)).filter((s) => s.source.kind !== 'mgmt');
     const nets = writtenSubnets(p, r).filter((s) => {
       const inside = s.source.kind === 'iface' ? r.interfaces[s.source.index].nat === 'inside' : r.roas?.natInside === true;
-      return inside && s.prefix < 30 && isPrivateNet(s.ip, s.prefix) && !others.some((o) => inNetwork(o.ip, s.ip, s.prefix))
-        && !srcs.some((c) => c && overlaps({ network: c.ip, prefix: c.prefix }, { network: s.ip, prefix: s.prefix }));
+      return inside && s.prefix < 30 && isPrivateNet(s.ip, s.prefix) && !srcs.some((c) => c && overlaps({ network: c.ip, prefix: c.prefix }, { network: s.ip, prefix: s.prefix }))
+        && !p.devices.some((d) => d !== r && l3WrittenSubnets(p, d).some((o) => o.source.kind !== 'mgmt' && inNetwork(o.ip, s.ip, s.prefix)));
     });
     if (nets.length === 0) return [];
     const many = nets.length > 1;
@@ -261,22 +260,22 @@ function empty(p: Project): Alert[] {
 }
 
 export const natRules: Rule[] = [
-  { name: 'nat-roles-without-nat', run: rolesWithoutNat },
-  { name: 'nat-empty', run: empty },
-  { name: 'nat-no-outside', run: noOutside },
-  { name: 'nat-many-outside', run: manyOutside },
-  { name: 'nat-no-inside', run: noInside },
-  { name: 'nat-outside-no-ip', run: outsideNoIp },
-  { name: 'nat-no-sources', run: noSources },
-  { name: 'nat-sources', run: sources },
+  { name: 'nat-roles-without-nat', run: rolesWithoutNat, each: true },
+  { name: 'nat-empty', run: empty, each: true },
+  { name: 'nat-no-outside', run: noOutside, each: true },
+  { name: 'nat-many-outside', run: manyOutside, each: true },
+  { name: 'nat-no-inside', run: noInside, each: true },
+  { name: 'nat-outside-no-ip', run: outsideNoIp, each: true },
+  { name: 'nat-no-sources', run: noSources, each: true },
+  { name: 'nat-sources', run: sources, each: true },
   { name: 'nat-source-unknown', run: sourceUnknown },
   { name: 'nat-inside-not-translated', run: insideNotTranslated },
-  { name: 'nat-acl-number', run: aclNumber },
-  { name: 'nat-static-ports', run: staticPorts },
-  { name: 'nat-static-ip', run: staticIps },
-  { name: 'nat-static-local-unknown', run: staticLocalUnknown },
-  { name: 'nat-static-steals-pat', run: staticStealsPat },
-  { name: 'nat-no-default-route', run: noDefaultRoute },
-  { name: 'nat-static-duplicate', run: staticDuplicate },
-  { name: 'nat-static-local-duplicate', run: staticLocalDuplicate },
+  { name: 'nat-acl-number', run: aclNumber, each: true },
+  { name: 'nat-static-ports', run: staticPorts, each: true },
+  { name: 'nat-static-ip', run: staticIps, each: true },
+  { name: 'nat-static-local-unknown', run: staticLocalUnknown, each: true },
+  { name: 'nat-static-steals-pat', run: staticStealsPat, each: true },
+  { name: 'nat-no-default-route', run: noDefaultRoute, each: true },
+  { name: 'nat-static-duplicate', run: staticDuplicate, each: true },
+  { name: 'nat-static-local-duplicate', run: staticLocalDuplicate, each: true },
 ];

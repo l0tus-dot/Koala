@@ -29,8 +29,20 @@ export const isMissing = (d: Device, port: string): boolean => !ifaces(d).includ
 
 /** Façade d'un équipement. Les bouts de câble sans port connu ont leur propre emplacement, à droite. */
 export function faceOf(d: Device, wires: Wire[]): Face {
-  const many = d.kind === 'switch';
   const lost = wires.flatMap((w) => (['a', 'b'] as const).filter((s) => w[s].id === d.id && isMissing(d, w[s].port)).map((s) => ({ key: jackKey(d, w, s), port: w[s].port })));
+  const key = JSON.stringify([d.kind, d.model, lost]);
+  let face = drawn.get(key);
+  if (!face) {
+    if (drawn.size > 1000) drawn.clear();
+    drawn.set(key, face = draw(d, lost));
+  }
+  return face;
+}
+/** Façades déjà dessinées : deux équipements de même allure ont la même. */
+const drawn = new Map<string, Face>();
+
+function draw(d: Device, lost: { key: string; port: string }[]): Face {
+  const many = d.kind === 'switch';
   const blocks = faceBlocks(d.model, ifaces(d).map((name) => ({ name }))).map((b) => b.map(({ name }) => ({ key: name, port: name, label: shortPort(d, name), missing: false })));
   if (lost.length) blocks.push(lost.map((x) => ({ ...x, label: '?', missing: true })));
   const jacks: Jack[] = [];

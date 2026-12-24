@@ -1,6 +1,7 @@
 import { getModel, isLayer3, isUplink, type DeviceModel } from '../catalog/models';
 import { expandPortSpec, groupContiguous, modelPorts, normalizePortSpec } from '../catalog/ports';
 import { newSwitchL3 } from '../model/factories';
+import { ofDevice, ofDeviceAndPlan } from '../model/memo';
 import type { AclBinding, Device, LinkRef, Project, RouterDevice, RouterIface, RoutedPort, SwitchDevice, TrunkPort } from '../model/types';
 import { isVlanId } from '../model/vlan';
 import { cabledElsewhere, linksOf } from '../validation/rules/links';
@@ -41,6 +42,15 @@ export function portFields(d: Device, port: string): string[] {
 
 /** Usage du port, avec les mêmes priorités que le générateur : port routé, trunk, puis accès. */
 export function portMode(d: Device, port: string): PortMode {
+  const known = modes(d);
+  let mode = known.get(port);
+  if (!mode) known.set(port, mode = readMode(d, port));
+  return mode;
+}
+/** Usages déjà lus d'un équipement qui ne change plus ; une liste neuve pour un équipement en cours de saisie. */
+const modes = ofDevice((_: Device) => new Map<string, PortMode>());
+
+function readMode(d: Device, port: string): PortMode {
   if (d.kind === 'router' && d.roas && isPort(d.roas.iface, port)) return 'trunk';
   if (routedRow(d, port) >= 0) return 'routed';
   if (d.kind === 'router') return 'free';
@@ -330,7 +340,7 @@ export function faceBlocks<T extends { name: string }>(modelKey: string, ports: 
 export const shortPort = (d: Device, name: string): string => (d.kind === 'switch' ? (isUplink(d.model, name) ? 'G' : '') + name.split('/').at(-1) : name);
 
 /** État de chaque port de la façade, tel que la configuration générée l'écrit. Toujours un texte, jamais la couleur seule. */
-export function facePorts(project: Project, d: Device): FacePort[] {
+export const facePorts = ofDeviceAndPlan((project: Project, d: Device): FacePort[] => {
   if (d.kind === 'router') {
     return ifaceList(d).map((name): FacePort => {
       const mode = portMode(d, name);
@@ -353,7 +363,7 @@ export function facePorts(project: Project, d: Device): FacePort[] {
     if (u === 'park') return { name, kind: 'park', mark: '×', said: 'inutilisé, éteint' };
     return { name, kind: 'access', mark: String(u), said: `VLAN ${u} ${project.vlans.find((v) => v.id === u)?.name ?? ''}`.trim(), vlan: u };
   });
-}
+});
 
 /** Ports dont une ligne porte une alerte, avec la plus grave. */
 export function portAlerts(d: Device, list: Alert[]): Map<string, Alert['level']> {

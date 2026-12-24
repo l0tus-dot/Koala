@@ -116,15 +116,15 @@ const sshUnreachable = (p: Project): Alert[] => p.devices.flatMap((d) =>
     : []);
 
 export const securityRules: Rule[] = [
-  { name: 'password-empty', run: passwordEmpty },
-  { name: 'password-type-prefix', run: passwordTypePrefix },
-  { name: 'password-too-long', run: passwordTooLong },
-  { name: 'password-space', run: passwordSpace },
-  { name: 'password-question-mark', run: passwordQuestionMark },
-  { name: 'password-char', run: passwordChar },
-  { name: 'ssh-incomplete', run: sshIncomplete },
-  { name: 'ssh-changed', run: sshChanged },
-  { name: 'ssh-no-enable', run: sshNoEnable },
-  { name: 'ssh-default-hostname', run: sshDefaultHostname },
-  { name: 'ssh-unreachable', run: sshUnreachable },
+  { name: 'password-empty', run: passwordEmpty, each: true },
+  { name: 'password-type-prefix', run: passwordTypePrefix, each: true },
+  { name: 'password-too-long', run: passwordTooLong, each: true },
+  { name: 'password-space', run: passwordSpace, each: true },
+  { name: 'password-question-mark', run: passwordQuestionMark, each: true },
+  { name: 'password-char', run: passwordChar, each: true },
+  { name: 'ssh-incomplete', run: sshIncomplete, each: true },
+  { name: 'ssh-changed', run: sshChanged, each: true },
+  { name: 'ssh-no-enable', run: sshNoEnable, each: true },
+  { name: 'ssh-default-hostname', run: sshDefaultHostname, each: true },
+  { name: 'ssh-unreachable', run: sshUnreachable, each: true },
 ];

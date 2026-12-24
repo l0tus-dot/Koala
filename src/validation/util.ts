@@ -1,10 +1,14 @@
 import { broadcastOf, classfulNetwork, isPrivateIp, networkOf, overlaps, parseCidr, parseIp } from '../addressing/ip';
-import { l3Subnets, routingSviVlans, switchL3, writtenRoute } from '../generators/cisco-ios/l3';
+import { l3Subnets, l3WrittenSubnets, routingSviVlans, switchL3, writtenRoute } from '../generators/cisco-ios/l3';
+import { ofPlan, ofProject } from '../model/memo';
 import type { Device, Host, Project, SwitchDevice } from '../model/types';
 import type { Alert, AlertCode, Fix } from './types';
 
-/** Un contrôle : une fonction pure qui renvoie ses alertes. */
-export type Rule = { name: string; run: (p: Project) => Alert[] };
+/**
+ * Un contrôle : une fonction pure qui renvoie ses alertes. each : il regarde chaque équipement à part, avec le plan d'adressage
+ * seulement (jamais un autre équipement, une machine ou le nom du projet) : ses alertes sont gardées tant que cet équipement ne change pas.
+ */
+export type Rule = { name: string; run: (p: Project) => Alert[]; each?: true };
 
 function make(level: Alert['level'], code: AlertCode, message: string, deviceId?: string, field?: string, fix?: Fix): Alert {
   const a: Alert = { level, code, message };
@@ -27,7 +31,21 @@ export const hostLabel = (h: Host): string => h.name.trim() || '(machine sans no
 export const vlanNo = (id: number): string => (Number.isNaN(id) ? 'sans numéro' : String(id));
 
 /** Identifiants de VLAN du plan. */
-export const planIds = (p: Project): Set<number> => new Set(p.vlans.map((v) => v.id));
+export const planIds = ofPlan((vlans): Set<number> => new Set(vlans.map((v) => v.id)));
+
+/** Équipements qui portent chaque adresse écrite, dans l'ordre du projet. */
+export const addressOwners = ofProject((p: Project) => {
+  const out = new Map<number, Device[]>();
+  for (const d of p.devices) for (const { ip } of l3WrittenSubnets(p, d)) {
+    const list = out.get(ip);
+    if (!list) out.set(ip, [d]);
+    else if (!list.includes(d)) list.push(d);
+  }
+  return out;
+});
+
+/** Rang de chaque équipement dans le projet. */
+export const ranks = ofProject((p: Project) => new Map(p.devices.map((d, i) => [d, i])));
 
 /** Adresse de gestion d'un switch lue en CIDR ; null si absente ou illisible. */
 export const mgmtCidr = (sw: SwitchDevice): { ip: number; prefix: number } | null =>
@@ -65,7 +83,7 @@ export function checkIp(
  * Réseaux connus du projet : plan, adresses des équipements et routes statiques (route par défaut exclue).
  * null si l'un d'eux est illisible (ip-invalid) : on ne peut rien en conclure.
  */
-function knownNets(p: Project): { network: number; prefix: number }[] | null {
+const knownNets = ofProject((p: Project): { network: number; prefix: number }[] | null => {
   const texts = [...p.vlans.map((v) => v.network), ...p.devices.flatMap((d) => (d.kind === 'switch'
     ? [d.mgmt?.ip ?? '', ...(switchL3(d)?.routedPorts ?? []).map((x) => x.ip)]
     : d.interfaces.map((x) => x.ip)))].filter((t) => t.trim());
@@ -74,7 +92,7 @@ function knownNets(p: Project): { network: number; prefix: number }[] | null {
   const routes = p.devices.flatMap((d) => (d.kind === 'switch' ? switchL3(d) : d)?.staticRoutes ?? []).flatMap((r) => writtenRoute(r) ?? []);
   return [...entered.flatMap((c) => c ?? []), ...p.devices.flatMap((d) => l3Subnets(p, d)), ...routes.filter((r) => r.prefix > 0)]
     .map((c) => ({ network: networkOf(c.ip, c.prefix), prefix: c.prefix }));
-}
+});
 
 /** Les adresses du réseau sont toutes privées. */
 export const isPrivateNet = (ip: number, prefix: number): boolean =>

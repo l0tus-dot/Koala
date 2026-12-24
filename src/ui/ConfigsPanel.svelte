@@ -171,8 +171,9 @@
     </fieldset>
   </ConfigOptions>
   <PasteNotes devices={project.devices} />
-  <CablePlan {project} />
-  <HostTable {project} />
+  <!-- Copie partagée du projet : ses calculs sont déjà faits. -->
+  <CablePlan project={projectSnapshot() ?? project} />
+  <HostTable project={projectSnapshot() ?? project} />
 
   <div class="devices">
     {#each orderedDevices(project) as d (d.id)}

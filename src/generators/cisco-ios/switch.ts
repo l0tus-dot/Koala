@@ -2,6 +2,7 @@ import { getModel, isLayer3 } from '../../catalog/models';
 import { expandPortSpec, groupContiguous, modelPorts, rangeCommand } from '../../catalog/ports';
 import { formatIp, isHostAddress, parseCidr, parseIp, prefixToMask } from '../../addressing/ip';
 import type { Project, SwitchDevice, TrunkPort } from '../../model/types';
+import { ofDevice, ofDeviceAndPlan } from '../../model/memo';
 import { isBuiltinVlan, isUsableVlanId, isVlanId } from '../../model/vlan';
 import { toIosWord } from '../sanitize';
 import type { Block } from '../types';
@@ -22,7 +23,7 @@ function vlanLines(id: number, name: string): string[] {
 }
 
 /** Trunks écrits : un seul port du modèle, qui n'est pas un port routé (routé l'emporte). */
-export function configuredTrunks(sw: SwitchDevice): { iface: string; trunk: SwitchDevice['trunks'][number] }[] {
+export const configuredTrunks = ofDevice((sw: SwitchDevice): { iface: string; trunk: SwitchDevice['trunks'][number] }[] => {
   const out: { iface: string; trunk: SwitchDevice['trunks'][number] }[] = [];
   const routed = routedPortSet(sw);
   for (const trunk of sw.trunks) {
@@ -30,12 +31,12 @@ export function configuredTrunks(sw: SwitchDevice): { iface: string; trunk: Swit
     if (ports?.length === 1 && !routed.has(ports[0])) out.push({ iface: ports[0], trunk });
   }
   return out;
-}
+});
 
 type NamedVlan = { id: number; name: string; source: 'plan' | 'native' | 'park' | 'auto' };
 
 /** VLAN du bloc vlans (plan puis natifs absents du plan), leurs lignes et leurs identifiants. */
-function vlansPlan(project: Project, sw: SwitchDevice): { vlans: NamedVlan[]; lines: string[]; created: Set<number> } {
+const vlansPlan = ofDeviceAndPlan((project: Project, sw: SwitchDevice): { vlans: NamedVlan[]; lines: string[]; created: Set<number> } => {
   const vlans: NamedVlan[] = [];
   const created = new Set<number>();
   for (const id of sw.vlanIds) {
@@ -54,7 +55,7 @@ function vlansPlan(project: Project, sw: SwitchDevice): { vlans: NamedVlan[]; li
     vlans.push({ id, name: natives.size > 1 ? `NATIF${id}` : 'NATIF', source: 'native' });
   }
   return { vlans, lines: vlans.flatMap((v) => vlanLines(v.id, v.name)), created };
-}
+});
 
 export function configuredAccess(project: Project, sw: SwitchDevice): SwitchDevice['access'] {
   return sw.access.filter((a) => {
@@ -128,12 +129,12 @@ export function parkVlan(sw: SwitchDevice): number | null {
 }
 
 /** VLAN que la configuration crée avec un bloc « vlan N » (plan, natifs absents du plan, parking). */
-export function createdVlans(project: Project, sw: SwitchDevice): number[] {
-  const { created } = vlansPlan(project, sw);
+export const createdVlans = ofDeviceAndPlan((project: Project, sw: SwitchDevice): number[] => {
+  const created = new Set(vlansPlan(project, sw).created);
   const park = parkVlan(sw);
   if (park !== null && !isBuiltinVlan(park)) created.add(park);
   return [...created].filter((id) => !isBuiltinVlan(id)).sort((a, b) => a - b);
-}
+});
 
 /** Le VLAN des ports inutilisés est créé avec son propre nom (ni VLAN du plan ou natif déjà créé, ni VLAN 1 ou réservé). */
 export function parkNameWritten(project: Project, sw: SwitchDevice): boolean {
@@ -146,7 +147,7 @@ const BUILTIN_NAMES: NamedVlan[] = Object.entries({ 1: 'default', 1002: 'fddi-de
   .map(([id, name]) => ({ id: Number(id), name, source: 'auto' }));
 
 /** VLAN du switch et leur nom : d'abord ceux que l'IOS nomme lui-même (« auto »), puis ceux dont le nom est écrit (parking compris). */
-export function namedVlans(project: Project, sw: SwitchDevice): NamedVlan[] {
+export const namedVlans = ofDeviceAndPlan((project: Project, sw: SwitchDevice): NamedVlan[] => {
   const { vlans, created } = vlansPlan(project, sw);
   const park = parkVlan(sw);
   const all: NamedVlan[] = park !== null && !created.has(park) ? [...vlans, { id: park, name: sw.parkUnused!.name, source: 'park' }] : vlans;
@@ -154,7 +155,7 @@ export function namedVlans(project: Project, sw: SwitchDevice): NamedVlan[] {
   // Créé sans nom, le VLAN 20 s'appelle « VLAN0020 ».
   const unnamed = made.filter((v) => !v.name).map((v): NamedVlan => ({ ...v, name: `VLAN${String(v.id).padStart(4, '0')}`, source: 'auto' }));
   return [...BUILTIN_NAMES, ...unnamed, ...made.filter((v) => v.name)];
-}
+});
 
 /** VLAN étendu (1006 à 4094) : sa création exige le mode VTP transparent. */
 export const isExtendedVlan = (id: number): boolean => id >= 1006;
@@ -163,7 +164,7 @@ function unusedLines(sw: SwitchDevice, created: Set<number>): string[] {
   const model = getModel(sw.model);
   if (!sw.parkUnused || !model || parkVlan(sw) === null) return [];
   const { vlanId, name } = sw.parkUnused;
-  const used = routedPortSet(sw);
+  const used = new Set(routedPortSet(sw));
   for (const a of sw.access) expandPortSpec(a.ports)?.forEach((p) => used.add(p));
   for (const t of sw.trunks) expandPortSpec(t.iface)?.forEach((p) => used.add(p));
   const free = model.interfaces.filter((i) => !used.has(i));

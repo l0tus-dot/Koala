@@ -4,7 +4,7 @@ import { ripActive, ripIfaces } from '../../generators/cisco-ios/rip';
 import { subnetConflicts } from '../../generators/cisco-ios/router-ifaces';
 import type { Device, Project } from '../../model/types';
 import type { Alert } from '../types';
-import { error, label, warning, whyNotUnicast } from '../util';
+import { addressOwners, error, label, warning, whyNotUnicast } from '../util';
 import type { Rule } from '../util';
 import { whyNotHost } from './addresses';
 
@@ -72,7 +72,7 @@ function nextHops(p: Project): Alert[] {
       const self = written.find((s) => s.ip === r.hop);
       if (self) {
         // Adresse aussi portée par le voisin : ip-duplicate le dit déjà.
-        if (p.devices.some((o) => o !== d && l3WrittenSubnets(p, o).some((s) => s.ip === r.hop))) return [];
+        if (addressOwners(p).get(r.hop)?.some((o) => o !== d)) return [];
         return [error('next-hop-self', `${who} est une adresse de cet équipement (${self.what}) : l'IOS la refuse, la route ne sera pas écrite. Mets l'adresse du voisin.`, d.id, r.hopField)];
       }
       const net = written.find((s) => within(r.hop, s));
@@ -107,6 +107,6 @@ function misaligned(p: Project): Alert[] {
 
 export const routeRules: Rule[] = [
   { name: 'next-hop', run: nextHops },
-  { name: 'route-multicast', run: multicast },
-  { name: 'network-misaligned (routes)', run: misaligned },
+  { name: 'route-multicast', run: multicast, each: true },
+  { name: 'network-misaligned (routes)', run: misaligned, each: true },
 ];

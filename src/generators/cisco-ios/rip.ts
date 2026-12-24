@@ -1,5 +1,6 @@
 import { modelPorts } from '../../catalog/ports';
 import { classfulNetwork, formatIp, parseIp } from '../../addressing/ip';
+import { deviceOf, ofDeviceAndPlan } from '../../model/memo';
 import type { Device, LinkRef, Project, RipConfig, RouterDevice, SwitchDevice } from '../../model/types';
 import { l3Active, l3WrittenSubnets, ownAddresses, routeLines, routedPorts, routedPortSet, switchL3 } from './l3';
 import { validIface } from './router-ifaces';
@@ -30,7 +31,7 @@ type Base = { iface: string; name: string; outside: boolean; link?: LinkRef; def
 
 /** Vrai si le lien mène à un switch autrement que par un port routé ; une cible disparue compte comme « sans lien ». */
 function leadsToSwitchedPort(project: Project, link: LinkRef | undefined): boolean {
-  const target = link && project.devices.find((x) => x.id === link.deviceId);
+  const target = link && deviceOf(project, link.deviceId);
   if (!link || target?.kind !== 'switch') return false;
   const ports = modelPorts(target.model, link.iface);
   return !(ports?.length === 1 && routedPortSet(target).has(ports[0]));
@@ -79,7 +80,7 @@ const passiveChoice = (choice: boolean | null | undefined, byDefault: boolean): 
  * Interfaces que RIP peut activer : une par adresse écrite de classe A, B ou C, dans l'ordre d'écriture.
  * Sans configuration RIP, `passive` est la valeur par défaut et aucun réseau n'est annoncé.
  */
-export function ripIfaces(project: Project, d: Device): RipIface[] {
+export const ripIfaces = ofDeviceAndPlan((project: Project, d: Device): RipIface[] => {
   const rip = ripConfig(d);
   const out: RipIface[] = [];
   for (const subnet of l3WrittenSubnets(project, d)) {
@@ -97,6 +98,12 @@ export function ripIfaces(project: Project, d: Device): RipIface[] {
     });
   }
   return out;
+}, linkedDevices);
+
+/** Équipements au bout des câbles de celui-ci : leur port, routé ou non, décide des interfaces passives. */
+function linkedDevices(project: Project, d: Device): unknown[] {
+  const rows = d.kind === 'router' ? [...d.interfaces, ...(d.roas ? [d.roas] : [])] : switchL3(d)?.routedPorts ?? [];
+  return rows.flatMap((x) => (x.link ? [deviceOf(project, x.link.deviceId)] : []));
 }
 
 /** Réseaux de classe des interfaces, sans doublon, dans l'ordre des interfaces. */

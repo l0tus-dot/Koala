@@ -7,6 +7,7 @@
   import VlanBubble from './forms/VlanBubble.svelte';
   import PaneSplitter from './PaneSplitter.svelte';
   import { paneWidths } from './panes.svelte';
+  import { followHeight } from './root-height';
   import { settings } from './settings.svelte';
   import { dismiss } from './dismiss';
   import { slidePlate } from './motion/motion';
@@ -55,11 +56,7 @@
   }
   // Hauteur du dock : la page étroite et les messages lui laissent la place.
   $effect(() => {
-    if (!docked || !rail || typeof ResizeObserver === 'undefined') return;
-    const el = rail;
-    const observer = new ResizeObserver(() => document.documentElement.style.setProperty('--dock-h', `${el.offsetHeight}px`));
-    observer.observe(el);
-    return () => observer.disconnect();
+    if (docked && rail) return followHeight(rail, '--dock-h');
   });
   // Écran étroit : la vue ou l'équipement choisi vient à l'écran s'il commence trop bas (longue liste) ou s'il est déjà dépassé.
   let last: string | null | undefined;

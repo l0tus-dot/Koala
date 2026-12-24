@@ -1,6 +1,7 @@
 import { formatIp, networkOf, parseCidr, parseIp, prefixToWildcard } from '../../addressing/ip';
 import { isLayer3 } from '../../catalog/models';
 import type { Acl, AclAddr, AclRule, Device, Project } from '../../model/types';
+import { ofDevice, ofDeviceAndPlan } from '../../model/memo';
 import { toIosText, toIosWord } from '../sanitize';
 import { switchAclTargets } from './l3';
 import { natAclValid, natAclWritten, roasSubInterfaces, validIface, validPort } from './router-ifaces';
@@ -41,16 +42,16 @@ export const writtenAsExtended = (a: Acl): boolean =>
   a.type === 'extended' || (a.type === '' && a.naming !== 'named' && a.number >= 100);
 
 /** ACL que l'équipement écrit : toutes sur un routeur ou un switch de niveau 3, pas les étendues sur un 2960. */
-export function deviceAcls(d: Device): { acl: Acl; ref: string }[] {
+export const deviceAcls = ofDevice((d: Device): { acl: Acl; ref: string }[] => {
   if (d.kind === 'switch') {
     return writtenAcls(isLayer3(d.model) ? d.acls ?? [] : (d.acls ?? []).filter((a) => !writtenAsExtended(a)));
   }
   // L'ACL réellement écrite par le NAT l'emporte sur une ACL de même numéro.
   return writtenAcls(d.acls ?? [], natAclWritten(d) ?? undefined);
-}
+});
 
 /** ACL qui restent sur l'équipement après le collage : à référence égale, une seule. */
-export function liveAcls(d: Device): Set<Acl> {
+export const liveAcls = ofDevice((d: Device): Set<Acl> => {
   const live = new Map<string, Acl>();
   const kind = (a: Acl) => a.type === 'extended';
   for (const { acl, ref } of deviceAcls(d)) {
@@ -59,7 +60,7 @@ export function liveAcls(d: Device): Set<Acl> {
     if (!first || first.naming !== 'named' || kind(first) === kind(acl)) live.set(ref, acl);
   }
   return new Set(live.values());
-}
+});
 
 export function addrText(a: AclAddr): string | null {
   if (a.kind === 'any') return 'any';
@@ -123,7 +124,7 @@ export function deviceAclLines(d: Device): string[] {
  * puis « Parent.VLAN » pour chaque sous-interface ROAS générée (native comprise).
  * Switch de niveau 3 : ports routés écrits puis « VlanN » pour chaque SVI de routage écrite ; 2960 : aucune.
  */
-export function aclTargets(project: Project, d: Device): string[] {
+export const aclTargets = ofDeviceAndPlan((project: Project, d: Device): string[] => {
   if (d.kind === 'switch') return switchAclTargets(project, d);
   const out: string[] = [];
   for (const i of d.interfaces) {
@@ -134,7 +135,7 @@ export function aclTargets(project: Project, d: Device): string[] {
     if (!out.includes(name)) out.push(name);
   }
   return out;
-}
+});
 
 /** Fabrique des lignes « ip access-group » d'une interface (nom court), dans l'ordre des applications. */
 export function accessGroupWriter(project: Project, d: Device): (iface: string) => string[] {

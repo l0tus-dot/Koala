@@ -2,16 +2,25 @@ export type Cidr = { network: number; prefix: number };
 
 /** Analyse une adresse IPv4 en entier non signé 32 bits ; null si invalide. */
 export function parseIp(s: string): number | null {
-  const parts = s.trim().split('.');
-  if (parts.length !== 4) return null;
+  // Lue caractère par caractère : appelée des centaines de milliers de fois sur un grand projet.
+  const text = s.trim();
   let n = 0;
-  for (const p of parts) {
-    if (!/^(0|[1-9]\d{0,2})$/.test(p)) return null;
-    const v = Number(p);
-    if (v > 255) return null;
-    n = n * 256 + v;
+  let part = -1;
+  let dots = 0;
+  for (let i = 0; i < text.length; i++) {
+    const c = text.charCodeAt(i) - 48;
+    if (c === -2) {
+      if (part < 0 || ++dots > 3) return null;
+      n = n * 256 + part;
+      part = -1;
+    } else {
+      // Ni signe, ni zéro en tête.
+      if (c < 0 || c > 9 || part === 0) return null;
+      part = part < 0 ? c : part * 10 + c;
+      if (part > 255) return null;
+    }
   }
-  return n >>> 0;
+  return dots === 3 && part >= 0 ? (n * 256 + part) >>> 0 : null;
 }
 
 export function formatIp(n: number): string {
@@ -20,10 +29,11 @@ export function formatIp(n: number): string {
 
 /** Analyse « a.b.c.d/p » (l'adresse peut être un hôte) ; null si invalide. */
 export function parseCidr(s: string): { ip: number; prefix: number } | null {
-  const parts = s.trim().split('/');
-  if (parts.length !== 2 || !/^(0|[1-9]\d?)$/.test(parts[1])) return null;
-  const prefix = Number(parts[1]);
-  const ip = parseIp(parts[0]);
+  const text = s.trim();
+  const slash = text.indexOf('/');
+  if (slash < 0 || !/^(0|[1-9]\d?)$/.test(text.slice(slash + 1))) return null;
+  const prefix = Number(text.slice(slash + 1));
+  const ip = parseIp(text.slice(0, slash));
   if (ip === null || prefix > 32) return null;
   return { ip, prefix };
 }

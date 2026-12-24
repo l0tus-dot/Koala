@@ -18,6 +18,7 @@
   import { act, offerUndo } from './history.svelte';
   import { clearToasts } from './motion/toasts.svelte';
   import { convertModel } from './ports';
+  import { followHeight } from './root-height';
   import SectionNav from './SectionNav.svelte';
   import SettingSearch from './SettingSearch.svelte';
   import { focusSetting, type Found } from './setting-index';
@@ -133,13 +134,7 @@
   // Hauteur réelle de l'en-tête collant, pour la marge de défilement (scroll-padding de Workspace) :
   // un champ qui reçoit le focus ne passe pas dessous, même quand l'en-tête tient sur deux lignes.
   $effect(() => {
-    if (!head || typeof ResizeObserver === 'undefined') return;
-    const el = head;
-    const set = () => document.documentElement.style.setProperty('--device-head-h', `${el.offsetHeight}px`);
-    const observer = new ResizeObserver(set);
-    observer.observe(el);
-    set();
-    return () => observer.disconnect();
+    if (head) return followHeight(head, '--device-head-h');
   });
 
   async function remove() {

@@ -1,12 +1,13 @@
 import { formatIp, inNetwork, isHostAddress, parseIp } from '../../addressing/ip';
 import { modelPorts } from '../../catalog/ports';
+import { deviceOf } from '../../model/memo';
 import type { LinkRef, Project } from '../../model/types';
 import { hostNet } from '../host-net';
 import type { Alert } from '../types';
 import { checkIp, error, hostLabel, label, warning, whyNotUnicast } from '../util';
 import type { Rule } from '../util';
 import { whyNotHost } from './addresses';
-import { freeRanges, notExcluded, relays, writtenPools } from './dhcp';
+import { notExcluded, relays, writtenRanges } from './dhcp';
 import { linksOf } from './links';
 
 /** Postes et serveurs : branchement, adresse, DHCP. */
@@ -18,14 +19,14 @@ function hosts(p: Project): Alert[] {
   const taken = new Map<string, string>();
   for (const d of p.devices) {
     for (const { iface, link } of linksOf(d)) {
-      const other = p.devices.find((x) => x.id === link.deviceId);
+      const other = deviceOf(p, link.deviceId);
       if (!other) continue;
       taken.set(key({ deviceId: d.id, iface }), `le câble vers ${label(other)}`);
       taken.set(key(link), `le câble vers ${label(d)}`);
     }
   }
   const relayed = new Set(relays(p).flatMap((r) => r.vlans));
-  const pools = writtenPools(p).map((e, _, all) => ({ e, ranges: freeRanges(e, all) }));
+  const pools = writtenRanges(p);
   const servers = p.hosts.filter((h) => h.kind === 'server' && !h.dhcp).map((h) => ({ name: hostLabel(h), ip: parseIp(h.ip) }));
   for (const h of p.hosts) {
     const name = hostLabel(h);

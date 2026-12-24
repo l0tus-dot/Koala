@@ -1,4 +1,5 @@
 import { readFileSync } from 'node:fs';
+import { relative } from 'node:path';
 import type { Plugin } from 'vite';
 import { defineConfig } from 'vitest/config';
 import { svelte } from '@sveltejs/vite-plugin-svelte';
@@ -40,8 +41,19 @@ const sansServiceWorker: Plugin = {
   load: (id) => (id === '\0koala-pwa-register' ? 'export function registerSW() { return async () => {}; }' : undefined),
 };
 
+const scopes = new Map<string, string>();
+/** Classe de portée des styles d'un composant : courte, car elle est écrite des milliers de fois ; « _ » : jamais le nom d’une classe de Koala. Deux fichiers ne peuvent pas partager la même. */
+const cssHash = ({ hash, css, filename }: { hash: (x: string) => string; css: string; filename: string }): string => {
+  const file = relative(import.meta.dirname, filename).replaceAll('\\', '/');
+  const name = `_${hash(file + css).slice(0, 4)}`;
+  const other = scopes.get(name) ?? file;
+  if (other !== file) throw new Error(`Même classe de styles pour deux composants : ${file} et ${other}`);
+  scopes.set(name, file);
+  return name;
+};
+
 // `vite build` → dist/ (PWA installable) ; `vite build --mode single` → dist-single/index.html (fichier unique).
-export default defineConfig(({ mode }) => {
+export default defineConfig(({ mode, command }) => {
   const single = mode === 'single';
   return {
     base: './',
@@ -53,7 +65,7 @@ export default defineConfig(({ mode }) => {
       __BUILD_DATE__: JSON.stringify(new Date().toLocaleDateString('sv-SE')),
     },
     plugins: [
-      svelte(),
+      svelte(command === 'build' ? { compilerOptions: { cssHash } } : undefined),
       koalaCsp(single),
       ...(single
         ? [

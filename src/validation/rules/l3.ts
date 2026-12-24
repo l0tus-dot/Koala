@@ -174,12 +174,12 @@ function mgmtSviDown(p: Project): Alert[] {
 }
 
 export const l3Rules: Rule[] = [
-  { name: 'l3-ignored', run: ignored },
-  { name: 'l3-svi', run: svis },
-  { name: 'l3-svi-mgmt', run: sviMgmt },
-  { name: 'l3-port', run: ports },
-  { name: 'l3-routing-off', run: routingOff },
-  { name: 'l3-mgmt-gateway-ignored', run: mgmtGatewayIgnored },
-  { name: 'l3-svi-down', run: sviDown },
-  { name: 'mgmt-svi-down', run: mgmtSviDown },
+  { name: 'l3-ignored', run: ignored, each: true },
+  { name: 'l3-svi', run: svis, each: true },
+  { name: 'l3-svi-mgmt', run: sviMgmt, each: true },
+  { name: 'l3-port', run: ports, each: true },
+  { name: 'l3-routing-off', run: routingOff, each: true },
+  { name: 'l3-mgmt-gateway-ignored', run: mgmtGatewayIgnored, each: true },
+  { name: 'l3-svi-down', run: sviDown, each: true },
+  { name: 'mgmt-svi-down', run: mgmtSviDown, each: true },
 ];

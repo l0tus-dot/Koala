@@ -33,6 +33,11 @@ function ipNotHost(p: Project): Alert[] {
     if (why) out.push(error('ip-not-host', refused(`VLAN ${vlanNo(v.id)}`, 'la passerelle', gw, why)
       + ' Sans elle, ni l\'interface de routage de ce VLAN (sous-interface ou SVI) ni son pool DHCP ne seront écrits.', undefined, `vlans[${i}].gateway`));
   });
+  return out;
+}
+
+function deviceIpNotHost(p: Project): Alert[] {
+  const out: Alert[] = [];
   for (const d of p.devices) {
     if (d.kind === 'switch') {
       const c = writtenMgmtCidr(p, d);
@@ -94,5 +99,6 @@ function ifaceOverlap(p: Project): Alert[] {
 
 export const addressRules: Rule[] = [
   { name: 'ip-not-host', run: ipNotHost },
-  { name: 'iface-overlap', run: ifaceOverlap },
+  { name: 'ip-not-host (équipements)', run: deviceIpNotHost, each: true },
+  { name: 'iface-overlap', run: ifaceOverlap, each: true },
 ];

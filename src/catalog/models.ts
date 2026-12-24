@@ -20,8 +20,10 @@ export const MODELS: DeviceModel[] = [
   { key: '4331', label: 'Routeur Cisco 4331', kind: 'router', interfaces: seq('Gi0/0/', 0, 2), vtyRange: '0 4', layer: 2 },
 ];
 
+const byKey = new Map(MODELS.map((m) => [m.key, m]));
+
 export function getModel(key: string): DeviceModel | undefined {
-  return MODELS.find((m) => m.key === key);
+  return byKey.get(key);
 }
 
 /** Vrai pour un switch de niveau 3 ; faux pour un modèle de niveau 2 ou inconnu. */

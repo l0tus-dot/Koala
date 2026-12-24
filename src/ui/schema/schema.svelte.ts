@@ -2,8 +2,9 @@ import { tick, untrack } from 'svelte';
 import type { Edge, Node, Viewport } from '@xyflow/svelte';
 import type { Device, Host, Place, Project } from '../../model/types';
 import { newId } from '../../model/factories';
+import { ofDeviceAndPlan } from '../../model/memo';
 import { MAX_DEVICES } from '../../persistence/file';
-import { alerts, app, addDevice, addHost, createDevice, portMemory, projectSnapshot, removeDevice } from '../state.svelte';
+import { alerts, allAtOnce, app, addDevice, addHost, createDevice, portMemory, projectSnapshot, removeDevice } from '../state.svelte';
 import { askConfirm } from '../confirm.svelte';
 import { countThings, DEVICE_KINDS, deviceName, HOST_KINDS, hostName, thingName, deviceStatus, kindOf, plural, renderedSections, sectionFilled, SECTION_TITLES, type SectionKey } from '../devices';
 import { act } from '../history.svelte';
@@ -18,8 +19,9 @@ import { freeSpot, HOST, layout, NET, NODE, onBoard, places, snap, type Plan } f
 import { choiceRefusal, commit, draftKind, draftUses, portChoices, type Draft, type PortChoice } from './draft';
 import { disconnect, portRefusal, portsFrom, refusal, type LinkKind } from './link-edit';
 import { fits, line, run, type Run } from './cable';
-import { dots, offsets, placeNames, placeTags, tagRect, zoneFrames, NAME, type Lod, type Rect } from './zones';
-import { otherEnd, touches, wiresOf, wireText, wireTitle, type Wire } from './wires';
+import { keepList, keepMap } from './keep';
+import { dots, offsets, placeNames, placeTags, tagRect, zoneFrames, NAME, type Frame, type Lod, type Rect } from './zones';
+import { byEnd, otherEnd, touches, wiresOf, wireText, wireTitle, type Wire } from './wires';
 
 /**
  * État du schéma : ce qui est regardé (sélection, filtre, chemin…), jamais une copie du réseau. Nœuds et câbles sont
@@ -43,6 +45,8 @@ function savedView(): View {
     return 'net';
   }
 }
+/** of : ce dont le tracé dépend. */
+type Drawn = { of: unknown[]; run: Run; width: number; shown: boolean };
 type Lit = { devices: Set<string>; wires: Set<string> };
 
 /** Fonctions montrées sur les équipements et dans le filtre. */
@@ -53,12 +57,13 @@ export const featuresOf = (d: Device, p: Project): SectionKey[] => {
 };
 const SHORT: Partial<Record<SectionKey, string>> = { roas: 'ROAS', nat: 'NAT', dhcp: 'DHCP', rip: 'RIP', routes: 'Routes', routing: 'Niveau 3' };
 /** Ligne des fonctions d'un équipement : autant qu'elle peut en montrer, et le compte des autres. */
-export function featureLine(d: Device, p: Project): string {
+export const featureLine = (d: Device, p: Project): string => lineOf(p, d);
+const lineOf = ofDeviceAndPlan((p: Project, d: Device): string => {
   const all = featuresOf(d, p).filter((k) => k !== 'ssh').map((k) => SHORT[k] ?? SECTION_TITLES[k]);
   let n = all.length;
   while (n > 1 && all.slice(0, n).join(' · ').length > (n < all.length ? 14 : 18)) n--;
   return all.slice(0, n).join(' · ') + (n < all.length ? ` +${all.length - n}` : '');
-}
+}, (p) => [p.mode]);
 
 let pen: CanvasRenderingContext2D | null | undefined;
 /** Largeur d'un texte dans la police de l'application ; estimée là où rien ne peut la mesurer. */
@@ -130,13 +135,21 @@ class Schema {
   fresh = $state.raw<Set<string>>(new Set());
 
   project = $derived(projectSnapshot());
-  wires = $derived(this.project ? wiresOf(this.project) : []);
+  /** Valeurs d'avant de ce qui suit, hors de toute réactivité : rendues telles quelles si rien n'y a changé (keep.ts). */
+  #was = {
+    wires: [] as Wire[], cords: [] as Wire[], spots: new Map<string, Place>(), boxes: new Map<string, Rect>(), frames: [] as Frame[], faces: new Map<string, Face>(),
+    runs: new Map<string, Drawn>(), names: new Map<string, Rect>(), tags: new Map<string, Place>(), patches: new Map<string, { of: unknown[]; patch: Patch }>(), shown: new Map<string, Patch>(),
+  };
+  wires = $derived((this.#was.wires = keepList(this.#was.wires, this.project ? wiresOf(this.project) : [])));
+  #cords = $derived((this.#was.cords = keepList(this.#was.cords, this.project ? cordsOf(this.project) : [])));
   byId = $derived(new Map(this.project?.devices.map((d) => [d.id, d])));
   hostById = $derived(new Map(this.project?.hosts?.map((h) => [h.id, h])));
   /** Câbles entre équipements, puis ceux des machines : à dessiner et à parcourir, jamais à modifier comme un câble. */
-  links = $derived(this.project?.hosts ? [...this.wires, ...cordsOf(this.project)] : this.wires);
+  links = $derived(this.#cords.length ? [...this.wires, ...this.#cords] : this.wires);
+  /** Câbles de chaque équipement et machine. */
+  wiresAt = $derived(byEnd(this.links));
   /** Équipements à beaucoup de câbles : leurs noms de ports se chevaucheraient, ils attendent qu'on regarde un câble. */
-  busy = $derived(new Set(this.project?.devices.map((d) => d.id).filter((id) => this.links.filter((w) => touches(w, id)).length > 6)));
+  busy = $derived(new Set([...this.wiresAt].filter(([, l]) => l.length > 6).map(([id]) => id)));
   wireById = $derived(new Map(this.links.map((w) => [w.id, w])));
   // Par un texte : déplacer un équipement refait la liste des nœuds, pas la sélection.
   #devicesKey = $derived(JSON.stringify(this.nodes.filter((n) => n.selected).map((n) => n.id)));
@@ -158,22 +171,30 @@ class Schema {
   });
 
   lod = $derived<Lod>(this.viewport.zoom < 0.3 ? 'far' : this.viewport.zoom < 0.7 ? 'mid' : 'near');
+  /** Place affichée de chaque équipement et machine. */
+  #spots = $derived((this.#was.spots = keepMap(this.#was.spots, new Map(this.nodes.map((n) => [n.id, n.position])))));
   /** Cadre de chaque équipement, là où il est affiché. */
-  boxes = $derived(new Map<string, Rect>(this.nodes.map((n) => [n.id, rectOf(n.position, sizeOf(n.id))])));
-  frames = $derived(this.project ? zoneFrames(this.project, (id) => this.boxes.get(id)) : []);
+  boxes = $derived((this.#was.boxes = keepMap(this.#was.boxes, new Map([...this.#spots].map(([id, at]) => [id, rectOf(at, sizeOf(id))])))));
+  frames = $derived((this.#was.frames = keepList(this.#was.frames, this.project ? zoneFrames(this.project, (id) => this.boxes.get(id)) : [])));
   /** Vue « Réseau » : tracé de chaque câble, et largeur de son étiquette. */
-  runs = $derived.by((): Map<string, { run: Run; width: number; shown: boolean }> => {
-    const out = new Map();
-    if (this.view !== 'net') return out;
-    const at = new Map(this.nodes.map((n) => [n.id, n.position]));
+  runs = $derived.by((): Map<string, Drawn> => {
+    const out = new Map<string, Drawn>();
+    const [was, at] = [this.#was.runs, this.#spots];
+    if (this.view !== 'net') return (this.#was.runs = out);
     for (const e of this.edges) {
       const [w, a, b] = [this.wireById.get(e.id), at.get(e.source), at.get(e.target)];
       if (!w || !a || !b) continue;
-      const r = run(a, b, e.data!.index, e.data!.count, sizeOf(e.target));
       const text = wireText(w);
-      out.set(e.id, { run: r, width: text.length * 6.6 + 8, shown: fits(r, text) });
+      const of = [a, b, e.data!.index, e.data!.count, sizeOf(e.target), text];
+      const old = was.get(e.id);
+      if (old && of.every((x, i) => x === old.of[i])) {
+        out.set(e.id, old);
+        continue;
+      }
+      const r = run(a, b, e.data!.index, e.data!.count, sizeOf(e.target));
+      out.set(e.id, { of, run: r, width: text.length * 6.6 + 8, shown: fits(r, text) });
     }
-    return out;
+    return (this.#was.runs = keepMap(was, out, Object.is));
   });
   /** Places d'avant des noms de zones, hors de toute réactivité : seulement pour départager. */
   #lastNames = new Map<string, Place>();
@@ -187,14 +208,14 @@ class Schema {
       cables: this.view === 'net' ? runs.map((r) => dots(r.run)) : [...this.patches.values()].map((q) => q.dots),
     }, this.#lastNames);
     this.#lastNames = offsets(this.frames, names);
-    return names;
+    return (this.#was.names = keepMap(this.#was.names, names));
   });
   /** Les étiquettes affichées d'abord : celles qu'un survol seul montre leur laissent la place. */
-  tags = $derived(placeTags([...this.runs].map(([id, r]) => ({ id, ...r })).sort((a, b) => Number(b.shown) - Number(a.shown)), this.names.values()));
+  tags = $derived((this.#was.tags = keepMap(this.#was.tags, placeTags([...this.runs].map(([id, r]) => ({ id, ...r })).sort((a, b) => Number(b.shown) - Number(a.shown)), this.names.values()))));
 
   /** Façade de chaque équipement, avec les bouts de câble sans port connu. */
-  faces = $derived(new Map<string, Face>([...(this.project?.devices.map((d) => [d.id, faceOf(d, this.links.filter((w) => touches(w, d.id)))] as const) ?? []),
-    ...[...this.hostById.keys()].map((id) => [id, HOST_FACE] as const)]));
+  faces = $derived((this.#was.faces = keepMap(this.#was.faces, new Map<string, Face>([...(this.project?.devices.map((d) => [d.id, faceOf(d, this.wiresAt.get(d.id) ?? [])] as const) ?? []),
+    ...[...this.hostById.keys()].map((id) => [id, HOST_FACE] as const)]), Object.is)));
   /** Câble branché dans chaque emplacement : « équipement emplacement » vers câble et bout. */
   plugged = $derived(new Map(this.links.flatMap((w) => (['a', 'b'] as const).flatMap((side) => {
     const d = this.byId.get(w[side].id);
@@ -204,17 +225,28 @@ class Schema {
   patches = $derived.by((): Map<string, Patch> => {
     const out = new Map<string, Patch>();
     if (this.view !== 'ports') return out;
-    const at = new Map(this.nodes.map((n) => [n.id, n.position]));
-    const walls = [...at].flatMap(([id, p]) => (this.faces.has(id) ? [{ id, r: rectOf(p, this.faces.get(id)!) }] : []));
+    const at = this.#spots;
+    const walls = [...this.boxes].flatMap(([id, r]) => (this.faces.has(id) ? [{ id, r }] : []));
+    const kept = new Map<string, { of: unknown[]; patch: Patch }>();
     for (const w of this.links) {
       const ends = (['a', 'b'] as const).map((s) => {
         const [d, place, face] = [this.byId.get(w[s].id), at.get(w[s].id), this.faces.get(w[s].id)];
         const jack = d ? face?.jacks.find((j) => j.key === jackKey(d, w, s)) : face?.jacks[0];
         return place && jack && { at: place, face: face!, jack };
       });
-      if (ends[0] && ends[1]) out.set(w.id, patch(ends[0], ends[1], walls.filter((x) => x.id !== w.a.id && x.id !== w.b.id).map((x) => x.r)));
+      if (!ends[0] || !ends[1]) continue;
+      // Seules comptent les façades à hauteur du câble ; les mêmes qu'avant : même trajet.
+      const [ra, rb] = [this.boxes.get(w.a.id)!, this.boxes.get(w.b.id)!];
+      const [top, bottom] = [Math.min(ra.t, rb.t) - 170, Math.max(ra.b, rb.b) + 170];
+      const near = walls.filter(({ id, r }) => r.b > top && r.t < bottom && id !== w.a.id && id !== w.b.id).map((x) => x.r);
+      const of = [ends[0].at, ends[0].jack, ends[1].at, ends[1].jack, ...near];
+      const old = this.#was.patches.get(w.id);
+      const drawn = old && old.of.length === of.length && of.every((x, i) => x === old.of[i]) ? old : { of, patch: patch(ends[0], ends[1], near) };
+      kept.set(w.id, drawn);
+      out.set(w.id, drawn.patch);
     }
-    return out;
+    this.#was.patches = kept;
+    return (this.#was.shown = keepMap(this.#was.shown, out, Object.is));
   });
 
   /** Ports de chaque bout du brouillon, son usage, et les usages possibles. */
@@ -322,9 +354,9 @@ let auto = new Map<string, Place>();
 const plan = (): Plan => (schema.view === 'net' ? { ...NET, size: sizeOf } : {
   key: 'facePos', size: sizeOf,
   // Switch plein : plus de hauteur, pour que ses câbles s'écartent avant d'arriver.
-  gapY: Math.min(260, 120 + 6 * Math.max(0, ...[...schema.faces].map(([id]) => schema.links.filter((w) => touches(w, id)).length))),
+  gapY: Math.min(260, 120 + 6 * Math.max(0, ...[...schema.faces].map(([id]) => schema.wiresAt.get(id)?.length ?? 0))),
   rank: (from, to) => {
-    const w = schema.links.find((x) => touches(x, from) && touches(x, to));
+    const w = schema.wiresAt.get(from)?.find((x) => touches(x, to));
     const d = schema.byId.get(from);
     return (w && d && schema.faces.get(from)?.jacks.find((j) => j.key === jackKey(d, w, w.a.id === from ? 'a' : 'b'))?.x) || 0;
   },
@@ -387,7 +419,7 @@ export function clearAnalysis(): void {
 }
 
 function nodeLabel(d: Device | Host): string {
-  const mine = schema.links.filter((w) => touches(w, d.id));
+  const mine = schema.wiresAt.get(d.id) ?? [];
   const links = mine.length;
   const { level, text } = deviceStatus(alerts(), d.id);
   const plug = 'hostname' in d ? (links ? plural(links, 'câble') : 'aucun câble') : links ? `sur ${nameOf(mine[0].a.id)} ${portText(mine[0], 'a')}` : 'débranché';
@@ -506,7 +538,7 @@ export function edit(label: string, change: () => void, key?: string): boolean {
   try {
     return act(label, () => {
       const { key } = plan();
-      for (const d of onBoard(app.project!)) if (!d[key] && auto.has(d.id)) d[key] = { ...auto.get(d.id)! };
+      allAtOnce(() => { for (const d of onBoard(app.project!)) if (!d[key] && auto.has(d.id)) d[key] = { ...auto.get(d.id)! }; });
       change();
     }, key);
   } finally {
@@ -526,10 +558,14 @@ export function placed(ids: string[]): void {
   const there = ids.filter((id) => at.has(id) && (schema.byId.has(id) || schema.hostById.has(id)));
   if (!there.length) return;
   edit(`Déplacement de ${list(ids)}`, () => {
-    for (const id of there) {
-      const { x, y } = at.get(id)!;
-      live(id)[plan().key] = { x: snap(x), y: snap(y) };
-    }
+    const { key } = plan();
+    const things = new Map(onBoard(app.project!).map((d) => [d.id, d]));
+    allAtOnce(() => {
+      for (const id of there) {
+        const { x, y } = at.get(id)!;
+        things.get(id)![key] = { x: snap(x), y: snap(y) };
+      }
+    });
   }, `place ${ids.join(' ')}`);
 }
 
@@ -837,7 +873,7 @@ export function halt(): void {
 export function arrange(): void {
   // Places d'un réseau où personne n'est encore placé : même calcul que la première ouverture.
   const at = layout(schema.project!, schema.links, plan());
-  if (edit('Organisation du schéma', () => { for (const d of onBoard(app.project!)) d[plan().key] = { ...at.get(d.id)! }; })) schema.said = 'Schéma organisé.';
+  if (edit('Organisation du schéma', () => allAtOnce(() => { const { key } = plan(); for (const d of onBoard(app.project!)) d[key] = { ...at.get(d.id)! }; }))) schema.said = 'Schéma organisé.';
 }
 
 /* ---------- Zones ---------- */

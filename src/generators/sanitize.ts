@@ -1,5 +1,7 @@
 /** Remplace les ligatures et retire les accents (« Élèves » → « Eleves », « Œuvre » → « OEuvre »). */
 function transliterate(s: string): string {
+  // Sans accent ni ligature, le cas courant : rien à remplacer.
+  if (/^[\x00-\x7f]*$/.test(s)) return s;
   return s
     .replace(/[Œœ]/g, (c) => (c === 'Œ' ? 'OE' : 'oe'))
     .replace(/[Ææ]/g, (c) => (c === 'Æ' ? 'AE' : 'ae'))

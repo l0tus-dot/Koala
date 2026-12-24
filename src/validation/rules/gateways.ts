@@ -2,6 +2,7 @@ import { inNetwork, parseCidr, parseIp } from '../../addressing/ip';
 import { modelPorts } from '../../catalog/ports';
 import { roasIds } from '../../generators/cisco-ios/router-ifaces';
 import { l3WrittenSubnets, routingSviVlans, switchL3 } from '../../generators/cisco-ios/l3';
+import { ofPlan, ofProject } from '../../model/memo';
 import type { Device, Project } from '../../model/types';
 import type { Alert } from '../types';
 import { error, label, vlanNo, warning } from '../util';
@@ -16,19 +17,26 @@ function roasRouters(p: Project) {
 
 /** VLAN dont l'adresse (interface physique d'un routeur, port routé d'un 3560) est la passerelle, avec le préfixe du VLAN. */
 function gatewayVlans(p: Project, c: { ip: number; prefix: number }): number[] {
-  return p.vlans.flatMap((v) => {
+  return (gateways(p).get(c.ip) ?? []).filter((x) => x.prefix === c.prefix).map((x) => x.id);
+}
+
+/** Passerelle, dans le réseau de son VLAN → VLAN et préfixe, dans l'ordre du plan. */
+const gateways = ofPlan((vlans) => {
+  const out = new Map<number, { id: number; prefix: number }[]>();
+  for (const v of vlans) {
     const net = v.network.trim() ? parseCidr(v.network) : null;
     const gw = v.gateway?.trim() ? parseIp(v.gateway) : null;
-    return net && gw === c.ip && c.prefix === net.prefix && inNetwork(gw, net.ip, net.prefix) ? [v.id] : [];
-  });
-}
+    if (net && gw !== null && inNetwork(gw, net.ip, net.prefix)) out.set(gw, [...out.get(gw) ?? [], { id: v.id, prefix: net.prefix }]);
+  }
+  return out;
+});
 
 /**
  * Équipements qui desservent chaque VLAN : routeurs du ROAS, natif compris ; switchs de niveau 3 par leurs SVI de routage écrites,
  * même sans routage IP (l3-routing-off-svis explique le reste) ; interface physique d'un routeur ou port routé écrit d'un 3560
  * qui porte l'adresse de passerelle du VLAN avec le préfixe du VLAN.
  */
-function servers(p: Project): Map<number, { id: string; name: string }[]> {
+const servers = ofProject((p: Project): Map<number, { id: string; name: string }[]> => {
   const map = new Map<number, { id: string; name: string }[]>();
   // Un même routeur (ROAS et interface physique) ne compte qu'une fois.
   const serve = (vlanId: number, r: Device): void => {
@@ -55,7 +63,7 @@ function servers(p: Project): Map<number, { id: string; name: string }[]> {
     }
   }
   return map;
-}
+});
 
 /** Switch de niveau 3 dont la partie L3 est en vigueur. */
 const isL3Switch = (d: Device): boolean => d.kind === 'switch' && switchL3(d) !== null;
@@ -133,7 +141,7 @@ function gatewayServedTwice(p: Project): Alert[] {
 }
 
 export const gatewayRules: Rule[] = [
-  { name: 'roas-vlan-no-gateway', run: roasVlanNoGateway },
+  { name: 'roas-vlan-no-gateway', run: roasVlanNoGateway, each: true },
   { name: 'vlan-no-network', run: vlanNoNetwork },
   { name: 'gateway-unserved', run: gatewayUnserved },
   { name: 'gateway-served-twice', run: gatewayServedTwice },

@@ -1,6 +1,7 @@
 import { formatIp, parseIp, prefixToMask } from '../../addressing/ip';
 import { getModel, isUplink } from '../../catalog/models';
 import { modelPorts } from '../../catalog/ports';
+import { during, ofProject } from '../../model/memo';
 import type { Device, Host, Project } from '../../model/types';
 import { hostNet } from '../../validation/host-net';
 import { deviceName, hostName, kindOf } from '../devices';
@@ -12,7 +13,7 @@ import type { Wire } from './wires';
  * Postes et serveurs du schéma. Leur câble n'est décrit que par eux (Host.link) : il a la forme d'un câble pour être dessiné
  * et parcouru, mais reste à part de wiresOf, dont chaque bout est un équipement.
  */
-export function cordsOf(p: Project): Wire[] {
+export const cordsOf = ofProject((p: Project): Wire[] => during(p, () => {
   const models = new Map(p.devices.map((d) => [d.id, d]));
   return (p.hosts ?? []).flatMap((h): Wire[] => {
     const d = h.link && models.get(h.link.deviceId);
@@ -26,7 +27,7 @@ export function cordsOf(p: Project): Wire[] {
       a: { id: d.id, port, mode: portMode(d, port), ip: '' }, b: { id: h.id, port: '', mode: 'access', ip: '' },
     }];
   });
-}
+}));
 
 /** Port où brancher une machine ; enters : il n'avait pas d'usage, il entre dans ce VLAN. */
 export type Spot = { port: string; vlan?: number; enters: boolean };

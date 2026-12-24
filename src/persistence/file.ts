@@ -1,4 +1,5 @@
 import { newHost, newId, newRouter, newSwitch } from '../model/factories';
+import { ofDevice } from '../model/memo';
 import type { Acl, AclAddr, AclBinding, AclRule, Device, Host, LinkRef, NatConfig, NatRole, NatStatic, Project, RipConfig, SwitchL3, Vlan, Zone } from '../model/types';
 import { toIosWord } from '../generators/sanitize';
 import { APP_VERSION } from '../version';
@@ -8,18 +9,35 @@ const NOT_KOALA = "Ce fichier n'est pas un projet Koala.";
 /** Copie profonde par JSON : fonctionne aussi sur les proxys `$state` de Svelte. */
 export function stripPasswords(p: Project): Project {
   const copy: Project = JSON.parse(JSON.stringify(p));
-  for (const d of copy.devices) {
-    d.security.enableSecret = '';
-    d.security.consolePassword = '';
-    d.security.vtyPassword = '';
-    d.security.ssh.userSecret = '';
-  }
+  copy.devices.forEach(strip);
   return copy;
 }
 
+function strip(d: Device): Device {
+  d.security.enableSecret = '';
+  d.security.consolePassword = '';
+  d.security.vtyPassword = '';
+  d.security.ssh.userSecret = '';
+  return d;
+}
+
+/** Texte d'un équipement ou d'une machine à sa place dans le fichier (deux niveaux de retrait). */
+const inFile = (x: Device | Host): string => JSON.stringify(x, null, 2).replaceAll('\n', '\n    ');
+/** Gardés tant que l'équipement ne change pas : le brouillon est réécrit à chaque modification. */
+const withPasswords = ofDevice(inFile);
+const withoutPasswords = ofDevice((d: Device) => inFile(strip(JSON.parse(JSON.stringify(d)))));
+
+const members = (v: object, open: string, close: string, text: (k: string, v: unknown) => string): string => {
+  const list = Object.entries(v).filter(([, x]) => x !== undefined).map(([k, x]) => text(k, x));
+  return list.length ? open + list.join(open.replace(/^./, ',')) + close : open[0] + close.at(-1);
+};
+
 export function serializeProject(p: Project, opts: { includePasswords: boolean }): string {
-  const { app, schemaVersion, ...rest } = opts.includePasswords ? p : stripPasswords(p);
-  return JSON.stringify({ app, schemaVersion, koalaVersion: APP_VERSION, ...rest }, null, 2);
+  const { app, schemaVersion, ...rest } = p;
+  const things: Record<string, (x: never) => string> = { devices: opts.includePasswords ? withPasswords : withoutPasswords, hosts: withPasswords };
+  // Même texte que JSON.stringify(…, null, 2) sur le projet entier, assemblé par équipement.
+  return members({ app, schemaVersion, koalaVersion: APP_VERSION, ...rest }, '{\n  ', '\n}', (k, v) => `${JSON.stringify(k)}: ${
+    Object.hasOwn(things, k) && Array.isArray(v) ? members(v, '[\n    ', '\n  ]', (_, x) => things[k](x as never)) : JSON.stringify(v, null, 2).replaceAll('\n', '\n  ')}`);
 }
 
 /** Version qui a écrit le fichier, si elle est plus récente que celle-ci ; undefined sinon, ou si elle est absente ou illisible. */
@@ -32,10 +50,14 @@ function newerVersion(v: unknown): string | undefined {
 
 /** Contenu d'un projet, à comparer : ni l'ordre des champs, ni un champ vide plutôt qu'absent n'y changent rien. */
 export function projectKey(p: Project): string {
-  return JSON.stringify(p, (_, v) => (isObject(v)
-    ? Object.fromEntries(Object.keys(v).sort().filter((k) => v[k] !== '' && v[k] !== null).map((k) => [k, v[k]]))
-    : v));
+  const text: { [K in keyof Project]?: string } = { vlans: keyOf(p.vlans), devices: `[${p.devices.map(keyOf).join(',')}]`, hosts: p.hosts && `[${p.hosts.map(keyOf).join(',')}]` };
+  const parts = (Object.keys(p) as (keyof Project)[]).sort().filter((k) => p[k] !== undefined && p[k] !== null && p[k] !== '');
+  return `{${parts.map((k) => `"${k}":${text[k] ?? sorted(p[k])}`).join(',')}}`;
 }
+const sorted = (x: unknown): string => JSON.stringify(x, (_, v) => (isObject(v)
+  ? Object.fromEntries(Object.keys(v).sort().filter((k) => v[k] !== '' && v[k] !== null).map((k) => [k, v[k]]))
+  : v));
+const keyOf = ofDevice(sorted);
 
 export function projectFileName(p: Project): string {
   return (toIosWord(p.name, 60).replace(/^\.+/, '') || 'projet') + '.json';

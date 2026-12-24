@@ -78,8 +78,10 @@ export const rise = (node: Element): TransitionConfig => play(ms('--motion-base'
 
 /** Ligne de liste qui arrive ou s'en va : elle se tasse et s'efface, les suivantes glissent avec elle. */
 export function collapse(node: HTMLElement): TransitionConfig {
-  const height = node.offsetHeight;
-  return play(ms('--motion-slow'), (o) => ({
+  const duration = ms('--motion-slow');
+  // Rien à jouer : pas de mesure, qui forcerait une mise en page.
+  const height = duration && node.offsetHeight;
+  return play(duration, (o) => ({
     ...o,
     // Départ doux : la carte glissée a le temps de sortir avant que sa place se referme.
     easing: cubicInOut,

@@ -13,6 +13,7 @@
   import { cancelDraft, schema } from './schema/schema.svelte';
   import { dismiss } from './dismiss';
   import { settings, settingsPage } from './settings.svelte';
+  import { followHeight } from './root-height';
   import { alertPanel, app, closeProject, confirmLeave, focusInList, hasChanges, hasPasswords, markSaved, opened, projectSnapshot } from './state.svelte';
 
   /** Disposition « menu Koala » : Accueil, Ouvrir et Paramètres sont sous le nom. */
@@ -80,11 +81,7 @@
 
   // Hauteur réelle de la barre : sur écran étroit, l'en-tête du formulaire se colle dessous (DeviceForm, Workspace).
   $effect(() => {
-    if (!top || typeof ResizeObserver === 'undefined') return;
-    const el = top;
-    const observer = new ResizeObserver(() => document.documentElement.style.setProperty('--bar-h', `${el.offsetHeight}px`));
-    observer.observe(el);
-    return () => observer.disconnect();
+    if (top) return followHeight(top, '--bar-h');
   });
 
   /**

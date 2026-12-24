@@ -16,9 +16,9 @@
   const paneWidth = () => handle?.previousElementSibling?.getBoundingClientRect().width ?? 0;
   const measure = () => (percent = Math.round((100 * paneWidth()) / window.innerWidth));
   onMount(() => {
-    measure();
-    // La zone change aussi quand l'autre séparateur bouge.
+    // La zone change aussi quand l'autre séparateur bouge ; première mesure avant l'affichage.
     const observer = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(measure);
+    if (!observer) measure();
     observer?.observe(handle!.previousElementSibling!);
     return () => {
       observer?.disconnect();

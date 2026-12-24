@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { deviceName, modelName, plural, SECTION_TITLES, thingName, type SectionKey } from '../devices';
+  import { alertsOf, deviceName, modelName, plural, SECTION_TITLES, thingName, type SectionKey } from '../devices';
   import Field from '../forms/Field.svelte';
   import FieldAlerts from '../forms/FieldAlerts.svelte';
   import StatusBadge from '../StatusBadge.svelte';
@@ -14,7 +14,7 @@
   let { id }: { id: string } = $props();
   const device = $derived(app.project?.devices.find((d) => d.id === id));
   const plain = $derived(schema.byId.get(id));
-  const mine = $derived(alerts().filter((a) => a.deviceId === id));
+  const mine = $derived(alertsOf(alerts(), id));
   const cables = $derived(schema.links.filter((w) => touches(w, id)));
   const features = $derived(plain && schema.project ? featuresOf(plain, schema.project) : []);
   const others = $derived(schema.project?.devices.filter((d) => d.id !== id) ?? []);

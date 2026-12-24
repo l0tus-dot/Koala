@@ -32,7 +32,8 @@ const now = (project: Project | null) => ({ owner: app.project, project, at: sho
 
 /** Ce que l'étape a changé, quand personne ne l'a dit (formulaires), et la clé des étapes à réunir : le nom, lui, change pendant la frappe. */
 function describe(before: Project, after: Project): { text: string; merge: string } {
-  const changed = onBoard(after).filter((d) => !same(d, onBoard(before).find((x) => x.id === d.id)));
+  const was = new Map(onBoard(before).map((d) => [d.id, d]));
+  const changed = onBoard(after).filter((d) => !same(d, was.get(d.id)));
   const text = labelOf(before, after, changed);
   // Un équipement supprimé débranche ses voisins : ce n'est pas la suite de la frappe sur l'un d'eux.
   return { text, merge: changed.length === 1 && text.startsWith('Modification') ? changed[0].id : text };
@@ -99,13 +100,16 @@ function restore({ project: to, at }: State, all = false): void {
     const k = known.get(d.id);
     return k && same(k.plain, d) ? k.live : structuredClone(d);
   });
+  const machines = new Map(projectSnapshot()!.hosts?.map((h, i) => [h.id, { plain: h, live: project.hosts![i] }]));
   if (JSON.stringify(project.vlans) !== JSON.stringify(to.vlans)) project.vlans = structuredClone(to.vlans);
   if (to.zones) project.zones = structuredClone(to.zones);
   else delete project.zones;
-  if (JSON.stringify(project.hosts) !== JSON.stringify(to.hosts)) {
-    if (to.hosts) project.hosts = structuredClone(to.hosts);
-    else delete project.hosts;
-  }
+  if (to.hosts) {
+    project.hosts = to.hosts.map((h) => {
+      const k = machines.get(h.id);
+      return k && same(k.plain, h) ? k.live : structuredClone(h);
+    });
+  } else delete project.hosts;
   project.name = to.name;
   portMemory.clear();
   for (const [k, v] of at.memory) portMemory.set(k, structuredClone(v));

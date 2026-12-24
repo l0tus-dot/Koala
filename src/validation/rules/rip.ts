@@ -4,9 +4,10 @@ import { hasDefaultRoute, isNormalNetwork, ripActive, ripConfig, ripIfaces } fro
 import type { RipIface } from '../../generators/cisco-ios/rip';
 import { validIface } from '../../generators/cisco-ios/router-ifaces';
 import type { Subnet } from '../../generators/cisco-ios/router-ifaces';
+import { ofProject } from '../../model/memo';
 import type { Device, Project } from '../../model/types';
 import type { Alert } from '../types';
-import { enumerate, error, label, warning } from '../util';
+import { enumerate, error, label, ranks, warning } from '../util';
 import type { Rule } from '../util';
 import { resolved } from './links';
 
@@ -88,19 +89,31 @@ function directLinks(p: Project): Link[] {
 
 /** Bouts d'équipements différents qui se joignent, même avec des masques différents ; un bout déjà relié par un lien décrit n'est pas sur un réseau partagé. */
 function sharedNets(p: Project, direct: Link[]): Link[] {
-  const linked = (d: Device, i: RipIface) => direct.some((l) => l.some((e) => e.d === d && e.i.name === i.name));
+  const cabled = new Map<Device, Set<string>>();
+  for (const { d, i } of direct.flat()) cabled.set(d, (cabled.get(d) ?? new Set()).add(i.name));
+  const linked = (d: Device, i: RipIface) => !!cabled.get(d)?.has(i.name);
   const ends = p.devices.flatMap((d) => ripIfaces(p, d).filter((i) => !i.outside && !linked(d, i)).map((i): End => ({ d, i })));
-  return ends.flatMap((x, k) => ends.slice(k + 1)
+  // Deux bouts qui se joignent ont le même réseau, même vu avec le masque le plus large de tous.
+  const widest = ends.reduce((n, e) => Math.min(n, e.i.subnet.prefix), 32);
+  const net = (e: End) => networkOf(e.i.subnet.ip, widest);
+  const near = new Map<number, End[]>();
+  for (const e of ends) near.set(net(e), [...near.get(net(e)) ?? [], e]);
+  const seen = new Map<number, number>();
+  return ends.flatMap((x) => {
+    const k = seen.get(net(x)) ?? 0;
+    seen.set(net(x), k + 1);
+    return near.get(net(x))!.slice(k + 1)
     // Même adresse des deux côtés : doublon, signalé ailleurs.
     .filter((y) => y.d !== x.d && reach(x.i.subnet, y.i.subnet) && x.i.subnet.ip !== y.i.subnet.ip)
-    .map((y): Link => [x, y]));
+    .map((y): Link => [x, y]);
+  });
 }
 
 /** Une SVI d'administration ne suffit pas à faire d'un 3560 un voisin : il peut n'être là qu'un switch d'accès. */
 const viaMgmt = (l: Link): boolean => l.some((e) => e.i.subnet.source.kind === 'mgmt');
 
 /** Paires d'équipements reliés par un lien décrit, ou à défaut par un réseau commun. */
-function neighbors(p: Project): Neighbors[] {
+const neighbors = ofProject((p: Project): Neighbors[] => {
   const out = new Map<string, Neighbors>();
   const add = (kind: 'direct' | 'shared', link: Link): void => {
     const [a, b] = link.map((e) => e.d);
@@ -113,7 +126,7 @@ function neighbors(p: Project): Neighbors[] {
   direct.forEach((l) => add('direct', l));
   sharedNets(p, direct).forEach((l) => add('shared', l));
   return [...out.values()].filter((n) => n.direct.length > 0 || n.shared.some((l) => !viaMgmt(l)));
-}
+});
 
 /** « R1 », « R1 et R2 », « R1, R2 et R3 ». */
 const listed = (devices: Device[]): string => enumerate(devices.map(label));
@@ -162,7 +175,7 @@ function silent(p: Project, x: Device, links: Link[], advise: boolean): Pick<Cau
 /** Liens dont un bout au moins n'accepte pas l'adresse de l'autre, une cause par lien. */
 function apart(p: Project, links: Link[]): Cause[] {
   const done = new Set<string>();
-  const rank = ({ d }: End) => p.devices.indexOf(d);
+  const rank = ({ d }: End) => ranks(p).get(d)!;
   return links.flatMap((l): Cause[] => {
     // Même équipement signalé, quel que soit le côté qui décrit le lien.
     const [e, f] = rank(l[0]) < rank(l[1]) ? l : [l[1], l[0]];
@@ -271,11 +284,11 @@ function outside(p: Project): Alert[] {
 
 export const ripRules: Rule[] = [
   { name: 'rip-no-network', run: noNetwork },
-  { name: 'rip-routing-off', run: routingOff },
-  { name: 'rip-entry-invalid', run: entryInvalid },
+  { name: 'rip-routing-off', run: routingOff, each: true },
+  { name: 'rip-entry-invalid', run: entryInvalid, each: true },
   { name: 'rip-neighbor-off', run: neighborOff },
   { name: 'rip-no-exchange', run: noExchange },
   { name: 'rip-static-wins', run: staticWins },
-  { name: 'rip-default-missing', run: defaultMissing },
+  { name: 'rip-default-missing', run: defaultMissing, each: true },
   { name: 'rip-outside', run: outside },
 ];

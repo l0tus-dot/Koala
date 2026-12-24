@@ -3,7 +3,7 @@ import { newProject, newRouter, newSwitch } from '../../../src/model/factories';
 import type { Project, SwitchDevice } from '../../../src/model/types';
 import { impact, islands, remarks, route } from '../../../src/ui/schema/analysis';
 import { connect } from './helpers';
-import { wiresOf } from '../../../src/ui/schema/wires';
+import { wiresOf, type Wire } from '../../../src/ui/schema/wires';
 import { r1, validProject } from '../../validation/helpers';
 
 /** R1 - SW1 - SW2 - SW3, VLAN 10 partout ; SW3 a des postes. */
@@ -129,5 +129,23 @@ describe('relecture : routeur au milieu d’un chemin', () => {
     expect(route(wires, 'sw1', 'sw2')!.vlans).toEqual([10]);
     expect(route(wires, 'sw1', 'sw2', new Set(['r']))).toMatchObject({ devices: ['sw1', 'r', 'sw2'], vlans: null });
     expect(route(wires, 'sw1', 'r', new Set(['r']))!.vlans).toEqual([10]);
+  });
+});
+
+describe('points de passage uniques, comptés en un seul parcours', () => {
+  it('même compte qu’en retirant chaque équipement à son tour', () => {
+    let seed = 7;
+    const pick = (n: number) => (seed = (seed * 16807) % 2147483647) % n;
+    for (let run = 0; run < 40; run++) {
+      const p = newProject('Test', 'project');
+      const n = 2 + pick(9);
+      p.devices = Array.from({ length: n }, (_, i) => Object.assign(newSwitch(), { id: `d${i}`, hostname: `D${i}` }));
+      const wires = Array.from({ length: pick(n + 3) }, (_, i) => {
+        const [a, b] = [pick(n), pick(n)];
+        return { id: `w${i}`, a: { id: `d${a}`, port: '', mode: 'trunk' }, b: { id: `d${b}`, port: '', mode: 'trunk' }, kind: 'trunk', vlans: [] } as unknown as Wire;
+      }).filter((w) => w.a.id !== w.b.id);
+      const said = new Map(remarks(p, wires).filter((r) => r.text.includes('passage unique')).map((r) => [r.device, Number(/(\d+) équipement/.exec(r.text)![1])]));
+      for (const d of p.devices) expect(said.get(d.id) ?? 0).toBe(impact(p, wires, { device: d.id }).isolated.length);
+    }
   });
 });

@@ -62,14 +62,18 @@ export function groupContiguous(ifaces: string[]): string[] {
 /** Ports développés d'une saisie, ou null si illisible ou (modèle connu) si un port n'existe pas sur ce modèle. */
 export function modelPorts(modelKey: string, spec: string): readonly string[] | null {
   // Appelée des milliers de fois par la validation des câbles : même saisie, même réponse.
-  const key = `${modelKey}\n${spec}`;
-  if (known.has(key)) return known.get(key)!;
+  let known = byModel.get(modelKey);
+  if (!known) byModel.set(modelKey, known = new Map());
+  const before = known.get(spec);
+  if (before !== undefined) return before;
   if (known.size > 20_000) known.clear();
+  if (byModel.size > 100) byModel.clear();
   const out = readPorts(modelKey, spec);
-  known.set(key, out && Object.freeze(out));
+  known.set(spec, out && Object.freeze(out));
   return out;
 }
-const known = new Map<string, readonly string[] | null>();
+/** Modèle → saisie → ports. */
+const byModel = new Map<string, Map<string, readonly string[] | null>>();
 
 function readPorts(modelKey: string, spec: string): string[] | null {
   const ports = expandPortSpec(spec);

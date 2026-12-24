@@ -2,6 +2,7 @@ import { isLayer3 } from '../../catalog/models';
 import { modelPorts } from '../../catalog/ports';
 import { classfulNetwork, formatIp, isHostAddress, networkOf, parseCidr, parseIp, prefixToMask } from '../../addressing/ip';
 import type { Device, DhcpPool, Project, RoutedPort, SwitchDevice, SwitchL3 } from '../../model/types';
+import { ofDevice, ofDeviceAndPlan } from '../../model/memo';
 import { isUsableVlanId, isVlanId } from '../../model/vlan';
 import { toDomainName, toShortText } from '../sanitize';
 import { routerSubnets, validIface, vlanGateway, withoutConflicts } from './router-ifaces';
@@ -24,7 +25,7 @@ export function l3Active(sw: SwitchDevice): boolean {
 type Svi = { vlanId: number; helperAddress: string; ip: number; prefix: number };
 
 /** SVI de routage candidates : VLAN créé sur le switch, passerelle lisible au plan ; un doublon de VLAN est ignoré (le premier l'emporte). */
-function sviCandidates(project: Project, sw: SwitchDevice): Svi[] {
+const sviCandidates = ofDeviceAndPlan((project: Project, sw: SwitchDevice): Svi[] => {
   const l3 = switchL3(sw);
   if (!l3) return [];
   const out: Svi[] = [];
@@ -35,7 +36,7 @@ function sviCandidates(project: Project, sw: SwitchDevice): Svi[] {
     if (gw) out.push({ vlanId: id, helperAddress: svi.helperAddress, ...gw });
   }
   return out;
-}
+});
 
 /** VLAN des SVI de routage candidates : une SVI d'administration sur l'un d'eux n'est pas écrite (la SVI de routage la remplace). */
 export function routingSviVlans(project: Project, sw: SwitchDevice): number[] {
@@ -46,7 +47,7 @@ export function routingSviVlans(project: Project, sw: SwitchDevice): number[] {
 export type WrittenRoutedPort = { rp: RoutedPort; index: number; port: string; name: string };
 
 /** Ports routés écrits, dans l'ordre de saisie ; un doublon d'interface est ignoré (le premier l'emporte). */
-export function routedPorts(sw: SwitchDevice): WrittenRoutedPort[] {
+export const routedPorts = ofDevice((sw: SwitchDevice): WrittenRoutedPort[] => {
   const l3 = switchL3(sw);
   if (!l3) return [];
   const out: WrittenRoutedPort[] = [];
@@ -57,18 +58,18 @@ export function routedPorts(sw: SwitchDevice): WrittenRoutedPort[] {
     out.push({ rp, index, port: ports[0], name });
   });
   return out;
-}
+});
 
 /** Ports (noms courts canoniques) pris par les ports routés : retirés des blocs access, trunks et unused. */
-export function routedPortSet(sw: SwitchDevice): Set<string> {
+export const routedPortSet = ofDevice((sw: SwitchDevice): Set<string> => {
   return new Set(routedPorts(sw).map((x) => x.port));
-}
+});
 
 /**
  * Adresses candidates d'un équipement de niveau 3, dans l'ordre d'écriture. Routeur : interfaces puis sous-interfaces ROAS ;
  * 3560 : SVI d'administration écrite (collée avant le bloc routing, l'IOS la garde), SVI de routage puis ports routés ; 2960 : aucune.
  */
-export function l3Subnets(project: Project, d: Device): Subnet[] {
+export const l3Subnets = ofDeviceAndPlan((project: Project, d: Device): Subnet[] => {
   if (d.kind === 'router') return routerSubnets(project, d);
   if (!switchL3(d)) return [];
   const out: Subnet[] = [];
@@ -89,25 +90,25 @@ export function l3Subnets(project: Project, d: Device): Subnet[] {
     }
   }
   return out;
-}
+});
 
 /** Adresses réellement écrites : candidates sans chevauchement avec une précédente. */
-export function l3WrittenSubnets(project: Project, d: Device): Subnet[] {
+export const l3WrittenSubnets = ofDeviceAndPlan((project: Project, d: Device): Subnet[] => {
   return withoutConflicts(l3Subnets(project, d));
-}
+});
 
 /** VLAN des SVI de routage réellement écrites (adresse écrite). */
-export function writtenSvis(project: Project, sw: SwitchDevice): number[] {
+export const writtenSvis = ofDeviceAndPlan((project: Project, sw: SwitchDevice): number[] => {
   return l3WrittenSubnets(project, sw).flatMap((s) => (s.source.kind === 'svi' ? [s.source.vlanId] : []));
-}
+});
 
 /** Cibles d'ACL d'un switch : ports routés écrits (nom saisi) puis « VlanN » pour chaque SVI de routage écrite ; aucune sur un 2960. */
-export function switchAclTargets(project: Project, sw: SwitchDevice): string[] {
+export const switchAclTargets = ofDeviceAndPlan((project: Project, sw: SwitchDevice): string[] => {
   const out: string[] = [];
   for (const { rp } of routedPorts(sw)) if (!out.includes(rp.iface)) out.push(rp.iface);
   for (const id of writtenSvis(project, sw)) out.push(`Vlan${id}`);
   return out;
-}
+});
 
 /** Lignes du bloc routing : « ip routing » (routage actif), les SVI de routage, puis les ports routés. */
 export function routingLines(project: Project, sw: SwitchDevice, groups: (iface: string) => string[]): string[] {
@@ -152,9 +153,9 @@ export function isRejectedHop(hop: number, own: number[] = []): boolean {
 }
 
 /** Adresses écrites de l'équipement (interfaces, sous-interfaces, SVI, ports routés) : un prochain saut ne peut pas en être une. */
-export function ownAddresses(project: Project, d: Device): number[] {
+export const ownAddresses = ofDeviceAndPlan((project: Project, d: Device): number[] => {
   return l3WrittenSubnets(project, d).map((s) => s.ip);
-}
+});
 
 /**
  * Lignes « ip route » : routes statiques lisibles puis route par défaut, sauf celles dont le prochain saut est refusé

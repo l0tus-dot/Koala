@@ -110,6 +110,6 @@ function blocksRip(p: Project): Alert[] {
 }
 
 export const aclTrafficRules: Rule[] = [
-  { name: 'acl-blocks-dhcp', run: blocksDhcp },
+  { name: 'acl-blocks-dhcp', run: blocksDhcp, each: true },
   { name: 'acl-blocks-rip', run: blocksRip },
 ];

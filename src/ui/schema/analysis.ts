@@ -3,7 +3,7 @@ import { vlanGateway } from '../../generators/cisco-ios/router-ifaces';
 import type { Device, Project } from '../../model/types';
 import { serves } from '../../validation/rules/links';
 import { deviceName, plural } from '../devices';
-import { touches, type Wire } from './wires';
+import { byEnd, touches, type Wire } from './wires';
 
 /** Questions auxquelles seul le schéma répond : par où passe-t-on, que perd-on, quoi examiner. Rien n'est modifié ni simulé. */
 
@@ -13,10 +13,10 @@ export type Route = { devices: string[]; wires: string[]; vlans: number[] | null
 export function route(wires: Wire[], from: string, to: string, routers: Set<string> = new Set()): Route | null {
   const back = new Map<string, { id: string; wire: Wire } | null>([[from, null]]);
   const queue = [from];
+  const near = byEnd(wires);
   for (const id of queue) {
     if (id === to) break;
-    for (const w of wires) {
-      if (!touches(w, id)) continue;
+    for (const w of near.get(id) ?? []) {
       const next = w.a.id === id ? w.b.id : w.a.id;
       if (back.has(next)) continue;
       back.set(next, { id, wire: w });
@@ -94,6 +94,47 @@ function isolatedBy(wires: Wire[], gone: Gone, routers: Set<string>): string[] {
   return parts.slice(1).flat();
 }
 
+/**
+ * Pour chaque équipement, combien d'autres seraient coupés sans lui : tous ses voisins de réseau, sauf le plus grand morceau qui reste.
+ * Un seul parcours en profondeur pour tous (points d'articulation), au lieu de retirer chacun à son tour.
+ */
+function isolatedCounts(ids: string[], wires: Wire[]): Map<string, number> {
+  const near = new Map<string, Set<string>>(ids.map((id) => [id, new Set()]));
+  for (const { a, b } of wires) if (a.id !== b.id) { near.get(a.id)?.add(b.id); near.get(b.id)?.add(a.id); }
+  const out = new Map<string, number>();
+  const rank = new Map<string, number>();
+  for (const root of ids) {
+    if (rank.has(root)) continue;
+    type Step = { id: string; next: Iterator<string>; low: number; size: number; parts: number[] };
+    const enter = (id: string): Step => { rank.set(id, rank.size); return { id, next: near.get(id)!.values(), low: rank.get(id)!, size: 1, parts: [] }; };
+    const done: Step[] = [];
+    const path = [enter(root)];
+    while (path.length) {
+      const at = path.at(-1)!;
+      const { value: to, done: end } = at.next.next();
+      if (!end) {
+        if (!rank.has(to)) path.push(enter(to));
+        else at.low = Math.min(at.low, rank.get(to)!);
+        continue;
+      }
+      path.pop();
+      done.push(at);
+      const up = path.at(-1);
+      if (!up) continue;
+      up.size += at.size;
+      up.low = Math.min(up.low, at.low);
+      // Rien sous lui ne remonte plus haut que son parent : sans ce parent, ce morceau est seul.
+      if (at.low >= rank.get(up.id)!) up.parts.push(at.size);
+    }
+    const all = done.at(-1)!.size;
+    for (const { id, parts } of done) {
+      const above = all - 1 - parts.reduce((sum, n) => sum + n, 0);
+      out.set(id, all - 1 - Math.max(above, ...parts));
+    }
+  }
+  return out;
+}
+
 /** Ce qui serait coupé ou perdu sans cet équipement ou ce câble, d'après les câbles et les réglages du projet. */
 export function impact(p: Project, wires: Wire[], gone: Gone): Impact {
   const id = 'device' in gone ? gone.device : null;
@@ -103,17 +144,26 @@ export function impact(p: Project, wires: Wire[], gone: Gone): Impact {
   const isolated = isolatedBy(wires, gone, routers);
 
   const lost: string[] = [];
+  const byId = new Map(p.devices.map((d) => [d.id, d]));
+  const known = new Map<unknown, Map<string, boolean>>();
+  /** Un équipement qui répond à test est atteint par ce VLAN. Un VLAN s'arrête au routeur : il l'atteint, mais ne le traverse pas ; tous les switchs traversés ont donc la même réponse. */
+  const served = (list: Wire[], from: string, v: number, test: (d: Device, v: number) => boolean): boolean => {
+    let of = known.get(test);
+    if (!of) known.set(test, of = new Map());
+    const key = (id: string) => `${list === wires} ${v} ${id}`;
+    const before = of.get(key(from));
+    if (before !== undefined) return before;
+    const near = reach(list, from, (w) => w.vlans.includes(v), routers);
+    const yes = [...near].some((id) => { const d = byId.get(id); return !!d && test(d, v); });
+    for (const id of near) if (!routers.has(id)) of.set(key(id), yes);
+    return yes;
+  };
   const byVlan = (test: (d: Device, v: number) => boolean, text: string) => {
     const hit = new Map<number, string[]>();
     for (const sw of p.devices) {
       if (sw.kind !== 'switch' || sw.id === id) continue;
       for (const v of new Set(sw.access.map((a) => a.vlanId))) {
-        const has = (list: Wire[]) => {
-          // Un VLAN s'arrête au routeur : il l'atteint, mais ne le traverse pas.
-          const near = reach(list, sw.id, (w) => w.vlans.includes(v), routers);
-          return p.devices.some((d) => near.has(d.id) && test(d, v));
-        };
-        if (has(wires) && !has(rest)) hit.set(v, [...(hit.get(v) ?? []), deviceName(sw)]);
+        if (served(wires, sw.id, v, test) && !served(rest, sw.id, v, test)) hit.set(v, [...(hit.get(v) ?? []), deviceName(sw)]);
       }
     }
     for (const [v, names] of [...hit].sort(([m], [n]) => m - n)) lost.push(`VLAN ${v} : les postes de ${names.join(', ')} ${text}`);
@@ -130,7 +180,8 @@ export type Remark = { text: string; device?: string };
 /** Points à examiner : rien d'invalide (les alertes le disent déjà), mais ce que la forme du réseau montre. */
 export function remarks(p: Project, wires: Wire[]): Remark[] {
   if (p.devices.length < 2) return [];
-  const name = (id: string) => deviceName(p.devices.find((d) => d.id === id)!);
+  const names = new Map(p.devices.map((d) => [d.id, deviceName(d)]));
+  const name = (id: string) => names.get(id)!;
   const groups = islands(p.devices.map((d) => d.id), wires);
   const alone = groups.filter((g) => g.length === 1).map(([id]): Remark => ({ text: `${name(id)} n’est relié à rien.`, device: id }));
   const large = groups.filter((g) => g.length > 1);
@@ -139,8 +190,8 @@ export function remarks(p: Project, wires: Wire[]): Remark[] {
   // Seul un équipement relié à au moins deux autres peut couper le réseau ; les pertes de passerelle ne servent pas ici.
   const degree = new Map<string, number>();
   for (const w of wires) for (const x of [w.a.id, w.b.id]) degree.set(x, (degree.get(x) ?? 0) + 1);
-  const routers = routersOf(p);
-  const cuts = p.devices.filter((d) => (degree.get(d.id) ?? 0) > 1).map((d) => ({ d, n: isolatedBy(wires, { device: d.id }, routers).length })).filter(({ n }) => n > 0)
+  const cut = isolatedCounts(p.devices.map((d) => d.id), wires);
+  const cuts = p.devices.filter((d) => (degree.get(d.id) ?? 0) > 1).map((d) => ({ d, n: cut.get(d.id) ?? 0 })).filter(({ n }) => n > 0)
     .sort((a, b) => b.n - a.n)
     .map(({ d, n }): Remark => ({ text: `${deviceName(d)} : point de passage unique, ${plural(n, 'équipement')} ${n > 1 ? 'en dépendent' : 'en dépend'}.`, device: d.id }));
   return [...alone, ...split, ...cuts];

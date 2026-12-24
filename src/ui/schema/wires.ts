@@ -1,5 +1,6 @@
 import { networkOf, formatIp, parseCidr } from '../../addressing/ip';
 import { normalizePortSpec } from '../../catalog/ports';
+import { deviceOf, ofProject } from '../../model/memo';
 import type { Device, LinkRef, NatRole, Project } from '../../model/types';
 import { endpoint, linksOf } from '../../validation/rules/links';
 import { deviceName, hostName } from '../devices';
@@ -59,7 +60,7 @@ export const wireId = (x: { id: string; port: string }, y: { id: string; port: s
   [x, y].map((e) => `${e.id} ${e.port}`).sort().join(' ~ ');
 
 /** a : toujours l'équipement placé en premier dans le projet, pour que deux câbles parallèles aient le même sens. */
-export function wiresOf(p: Project): Wire[] {
+export const wiresOf = ofProject((p: Project): Wire[] => {
   const rank = new Map(p.devices.map((d, i) => [d.id, i]));
   const out = new Map<string, Wire & { told: Set<string> }>();
   const links = new Map(p.devices.map((d) => [d.id, linksOf(d)]));
@@ -88,19 +89,29 @@ export function wiresOf(p: Project): Wire[] {
     }
   }
   return [...out.values()].map(({ told, ...w }) => ({ ...w, oneSided: [w.a, w.b].some((e) => e.mode !== 'access' && !told.has(e.id)) }));
-}
+});
 
 /** Bout d'un câble, tel qu'on l'écrit dans une liste : « SW1 Gi0/2 ». */
 export function endName(p: Project, e: End): string {
   const host = p.hosts?.find((h) => h.id === e.id);
-  return host ? hostName(host) : `${deviceName(p.devices.find((d) => d.id === e.id)!)} ${e.port || '(port à choisir)'}`;
+  return host ? hostName(host) : `${deviceName(deviceOf(p, e.id)!)} ${e.port || '(port à choisir)'}`;
 }
 export const otherEnd = (w: Wire, id: string): End => (w.a.id === id ? w.b : w.a);
+/** Câbles de chaque équipement et machine, dans l'ordre de la liste. */
+export function byEnd(wires: Wire[]): Map<string, Wire[]> {
+  const out = new Map<string, Wire[]>();
+  for (const w of wires) for (const id of new Set([w.a.id, w.b.id])) {
+    const list = out.get(id);
+    if (list) list.push(w);
+    else out.set(id, [w]);
+  }
+  return out;
+}
 export const touches = (w: Wire, id: string): boolean => w.a.id === id || w.b.id === id;
 
 /** Nom de ce que fait le câble. */
 export function wireTitle(w: Wire, p: Project): string {
-  const router = [w.a, w.b].some((e) => p.devices.find((d) => d.id === e.id)?.kind === 'router');
+  const router = [w.a, w.b].some((e) => deviceOf(p, e.id)?.kind === 'router');
   return { trunk: router ? 'Router-on-a-stick' : 'Trunk', access: 'Accès', routed: 'Routé', partial: 'À compléter' }[w.kind];
 }
 

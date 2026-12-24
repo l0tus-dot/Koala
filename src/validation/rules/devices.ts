@@ -2,13 +2,13 @@ import { formatIp, inNetwork, isHostAddress, parseCidr, parseIp } from '../../ad
 import { getModel } from '../../catalog/models';
 import { modelPorts } from '../../catalog/ports';
 import { REMARK_MAX, deviceAcls, ruleText } from '../../generators/cisco-ios/acl';
-import { l3Active, l3WrittenSubnets, routingSviVlans, switchL3 } from '../../generators/cisco-ios/l3';
+import { l3Active, routingSviVlans, switchL3 } from '../../generators/cisco-ios/l3';
 import { createdVlans, isExtendedVlan, namedVlans, parkVlan } from '../../generators/cisco-ios/switch';
 import { TEXT_MAX, toHostname, toIosText } from '../../generators/sanitize';
 import type { Device, DhcpPool, Project } from '../../model/types';
 import { isUsableVlanId, isVlanId } from '../../model/vlan';
 import type { Alert } from '../types';
-import { checkIp, enumerate, error, label, planIds, vlanNo, warning, writtenMgmtCidr } from '../util';
+import { addressOwners, checkIp, enumerate, error, label, planIds, vlanNo, warning, writtenMgmtCidr } from '../util';
 import type { Rule } from '../util';
 import { aclName } from './acl';
 
@@ -315,7 +315,7 @@ function mgmtGatewayOutside(p: Project): Alert[] {
     if (inNetwork(gw, ip.ip, ip.prefix)) {
       // Dans le réseau, mais pas l'adresse d'un autre équipement : le switch n'aura aucun routeur vers lequel sortir.
       // Adresse aussi portée par un autre équipement : ip-duplicate le dit déjà.
-      if (p.devices.some((o) => o !== d && l3WrittenSubnets(p, o).some((s) => s.ip === gw))) return [];
+      if (addressOwners(p).get(gw)?.some((o) => o !== d)) return [];
       const why = gw === ip.ip ? "c'est l'adresse du switch lui-même" : !isHostAddress(gw, ip.prefix) ? "c'est l'adresse du réseau ou de diffusion" : '';
       return why ? [error('mgmt-gateway-invalid',
         `${label(d)} : la passerelle par défaut ${formatIp(gw)} ne mène à aucun routeur (${why}). Mets l'adresse du routeur de ce VLAN.`, d.id, 'mgmt.defaultGateway')] : [];
@@ -375,21 +375,21 @@ function vlanIdInvalid(p: Project): Alert[] {
 }
 
 export const deviceRules: Rule[] = [
-  { name: 'ip-invalid (équipements)', run: ipInvalid },
-  { name: 'hostname-invalid', run: hostnameInvalid },
+  { name: 'ip-invalid (équipements)', run: ipInvalid, each: true },
+  { name: 'hostname-invalid', run: hostnameInvalid, each: true },
   { name: 'hostname-duplicate', run: hostnameDuplicate },
-  { name: 'text-question-mark', run: textQuestionMark },
-  { name: 'model-unknown', run: modelUnknown },
-  { name: 'text-too-long', run: textTooLong },
-  { name: 'iface-unknown', run: ifaceUnknown },
-  { name: 'iface-used-twice', run: ifaceUsedTwice },
-  { name: 'vlan-id-invalid (équipements)', run: vlanIdInvalid },
-  { name: 'vlan-not-in-plan', run: vlanNotInPlan },
-  { name: 'vlan-not-on-switch', run: vlanNotOnSwitch },
+  { name: 'text-question-mark', run: textQuestionMark, each: true },
+  { name: 'model-unknown', run: modelUnknown, each: true },
+  { name: 'text-too-long', run: textTooLong, each: true },
+  { name: 'iface-unknown', run: ifaceUnknown, each: true },
+  { name: 'iface-used-twice', run: ifaceUsedTwice, each: true },
+  { name: 'vlan-id-invalid (équipements)', run: vlanIdInvalid, each: true },
+  { name: 'vlan-not-in-plan', run: vlanNotInPlan, each: true },
+  { name: 'vlan-not-on-switch', run: vlanNotOnSwitch, each: true },
   { name: 'mgmt-gateway-outside', run: mgmtGatewayOutside },
-  { name: 'mgmt-ip-outside-vlan', run: mgmtIpOutsideVlan },
-  { name: 'park-vlan-used', run: parkVlanUsed },
+  { name: 'mgmt-ip-outside-vlan', run: mgmtIpOutsideVlan, each: true },
+  { name: 'park-vlan-used', run: parkVlanUsed, each: true },
   { name: 'vlan-name-duplicate', run: vlanNameDuplicate },
-  { name: 'mgmt-no-ip', run: mgmtNoIp },
-  { name: 'vlan-extended', run: vlanExtended },
+  { name: 'mgmt-no-ip', run: mgmtNoIp, each: true },
+  { name: 'vlan-extended', run: vlanExtended, each: true },
 ];

@@ -42,9 +42,25 @@ export function countLevels(list: Alert[]): { errors: number; warnings: number }
 
 export type DeviceStatus = { level: 'ok' | 'warning' | 'error'; text: string; errors: number; warnings: number };
 
+const byDevice = new WeakMap<Alert[], Map<string | undefined, Alert[]>>();
+/** Alertes d'un équipement ou d'une machine, dans l'ordre. La liste est rangée une fois : chaque carte y cherche les siennes. */
+export function alertsOf(list: Alert[], id: string): Alert[] {
+  let map = byDevice.get(list);
+  if (!map) {
+    map = new Map();
+    for (const a of list) {
+      const group = map.get(a.deviceId);
+      if (group) group.push(a);
+      else map.set(a.deviceId, [a]);
+    }
+    byDevice.set(list, map);
+  }
+  return map.get(id) ?? [];
+}
+
 /** État d'un équipement d'après les alertes du projet : « Prêt », « N avertissement(s) » ou « N erreur(s) ». */
 export function deviceStatus(list: Alert[], deviceId: string): DeviceStatus {
-  const { errors, warnings } = countLevels(list.filter((a) => a.deviceId === deviceId));
+  const { errors, warnings } = countLevels(alertsOf(list, deviceId));
   if (errors) return { level: 'error', text: plural(errors, 'erreur'), errors, warnings };
   if (warnings) return { level: 'warning', text: plural(warnings, 'avertissement'), errors, warnings };
   return { level: 'ok', text: 'Prêt', errors, warnings };
@@ -137,8 +153,7 @@ export function sectionFor(a: Alert, shown: readonly SectionKey[]): SectionKey {
 export function alertsBySection(list: Alert[], device: Device, project: Project): Map<SectionKey, Alert[]> {
   const shown = renderedSections(device, project);
   const map = new Map<SectionKey, Alert[]>();
-  for (const a of list) {
-    if (a.deviceId !== device.id) continue;
+  for (const a of alertsOf(list, device.id)) {
     const key = sectionFor(a, shown);
     const group = map.get(key);
     if (group) group.push(a);

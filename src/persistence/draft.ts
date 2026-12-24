@@ -8,11 +8,25 @@ export const SAVED_KEY = 'koala:enregistre';
 /** Projet remplacé en dernier par un autre : l'accueil propose de le reprendre. */
 export const PREVIOUS_KEY = 'koala:precedent';
 
+/** Dernier brouillon écrit par cet onglet. */
+let written: string | null = null;
+
+/** Un brouillon lisible est dans le navigateur ; relu seulement si ce n'est pas celui que cet onglet vient d'écrire. */
+export function hasDraft(): boolean {
+  try {
+    const text = localStorage.getItem(DRAFT_KEY);
+    return text !== null && (text === written || !!loadDraft());
+  } catch {
+    return false;
+  }
+}
+
 /** Sauvegarde automatique, jamais de mots de passe ; false si le navigateur refuse (quota dépassé, stockage indisponible). */
 export function saveDraft(p: Project, key = DRAFT_KEY): boolean {
   const text = serializeProject(p, { includePasswords: false });
   try {
     localStorage.setItem(key, text);
+    if (key === DRAFT_KEY) written = text;
     return true;
   } catch {
     return false;
