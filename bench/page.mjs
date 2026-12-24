@@ -74,13 +74,21 @@ async function opening(v) {
   server.close();
 }
 
+/** Les versions avancent ensemble, geste par geste, l'une juste après l'autre : ce qui charge l'ordinateur à cet instant les touche toutes. */
+let queue = Promise.resolve();
+const inTurn = (act) => { const mine = queue.then(act); queue = mine.catch(() => {}); return mine; };
+let waiting = [];
+const together = () => new Promise((go) => { waiting.push(go); if (waiting.length === versions.length) { const all = waiting; waiting = []; if (rank++ % 2) all.reverse(); for (const f of all) f(); } });
+let rank = 0;
+
 async function session(v) {
   const { ctx, page, cdp } = await open();
   page.on('pageerror', (e) => console.log(v, 'ERREUR DANS LA PAGE', e.message));
   await ctx.addInitScript(() => localStorage.setItem('koala:preconfiguration', '1'));
   await page.goto(file(v));
   await calm(cdp);
-  const run = async (name, act, n = 1, arg) => {
+  const run = async (name, act, n = 1, arg) => { await together(); return inTurn(() => gesture(name, act, n, arg)); };
+  const gesture = async (name, act, n, arg) => {
     if (process.env.KOALA_TRACE) console.log(new Date().toISOString().slice(17, 23), name);
     const before = await work(cdp);
     let latence;
@@ -91,7 +99,8 @@ async function session(v) {
     // L'attente du calme coûte elle-même un peu : la même des deux côtés.
     add(v, name, { latence, travail: (after.task - before.task) / n, bloc });
   };
-  const move = async (name, node) => {
+  const move = async (name, node) => { await together(); return inTurn(() => drag(name, node)); };
+  const drag = async (name, node) => {
     const at = await page.evaluate((sel) => { const b = [...document.querySelectorAll(sel)].map((e) => e.getBoundingClientRect()).filter((r) => r.x > 300 && r.right < 1000 && r.y > 170 && r.bottom < 700); const r = b[b.length >> 1]; return r && { x: r.x + r.width / 2, y: r.y + Math.min(r.height / 2, 12) }; }, node);
     if (!at) return void add(v, name, { latence: null, travail: null, bloc: null });
     await page.evaluate(() => { window.__k.longs.length = 0; });
@@ -106,14 +115,15 @@ async function session(v) {
     const latence = await page.evaluate(() => window.__k.unwatch());
     const after = await work(cdp);
     add(v, name, { latence, travail: (after.task - before.task) / 12, bloc: await page.evaluate(() => Math.max(0, ...window.__k.longs)) });
-    await run(`${name} : lâcher`, () => window.__k.painted().then(() => null), 1);
+    await gesture(`${name} : lâcher`, () => window.__k.painted().then(() => null), 1);
     await page.mouse.up();
     results[`${name} : lâcher`][v].pop();
     const b2 = await work(cdp);
     await calm(cdp);
     add(v, `${name} : lâcher`, { latence: null, travail: (await work(cdp)).task - b2.task, bloc: await page.evaluate(() => Math.max(0, ...window.__k.longs)) });
   };
-  const zoom = async () => {
+  const zoom = async () => { await together(); return inTurn(wheel); };
+  const wheel = async () => {
     await page.mouse.move(700, 420);
     await page.evaluate(() => { window.__k.longs.length = 0; window.__k.watch('wheel'); });
     const before = await work(cdp);
@@ -141,12 +151,17 @@ async function session(v) {
 }
 
 const start = Date.now();
-for (let i = 0; i < Number(passes); i++) for (const v of i % 2 ? [...versions].reverse() : versions) await (size === 'ouverture' ? opening(v) : session(v));
+for (let i = 0; i < Number(passes); i++) {
+  if (size === 'ouverture') for (const v of i % 2 ? [...versions].reverse() : versions) await opening(v);
+  else await Promise.all(versions.map(session));
+}
 await browser.close();
 mkdirSync(OUT, { recursive: true });
 writeFileSync(join(OUT, `page-${size.replace(/[/:]/g, '-')}-${process.env.KOALA_LABEL ?? 'dernier'}.json`), JSON.stringify({ size, passes, rate: RATE, date: new Date().toISOString(), results }));
 console.log(`== ${size}, processeur ÷${RATE}, ${passes} passages, ${((Date.now() - start) / 1000).toFixed(0)} s ; ${versions.join(' → ')} ; latence (min–max) | travail | bloc`);
 for (const [name, by] of Object.entries(results)) {
   const f = (k, d = 0) => versions.map((v) => { const x = med((by[v] ?? []).map((r) => r[k])); return x === null ? '–' : x.toFixed(d); }).join(' → ');
-  console.log(`${name.padEnd(30)} ${f('latence')} (${versions.map((v) => spread((by[v] ?? []).map((r) => r.latence))).join(' ; ')}) | ${f('travail')} | ${f('bloc')}`);
+  // Rapport passage par passage, puis sa médiane : insensible à une charge qui varie d'un passage à l'autre.
+  const ratio = versions.length === 2 ? med((by[versions[0]] ?? []).map((r, i) => { const [a, b] = [r.latence ?? r.travail, by[versions[1]]?.[i]?.latence ?? by[versions[1]]?.[i]?.travail]; return a && b ? a / b : null; })) : null;
+  console.log(`${name.padEnd(30)} ${ratio ? `×${ratio.toFixed(1)} ` : ''}${f('latence')} (${versions.map((v) => spread((by[v] ?? []).map((r) => r.latence))).join(' ; ')}) | ${f('travail')} | ${f('bloc')}`);
 }
