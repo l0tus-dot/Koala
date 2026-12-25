@@ -1,4 +1,6 @@
-import { beforeEach } from 'vitest';
+import { afterEach, beforeEach, expect } from 'vitest';
+import { audit } from '../src/model/memo';
+import { recheck, wrong } from './model/recheck';
 
 // Avant que l'application soit lue : sans cela, chaque test commencerait sur la préconfiguration de la première visite (welcome.test.ts).
 localStorage.setItem('koala:preconfiguration', '1');
@@ -61,3 +63,7 @@ beforeEach(() => {
     if (open.dispatchEvent(new Event('cancel', { cancelable: true }))) open.close();
   });
 });
+
+// Calculs gardés : aucun écran ne doit modifier ce qu'il a reçu, ni recevoir un résultat périmé.
+beforeEach(() => { audit.hit = recheck; });
+afterEach(() => { expect(wrong.splice(0), 'résultats gardés devenus faux').toEqual([]); });

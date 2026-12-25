@@ -1,5 +1,6 @@
 import { flushSync } from 'svelte';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { audit } from '../../../src/model/memo';
 import { toasts } from '../../../src/ui/motion/toasts.svelte';
 import { answerConfirm } from '../../../src/ui/confirm.svelte';
 import { strandOf } from '../../../src/ui/fibres';
@@ -203,6 +204,7 @@ describe('image exportée', () => {
 
 describe('relecture : 500 équipements au plus', () => {
   it('le 501e est refusé, et c’est dit', () => {
+    audit.hit = undefined; // 500 machines : tout refaire à chaque lecture prendrait trop de temps.
     const p = app.project!;
     while (p.devices.length < 500) p.devices.push({ ...JSON.parse(JSON.stringify(p.devices[0])), id: `x${p.devices.length}` });
     add('switch');

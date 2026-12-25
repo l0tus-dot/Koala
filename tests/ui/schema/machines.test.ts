@@ -2,6 +2,7 @@ import { cleanup, fireEvent, screen } from '@testing-library/svelte';
 import { flushSync } from 'svelte';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { newHost } from '../../../src/model/factories';
+import { audit } from '../../../src/model/memo';
 import type { Host, Project } from '../../../src/model/types';
 import { undo } from '../../../src/ui/history.svelte';
 import { toasts } from '../../../src/ui/motion/toasts.svelte';
@@ -124,6 +125,7 @@ describe('machines sur le schéma', () => {
   });
 
   it('retour par le message : jamais plus de machines qu’un fichier n’en accepte', async () => {
+    audit.hit = undefined; // 500 machines : tout refaire à chaque lecture prendrait trop de temps.
     await openBoard(lab(...Array.from({ length: 500 }, (_, i) => host(`h${i}`))));
     await removeDevices(['h3']);
     const back = toasts.list[0].undo!;
