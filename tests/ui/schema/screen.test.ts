@@ -340,3 +340,13 @@ describe('vue « Ports »', () => {
     expect(draft()).toBeTruthy();
   });
 });
+
+describe('plan à corriger', () => {
+  it('deux VLAN de même numéro : le schéma s’ouvre, ce numéro est une fois dans le filtre', async () => {
+    const p = lycee();
+    p.vlans.push({ ...p.vlans[0], name: 'DOUBLON' });
+    await openBoard(p);
+    expect(node('R1')).toBeTruthy();
+    expect(tools().querySelectorAll(`option[value="vlan:${p.vlans[0].id}"]`)).toHaveLength(1);
+  });
+});

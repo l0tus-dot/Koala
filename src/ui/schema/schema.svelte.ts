@@ -910,6 +910,6 @@ export function filterOptions(p: Project): { label: string; options: { value: st
     { label: 'Type', options: DEVICE_KINDS.map((k) => ({ value: `kind:${k.kind}`, label: `${k.plural} (${n((d) => d.kind === k.kind)})` }))
       .concat(HOST_KINDS.map((k) => ({ kind: k, n: p.hosts?.filter((h) => h.kind === k.kind).length })).filter((x) => x.n).map(({ kind: k, n }) => ({ value: `kind:${k.kind}`, label: `${k.plural} (${n})` }))) },
     { label: 'Fonction', options: FEATURES.map((k) => ({ value: `has:${k}`, label: `${SECTION_TITLES[k]} (${n((d) => featuresOf(d, p).includes(k))})` })) },
-    { label: 'VLAN', options: p.vlans.filter((v) => !Number.isNaN(v.id)).map((v) => ({ value: `vlan:${v.id}`, label: `VLAN ${v.id} ${v.name}`.trim() })) },
+    { label: 'VLAN', options: p.vlans.filter((v, i, all) => !Number.isNaN(v.id) && all.findIndex((x) => x.id === v.id) === i).map((v) => ({ value: `vlan:${v.id}`, label: `VLAN ${v.id} ${v.name}`.trim() })) },
   ].filter((g) => g.options.length);
 }

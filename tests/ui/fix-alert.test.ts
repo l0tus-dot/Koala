@@ -1,5 +1,5 @@
 import { flushSync, tick } from 'svelte';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, fireEvent, render, screen } from '@testing-library/svelte';
 import App from '../../src/App.svelte';
 import type { Project } from '../../src/model/types';
@@ -97,6 +97,23 @@ describe('bouton de la liste des alertes', () => {
     expect(document.activeElement?.closest('#alert-list')).not.toBeNull();
     undoToast(toasts.list[0].id);
     expect(sw1(app.project!).vlanIds).toEqual([]);
+  });
+
+  it('les corrections ne sont essayées que liste ouverte', () => {
+    open((p) => { sw1(p).vlanIds = []; });
+    alertPanel.open = false;
+    flushSync();
+    // Chaque essai commence par une copie de l'équipement à corriger.
+    const copies = vi.spyOn(globalThis, 'structuredClone');
+    const tries = () => copies.mock.calls.filter(([x]) => (x as { hostname?: string } | null)?.hostname).length;
+    sw1(app.project!).hostname = 'AUTRE';
+    flushSync();
+    expect(tries()).toBe(0);
+    alertPanel.open = true;
+    flushSync();
+    expect(tries()).toBeGreaterThan(0);
+    expect(button('Créer le VLAN 10 sur AUTRE')).toBeTruthy();
+    copies.mockRestore();
   });
 
   it('alerte déjà réglée entre-temps : rien ne change', async () => {

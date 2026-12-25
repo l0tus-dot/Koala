@@ -39,6 +39,9 @@ export function reorder(list: HTMLElement, { onmove, onstep }: Options): () => v
   const card = (li: HTMLElement) => li.querySelector<HTMLElement>('.card')!;
   const grip = (li: HTMLElement) => li.querySelector<HTMLElement>('.grip');
 
+  /** Liste changée depuis la saisie (Ctrl+Z) : les rangs ne veulent plus rien dire. */
+  const same = (items: HTMLElement[]) => items.length === list.children.length && items.every((el, i) => el === list.children[i]);
+
   function grab(li: HTMLElement): boolean {
     const items = [...list.children] as HTMLElement[];
     // Une ligne arrive ou s'en va encore (hauteur animée) : les emplacements ne sont pas stables.
@@ -72,9 +75,7 @@ export function reorder(list: HTMLElement, { onmove, onstep }: Options): () => v
     const { li, items, rest, from, at } = held;
     held = null;
     cancelAnimationFrame(frame);
-    // Liste changée entre-temps : les rangs ne veulent plus rien dire.
-    const same = items.length === list.children.length && items.every((el, i) => el === list.children[i]);
-    let done = commit && same;
+    let done = commit && same(items);
     const focused = document.activeElement as HTMLElement | null;
     glide([...rest, card(li)], () => {
       for (const el of items) el.style.order = '';
@@ -199,7 +200,7 @@ export function reorder(list: HTMLElement, { onmove, onstep }: Options): () => v
     const way = { ArrowUp: -1, ArrowLeft: -1, ArrowDown: 1, ArrowRight: 1 }[e.key];
     if (e.key === ' ' || e.key === 'Enter') {
       if (!e.repeat) step(li);
-    } else if (held && e.key === 'Escape') {
+    } else if (held && (e.key === 'Escape' || (way && !same(held.items)))) {
       const { from } = held;
       onstep(end(false), from, from);
     } else if (held && way) {
@@ -223,8 +224,9 @@ export function reorder(list: HTMLElement, { onmove, onstep }: Options): () => v
   }
   function focusout() {
     if (!held || press) return;
-    const { from } = held;
-    onstep(end(false), from, from);
+    const was = held;
+    // Un instant plus tard : si le focus part parce que la liste disparaît, il n'y a plus rien à dire, ni le droit de changer l'écran.
+    queueMicrotask(() => { if (held === was) onstep(end(false), was.from, was.from); });
   }
 
   list.addEventListener('pointerdown', down);

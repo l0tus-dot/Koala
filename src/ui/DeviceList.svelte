@@ -20,10 +20,16 @@
   /** Rangés par un tri automatique (paramètres), les équipements ne se déplacent pas : il les remettrait en place. */
   const movable = $derived(settings.deviceSort === 'added' && project.devices.length > 1);
   let said = $state('');
+  /** L'équipement saisi : son rang change si la liste change pendant le déplacement (Ctrl+Z). */
+  let grabbed = '';
   /** Déplacement au clavier, dit aux lecteurs d'écran. */
   function onstep(step: Step, from: number, at: number) {
     const place = `place ${at + 1} sur ${project.devices.length}`;
-    const name = deviceName(project.devices[step === 'drop' ? at : from]);
+    if (step === 'grab') grabbed = project.devices[from].id;
+    const moved = project.devices.find((d) => d.id === grabbed);
+    // Disparu entre-temps : plus rien à annoncer.
+    if (!moved) { said = ''; return; }
+    const name = deviceName(moved);
     said = {
       grab: `${name} saisi, ${place}. Flèches pour déplacer, Espace pour déposer, Échap pour annuler.`,
       move: `${name}, ${place}.`, drop: `${name} déposé, ${place}.`, cancel: `Déplacement annulé, ${name} reste à sa place.`,

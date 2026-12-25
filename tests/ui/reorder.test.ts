@@ -166,3 +166,30 @@ describe('au clavier, dans le menu', () => {
     expect(document.querySelectorAll('.devices li:not([inert])')).toHaveLength(0);
   });
 });
+
+it('équipement saisi puis disparu (annulation) : déplacement annulé, sans erreur', async () => {
+  const errors: string[] = [];
+  const note = (e: ErrorEvent) => { errors.push(e.message); e.preventDefault(); };
+  addEventListener('error', note);
+  render(App);
+  const grip = (name: string) => screen.getByRole('button', { name: `Déplacer ${name}` });
+  await fireEvent.click(grip('R1'));
+  removeDevice(id('R1'));
+  await tick();
+  await fireEvent.click(grip('A'));
+  removeEventListener('error', note);
+  expect(errors).toEqual([]);
+  expect(names()).toBe('A B C');
+});
+
+it.each([['ArrowDown'], [' '], ['Escape']])('liste raccourcie pendant un déplacement, touche « %s » : annulé, et le bon nom est annoncé', async (key) => {
+  const { container } = render(App);
+  const grip = () => screen.getByRole('button', { name: 'Déplacer B' });
+  grip().focus();
+  await fireEvent.keyDown(grip(), { key: ' ' });
+  removeDevice(id('A'));
+  await tick();
+  await fireEvent.keyDown(grip(), { key });
+  expect(container.textContent).toContain('Déplacement annulé, B reste à sa place.');
+  expect(names()).toBe('B C R1');
+});

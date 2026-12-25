@@ -36,13 +36,19 @@ type Kept<T> = { age: number; plan: object; planAge: number; more: readonly unkn
 const same = (a: readonly unknown[] | undefined, b: readonly unknown[] | undefined): boolean =>
   a === b || (!!a && !!b && a.length === b.length && a.every((x, i) => x === b[i]));
 
+/** Tests seulement : appelé pour chaque résultat resservi, avec de quoi le refaire (tests/model/recheck.ts). */
+export const audit: { hit?: (kept: unknown, compute: () => unknown) => void } = {};
+
 function remember<T>(kept: WeakMap<object, Kept<T>>, key: object, plan: object, more: (() => readonly unknown[]) | undefined, compute: () => T): T {
   const age = settled.get(key);
   const planAge = plan === key ? age : settled.get(plan);
   if (age === undefined || planAge === undefined) return compute();
   const now = more?.();
   const k = kept.get(key);
-  if (k && k.plan === plan && k.age === age && k.planAge === planAge && same(k.more, now)) return k.value;
+  if (k && k.plan === plan && k.age === age && k.planAge === planAge && same(k.more, now)) {
+    if (import.meta.env.MODE === 'test') audit.hit?.(k.value, compute);
+    return k.value;
+  }
   const value = compute();
   // Partagé par tous ceux qui le demandent : le modifier serait une faute, que les tests voient ici.
   if (import.meta.env.MODE === 'test' && Array.isArray(value)) Object.freeze(value);

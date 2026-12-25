@@ -1,9 +1,9 @@
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { campus, mutate } from '../../bench/projects.mjs';
 import { MODELS } from '../../src/catalog/models';
 import { generateDevice } from '../../src/generators/cisco-ios';
-import { deviceOf, during, ofDevice, ofDeviceAndPlan, ofProject, settle } from '../../src/model/memo';
-import type { Project } from '../../src/model/types';
+import { audit, deviceOf, during, ofDevice, ofDeviceAndPlan, ofProject, settle } from '../../src/model/memo';
+import type { Device, Project } from '../../src/model/types';
 import { projectKey, serializeProject } from '../../src/persistence/file';
 import { EXAMPLES } from '../../src/ui/examples';
 import { facePorts } from '../../src/ui/ports';
@@ -12,8 +12,10 @@ import { wiredPorts } from '../../src/ui/schema/link-edit';
 import { wiresOf } from '../../src/ui/schema/wires';
 import { RULES, validateProject } from '../../src/validation';
 import { hostNet } from '../../src/validation/host-net';
+import { recheck, wrong } from './recheck';
 
 const project = () => campus(4, 3);
+afterEach(() => { audit.hit = undefined; wrong.length = 0; });
 
 describe('mémoire des calculs', () => {
   it('ne garde rien d’un projet que l’on peut encore modifier', () => {
@@ -46,6 +48,23 @@ describe('mémoire des calculs', () => {
     expect(count).toHaveBeenCalledTimes(1);
     during(p, () => read(p.devices[0]));
     expect(count).toHaveBeenCalledTimes(2);
+  });
+
+  it('un résultat gardé puis modifié par celui qui l’a demandé est signalé, quelle que soit sa forme', () => {
+    audit.hit = recheck;
+    const p = settle(project());
+    const read = ofDevice((d: Device) => ({ ids: new Set([d.id]) }));
+    read(p.devices[0]).ids.add('intrus');
+    read(p.devices[1]);
+    read(p.devices[1]);
+    expect(wrong).toEqual([]);
+    read(p.devices[0]);
+    expect(wrong).toHaveLength(1);
+    // Le bon résultat est vide, pas celui gardé.
+    const none = ofDevice((_: Device) => new Map<string, object>());
+    none(p.devices[0]).set('intrus', {});
+    none(p.devices[0]);
+    expect(wrong).toHaveLength(2);
   });
 
   it('trouve un équipement, projet vivant ou gardé', () => {
@@ -87,14 +106,17 @@ describe('modifications à la suite', () => {
     vi.spyOn(console, 'error').mockImplementation(() => {});
     let p = settle(structuredClone(base));
     for (let i = 0; i < 40; i++) {
+      // Une étape sur quatre : tout refaire à chaque lecture est long.
+      audit.hit = i % 4 ? undefined : recheck;
       // Comme l'application : tout ce qui n'a pas changé reste le même objet.
       const old = new Map<string, object>([p.vlans, ...p.devices, ...(p.hosts ?? [])].map((x) => [JSON.stringify(x), x]));
       const share = <T extends object>(x: T): T => (old.get(JSON.stringify(x)) as T) ?? x;
       const q = i < 20 ? mutate(i % 8 === 7 ? base : p, i * 7919 + base.devices.length, 1 + (i % 3), MODELS.map((m) => m.key)) : touch(i === 20 ? structuredClone(base) : p, base, (i - 20) * 5);
       p = settle({ ...q, vlans: share(q.vlans), devices: q.devices.map(share), ...(q.hosts && { hosts: q.hosts.map(share) }) });
       expect(results(p), `étape ${i}`).toEqual(results(structuredClone(p)));
+      expect(wrong, `étape ${i}`).toEqual([]);
     }
-  });
+  }, 20_000);
 });
 
 describe('règles qui regardent chaque équipement à part', () => {

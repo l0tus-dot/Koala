@@ -238,3 +238,20 @@ test('déplacer une carte qui revient d’un glissement de côté : elle suit sa
   await page.mouse.up();
   await expect(page.locator('.devices li')).toHaveCount(3);
 });
+
+test('clavier : page quittée pendant un déplacement, sans erreur ; il est annulé', async ({ page }) => {
+  const errors: string[] = [];
+  page.on('pageerror', (e) => errors.push(e.message));
+  await open(page, ['A1', 'B1', 'C1']);
+  await grip(page, 'A1').focus();
+  await page.keyboard.press('Space');
+  await page.keyboard.press('ArrowDown');
+  // Sans passer par la souris : le focus est encore sur la poignée quand la liste disparaît.
+  await page.getByRole('button', { name: 'Paramètres', exact: true }).evaluate((b: HTMLElement) => b.click());
+  await expect(page.locator('.devices')).toHaveCount(0);
+  expect(errors).toEqual([]);
+  await page.getByRole('button', { name: /^Revenir/ }).click();
+  await expect(page.locator('.devices')).toBeVisible();
+  expect(await names(page)).toBe('A1 B1 C1');
+  await clean(page);
+});

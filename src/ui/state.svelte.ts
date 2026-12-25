@@ -11,7 +11,7 @@ import { tick, untrack } from 'svelte';
 import type { AclBinding, Device, Host, LinkRef, Place, Project, RipConfig, RouterDevice, Vlan } from '../model/types';
 import { canSave, DRAFT_KEY, hasDraft, PREVIOUS_KEY, isDraft, loadDraft, SAVED_KEY, saveDraft } from '../persistence/draft';
 import { MAX_DEVICES, parseProjectFile, projectKey, stripPasswords } from '../persistence/file';
-import { validateProject } from '../validation';
+import { check, testFixes } from '../validation';
 import { cabledElsewhere } from '../validation/rules/links';
 import type { Alert } from '../validation/types';
 import { hostLabel, label as deviceLabel } from '../validation/util';
@@ -716,7 +716,7 @@ let typing = false;
 function validateNow(snap: Project | null): void {
   clearTimeout(pending);
   pending = undefined;
-  if (checked.of !== snap) checked = { list: snap ? validateProject(snap) : [], of: snap };
+  if (checked.of !== snap) checked = { list: snap ? check(snap) : [], of: snap };
 }
 
 /**
@@ -745,10 +745,14 @@ export function flushAlerts(): void {
   if (pending !== undefined) validateNow(snapshot);
 }
 
-/** Alertes du projet, calculées une seule fois par modification et partagées par tous les composants. */
+/** Alertes du projet, calculées une seule fois par modification et partagées par tous les composants. Leurs corrections ne sont pas essayées : voir alertsToFix. */
 export function alerts(): Alert[] {
   return checked.list;
 }
+
+const tested = $derived(checked.of ? testFixes(checked.of, checked.list) : []);
+/** Les mêmes, avec les seules corrections à proposer : essayées quand la liste des alertes est ouverte, pas à chaque modification. */
+export const alertsToFix = (): Alert[] => tested;
 
 /** Champ où l'on tape : texte, nombre, mot de passe… (pas les cases, boutons radio ni listes). */
 function isTextField(el: EventTarget | null): boolean {

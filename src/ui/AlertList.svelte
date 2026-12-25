@@ -4,13 +4,13 @@
   import { countLevels, deviceName, hostName, plural } from './devices';
   import { act, offerUndo } from './history.svelte';
   import { toast } from './motion/toasts.svelte';
-  import { alertPanel, alerts, app, flushAlerts, goToAlert, localMessage, orderedDevices } from './state.svelte';
+  import { alertPanel, alertsToFix, app, flushAlerts, goToAlert, localMessage, orderedDevices } from './state.svelte';
 
   /**
    * Liste détaillée des alertes, dépliée par-dessus la page, sous la barre du projet (qui la referme, voir dismiss) ; une alerte cliquable mène au champ. Rangées par
    * endroit à corriger (le plan, puis chaque équipement dans l'ordre du menu), erreurs d'abord.
    */
-  const list = $derived(alerts());
+  const list = $derived(alertPanel.open ? alertsToFix() : []);
   const groups = $derived.by(() => {
     if (!app.project) return [];
     const of = (id: string, title: string, items: Alert[]) => {
@@ -41,7 +41,7 @@
     const at = buttons().findIndex((b) => b.parentElement === (e.currentTarget as HTMLElement).parentElement);
     flushSync();
     flushAlerts();
-    const fix = alerts().find((x) => x.code === a.code && x.deviceId === a.deviceId && x.field === a.field && x.fix?.label === a.fix!.label)?.fix;
+    const fix = alertsToFix().find((x) => x.code === a.code && x.deviceId === a.deviceId && x.field === a.field && x.fix?.label === a.fix!.label)?.fix;
     if (!fix) return void toast('Cette alerte est déjà réglée : rien n’a changé');
     if (!act(fix.label, () => fix.apply(app.project!))) return;
     offerUndo(`Corrigé : ${fix.label}`);

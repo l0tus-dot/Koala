@@ -24,9 +24,11 @@ export const RULES: Rule[] = [
   ...planRules, ...deviceRules, ...l3Rules, ...addressRules, ...gatewayRules, ...linkRules, ...dhcpRules, ...securityRules, ...natRules, ...aclRules, ...aclTrafficRules, ...hostRules, ...ripRules, ...routeRules,
 ];
 
-/** Alertes du projet. Une correction qui ferait naître une autre alerte n'est pas proposée. */
-export const validateProject = (p: Project): Alert[] => during(p, () => {
-  const list = check(p);
+/** Alertes du projet, prêtes à montrer. Une correction qui ferait naître une autre alerte n'est pas proposée. */
+export const validateProject = (p: Project): Alert[] => during(p, () => testFixes(p, check(p)));
+
+/** Ces alertes du projet (check), sans les corrections qui en feraient naître une autre. Long : chaque correction demande de revoir tout le projet. */
+export const testFixes = (p: Project, list: Alert[]): Alert[] => during(p, () => {
   const place = (a: Alert) => `${a.code}\n${a.deviceId ?? ''}\n${a.field ?? ''}`;
   const count = (alerts: Alert[]) => {
     const n = new Map<string, number>();
@@ -71,10 +73,10 @@ const ownAlerts = ofDeviceAndPlan((p: Project, d: Device): Own[] => {
 }, (p) => [p.mode]);
 
 /**
- * Concatène tous les contrôles, dans l'ordre. Ne lève jamais : un contrôle qui plante est signalé par une alerte
+ * Concatène tous les contrôles, dans l'ordre, corrections pas encore essayées (testFixes). Ne lève jamais : un contrôle qui plante est signalé par une alerte
  * « validation-internal » (et journalisé) sans empêcher les autres de s'exécuter.
  */
-const check = (p: Project): Alert[] => during(p, () => {
+export const check = (p: Project): Alert[] => during(p, () => {
   const own = new Map<Rule, Alert[]>();
   const failed = new Set<Rule>();
   for (const d of p.devices) {
