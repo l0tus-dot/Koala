@@ -90,6 +90,9 @@ export function focusSetting(panel: HTMLElement, label: string): boolean {
   const target = name instanceof HTMLButtonElement ? name
     : name instanceof HTMLLabelElement ? name.control
     : name?.closest('fieldset, [role="group"], .stack, .excl, .section')?.querySelector<HTMLElement>(controls);
+  // Un champ replié ne prend pas le focus : sa partie s'ouvre d'abord.
+  const fold = target?.closest('details');
+  if (fold) fold.open = true;
   const el = target ?? panel.querySelector<HTMLElement>(controls);
   // Groupe de boutons radio : sur l'option choisie, comme avec la touche Tab.
   const on = el instanceof HTMLInputElement && el.type === 'radio' ? panel.querySelector<HTMLElement>(`input[name="${el.name}"]:checked`) : null;

@@ -1,6 +1,6 @@
 # Notes de version
 
-## 2.4.0 (en préparation)
+## 2.4.0 (décembre 2026)
 
 ### Ajouté
 
@@ -10,6 +10,18 @@
 - **Alertes des machines** : adresse hors de son réseau, déjà prise ou que le DHCP peut aussi donner (« Exclure » la corrige en un clic), port mal choisi, aucun DHCP pour répondre.
 - **Choisir par le nom** : les champs d'adresse des ACL, du testeur et du NAT proposent les machines à adresse fixe. Si l'une change d'adresse, Koala propose de mettre à jour les règles qui avaient l'ancienne.
 - Les six exemples ont leurs postes et serveurs. Leurs configurations Cisco n'ont pas changé.
+
+### Modifié
+
+- **Vitesse** : après une modification, Koala ne recalcule que ce qui en dépend. Sur un grand réseau, cocher une case, taper un nom sur le schéma ou « Organiser » est nettement plus rapide ; sur un petit, la différence se voit peu.
+- **Première visite** : l'écran dit d'abord ce que fait Koala, avec le même panneau que l'accueil. La seconde étape ne demande plus que le thème et la taille du texte ; la place de la configuration et l'ajustement du formulaire restent dans les paramètres.
+- **Page « Configurations »** : une ligne par équipement, configurations en premier. Le plan de câblage et les adresses des machines sont dessous.
+- **Écrans plus légers** : adresses exclues du DHCP repliées et lisibles d'un coup d'œil, intitulés de l'assistant VLSM écrits une seule fois, champs SSH alignés, phrases et traits en double retirés. L'état d'un équipement ne s'écrit que s'il a une alerte.
+
+### Corrigé
+
+- Le schéma s'ouvre même si deux VLAN portent le même numéro.
+- Un déplacement interrompu (page quittée, équipement disparu) est annulé sans erreur.
 
 ### À savoir
 

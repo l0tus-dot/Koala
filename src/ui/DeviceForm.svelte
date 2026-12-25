@@ -115,6 +115,8 @@
       const found = [...(root?.querySelectorAll('.field-err, .field-warn') ?? [])].find((x) => x.textContent === message);
       const id = found?.closest('[id]')?.id;
       const field = id ? root?.querySelector<HTMLElement>(`[aria-describedby~="${id}"]`) : null;
+      const fold = field?.closest('details');
+      if (fold) fold.open = true;
       (field?.matches('[role="radiogroup"], fieldset') ? field.querySelector<HTMLElement>('input[type="radio"]:checked, input:not([type="radio"])') ?? field.querySelector<HTMLElement>('input') : field ?? titleEl)?.focus();
     });
   });

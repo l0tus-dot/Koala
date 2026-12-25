@@ -151,8 +151,7 @@
 {#if !project.devices.length}
   <p class="hint">Ajoute un switch ou un routeur pour voir sa configuration ici.</p>
 {:else}
-  {#if !message}<p class="hint">Copie la configuration d'un équipement, ou télécharge tout d'un coup{chosen.length === project.devices.length ? '' : ` (${chosen.length} sur ${plural(project.devices.length, 'équipement')})`}.</p>{/if}
-  <!-- À la place du conseil : rien ne descend. -->
+  {#if !message && chosen.length < project.devices.length}<p class="hint">« Tout télécharger » prend {chosen.length} sur {plural(project.devices.length, 'équipement')}.</p>{/if}
   <p class="msg" class:hint={message} role="status">{message}</p>
   <ConfigOptions bind:open={configsOptionsPanel.open} vlanDetailable={[...configs.values()].some((b) => canDetailVlans(b ?? [], project.vlans))}
     active={settings.split ? ['Un fichier par équipement'] : []}>
@@ -171,25 +170,29 @@
     </fieldset>
   </ConfigOptions>
   <PasteNotes devices={project.devices} />
-  <!-- Copie partagée du projet : ses calculs sont déjà faits. -->
-  <CablePlan project={projectSnapshot() ?? project} />
-  <HostTable project={projectSnapshot() ?? project} />
 
   <div class="devices">
     {#each orderedDevices(project) as d (d.id)}
       {@const out = !!excludedDevices[d.id]}
       <section class="device" class:out class:folded={folded[d.id]} aria-labelledby="{uid}-{d.id}">
-        <div class="dhead">
+        {#snippet head()}
           <h3 id="{uid}-{d.id}"><button type="button" class="fold" aria-expanded={!folded[d.id]} aria-controls={folded[d.id] ? undefined : `${uid}-${d.id}-body`} onclick={() => (changed[d.id] = !folded[d.id])}>
             <DeviceIcon kind={d.kind} /><span class="name" style:view-transition-name={shared.id === d.id ? 'koala-device' : null}>{deviceName(d)}</span></button></h3>
           <StatusBadge deviceId={d.id} />
+        {/snippet}
+        {#snippet tail()}
           <span class="check"><label><input type="checkbox" checked={!out} onchange={(e) => include(d.id, e.currentTarget.checked)} />
             Inclure{' '}<span class="visually-hidden">{deviceName(d)} dans « Tout télécharger »</span></label></span>
           <button type="button" class="small go" onclick={() => openDevice(d.id)}>Modifier{' '}<span class="visually-hidden">{deviceName(d)}</span></button>
-        </div>
-        <DeviceConfig device={d} blocks={configs.get(d.id) ?? null} nested folded={folded[d.id]} bodyId="{uid}-{d.id}-body" />
+        {/snippet}
+        <DeviceConfig device={d} blocks={configs.get(d.id) ?? null} nested {head} {tail} folded={folded[d.id]} bodyId="{uid}-{d.id}-body" />
       </section>
     {/each}
+  </div>
+  <!-- Après l'essentiel : les tableaux du compte rendu. Copie partagée du projet, ses calculs sont déjà faits. -->
+  <div class="tables">
+    <CablePlan project={projectSnapshot() ?? project} />
+    <HostTable project={projectSnapshot() ?? project} />
   </div>
 {/if}
 
@@ -204,16 +207,16 @@
   /* Bloc gardé sur une partie des équipements : pastille à moitié pleine. */
   .chip:has(input:indeterminate) .dot { background: linear-gradient(90deg, var(--accent) 50%, transparent 50%); border-color: var(--accent); }
   /* Écran large : équipements côte à côte, pour comparer. */
-  .devices { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(36rem, 100%), 1fr)); align-items: start; gap: 1rem; margin-top: 1rem; }
-  .device { min-width: 0; padding: 0.75rem 1rem 1rem; background: var(--surface); border: 1px solid var(--border); border-radius: 8px; }
+  .devices { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(36rem, 100%), 1fr)); align-items: start; gap: 0.6rem; margin-top: 1rem; }
+  .device { min-width: 0; padding: 0.6rem 1rem; background: var(--surface); border: 1px solid var(--border); border-radius: 8px; }
   /*
    * Les équipements hors de l'écran ne sont pas recalculés (réglage des largeurs fluide sur un gros projet).
    * Pas les repliés : la hauteur estimée laisserait la page longue et vide.
    */
   .device:not(.folded) { content-visibility: auto; contain-intrinsic-size: auto 40rem; }
   .device.out { border-style: dashed; }
-  .dhead { display: flex; flex-wrap: wrap; align-items: center; gap: 0.4rem 0.75rem; margin-bottom: 0.5rem; }
-  .out .dhead h3 { text-decoration: line-through; }
+  .tables { margin-top: 1.25rem; }
+  .out h3 { text-decoration: line-through; }
   h3 { flex: 1 1 10rem; min-width: 0; margin: 0; font-size: 1rem; }
   .fold {
     display: flex; align-items: center; gap: 0.6rem; width: 100%; padding: 0.2rem 0.4rem;

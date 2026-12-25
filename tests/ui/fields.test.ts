@@ -167,18 +167,17 @@ describe('consignes visibles, texte grisé réservé aux exemples (point 14)', (
     }
   });
 
-  it('route par défaut : la consigne est une aide visible reliée au champ', async () => {
+  it('route par défaut : le champ se dit facultatif', async () => {
     const p = newProject('TP', 'project');
     p.devices.push(newRouter());
     openProject(p);
     render(App);
     await openTab('routes');
     const input = screen.getByLabelText('Route par défaut (prochain saut)');
-    const ids = (input.getAttribute('aria-describedby') ?? '').split(' ');
-    expect(ids.map((id) => document.getElementById(id)?.textContent ?? '').join(' ')).toMatch(/vide si aucune/i);
+    expect(input).toHaveProperty('placeholder', 'facultatif');
   });
 
-  it('ROAS et SVI : l’aide « vide si … distribue » est visible et reliée', async () => {
+  it('ROAS et SVI : le serveur DHCP se dit facultatif, son aide dit quand le laisser vide', async () => {
     const p = newProject('TP', 'project');
     p.vlans.push({ id: 10, name: 'A', network: '192.168.10.0/24', gateway: '192.168.10.1' });
     const r = newRouter() as RouterDevice;
@@ -191,14 +190,18 @@ describe('consignes visibles, texte grisé réservé aux exemples (point 14)', (
     openProject(p);
     startAt('mgmt');
     render(App);
-    const described = (label: string) => (screen.getByLabelText(label).getAttribute('aria-describedby') ?? '').split(' ')
-      .map((id) => document.getElementById(id)?.textContent ?? '').join(' ');
+    const optional = (label: string) => {
+      const input = screen.getByLabelText(label);
+      expect(input).toHaveProperty('placeholder', 'facultatif');
+      expect(input.closest('.field')!.querySelector('.help-btn')).toBeTruthy();
+    };
+    expect(HELP.roasHelper).toMatch(/vide si l'équipement distribue/);
     await openTab('roas');
-    expect(described('Serveur DHCP (helper) du ROAS')).toMatch(/vide si le routeur distribue/i);
+    optional('Serveur DHCP (helper) du ROAS');
     app.selectedDeviceId = p.devices[1].id;
     await tick();
     await openTab('routing');
-    expect(described('Serveur DHCP (helper) de la SVI du VLAN 10')).toMatch(/vide si le switch distribue/i);
+    optional('Serveur DHCP (helper) de la SVI du VLAN 10');
   });
 });
 

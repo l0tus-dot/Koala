@@ -30,7 +30,7 @@ test('première visite : préconfiguration, puis un switch dont la configuration
   await expect(page.getByRole('heading', { name: 'Bienvenue dans Koala' })).toBeVisible();
   await page.getByRole('radio', { name: /Je projette Koala en classe/ }).check();
   await page.getByRole('button', { name: 'Suivant' }).click();
-  await page.getByRole('button', { name: 'Terminer' }).click();
+  await page.getByRole('button', { name: 'Commencer' }).click();
   await expect(page.getByRole('heading', { name: 'Koala', level: 1 })).toBeVisible();
   expect(await page.evaluate(() => localStorage.getItem('koala:reglages'))).toContain('"textSize":130');
 

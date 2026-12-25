@@ -85,23 +85,23 @@
       <HelpTip help="sshEnable" label="Activer SSH" /></span>
   </div>
   {#if s.ssh.enabled}
-    <div class="entry">
+    <div class="entry" style:--cell="10rem">
       <Field label="Nom de domaine">
         {#snippet children(id)}
           <input class="w-name" {id} type="text" spellcheck="false" autocapitalize="off" aria-describedby={describedBy(sshList, `${uid}-ssh`)} bind:value={s.ssh.domainName} />
         {/snippet}
       </Field>
-      <div class="stack">
-        <span class="field-label">Taille de la clé RSA <HelpTip help="sshModulus" label="Taille de la clé RSA" /></span>
-        <Segmented label="Taille de la clé RSA" options={[{ value: 1024, label: '1024 bits' }, { value: 2048, label: '2048 bits' }]}
-          bind:value={() => s.ssh.modulus, (v) => (s.ssh.modulus = v === 1024 ? 1024 : 2048)} />
-      </div>
       <Field label="Utilisateur SSH">
         {#snippet children(id)}
           <input class="w-name" {id} type="text" spellcheck="false" autocapitalize="off" aria-describedby={describedBy(sshList, `${uid}-ssh`)} bind:value={s.ssh.username} />
         {/snippet}
       </Field>
       <PasswordField bind:value={s.ssh.userSecret} what="de l'utilisateur SSH" alerts={at('security.ssh.userSecret')} />
+      <div class="stack" style:grid-column="1 / -1">
+        <span class="field-label">Taille de la clé RSA <HelpTip help="sshModulus" label="Taille de la clé RSA" /></span>
+        <Segmented label="Taille de la clé RSA" options={[{ value: 1024, label: '1024 bits' }, { value: 2048, label: '2048 bits' }]}
+          bind:value={() => s.ssh.modulus, (v) => (s.ssh.modulus = v === 1024 ? 1024 : 2048)} />
+      </div>
       <FieldAlerts list={sshList} id="{uid}-ssh" />
     </div>
   {/if}

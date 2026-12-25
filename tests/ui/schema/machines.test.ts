@@ -133,7 +133,7 @@ describe('machines sur le schéma', () => {
     flushSync();
     back();
     expect(app.project!.hosts).toHaveLength(500);
-  });
+  }, 20_000); // schéma de 500 machines : lent à dessiner sous jsdom.
 
   it('vue d’ensemble : les VLAN des machines sont dans la légende ; leur câble n’est pas annoncé comme un bouton', async () => {
     const p = lab(host('h1', 'Fa0/11'));

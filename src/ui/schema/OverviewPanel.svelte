@@ -6,7 +6,7 @@
   /** Le réseau entier : ce qu'il contient, ce qui mérite un regard, et comment lire le dessin. */
   const p = $derived(schema.project);
   let all = $state(false);
-  const list = $derived(all ? schema.remarks : schema.remarks.slice(0, 5));
+  const list = $derived(all ? schema.remarks : schema.remarks.slice(0, 3));
   const used = $derived(p ? p.vlans.filter((v) => schema.links.some((w) => w.vlans.includes(v.id))).slice(0, 10) : []);
   const kinds = $derived(new Set(schema.links.map((w) => w.kind)));
 </script>

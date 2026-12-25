@@ -154,9 +154,9 @@ export const OPTION_IDS = Object.keys(OPTIONS) as OptionId[];
 
 /** Profils d'usage de la préconfiguration (Welcome) : chacun change quelques options d'un coup, le reste garde sa valeur. */
 export const PROFILES: readonly { key: string; label: string; help: string; values: Partial<Settings> }[] = [
-  { key: 'learn', label: 'Je découvre les configurations', help: 'Explication de chaque bloc dépliée, commentaires dans le texte copié et les fichiers.', values: { explanations: true, comments: true } },
-  { key: 'quick', label: 'Je prépare vite mes configurations', help: 'Explications repliées, et Koala rouvre ton dernier projet au lancement.', values: { explanations: false, comments: false, start: 'resume' } },
-  { key: 'class', label: 'Je projette Koala en classe', help: 'Texte agrandi, configuration en grand sous le formulaire.', values: { textSize: 130, codeSize: 'l', outputPosition: 'below' } },
+  { key: 'learn', label: 'Je découvre les configurations', help: 'Chaque partie est expliquée, à l’écran comme dans le texte copié.', values: { explanations: true, comments: true } },
+  { key: 'quick', label: 'Je prépare vite mes configurations', help: 'Juste les commandes, et ton dernier projet rouvert au lancement.', values: { explanations: false, comments: false, start: 'resume' } },
+  { key: 'class', label: 'Je projette Koala en classe', help: 'Tout s’affiche en plus grand, lisible du fond de la salle.', values: { textSize: 130, codeSize: 'l', outputPosition: 'below' } },
 ];
 
 export const defaultSettings = () => Object.fromEntries(OPTION_IDS.map((id) => [id, OPTIONS[id].default])) as Settings;

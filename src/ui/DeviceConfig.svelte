@@ -19,10 +19,10 @@
   /**
    * Configuration d'un équipement : actions, puis blocs (null si la génération a échoué). options : panneau placé
    * au-dessus des blocs. nested : sur la page « Configurations », où les actions portent le nom de l'équipement ;
-   * folded : seulement ses actions, sans les blocs (zone bodyId).
+   * folded : seulement ses actions, sans les blocs (zone bodyId) ; head, tail : avant et après ses actions, sur la même ligne.
    */
-  let { device, blocks, nested = false, folded = false, bodyId, options }:
-    { device: Device; blocks: Block[] | null; nested?: boolean; folded?: boolean; bodyId?: string; options?: Snippet } = $props();
+  let { device, blocks, nested = false, folded = false, bodyId, options, head, tail }:
+    { device: Device; blocks: Block[] | null; nested?: boolean; folded?: boolean; bodyId?: string; options?: Snippet; head?: Snippet; tail?: Snippet } = $props();
 
   /** Erreurs de l'équipement : rappelées à côté des boutons, confirmées avant de copier ou télécharger. */
   const errorCount = $derived(deviceStatus(alerts(), device.id).errors);
@@ -144,6 +144,8 @@
 {#snippet status()}<p class="msg" role="status">{message}</p>{/snippet}
 
 <div class="output" class:slim={!nested} class:numbered={settings.lineNumbers} data-size={settings.codeSize}>
+  <div class="bar">
+  {@render head?.()}
   <div class="toolbar" role="group" aria-label={nested ? `Actions sur ${deviceName(device)}` : 'Actions sur la configuration'}>
     <button type="button" class:small={nested} class:primary={!nested} onclick={copy}><CopyLabel done={copied.key === 'all'} />{@render whose()}</button>
     <button type="button" class="small" onclick={download}>Télécharger .txt{@render whose()}</button>
@@ -158,9 +160,10 @@
         </div>
       </div>
       {#if errorCount}<span class="errors">{plural(errorCount, 'erreur')} sur cet équipement</span>{/if}{/if}
-    {#if nested}{@render status()}{/if}
   </div>
-  {#if !nested}{@render status()}{/if}
+  {@render tail?.()}
+  </div>
+  {@render status()}
   {#if manual !== null}
     <textarea bind:this={manualArea} class="manual" class:concealed={settings.hideSecrets && hasSecret(manual)} readonly rows="10" aria-label={nested ? `Configuration de ${deviceName(device)} à copier` : 'Configuration à copier'} value={manual}></textarea>
   {/if}
@@ -212,10 +215,11 @@
   }
   #config-more > :global(*) { max-width: 100%; }
   #config-more > :global(.options) { justify-self: stretch; }
-  /* Place toujours réservée, ou à droite des boutons sur la page « Configurations » : rien ne saute après « Copier ». */
+  /* Place toujours réservée : rien ne saute après « Copier ». Page « Configurations » : la ligne ne s'ajoute qu'avec un message. */
   .msg { margin: 0.3rem 0 0; min-height: 1.25rem; font-size: 0.85rem; }
-  .toolbar .msg { flex: 1 1 16rem; align-self: center; margin: 0; }
-  .manual { width: 100%; box-sizing: border-box; font-family: ui-monospace, 'Cascadia Mono', Consolas, monospace; font-size: 0.85rem; }
+  .output:not(.slim) .bar { display: flex; flex-wrap: wrap; align-items: center; gap: 0.4rem 0.75rem; }
+  .output:not(.slim) .msg:empty { margin: 0; min-height: 0; }
+  .manual { margin-top: 0.5rem; width: 100%; box-sizing: border-box; font-family: ui-monospace, 'Cascadia Mono', Consolas, monospace; font-size: 0.85rem; }
   /* Mots de passe masqués (paramètres) : le vrai texte est là pour Ctrl+C, mais invisible à l'écran, même sélectionné. */
   .concealed, .concealed::selection { color: transparent; forced-color-adjust: none; }
   /* Marges des blocs comptées dans sa hauteur : sinon elles sautent à la fin du dépliage. */

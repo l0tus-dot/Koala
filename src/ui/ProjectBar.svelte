@@ -200,7 +200,7 @@
   <dialog bind:this={dialog} class="save" closedby="any" aria-labelledby="save-title" aria-describedby="save-desc save-lost" onclose={() => { if (dialog && !dialog.open) closeSave(); }}>
     <form onsubmit={(e) => { e.preventDefault(); void download(); }}>
       <h1 id="save-title">Enregistrer le projet</h1>
-      <p id="save-desc" class="desc">{#if opened.file}Le projet sera enregistré dans {opened.file.to.name}, à la place de sa version précédente.{:else}Le projet sera enregistré dans un fichier .json, à rouvrir plus tard avec « Ouvrir » (ou en le glissant dans la fenêtre).{/if}</p>
+      <p id="save-desc" class="desc">{#if opened.file}Le projet sera enregistré dans {opened.file.to.name}, à la place de sa version précédente.{:else}Un fichier .json, à rouvrir plus tard avec « Ouvrir ».{/if}</p>
       <label><input bind:this={passwordBox} type="checkbox" bind:checked={includePasswords} /> Inclure les mots de passe</label>
       {#if includePasswords}
         <p class="warn" role="alert">Le fichier contiendra les mots de passe en clair. Ne le partage pas.</p>

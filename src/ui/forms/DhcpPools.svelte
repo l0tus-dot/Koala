@@ -54,6 +54,19 @@
     focusRow(exclRows[i], j, exclAdd[i]);
   }
 
+  /** Ce que dit le titre replié : « 172.16.0.193 à 172.16.0.199, 172.16.0.222 ». */
+  const exclText = (pool: DhcpPool) => pool.excluded
+    .map(({ from, to }) => (from.trim() === to.trim() ? from.trim() : `${from.trim() || '…'} à ${to.trim() || '…'}`) || 'à compléter').join(', ') || 'aucune';
+  /** Un nouveau problème dans les exclusions se montre tout seul ; jamais refermé d'ici, une saisie peut être en cours. */
+  const showTrouble = (i: number) => {
+    let seen = '';
+    return (el: HTMLDetailsElement) => {
+      const now = at(`dhcp[${i}].excluded`, true).map((a) => `${a.code} ${a.field}`).join('\n');
+      if (now && now !== seen) el.open = true;
+      seen = now;
+    };
+  };
+
   const poolVlan = (id: number) => {
     const v = project.vlans.find((x) => x.id === id);
     return v ? vlanLabel(v) : `${Number.isNaN(id) ? '?' : id} (absent du plan)`;
@@ -77,15 +90,16 @@
         </Field>
         <button type="button" class="small remove" aria-label="Retirer le pool {i + 1}" onclick={() => removePool(i)}>Retirer</button>
         <FieldAlerts {list} id="{uid}-{i}" />
-        <div class="excl">
-          <p class="hint excl-title">Adresses exclues de la distribution <HelpTip help="dhcpExclusions" label="Adresses exclues de la distribution" helpLabel="Adresses exclues (pool {i + 1})" /></p>
-          <div bind:this={exclRows[i]}>
+        <details class="excl" {@attach showTrouble(i)}>
+          <summary><span class="excl-title">Adresses exclues</span> <span class="hint">{exclText(pool)}</span></summary>
+          <p class="hint">Le DHCP ne les distribue pas. <HelpTip help="dhcpExclusions" label="Adresses exclues de la distribution" helpLabel="Adresses exclues (pool {i + 1})" /></p>
+          <div class="one-head" bind:this={exclRows[i]}>
             {#each pool.excluded as e, j (e)}
               {@const elist = at(`dhcp[${i}].excluded[${j}]`, true)}
               {@const edesc = describedBy(elist, `${uid}-${i}-${j}`)}
               <div class="entry">
-                <label>Début <input class="w-ip" type="text" spellcheck="false" autocapitalize="off" aria-label="Début de l'exclusion {j + 1} du pool {i + 1}" aria-describedby={edesc} bind:value={e.from} /></label>
-                <label>Fin <input class="w-ip" type="text" spellcheck="false" autocapitalize="off" aria-label="Fin de l'exclusion {j + 1} du pool {i + 1}" aria-describedby={edesc} bind:value={e.to} /></label>
+                <Field label="Début">{#snippet children(id)}<input class="w-ip" {id} type="text" spellcheck="false" autocapitalize="off" aria-label="Début de l'exclusion {j + 1} du pool {i + 1}" aria-describedby={edesc} bind:value={e.from} />{/snippet}</Field>
+                <Field label="Fin">{#snippet children(id)}<input class="w-ip" {id} type="text" spellcheck="false" autocapitalize="off" aria-label="Fin de l'exclusion {j + 1} du pool {i + 1}" aria-describedby={edesc} bind:value={e.to} />{/snippet}</Field>
                 <button type="button" class="small remove" aria-label="Retirer l'exclusion {j + 1} du pool {i + 1}" onclick={() => removeExclusion(pool, i, j)}>Retirer</button>
                 <FieldAlerts list={elist} id="{uid}-{i}-{j}" />
               </div>
@@ -94,7 +108,7 @@
           <div class="actions">
             <button type="button" class="add" bind:this={exclAdd[i]} onclick={() => addExclusion(pool, i)}><span class="plus">+</span> Exclusion au pool {i + 1}</button>
           </div>
-        </div>
+        </details>
       </div>
     {/each}
   </div>
@@ -119,7 +133,8 @@
 
 <style>
   .pool-title { grid-column: 1 / -1; margin: 0; font-weight: 600; font-size: 0.9rem; }
-  .excl { grid-column: 1 / -1; padding-left: 1rem; border-left: 2px solid var(--border); }
+  .excl { grid-column: 1 / -1; }
   .excl .hint { margin: 0; }
-  .excl-title { display: flex; align-items: center; gap: 0.3rem; }
+  .excl > :not(summary) { margin-left: 1rem; }
+  .excl-title { font-size: 0.9rem; }
 </style>

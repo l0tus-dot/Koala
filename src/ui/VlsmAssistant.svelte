@@ -141,8 +141,9 @@
 
   <div class="needs same-rows" bind:this={needRows}>
   {#each needs as n, i (i)}
-    <div class="need" data-row>
-      <label>Nom <input class="w-name" type="text" aria-label="Nom du besoin {i + 1}" spellcheck="false" autocapitalize="off" bind:value={n.label} /></label>
+    <!-- Même forme que la ligne du dessus : ses intitulés suffisent. -->
+    <div class="need" class:same={i > 0 && n.kind === needs[i - 1].kind} data-row>
+      <Field label="Nom">{#snippet children(id)}<input class="w-name" {id} type="text" aria-label="Nom du besoin {i + 1}" spellcheck="false" autocapitalize="off" bind:value={n.label} />{/snippet}</Field>
       <Field label="Hôtes" help="vlsmHosts">
         {#snippet children(id)}<input class="w-num" {id} aria-label="Hôtes du besoin {i + 1}" type="number" min="1" aria-invalid={badHosts(n)} aria-describedby={badHosts(n) ? `${uid}-errors` : undefined} bind:value={n.hosts} />{/snippet}
       </Field>
@@ -228,7 +229,6 @@
   /* Seul sur sa ligne : la place du besoin qui va arriver. */
   .add { flex-basis: 100%; }
   .need { display: flex; flex-wrap: wrap; gap: 0.5rem; align-items: end; padding-bottom: 0.5rem; border-bottom: 1px solid var(--border); }
-  .need > label { flex-direction: column; align-items: start; gap: 0.15rem; font-size: 0.85rem; }
   input[type='number'], select { width: 7rem; }
   .need .cable { width: auto; max-width: 100%; }
   .row { display: flex; gap: 0.6rem; flex-wrap: wrap; }

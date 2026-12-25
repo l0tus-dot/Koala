@@ -4,7 +4,7 @@ import { readFileSync } from 'node:fs';
 import App from '../../src/App.svelte';
 import { openTab, startAt } from './tab';
 import { closeProject, openProject } from '../../src/ui/state.svelte';
-import { newProject, newRouter, newSwitch } from '../../src/model/factories';
+import { newProject, newSwitch } from '../../src/model/factories';
 import type { Device } from '../../src/model/types';
 
 beforeEach(() => { closeProject(); localStorage.clear(); });
@@ -30,16 +30,6 @@ it('alertes des mots de passe et de SSH : sous la ligne de cases, pas dans la co
     await openTab(label.includes('SSH') ? 'ssh' : 'passwords');
     for (const m of messages(label)) expect(m.parentElement!.className).toBe('entry');
   }
-});
-
-it('aide du serveur DHCP du ROAS : sous la ligne de cases, et nomme son champ', async () => {
-  const r = newRouter();
-  r.roas = { iface: 'Gi0/0', vlanIds: [], helperAddress: '' };
-  open(r);
-  await openTab('roas');
-  const [hint] = messages('Serveur DHCP (helper) du ROAS');
-  expect(hint.parentElement!.className).toBe('entry');
-  expect(hint.textContent).toMatch(/^Serveur DHCP/);
 });
 
 it('message au milieu d’une ligne (VLAN natif d’un trunk) : les cases suivantes restent à côté', () => {

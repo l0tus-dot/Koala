@@ -5,7 +5,7 @@
   import type { Alert } from '../../validation/types';
   import { fieldAlerts } from '../state.svelte';
   import FieldAlerts from './FieldAlerts.svelte';
-  import { describedBy, focusRow, joinIds } from './helpers';
+  import { describedBy, focusRow } from './helpers';
 
   /** holder : routeur ou partie L3 d'un 3560 ; prefix : chemin des champs (« » ou « l3. »). */
   let { holder: r, deviceId, prefix = '', all }:
@@ -48,9 +48,8 @@
   <div class="actions"><button type="button" class="add" bind:this={addButton} onclick={add}><span class="plus">+</span> Route statique</button></div>
   <div class="entry" style:--cell="15rem">
     <Field label="Route par défaut (prochain saut)" help="defaultRoute">
-      {#snippet children(id)}<input class="w-ip" {id} type="text" spellcheck="false" autocapitalize="off" aria-describedby={joinIds(`${uid}-defhint`, describedBy(defList, `${uid}-def`))}
-        bind:value={r.defaultRoute} placeholder="10.0.0.1" />
-        <p class="hint" id="{uid}-defhint">Laisse vide si aucune route par défaut.</p>{/snippet}
+      {#snippet children(id)}<input class="w-ip" {id} type="text" spellcheck="false" autocapitalize="off" aria-describedby={describedBy(defList, `${uid}-def`)}
+        bind:value={r.defaultRoute} placeholder="facultatif" />{/snippet}
     </Field>
     <FieldAlerts list={defList} id="{uid}-def" />
   </div>

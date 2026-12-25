@@ -7,7 +7,7 @@
   import type { Alert } from '../../validation/types';
   import { fieldAlerts, forgetIfaces, giveBack, takeForgotten } from '../state.svelte';
   import FieldAlerts from './FieldAlerts.svelte';
-  import { describedBy, joinIds, vlanLabel } from './helpers';
+  import { describedBy, vlanLabel } from './helpers';
   import RoutedPorts from './RoutedPorts.svelte';
 
   /** Section « Routage IP » d'un 3560 : ip routing, SVI de routage (VLANs créés sur le switch) et ports routés. */
@@ -74,10 +74,9 @@
           <label class="check" data-vlan={row.id}><input type="checkbox" checked={!!svi} aria-describedby={desc}
             onchange={(e) => toggleSvi(l3, row.id, e.currentTarget.checked)} /> {row.text}</label>
           {#if svi}
-            <Field label="Serveur DHCP (helper)">
+            <Field label="Serveur DHCP (helper)" help="roasHelper" helpLabel="Serveur DHCP (helper) de la SVI du VLAN {row.id}">
               {#snippet children(id)}<input class="w-ip" {id} type="text" spellcheck="false" autocapitalize="off" aria-label="Serveur DHCP (helper) de la SVI du VLAN {row.id}"
-                aria-describedby={joinIds(`${uid}-svihint-${row.id}`, desc)} bind:value={svi.helperAddress} placeholder="192.168.99.10" />
-                <p class="hint" id="{uid}-svihint-{row.id}">Laisse vide si le switch distribue lui-même les adresses.</p>{/snippet}
+                aria-describedby={desc} bind:value={svi.helperAddress} placeholder="facultatif" />{/snippet}
             </Field>
           {/if}
           <FieldAlerts {list} id="{uid}-svi-{row.id}" />

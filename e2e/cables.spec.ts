@@ -82,3 +82,15 @@ test('dupliquer un équipement placé : la copie a sa place à elle, sans câble
   await page.keyboard.press('Delete');
   await plan(1);
 });
+
+test('page « Configurations » : la ligne d’un équipement tient d’un bloc, avec ou sans alerte', async ({ page }) => {
+  const p = structuredClone(base);
+  device(p, 'SW2').security.enableSecret = '';
+  device(p, 'SW2').security.passwordsEnabled = true;
+  await open(page, p);
+  await page.locator('.side').getByRole('button', { name: /^Configurations/ }).click();
+  const bars = page.locator('.device .bar');
+  await expect(bars.first()).toBeVisible();
+  await expect(bars.filter({ hasText: /alerte|avertissement|erreur/i }).first()).toBeVisible();
+  for (const bar of await bars.all()) expect(await bar.evaluate((e) => getComputedStyle(e).display)).toBe('flex');
+});

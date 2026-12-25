@@ -353,6 +353,8 @@ Chaque écran répond à une question, avec une seule action principale (bouton 
 - **À la demande, en un clic :** valeurs calculées (« Détails des réseaux »), conseils (« Avant de coller »), options, explications, catégories de réglages. Un message arrive au moment utile : l'avertissement sur les mots de passe suit le téléchargement.
 - **Une seule fois :** une erreur est comptée dans la barre, marquée à son endroit, expliquée sous son champ. Le même avertissement sur plus de trois VLANs est écrit une fois au-dessus du tableau, avec un triangle par ligne.
 - **Lignes répétées :** aide sur la première ligne (`.same-rows`), intitulés aussi quand les colonnes sont fixes (`.one-head`). Chaque champ garde son nom accessible complet.
+- **Rien à signaler, rien à écrire :** pas de badge « Prêt », pas de phrase qui répète un bouton. Un champ vide permis le dit par « facultatif », pas par une phrase dessous.
+- **Détail replié :** son titre dit ce qu'il contient (« Adresses exclues 172.16.0.193 à 172.16.0.199 »). Il s'ouvre seul s'il porte une alerte ou si la recherche y mène.
 - **Alertes :** rangées par endroit, erreurs d'abord ; au-delà de six, seul le premier endroit en erreur est ouvert, et rien ne s'ouvre ni ne se ferme tout seul ensuite.
 - **Orange et rouge :** avertissement et erreur seulement, jamais une simple information.
 - **Mise en page stable :** place de la barre de défilement toujours réservée (`scrollbar-gutter`).
@@ -383,6 +385,12 @@ Un mouvement explique un changement d'état, répond au geste tout de suite et s
 - **Don't** laisser un brin sans ID écrit à côté.
 - **Don't** ajouter dégradé, ombre portée ou texture décorative ailleurs que dans `Decor.svelte`.
 - **Don't** charger une police, une image ou un script distant.
+
+### Première visite (préconfiguration)
+
+- Le panneau vert (`Hero.svelte`) est celui de l'accueil, au titre près : il dit ce que fait Koala et ne bouge pas jusqu'à l'accueil.
+- Deux étapes, une question chacune. On n'y demande que ce qui se comprend sans avoir vu l'application : l'usage, puis le thème et la taille du texte. Tout le reste est dans les paramètres.
+- « Passer » n'est qu'à la première étape ; à la seconde, « Commencer » suffit, sans rien toucher.
 
 ### Exemples de l'accueil
 

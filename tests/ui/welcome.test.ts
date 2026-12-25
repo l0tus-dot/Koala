@@ -54,18 +54,53 @@ describe('écran de préconfiguration', () => {
     // Appliqué tout de suite : on voit l'effet avant de continuer.
     expect([settings.textSize, settings.codeSize, settings.outputPosition]).toEqual([130, 'l', 'below']);
     await fireEvent.click(button('Suivant'));
-    for (const id of ['theme', 'textSize', 'outputPosition', 'fitSpace']) expect(document.querySelector(`[data-option="${id}"]`)).not.toBeNull();
-    await fireEvent.click(document.querySelector<HTMLInputElement>('[data-option="fitSpace"] input:not(:checked)')!);
-    await fireEvent.click(button('Terminer'));
+    // Seulement ce qui se voit ici : un débutant n'a encore vu ni formulaire ni configuration générée.
+    expect([...document.querySelectorAll<HTMLElement>('[data-option]')].map((o) => o.dataset.option)).toEqual(['theme', 'textSize']);
+    await fireEvent.click(screen.getByRole('radio', { name: 'en sombre' }));
+    await fireEvent.click(button('Commencer'));
     expect(welcome.open).toBe(false);
     expect(button('Nouveau projet')).toBeTruthy();
     expect(localStorage.getItem(WELCOME_KEY)).not.toBeNull();
     await tick();
-    expect(saved()).toMatchObject({ textSize: 130, codeSize: 'l', outputPosition: 'below', fitSpace: false });
+    expect(saved()).toMatchObject({ textSize: 130, codeSize: 'l', outputPosition: 'below', theme: 'dark' });
     expect(isFirstVisit()).toBe(false);
   });
 
-  it('passé à la première étape comme à la deuxième : les réglages restent ceux d’avant, et l’écran ne revient plus', async () => {
+  it('dit ce que fait Koala avant de demander quoi que ce soit, comme l’accueil qui suit', async () => {
+    render(App);
+    const says = () => screen.getByText(/devient une configuration Cisco/).textContent;
+    const before = says();
+    await fireEvent.click(button('Passer'));
+    expect(says()).toBe(before);
+  });
+
+  it('première visite : le titre n’est pas encadré comme un champ ; relancée, il prend le focus', async () => {
+    render(App);
+    await tick();
+    expect(document.activeElement).toBe(document.body);
+    cleanup();
+    settingsPage.open = true;
+    render(App);
+    await tick();
+    expect(document.activeElement).toBe(screen.getByRole('heading', { level: 1 }));
+  });
+
+  it('changer de profil défait le précédent, pas les réglages choisis à la deuxième étape', async () => {
+    render(App);
+    await fireEvent.click(screen.getByRole('radio', { name: /projette Koala en classe/ }));
+    await fireEvent.click(button('Suivant'));
+    await fireEvent.click(screen.getByRole('radio', { name: 'en sombre' }));
+    await fireEvent.click(button('Retour'));
+    await fireEvent.click(screen.getByRole('radio', { name: /découvre/ }));
+    expect({ ...settings }).toEqual({ ...defaultSettings(), theme: 'dark', explanations: true, comments: true });
+    // Même une taille que le profil avait donnée : corrigée à la main, elle reste.
+    await fireEvent.click(screen.getByRole('radio', { name: /projette Koala en classe/ }));
+    settings.textSize = 120;
+    await fireEvent.click(screen.getByRole('radio', { name: /découvre/ }));
+    expect([settings.textSize, settings.codeSize]).toEqual([120, 'm']);
+  });
+
+  it('passé, même après un aller-retour : les réglages restent ceux d’avant, et l’écran ne revient plus', async () => {
     render(App);
     await fireEvent.click(button('Passer'));
     expect(welcome.open).toBe(false);
@@ -78,7 +113,6 @@ describe('écran de préconfiguration', () => {
     await fireEvent.click(button('Suivant'));
     await fireEvent.click(button('Retour'));
     expect(screen.getByRole('radio', { name: /découvre/ })).toHaveProperty('checked', true);
-    await fireEvent.click(button('Suivant'));
     await fireEvent.click(button('Passer'));
     expect({ ...settings }).toEqual(defaultSettings());
     await tick();
@@ -108,7 +142,7 @@ describe('écran de préconfiguration', () => {
     render(App);
     await fireEvent.click(button('Suivant'));
     await tick();
-    expect(document.activeElement?.textContent).toBe('Ton écran');
+    expect(document.activeElement?.textContent).toBe('Quel affichage te convient ?');
     await fireEvent.click(button('Retour'));
     await tick();
     expect(document.activeElement?.textContent).toBe('Comment vas-tu utiliser Koala ?');

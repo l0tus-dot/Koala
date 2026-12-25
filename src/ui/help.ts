@@ -45,13 +45,13 @@ export const HELP: Record<HelpKey, string> = {
   roasNative:
     "VLAN reçu sans étiquette sur le trunk, identique au VLAN natif côté switch. Commande : « encapsulation dot1Q 99 native » sur sa sous-interface.",
   roasHelper:
-    "Adresse d'un serveur DHCP situé dans un autre réseau : le routeur lui relaie les demandes des postes (vide si le routeur distribue lui-même). Commande : « ip helper-address 192.168.99.10 » sur chaque sous-interface.",
+    "Adresse d'un serveur DHCP situé dans un autre réseau : le routeur lui relaie les demandes des postes (vide si l'équipement distribue lui-même). Commande : « ip helper-address 192.168.99.10 » sur chaque sous-interface ou interface VLAN.",
   dhcpExclusions:
     "Adresses que le pool ne distribue jamais (passerelle, serveurs, imprimantes) ; par défaut, les premières adresses (un quart du réseau au plus, 10 au maximum) et la passerelle. Commande : « ip dhcp excluded-address 192.168.10.1 192.168.10.10 ».",
   routeNextHop:
     "Adresse du routeur voisin, en général directement connecté, à qui transmettre les paquets pour ce réseau. Commande : « ip route … 10.0.0.2 ».",
   defaultRoute:
-    "Prochain saut pour toutes les destinations inconnues, souvent le routeur vers Internet. Commande : « ip route 0.0.0.0 0.0.0.0 10.0.0.2 ».",
+    "Prochain saut pour toutes les destinations inconnues, souvent le routeur vers Internet (vide si aucune). Commande : « ip route 0.0.0.0 0.0.0.0 10.0.0.2 ».",
   ipRouting:
     "« ip routing » active le routage entre les VLANs du switch ; chaque SVI de routage devient la passerelle de son VLAN.",
   routedPort:
