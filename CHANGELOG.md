@@ -1,6 +1,6 @@
 # Notes de version
 
-## 2.5.0 (en préparation)
+## 2.5.0 (décembre 2026)
 
 ### Ajouté
 
