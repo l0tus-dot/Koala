@@ -1,4 +1,5 @@
 <script lang="ts">
+  import Packet from './Packet.svelte';
   import PatchPath from './PatchPath.svelte';
   import { lost, schema } from './schema.svelte';
 
@@ -12,13 +13,14 @@
 </script>
 
 {#if wire && d}
-  <g class:dim={(schema.lit && !lit && !selected) || schema.draft?.wire === id} class:cut class:fresh={schema.fresh.has(id)} data-lost={lost(wire, 'a') || lost(wire, 'b') ? '' : undefined}>
+  <g class:dim={(schema.lit && !lit && !selected && !cut) || schema.draft?.wire === id} class:cut class:fresh={schema.fresh.has(id)} data-lost={lost(wire, 'a') || lost(wire, 'b') ? '' : undefined}>
     <path class="svelte-flow__edge-interaction" {d} fill="none" stroke="transparent" stroke-width="16" />
     <!-- Liseré de la couleur du fond : à un croisement, on voit quel câble passe dessus. -->
     <path class="edge" {d} />
     <path class="glow" class:on={lit || selected} {d} />
     <PatchPath {wire} {d} />
     {#if course !== undefined}<path class="flow" class:back={!course} {d} />{/if}
+    {#if schema.dot?.wire === id}{#key schema.step}<Packet {d} />{/key}{/if}
   </g>
 {/if}
 

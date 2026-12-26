@@ -1,5 +1,20 @@
 # Notes de version
 
+## 2.5.0 (en préparation)
+
+### Ajouté
+
+- **Tester** (schéma) : choisis deux machines et un service, Koala suit le paquet à l'aller puis au retour. Il dit s'il passe, où il s'arrête et pourquoi, et ouvre le réglage en cause.
+- **État d'un câble** : ce qu'il laisse passer et ce qui bloque.
+- **Onglet Tests** : écris ce que ton réseau doit laisser passer ou bloquer. Koala propose des questions, tu donnes la réponse attendue, il la compare à ta configuration. Les tests sont enregistrés avec le projet.
+- **Et si…** : coupe un câble ou éteins un équipement, et vois quels tests changent.
+- **Rapport** à imprimer ou à copier, avec la commande à taper et une colonne « obtenu » à remplir.
+
+### À savoir
+
+- C'est un calcul sur la configuration, à vérifier dans Packet Tracer. Dans le doute, Koala répond « impossible à dire ».
+- Un projet qui contient des tests, ouvert puis enregistré avec une version plus ancienne, perd ses tests.
+
 ## 2.4.0 (décembre 2026)
 
 ### Ajouté

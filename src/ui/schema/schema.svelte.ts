@@ -11,7 +11,9 @@ import { act } from '../history.svelte';
 import { portMode } from '../ports';
 import { ms } from '../motion/motion';
 import { toast } from '../motion/toasts.svelte';
-import { impact, remarks, route, routersOf } from './analysis';
+import { trace } from '../../simulation/trace';
+import type { Step } from '../../simulation/types';
+import { impact, remarks, route, routersOf, switchedOff, traceGone, without, type Gone } from './analysis';
 import { faceOf, HOST_FACE, isMissing, jackKey, patch, rectOf, type Face, type Patch, type Side } from './face';
 import { hostNet } from '../../validation/host-net';
 import { cordsOf, hostSpot, hostSpots, hostVlans, plugHost, portWhy } from './hosts';
@@ -20,6 +22,7 @@ import { choiceRefusal, commit, draftKind, draftUses, portChoices, type Draft, t
 import { disconnect, portRefusal, portsFrom, refusal, type LinkKind } from './link-edit';
 import { fits, line, run, type Run } from './cable';
 import { keepList, keepMap } from './keep';
+import { isTracing, tracing } from './tracing.svelte';
 import { dots, offsets, placeNames, placeTags, tagRect, zoneFrames, NAME, type Frame, type Lod, type Rect } from './zones';
 import { byEnd, otherEnd, touches, wiresOf, wireText, wireTitle, type Wire } from './wires';
 
@@ -113,6 +116,8 @@ class Schema {
   pathTo = $state<string | null>(null);
   /** « Et s'il tombait en panne ? » sur l'élément choisi. */
   broken = $state(false);
+  /** « Tester » : étape montrée, étapes dépliées ; null : repliées. */
+  step = $state<number | null>(null);
   /** Petite carte : null, selon la taille du réseau. */
   map = $state<boolean | null>(null);
   /** Taille du tableau à l'écran (SchemaCanvas). */
@@ -316,21 +321,59 @@ class Schema {
     return a && !b && this.pathTo && this.pathTo !== a && (this.byId.has(this.pathTo) || this.hostById.has(this.pathTo)) ? [a, this.pathTo] : null;
   });
   path = $derived(this.ends && this.project && route(this.links, ...this.ends, routersOf(this.project)));
-  /** Sens de parcours de chaque câble du chemin : vrai de a vers b. */
-  course = $derived(new Map(this.path?.wires.map((id, i) => [id, this.wireById.get(id)!.a.id === this.path!.devices[i]])));
 
-  impact = $derived.by(() => {
-    if (!this.broken || !this.project) return null;
-    if (this.hosts.length) return null;
-    if (this.devices.length === 1) return impact(this.project, this.links, { device: this.devices[0] });
-    return this.cables.length === 1 ? impact(this.project, this.links, { wire: this.cables[0] }) : null;
+  /** Équipement ou câble choisi dont on simule la panne. */
+  #chosen = $derived.by((): Gone | null => {
+    if (!this.broken || !this.project || this.hosts.length) return null;
+    if (this.devices.length === 1) return { device: this.devices[0] };
+    return this.cables.length === 1 ? { wire: this.cables[0] } : null;
   });
+  impact = $derived(this.#chosen && impact(this.project!, this.links, this.#chosen));
+  /** Panne en vigueur pour le trajet testé : celle du schéma, sinon celle de l'onglet « Tests ». */
+  gone = $derived(this.#chosen ?? (isTracing() ? tracing.outage?.gone ?? null : null));
+
+  /** Projet et câbles donnés au moteur. wiresOf rend la même liste pour un même projet : c'est la clé de sa mémoire. */
+  #world = $derived.by(() => {
+    const [p, gone] = [this.project, this.gone];
+    if (!p) return null;
+    const cables = wiresOf(p);
+    const off = gone && 'device' in gone ? gone.device : null;
+    return { project: off === null ? p : switchedOff(p, off), cables: gone ? without(cables, gone) : cables, off };
+  });
+  /** Trajet prévu ; calculé seulement si la boîte « Tester » est ouverte. */
+  trace = $derived.by(() => {
+    if (!isTracing() || !tracing.flow || !this.#world) return null;
+    const [{ project, cables, off }, flow, whole] = [this.#world, tracing.flow, this.project!];
+    return traceGone(project, cables, flow, off, () => trace(whole, wiresOf(whole), flow));
+  });
+  /** Sens de parcours de chaque câble du chemin : vrai de a vers b. Un trajet testé n'a pas ces points qui défilent : un seul suit son étape. */
+  course = $derived(new Map((this.trace ? null : this.path)?.wires.map((id, i) => [id, this.wireById.get(id)!.a.id === this.path!.devices[i]])));
+  /** Ses étapes, aller puis retour ; wire : câble suivi pour y arriver, celui d'une machine compris (le moteur ne le nomme pas). */
+  walk = $derived.by((): (Step & { way: 'out' | 'back'; wire?: string })[] => {
+    const cord = (x: string | null | undefined, y: string | null) => (x && y ? this.wiresAt.get(this.hostById.has(x) ? x : y)?.find((w) => touches(w, x) && touches(w, y))?.id : undefined);
+    return (['out', 'back'] as const).flatMap((way) => (this.trace?.[way] ?? []).map((s, i, all) => ({ ...s, way, wire: s.cable ?? cord(all[i - 1]?.at, s.at) })));
+  });
+  /** Point qui suit le paquet : sur le câble de l'étape montrée ; au départ, au bord du câble qui va suivre. forward : de a vers b. */
+  dot = $derived.by((): { wire: string; forward: boolean; moving: boolean } | null => {
+    if (this.step === null) return null;
+    const i = Math.min(this.step, this.walk.length - 1);
+    const moving = !!this.walk[i]?.wire;
+    const s = moving ? this.walk[i] : this.walk[i + 1];
+    const wire = s?.way === this.walk[i]?.way ? this.wireById.get(s?.wire ?? '') : undefined;
+    return wire ? { wire: wire.id, forward: wire.b.id === s.at, moving } : null;
+  });
+  /** Où le paquet s'arrête. */
+  stopped = $derived(this.trace?.verdict === 'blocked' ? this.trace.stop.at : null);
   cut = $derived(new Set(this.impact?.isolated));
   remarks = $derived(this.project ? remarks(this.project, this.wires) : []);
 
   /** Éléments mis en avant, le reste s'estompe ; null : tout est au même plan. */
   lit = $derived.by((): Lit | null => {
-    if (this.linkFrom || this.draft || this.impact) return null;
+    if (this.linkFrom || this.draft) return null;
+    // Avant la panne : elle garde ses hachures, et le trajet calculé avec elle reste visible.
+    const seen = [...this.walk.map((s) => s.at), this.stopped].filter((id) => id !== null);
+    if (seen.length) return { devices: new Set(seen), wires: new Set(this.walk.flatMap((s) => s.wire ?? [])) };
+    if (this.impact) return null;
     if (this.path) return { devices: new Set(this.path.devices), wires: new Set(this.path.wires) };
     if (this.found?.length) return { devices: new Set(this.found), wires: new Set() };
     if (this.kept?.devices.size) return this.kept;
@@ -707,6 +750,8 @@ function removeHost(id: string): () => void {
   const p = app.project!;
   const i = p.hosts!.findIndex((h) => h.id === id);
   const gone = $state.snapshot(p.hosts![i]) as Host;
+  // Ses tests restent, sous le nom qu'elle portait en partant.
+  for (const t of p.tests ?? []) for (const end of [t.from, t.to]) if (end.kind === 'host' && end.id === id) end.name = gone.name;
   if (p.hosts!.length > 1) p.hosts!.splice(i, 1);
   else delete p.hosts;
   return () => {

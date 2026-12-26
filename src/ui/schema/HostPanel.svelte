@@ -14,6 +14,7 @@
   import { addressUses, hostSheet, hostSpot, hostSpots, hostVlans, sheetText } from './hosts';
   import PathBox from './PathBox.svelte';
   import { duplicateHost, plug, removeDevices, schema, unplug } from './schema.svelte';
+  import { tracing } from './tracing.svelte';
   import ZonePicker from './ZonePicker.svelte';
 
   /** Poste ou serveur choisi : où il est branché, son adresse, et ce qu'on écrit dans Packet Tracer. */
@@ -148,7 +149,7 @@
     <h3>Comprendre</h3>
     <Field label="Chemin vers">
       {#snippet children(f)}
-        <select id={f} bind:value={schema.pathTo}>
+        <select id={f} bind:value={schema.pathTo} onchange={() => (tracing.open = false)}>
           <option value={null}>Aucun</option>
           {#each others as x (x.id)}<option value={x.id}>{thingName(x)}</option>{/each}
         </select>

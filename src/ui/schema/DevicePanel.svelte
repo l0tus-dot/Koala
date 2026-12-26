@@ -8,6 +8,7 @@
   import { refusal } from './link-edit';
   import PathBox from './PathBox.svelte';
   import { featuresOf, link, nameOf, removeDevices, schema, select } from './schema.svelte';
+  import { tracing } from './tracing.svelte';
   import { otherEnd, touches, wireText, wireTitle } from './wires';
   import ZonePicker from './ZonePicker.svelte';
 
@@ -76,7 +77,7 @@
     <h3>Comprendre</h3>
     <Field label="Chemin vers">
       {#snippet children(f)}
-        <select id={f} bind:value={schema.pathTo} onchange={() => (schema.broken = false)}>
+        <select id={f} bind:value={schema.pathTo} onchange={() => { schema.broken = false; tracing.open = false; }}>
           <option value={null}>Aucun</option>
           {#each [...others, ...(schema.project?.hosts ?? [])] as d (d.id)}<option value={d.id}>{thingName(d)}</option>{/each}
         </select>

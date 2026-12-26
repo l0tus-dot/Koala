@@ -90,7 +90,7 @@ export const OPTIONS = {
   openPage: {
     category: 'menu', type: 'choice', default: 'device', label: 'Page affichée en ouvrant un projet', say: 'Un projet s’ouvre sur',
     help: 'Un projet sans équipement s’ouvre sur le plan, ou sur le schéma si tu le choisis ; un équipement seul, sur son formulaire.',
-    options: [{ value: 'device', label: 'le premier équipement' }, { value: 'plan', label: 'le plan d’adressage' }, { value: 'schema', label: 'le schéma' }, { value: 'configs', label: 'les configurations' }],
+    options: [{ value: 'device', label: 'le premier équipement' }, { value: 'plan', label: 'le plan d’adressage' }, { value: 'schema', label: 'le schéma' }, { value: 'configs', label: 'les configurations' }, { value: 'tests', label: 'les tests' }],
   },
   start: {
     category: 'menu', type: 'choice', default: 'home', label: 'Au lancement de Koala', say: 'Koala démarre sur',

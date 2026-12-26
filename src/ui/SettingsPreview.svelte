@@ -78,6 +78,7 @@
         <i class:on={page === 'plan'}>{collapsed ? 'Plan' : "Plan d'adressage"}</i>
         <i class:on={page === 'schema'}>Schéma</i>
         <i class:on={page === 'configs'}>{collapsed ? 'Conf.' : 'Configurations'}</i>
+        <i class:on={page === 'tests'}>Tests</i>
         {#each devices as d (d)}<i class:on={page === 'device' && d.name === name}>{d.name}{#if d.alert && !collapsed && !docked}<em>1 alerte</em>{/if}</i>{/each}
       </div>
       {#if !settings.contrast}
@@ -93,6 +94,8 @@
           <b>Schéma</b><p>{settings.routerPrefix}1</p><p>{sw}1, {sw}2</p>
         {:else if page === 'configs'}
           <b>Configurations</b><p>{sw}1</p><p>{sw}2</p><p>{settings.routerPrefix}1</p>
+        {:else if page === 'tests'}
+          <b>Tests</b><p>PC1 vers PC2, ping</p><p>PC1 vers Internet, ping</p>
         {:else}
           <b>{name}</b><small>{model}</small>
           <span class="line">{router ? 'Interface' : 'Ports'}<p>{port}</p></span>

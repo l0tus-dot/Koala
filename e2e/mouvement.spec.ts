@@ -93,7 +93,7 @@ test('configurations, « Modifier », précédent, suivant : défilement et équ
   await expect(page.locator('#device-title')).toBeVisible();
 
   // Retour par le menu : Précédent ramène à l'équipement. Paramètres ouverts : rien ne change derrière.
-  await page.locator('.plan-link').last().click();
+  await page.locator('.plan-link', { hasText: 'Configurations' }).click();
   await page.goBack();
   await expect(page.locator('#device-title')).toBeVisible();
   await page.getByRole('button', { name: 'Paramètres' }).click();

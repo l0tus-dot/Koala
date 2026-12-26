@@ -8,6 +8,7 @@
   import { saveText } from '../config-export';
   import { schemaImage } from './export-image';
   import { add, arrange, filterOptions, schema, select } from './schema.svelte';
+  import { isTracing, openBox, tracing } from './tracing.svelte';
 
   /** Outils du schéma, sur une ligne : ajouter, chercher, filtrer, ranger, exporter. */
   const groups = $derived(schema.project ? filterOptions(schema.project) : []);
@@ -74,8 +75,9 @@
     {/each}
   </select>
   <span class="gap"></span>
+  <button type="button" class="small" id="trace-open" disabled={none} aria-expanded={isTracing()} title="Prévoir si une machine en joint une autre" onclick={() => (isTracing() ? (tracing.open = false) : openBox())}>Tester</button>
   <button type="button" class="small" disabled={none} title="Ranger tout le schéma d’après ses câbles et ses zones" onclick={arrangeAll}>Organiser</button>
-  <button type="button" class="small" disabled={none || busy} title="Tout le schéma en image PNG" onclick={save}>Exporter l’image</button>
+  <button type="button" class="small" disabled={none || busy} aria-label="Exporter l’image" title="Tout le schéma en image PNG" onclick={save}>Exporter<span class="more">&nbsp;l’image</span></button>
 </div>
 
 <style>
@@ -83,7 +85,7 @@
   .add { flex: none; display: inline-flex; align-items: center; gap: 0.4rem; }
   .add[draggable] { cursor: grab; }
   /* Petit écran de PC : sans les dessins, la barre tient sur une ligne. */
-  @media (max-width: 1360px) { .add :global(svg) { display: none; } }
+  @media (max-width: 1360px) { .add :global(svg), .more { display: none; } }
   .find { position: relative; display: flex; align-items: center; gap: 0.5rem; width: min(16.5rem, 100%); }
   .find :global(.searchfield) { flex: 1; min-width: 0; }
   small { color: var(--muted); white-space: nowrap; }

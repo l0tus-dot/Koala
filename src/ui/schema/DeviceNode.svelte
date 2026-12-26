@@ -20,7 +20,7 @@
 </script>
 
 {#if device}
-  <div class="plate {device.kind}" class:face={schema.view === 'ports'} class:selected class:dim={schema.lit && !schema.lit.devices.has(id)}
+  <div class="plate {device.kind}" class:face={schema.view === 'ports'} class:selected class:dim={schema.lit && !schema.lit.devices.has(id) && !schema.cut.has(id)}
     class:lit={schema.lit?.devices.has(id)} class:fresh={schema.fresh.has(id)}
     class:cut={schema.cut.has(id)} class:gone={schema.broken && selected}
     class:from class:able={schema.verdicts && !from && !verdict} class:refused={schema.verdicts && !from && !!verdict} class:target={schema.target === id}>
@@ -30,6 +30,7 @@
     <span class="model">{modelName(device.model).replace(/^(Switch|Routeur) /, '')}</span>
     {#if schema.view === 'ports'}<FacePorts {device} />{:else}<span class="does">{line}</span>{/if}
     {#if schema.cut.has(id)}<span class="word">Coupé</span>{/if}
+    {#if schema.stopped === id}<span class="word stop">✕ Arrêté ici</span>{/if}
   </div>
   <!-- Bout des câbles : au centre, sous la plaque. -->
   <Handle type="source" position={Position.Top} id="c" class="center" isConnectable={false} aria-hidden="true" role="presentation" tabindex={undefined} />
@@ -75,7 +76,9 @@
   /* Analyse d'impact : hachures et mot, pas seulement une couleur. */
   .cut { border-style: dashed; border-color: var(--danger); background: repeating-linear-gradient(-45deg, var(--surface) 0 8px, var(--danger-bg) 8px 14px); }
   .gone { border-style: dashed; color: var(--muted); outline-color: var(--danger); }
-  .word { position: absolute; left: 50%; top: 100%; translate: -50% 4px; padding: 0 0.4rem; border-radius: 4px; background: var(--danger); color: var(--surface); font-size: 0.75rem; font-weight: 700; }
+  .word { position: absolute; white-space: nowrap; left: 50%; top: 100%; translate: -50% 4px; padding: 0 0.4rem; border-radius: 4px; background: var(--danger); color: var(--surface); font-size: 0.75rem; font-weight: 700; }
+  /* À cheval sur le coin : les câbles et leurs noms de ports partent plutôt du milieu. */
+  .stop { left: auto; right: 0.9rem; translate: 0 -50%; }
   .fresh { animation: land var(--motion-slow) var(--ease-spring) backwards; }
   @keyframes land { from { opacity: 0; scale: 0.86; } }
 

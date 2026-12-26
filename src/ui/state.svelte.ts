@@ -22,8 +22,8 @@ import { clearToasts, toast } from './motion/toasts.svelte';
 import type { Stash } from './ports';
 import { holderOf, wiresOf } from './schema/wires';
 
-/** Ce que montre la zone centrale : le plan d'adressage, le schéma du réseau, les configurations de tous les équipements, ou le formulaire de l'équipement sélectionné. */
-export type View = 'plan' | 'schema' | 'configs' | 'device';
+/** Ce que montre la zone centrale : le plan d'adressage, le schéma du réseau, les configurations de tous les équipements, le plan de tests, ou le formulaire de l'équipement sélectionné. */
+export type View = 'plan' | 'schema' | 'configs' | 'tests' | 'device';
 
 export const app: { project: Project | null; selectedDeviceId: string | null; view: View } = $state({
   project: null,
@@ -143,7 +143,7 @@ export function eraseAll(): void {
 }
 
 /** Un projet contient des VLAN, des équipements ou des machines. */
-const hasContent = (p: Project): boolean => p.vlans.length > 0 || p.devices.length > 0 || !!p.hosts?.length;
+const hasContent = (p: Project): boolean => p.vlans.length > 0 || p.devices.length > 0 || !!p.hosts?.length || !!p.tests?.length;
 const projectHasContent = (): boolean => !!app.project && hasContent(app.project);
 
 /**
@@ -323,6 +323,11 @@ export function showSchema(): void {
 /** Affiche les configurations de tous les équipements (projet complet seulement). */
 export function showConfigs(): void {
   if (app.project?.mode === 'project') app.view = 'configs';
+}
+
+/** Affiche le plan de tests (projet complet seulement). */
+export function showTests(): void {
+  if (app.project?.mode === 'project') app.view = 'tests';
 }
 
 /** Ligne du plan (index du VLAN) à montrer, consommée par le composant qui affiche le plan. */

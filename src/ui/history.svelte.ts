@@ -49,6 +49,7 @@ function labelOf(before: Project, after: Project, changed: Thing[]): string {
   if (gone.length) return gone.length === 1 ? `Suppression de ${thingName(gone[0])}` : `Suppression de ${count(gone)}`;
   if (changed.length) return changed.length === 1 ? `Modification de ${thingName(changed[0])}` : `Modification de ${count(changed)}`;
   if (JSON.stringify(before.vlans) !== JSON.stringify(after.vlans)) return 'Modification du plan d’adressage';
+  if (JSON.stringify(before.tests) !== JSON.stringify(after.tests)) return 'Modification du plan de tests';
   return before.name === after.name ? 'Modification des équipements' : 'Nom du projet';
 }
 
@@ -90,7 +91,7 @@ $effect.root(() => {
 });
 
 /**
- * Remet le projet affiché dans cet état. Les équipements inchangés gardent leur objet ; VLAN, zones, machines et nom suivent, avec les
+ * Remet le projet affiché dans cet état. Les équipements inchangés gardent leur objet ; VLAN, zones, machines, tests et nom suivent, avec les
  * réglages mis de côté. Un équipement qui revient retrouve sa rubrique, et est affiché de nouveau s'il l'était. all : retour après un échec, affichage compris.
  */
 function restore({ project: to, at }: State, all = false): void {
@@ -104,6 +105,8 @@ function restore({ project: to, at }: State, all = false): void {
   if (JSON.stringify(project.vlans) !== JSON.stringify(to.vlans)) project.vlans = structuredClone(to.vlans);
   if (to.zones) project.zones = structuredClone(to.zones);
   else delete project.zones;
+  if (to.tests) project.tests = structuredClone(to.tests);
+  else delete project.tests;
   if (to.hosts) {
     project.hosts = to.hosts.map((h) => {
       const k = machines.get(h.id);

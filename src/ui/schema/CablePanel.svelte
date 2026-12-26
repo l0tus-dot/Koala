@@ -8,6 +8,7 @@
   import VlanSelect from '../forms/VlanSelect.svelte';
   import { accessRow, portFields, setPortVlan, trunkRow } from '../ports';
   import { alerts, app, dropRoasVlan, fieldAlerts, returnRoasVlan } from '../state.svelte';
+  import { cableState } from './cable-state';
   import ImpactBox from './ImpactBox.svelte';
   import { cutWire, editWire, lost, nameOf, schema, select, wireSentence } from './schema.svelte';
   import { holderOf, wireTitle } from './wires';
@@ -20,6 +21,8 @@
   /** Bouts sans port connu : rien n'est choisi à la place de l'utilisateur. */
   const holes = $derived(w ? (['a', 'b'] as const).filter((s) => lost(w, s)) : []);
   const list = $derived(ends.flatMap((e) => [...new Set(portFields(e.d, e.port))].flatMap((f) => fieldAlerts(alerts(), e.id, f, true))));
+
+  const state = $derived(w && schema.project && ends.length === 2 && !holes.length ? cableState(schema.project, w, list.map((a) => a.code)) : null);
 
   /** VLAN de chaque bout d'un trunk, tels que le projet les garde. */
   const carriers = $derived(w?.kind !== 'trunk' ? [] : ends.flatMap((e): { ids: number[]; sw?: SwitchDevice; r?: RouterDevice }[] => {
@@ -50,6 +53,11 @@
   <h2 id="schema-panel-title" tabindex="-1">{nameOf(w.a.id)} – {nameOf(w.b.id)}</h2>
   <p class="sub">{wireTitle(w, schema.project)}</p>
   <p class="run">{wireSentence(w)}</p>
+  <!-- Coupure simulée : plus rien ne passe, et l'analyse plus bas le dit. -->
+  {#if state && !schema.gone && (state.passes || state.blocks.length)}
+    <p class="state">{#if state.passes}<span><span aria-hidden="true">✓</span> Laisse passer : {state.passes}.</span>{/if}
+      {#each state.blocks as text, i (i)}<span><span aria-hidden="true">✕</span> Bloque : {text}.</span>{/each}</p>
+  {/if}
 
   {#if !holes.length && (w.oneSided || w.kind === 'partial')}
     <div class="result loss">
@@ -95,3 +103,8 @@
     <button type="button" class="small remove" onclick={() => cutWire(id)}>Supprimer</button>
   </div>
 {/if}
+
+<style>
+  .state { margin: 0.4rem 0 0.7rem; font-size: 0.9rem; }
+  .state > span { display: block; }
+</style>

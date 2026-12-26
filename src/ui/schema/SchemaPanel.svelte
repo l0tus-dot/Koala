@@ -41,7 +41,7 @@
 </aside>
 
 <style>
-  aside { min-height: 0; overflow: auto; scrollbar-gutter: stable; padding: 1rem 1.1rem 2rem; border-left: 1px solid var(--border); background: var(--surface); }
+  aside { min-height: 0; overflow: auto; scrollbar-gutter: stable; padding: 1rem 1.1rem 2rem; }
   aside :global(h2) { font-size: 1.15rem; overflow-wrap: anywhere; outline-offset: 4px; }
   aside :global(h3) { margin: 1.1rem 0 0.35rem; font-size: 0.9rem; font-weight: 600; }
   aside :global(.sub) { margin: 0.1rem 0 0.6rem; color: var(--muted); font-size: 0.88rem; }

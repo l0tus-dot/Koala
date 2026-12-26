@@ -238,8 +238,8 @@ Coins légers et réguliers : 2px pour les brins, 4px pour les cases de port, 4p
 - **Style :** fond sapin plein ; le rail redéfinit pour lui-même les variables du thème (texte clair, filets et survols translucides, focus clair), ses composants n'ont rien à savoir.
 - **Repos :** vues et cartes sans cadre ni fond ; survol en filet et fond translucides.
 - **Affiché :** plaque claire, texte sapin, trait doublé (2px) : une forme pleine, pas une simple teinte. En couleurs forcées, un contour Highlight la remplace.
-- **Vues (Plan d'adressage, Schéma, Configurations) :** en tête du rail. De l'une à l'autre, la plaque claire glisse (`slidePlate`).
-- **Écran étroit (sous 900 px) :** les trois vues sur une ligne, les équipements en grille ; le travail choisi vient à l'écran s'il est trop bas.
+- **Vues (Plan d'adressage, Schéma, Configurations, Tests) :** en tête du rail. De l'une à l'autre, la plaque claire glisse (`slidePlate`).
+- **Écran étroit (sous 900 px) :** les quatre vues sur une ligne, les équipements en grille ; le travail choisi vient à l'écran s'il est trop bas.
 - **Dock (réglage « Disposition des boutons ») :** la même navigation dans une rangée centrée en bas, qui ne recouvre rien. Sous 900 px de large (et si la fenêtre fait au moins 700 px de haut), elle est fixée en bas ; « Équipements » ouvre la liste au-dessus.
 - **État d'un équipement :** un signe (`StateMark`) : coche, ou triangle avec le nombre ; rien quand il n'y a rien à dire. Le détail est dans l'infobulle et lu par les lecteurs d'écran.
 
@@ -338,6 +338,12 @@ Seconde vue du même schéma, choisie en haut à gauche du tableau et retenue da
 - **Lire** : survol d'un port ou d'un câble, « SW1 port Fa0/3 → R1 port Gi0/1 » ; le câble et ses deux ports ressortent. Cliqué, la phrase reste en bas et dans le panneau.
 - **Relier** : glisser d'un port libre à un autre, ou cliquer l'un puis l'autre. Pendant le geste, seuls les ports qui vont ensemble restent nets ; un port occupé est refusé avec sa raison.
 - **Types d'équipement** : le menu de gauche, les outils du schéma et le filtre lisent `DEVICE_KINDS` (`devices.ts`).
+
+### Onglet « Tests »
+Un tableau (`src/ui/tests/`) : ce que l'étudiant attend, ce que Koala prévoit. Verdict en signe et en mot (« ✗ non conforme »), jamais la couleur seule. Vide : une phrase, « + Test » et les propositions.
+- **Koala ne répond jamais à la place de l'étudiant** : aucune réponse cochée d'office, et une proposition ne montre son résultat qu'une fois la réponse donnée.
+- **« Et si… »** suppose une panne sans rien enregistrer ; un test touché porte le mot « change ».
+- **Rapport imprimé** : seul sur la feuille, couché, noir sur blanc quel que soit le thème ; il n'existe dans la page que pendant l'impression.
 
 ### Relier un câble depuis un formulaire
 Une phrase (`LinkPicker.svelte`) : « Gi0/1 est relié à [R1] sur [Gi0/0] ». Aucun port d'office : l'équipement choisi attend, « Pas encore enregistré », et l'ancien câble reste jusqu'au choix du port (Échap abandonne). Choisir le port écrit les deux bouts, avec les règles du schéma (`plug.ts`, `link-edit.ts`) ; « rien » débranche et garde les réglages. Une ligne discrète dit ce qui a été écrit en face. Un refus donne sa raison et ne change rien.

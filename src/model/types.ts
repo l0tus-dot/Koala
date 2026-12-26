@@ -77,4 +77,12 @@ export type Host = {
   dns: string;                               // '' : celui du pool DHCP de son réseau
   pos?: Place; facePos?: Place; zone?: string;
 };
-export type Project = { app: 'koala'; schemaVersion: 1; name: string; mode: 'project' | 'single'; vlans: Vlan[]; devices: Device[]; zones?: Zone[]; hosts?: Host[] };
+/** Bout d'un test. name : dernier nom connu de la machine, affiché si elle n'existe plus. */
+export type TestEnd = { kind: 'host'; id: string; name: string } | { kind: 'ip'; ip: string } | { kind: 'internet' };
+/** Ce que le réseau doit faire, écrit par l'étudiant. Le résultat n'est jamais enregistré : il est recalculé. */
+export type NetTest = {
+  id: string; from: TestEnd; to: TestEnd;
+  protocol: 'icmp' | 'tcp' | 'udp'; port: number | null;
+  expect: 'pass' | 'block' | '';             // '' : pas encore choisi, ou illisible
+};
+export type Project = { app: 'koala'; schemaVersion: 1; name: string; mode: 'project' | 'single'; vlans: Vlan[]; devices: Device[]; zones?: Zone[]; hosts?: Host[]; tests?: NetTest[] };

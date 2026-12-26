@@ -16,13 +16,14 @@
 </script>
 
 {#if host}
-  <div class="plate" class:selected class:dim={schema.lit && !schema.lit.devices.has(id)} class:lit={schema.lit?.devices.has(id)} class:fresh={schema.fresh.has(id)}
+  <div class="plate" class:selected class:dim={schema.lit && !schema.lit.devices.has(id) && !schema.cut.has(id)} class:lit={schema.lit?.devices.has(id)} class:fresh={schema.fresh.has(id)}
     class:cut={schema.cut.has(id)} class:from class:able={schema.verdicts && !from && !verdict} class:refused={schema.verdicts && !from && !!verdict} class:target={schema.target === id}>
     <span class="icon"><DeviceIcon kind={host.kind} /></span>
     <strong title={hostName(host)}>{hostName(host)}</strong>
     {#if status.level !== 'ok'}<span class="mark"><StateMark state={status.level} count={status.errors || status.warnings} said={status.text} /></span>{/if}
     <span class="ip">{host.dhcp ? 'DHCP' : host.ip.trim() || 'sans adresse'}</span>
     {#if schema.cut.has(id)}<span class="word">Coupé</span>{/if}
+    {#if schema.stopped === id}<span class="word stop">✕ Arrêté ici</span>{/if}
   </div>
   <Handle type="source" position={Position.Top} id="c" class="center" isConnectable={false} aria-hidden="true" role="presentation" tabindex={undefined} />
   {#if schema.view === 'net'}{#each SIDES as side (side)}
@@ -49,7 +50,9 @@
   .able.target { outline-style: solid; background: var(--marker); color: var(--marker-ink); }
   .refused.target { border-color: var(--danger); outline: 2px solid var(--danger); outline-offset: 2px; }
   .cut { border-style: dashed; border-color: var(--danger); background: repeating-linear-gradient(-45deg, var(--surface) 0 8px, var(--danger-bg) 8px 14px); }
-  .word { position: absolute; left: 50%; top: 100%; translate: -50% 4px; padding: 0 0.4rem; border-radius: 4px; background: var(--danger); color: var(--surface); font-size: 0.75rem; font-weight: 600; }
+  .word { position: absolute; white-space: nowrap; left: 50%; top: 100%; translate: -50% 4px; padding: 0 0.4rem; border-radius: 4px; background: var(--danger); color: var(--surface); font-size: 0.75rem; font-weight: 600; }
+  /* À cheval sur le coin : les câbles et leurs noms de ports partent plutôt du milieu. */
+  .stop { left: auto; right: 0.9rem; translate: 0 -50%; }
   .fresh { animation: land var(--motion-slow) var(--ease-spring) backwards; }
   @keyframes land { from { opacity: 0; scale: 0.86; } }
 

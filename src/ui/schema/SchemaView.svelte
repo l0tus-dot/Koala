@@ -7,6 +7,8 @@
   import SchemaPanel from './SchemaPanel.svelte';
   import Segmented from '../forms/Segmented.svelte';
   import SchemaToolbar from './SchemaToolbar.svelte';
+  import TraceBox from './TraceBox.svelte';
+  import { isTracing } from './tracing.svelte';
 
   /** Schéma du réseau : outils, tableau, détails de ce qui est choisi. */
   let title = $state<HTMLElement>();
@@ -39,7 +41,7 @@
 <h2 class="visually-hidden" tabindex="-1" bind:this={title}>Schéma du réseau</h2>
 <SvelteFlowProvider>
   <SchemaToolbar />
-  <div class="body" class:alone={!schema.panel}>
+  <div class="body" class:alone={!schema.panel && !isTracing()}>
     <div class="stage">
       <SchemaCanvas />
       <div class="views"><Segmented label="Vue du schéma" options={VIEWS} bind:value={() => schema.view, (v) => v && setView(v)} /></div>
@@ -61,7 +63,12 @@
         </button>
       </div>
     </div>
-    {#if schema.panel}<SchemaPanel />{/if}
+    {#if schema.panel || isTracing()}
+      <div class="side">
+        {#if isTracing()}<TraceBox />{/if}
+        {#if schema.panel}<SchemaPanel />{/if}
+      </div>
+    {/if}
   </div>
 </SvelteFlowProvider>
 <p class="visually-hidden" role="status">{schema.said}</p>
@@ -70,6 +77,8 @@
   .views { position: absolute; z-index: 5; top: 0.75rem; left: 0.75rem; display: grid; }
   .body { flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(0, 1fr) clamp(17rem, 24%, 22rem); }
   .alone { grid-template-columns: minmax(0, 1fr); }
+  .side { display: flex; flex-direction: column; min-height: 0; border-left: 1px solid var(--border); background: var(--surface); }
+  .side > :global(aside) { flex: 1; }
   .stage { position: relative; display: grid; min-height: 0; min-width: 0; }
   .view { position: absolute; top: 0.75rem; right: 0.75rem; z-index: 5; display: flex; flex-direction: column; border: 1px solid var(--border); border-radius: 6px; background: var(--surface); overflow: hidden; }
   .view button { border-radius: 0; }

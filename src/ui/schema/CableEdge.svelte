@@ -2,6 +2,7 @@
   import type { EdgeProps } from '@xyflow/svelte';
   import { fits, labelAt, line, run, strands } from './cable';
   import PatchCable from './PatchCable.svelte';
+  import Packet from './Packet.svelte';
   import { schema, sizeOf, type CableEdge } from './schema.svelte';
   import { wireText } from './wires';
 
@@ -24,7 +25,7 @@
 
 {#if schema.view === 'ports'}<PatchCable {id} {selected} />
 {:else if wire}
-  <g class="cable {wire.kind}" class:dim={(schema.lit && !lit) || schema.draft?.wire === id} class:lit={named} class:selected class:cut class:fresh={schema.fresh.has(id)}>
+  <g class="cable {wire.kind}" class:dim={(schema.lit && !lit && !cut) || schema.draft?.wire === id} class:lit={named} class:selected class:cut class:fresh={schema.fresh.has(id)}>
     <path class="svelte-flow__edge-interaction" {d} fill="none" stroke="transparent" stroke-width="22" />
     <path class="glow" {d} />
     <path class="sheath" {d} pathLength={unit} />
@@ -39,6 +40,7 @@
     {#each [wire.a, wire.b] as e, i (i)}
       <text class="port" class:tight={r.free < 90 || schema.busy.has(e.id)} x={r.ports[i].x} y={r.ports[i].y} text-anchor={r.ports[i].anchor}>{e.port || (schema.hostById.has(e.id) ? '' : 'port ?')}</text>
     {/each}
+    {#if schema.dot?.wire === id}{#key schema.step}<Packet {d} span={r.span} />{/key}{/if}
   </g>
 {/if}
 

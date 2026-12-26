@@ -1,6 +1,9 @@
 import { parseCidr } from '../../addressing/ip';
 import { vlanGateway } from '../../generators/cisco-ios/router-ifaces';
+import { settle } from '../../model/memo';
 import type { Device, Project } from '../../model/types';
+import { trace } from '../../simulation/trace';
+import type { Flow, Trace } from '../../simulation/types';
 import { serves } from '../../validation/rules/links';
 import { deviceName, plural } from '../devices';
 import { byEnd, touches, type Wire } from './wires';
@@ -78,9 +81,28 @@ const givesDhcp = (d: Device, v: number): boolean => !!(d.kind === 'router' ? d 
 
 export type Impact = { isolated: string[]; lost: string[] };
 
-type Gone = { device: string } | { wire: string };
-const without = (wires: Wire[], gone: Gone): Wire[] => wires.filter((w) => ('wire' in gone ? w.id !== gone.wire : !touches(w, gone.device)));
+/** Élément en panne. */
+export type Gone = { device: string } | { wire: string };
+/** Câbles qui restent. */
+export const without = (wires: Wire[], gone: Gone): Wire[] => wires.filter((w) => ('wire' in gone ? w.id !== gone.wire : !touches(w, gone.device)));
+/** Projet où cet équipement est éteint, pour le moteur de trajet : ses machines n'ont plus de prise, et rien n'y entre depuis Internet. */
+export const switchedOff = (p: Project, id: string): Project => settle({
+  ...p,
+  devices: p.devices.map((d) => (d.id === id && d.kind === 'router' ? { ...d, interfaces: d.interfaces.map(({ nat: _, ...x }) => x) } : d)),
+  hosts: p.hosts?.map(({ link, ...h }) => (link && link.deviceId !== id ? { ...h, link } : h)),
+});
 export const routersOf = (p: Project): Set<string> => new Set(p.devices.filter((d) => d.kind === 'router').map((d) => d.id));
+
+/**
+ * Trajet dans ce qui reste du réseau ; off : équipement éteint, before : le même trajet sans la panne. Venu d'Internet, le
+ * paquet entre par le routeur qui porte l'adresse publique : éteint, plus personne ne la porte.
+ */
+export function traceGone(p: Project, cables: Wire[], flow: Flow, off: string | null, before: () => Trace | null): Trace {
+  if (off !== null && flow.from.kind === 'internet' && before()?.out.find((s) => s.at)?.at === off) {
+    return { verdict: 'blocked', out: [], back: [], notes: [], stop: { kind: 'fault', way: 'out', at: off, code: 'device-off', text: 'Équipement éteint.' } };
+  }
+  return trace(p, cables, flow);
+}
 
 /** Équipements coupés du réseau sans cet équipement ou ce câble. */
 function isolatedBy(wires: Wire[], gone: Gone, routers: Set<string>): string[] {

@@ -149,7 +149,7 @@ function neighborOff(p: Project): Alert[] {
  * RIP passe de x vers y : une interface passive n'émet plus mais reçoit encore ; les deux réseaux doivent être annoncés
  * et l'adresse de x utilisable dans le réseau de y (l'IOS ignore les mises à jour venues d'un autre).
  */
-const sends = ([x, y]: Link): boolean =>
+export const sends = ([x, y]: Link): boolean =>
   x.i.announced && !x.i.passive && y.i.announced && accepts(y.i.subnet, x.i.subnet);
 
 /** Cause d'un échange manquant ; `none` : aucune route dans les deux sens, `mute` : seul l'envoi par x manque, `ignore` : x n'utilise pas les routes de y. */

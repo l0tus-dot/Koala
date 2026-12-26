@@ -6,7 +6,7 @@ import { shownVlans, type Wire } from './wires';
 /** Tracé d'un câble, le même à l'écran (CableEdge) et dans l'image exportée (export-image). */
 export type Label = { x: number; y: number; anchor: 'start' | 'middle' | 'end' };
 /** side : câble en bord de faisceau vertical, son étiquette se met à côté (-1 à gauche, 1 à droite) et non dessus. */
-export type Run = { from: Place; to: Place; normal: Place; mid: Label; side: -1 | 0 | 1; ports: [Label, Label]; free: number; steep: boolean };
+export type Run = { from: Place; to: Place; normal: Place; mid: Label; side: -1 | 0 | 1; ports: [Label, Label]; free: number; steep: boolean; /** Partie visible entre les deux équipements, mesurée depuis from. */ span: [number, number] };
 
 /** Droite de centre à centre. Câbles parallèles : écartés, sans sortir des équipements. size : celle de ce qui est en b. */
 export function run(a: Place, b: Place, index: number, count: number, size = NODE): Run {
@@ -35,7 +35,7 @@ export function run(a: Place, b: Place, index: number, count: number, size = NOD
   };
   const edge = steep && count > 1 && (index === 0 || index === count - 1);
   const side = edge ? (Math.sign(normal.x * shift) as -1 | 1) : 0;
-  return { from, to, normal, mid: { ...middle, anchor: 'middle' }, side, ports: [port(start + 10, 1), port(end - 10, -1)], free, steep };
+  return { from, to, normal, mid: { ...middle, anchor: 'middle' }, side, ports: [port(start + 10, 1), port(end - 10, -1)], free, steep, span: [start, end] };
 }
 
 export const line = (r: Run, side = 0): string =>

@@ -1,6 +1,7 @@
 import { newHost, newId, newRouter, newSwitch } from '../model/factories';
 import { ofDevice } from '../model/memo';
-import type { Acl, AclAddr, AclBinding, AclRule, Device, Host, LinkRef, NatConfig, NatRole, NatStatic, Project, RipConfig, SwitchL3, Vlan, Zone } from '../model/types';
+import type { Acl, AclAddr, AclBinding, AclRule, Device, Host, LinkRef, NatConfig, NatRole, NatStatic, NetTest, Project, RipConfig, SwitchL3, TestEnd, Vlan, Zone } from '../model/types';
+import { validPort } from '../generators/cisco-ios/router-ifaces';
 import { toIosWord } from '../generators/sanitize';
 import { APP_VERSION } from '../version';
 
@@ -33,10 +34,10 @@ const members = (v: object, open: string, close: string, text: (k: string, v: un
 };
 
 export function serializeProject(p: Project, opts: { includePasswords: boolean }): string {
-  const { app, schemaVersion, ...rest } = p;
+  const { app, schemaVersion, tests, ...rest } = p;
   const things: Record<string, (x: never) => string> = { devices: opts.includePasswords ? withPasswords : withoutPasswords, hosts: withPasswords };
   // Même texte que JSON.stringify(…, null, 2) sur le projet entier, assemblé par équipement.
-  return members({ app, schemaVersion, koalaVersion: APP_VERSION, ...rest }, '{\n  ', '\n}', (k, v) => `${JSON.stringify(k)}: ${
+  return members({ app, schemaVersion, koalaVersion: APP_VERSION, ...rest, tests: tests?.length ? tests : undefined }, '{\n  ', '\n}', (k, v) => `${JSON.stringify(k)}: ${
     Object.hasOwn(things, k) && Array.isArray(v) ? members(v, '[\n    ', '\n  ]', (_, x) => things[k](x as never)) : JSON.stringify(v, null, 2).replaceAll('\n', '\n  ')}`);
 }
 
@@ -51,7 +52,7 @@ function newerVersion(v: unknown): string | undefined {
 /** Contenu d'un projet, à comparer : ni l'ordre des champs, ni un champ vide plutôt qu'absent n'y changent rien. */
 export function projectKey(p: Project): string {
   const text: { [K in keyof Project]?: string } = { vlans: keyOf(p.vlans), devices: `[${p.devices.map(keyOf).join(',')}]`, hosts: p.hosts && `[${p.hosts.map(keyOf).join(',')}]` };
-  const parts = (Object.keys(p) as (keyof Project)[]).sort().filter((k) => p[k] !== undefined && p[k] !== null && p[k] !== '');
+  const parts = (Object.keys(p) as (keyof Project)[]).sort().filter((k) => p[k] !== undefined && p[k] !== null && p[k] !== '' && (k !== 'tests' || p.tests!.length));
   return `{${parts.map((k) => `"${k}":${text[k] ?? sorted(p[k])}`).join(',')}}`;
 }
 const sorted = (x: unknown): string => JSON.stringify(x, (_, v) => (isObject(v)
@@ -346,6 +347,34 @@ function normalizeHosts(raw: unknown, ids: Set<string>, zones: Set<string>): Hos
   });
 }
 
+/** Tests d'un projet : au-delà, le plan ne se lit plus et se recalcule lentement. */
+export const MAX_NET_TESTS = 100;
+/** Noms et adresses d'un test : affichés dans un tableau. */
+const MAX_TEST_TEXT = 100;
+
+/** Bout illisible : une machine sans identifiant, que le plan montre « à compléter ». */
+function testEnd(raw: unknown): TestEnd {
+  const text = (v: unknown): string => (typeof v === 'string' ? v.slice(0, MAX_TEST_TEXT) : '');
+  const end = isObject(raw) ? raw : {};
+  if (end.kind === 'internet') return { kind: 'internet' };
+  if (end.kind === 'ip') return { kind: 'ip', ip: text(end.ip) };
+  return end.kind === 'host' ? { kind: 'host', id: typeof end.id === 'string' ? end.id : '', name: text(end.name) } : { kind: 'host', id: '', name: '' };
+}
+
+/** Plan de tests : une valeur illisible reste à compléter ; une machine absente garde le nom connu. */
+function normalizeTests(raw: unknown, ids: Set<string>): NetTest[] {
+  return (Array.isArray(raw) ? raw : []).filter(isObject).map((t) => {
+    const known = t.protocol === 'icmp' || t.protocol === 'tcp' || t.protocol === 'udp';
+    const protocol = known ? t.protocol as NetTest['protocol'] : 'icmp';
+    return {
+      id: uniqueId(t.id, ids), from: testEnd(t.from), to: testEnd(t.to), protocol,
+      port: protocol !== 'icmp' && validPort(t.port) ? t.port : null,
+      // Protocole illisible : la réponse attendue valait pour un autre service.
+      expect: known && (t.expect === 'pass' || t.expect === 'block') ? t.expect : '',
+    };
+  });
+}
+
 function normalizeVlan(raw: unknown): Vlan | null {
   if (!isObject(raw)) return null;
   const v: Vlan = {
@@ -383,6 +412,7 @@ export function parseProjectFile(text: string, own = false): { ok: true; project
   }
   if (parsed.devices.length > MAX_DEVICES) return { ok: false, error: `Ce projet compte ${parsed.devices.length} équipements : Koala en ouvre ${MAX_DEVICES} équipements au plus.` };
   if (Array.isArray(parsed.hosts) && parsed.hosts.length > MAX_DEVICES) return { ok: false, error: `Ce projet compte ${parsed.hosts.length} machines : Koala en ouvre ${MAX_DEVICES} au plus.` };
+  if (Array.isArray(parsed.tests) && parsed.tests.length > MAX_NET_TESTS) return { ok: false, error: `Ce projet compte ${parsed.tests.length} tests : Koala en ouvre ${MAX_NET_TESTS} au plus.` };
   const long = own ? undefined : tooLong(parsed);
   if (long) return { ok: false, error: `Ce fichier contient une liste de ${long} lignes, trop longue pour un projet Koala.` };
   const devices: Device[] = [];
@@ -395,6 +425,8 @@ export function parseProjectFile(text: string, own = false): { ok: true; project
     devices.push(device);
   }
   const hosts = normalizeHosts(parsed.hosts, ids, zoneIds);
+  // Un seul équipement : pas de schéma, donc rien à tester.
+  const tests = parsed.mode === 'single' ? [] : normalizeTests(parsed.tests, ids);
   return {
     ok: true,
     newer: newerVersion(parsed.koalaVersion),
@@ -407,6 +439,7 @@ export function parseProjectFile(text: string, own = false): { ok: true; project
       devices,
       ...(zones.length && { zones }),
       ...(hosts.length && { hosts }),
+      ...(tests.length && { tests }),
     },
   };
 }

@@ -15,9 +15,10 @@
   import Ticker from './motion/Ticker.svelte';
   import PlanPanel from './PlanPanel.svelte';
   import SchemaView from './schema/SchemaView.svelte';
+  import TestsView from './tests/TestsView.svelte';
   import { tick, untrack } from 'svelte';
   import { deviceName, plural } from './devices';
-  import { app, formFocus, neighbourDevice, outputPosition, selectedDevice, showPlan, showSchema, stepDevice, switchToFullProject } from './state.svelte';
+  import { app, formFocus, neighbourDevice, outputPosition, selectedDevice, showPlan, showSchema, showTests, stepDevice, switchToFullProject } from './state.svelte';
 
   let root = $state<HTMLElement>();
   let rail = $state<HTMLElement>();
@@ -39,7 +40,8 @@
   const configsView = $derived(!single && app.view === 'configs');
   /** Vue « Schéma » : le réseau dessiné, sur toute la zone, sans marge ni défilement. */
   const schemaView = $derived(!single && app.view === 'schema');
-  const wide = $derived(planView || configsView || schemaView);
+  const testsView = $derived(!single && app.view === 'tests');
+  const wide = $derived(planView || configsView || schemaView || testsView);
 
   const output = $derived(outputPosition());
 
@@ -181,6 +183,15 @@
                 <strong>Configurations</strong>
               </span>
             </button>
+            <button type="button" class="plan-link" class:current={testsView} aria-current={testsView ? 'true' : undefined}
+              title={collapsed ? 'Tests' : undefined} onclick={showTests}>
+              <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" focusable="false">
+                <path d="M3.5 6l1.7 1.7L8.5 4.5M3.5 12.5l1.7 1.7 3.3-3.2M3.5 19l1.7 1.7 3.3-3.2M12 6.5h9M12 13h9M12 19.5h9" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" />
+              </svg>
+              <span class="plan-names">
+                <strong>Tests</strong>
+              </span>
+            </button>
           </div>
         {/if}
         {#if docked}
@@ -218,6 +229,8 @@
         <!-- Même raison : coches du plan de câblage et défilement sont ceux du projet. -->
         {#key app.project}<ConfigsPanel project={app.project} />{/key}
       </div>
+    {:else if testsView}
+      <div class="pane editor plan" tabindex="-1">{#key app.project}<TestsView project={app.project} />{/key}</div>
     {:else}
       <!-- svelte-ignore a11y_no_static_element_interactions -->
       <div class="pane editor" onkeydown={onKeydown}>
@@ -389,9 +402,9 @@
   }
   /* Écran étroit : les zones s'empilent et la page défile d'un bloc. */
   @media (max-width: 56.25rem) {
-    /* Menu ramassé : les trois vues sur une ligne, les équipements côte à côte. Le travail commence plus haut. */
+    /* Menu ramassé : les quatre vues sur une ligne, les équipements côte à côte. Le travail commence plus haut. */
     .side { padding: 0.5rem; }
-    .views { display: grid; grid-template-columns: repeat(3, auto); }
+    .views { display: grid; grid-template-columns: repeat(4, auto); }
     .plan-link { justify-content: center; }
     .side h2 { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
     .side :global(.devices) { display: grid; grid-template-columns: repeat(auto-fill, minmax(9.5rem, 1fr)); margin-top: 0.4rem; }
@@ -422,8 +435,9 @@
     .docked .side { position: fixed; z-index: 7; inset: auto 0 0; padding: 0.25rem; }
     .docked .kit { position: absolute; inset: auto 0 100%; max-height: 50dvh; overflow: auto; padding: 0.5rem; background: var(--rail); border-top: 1px solid var(--border); }
   }
-  /* Téléphone : les mots seuls, ils tiennent à trois ; dans le dock, l'icône au-dessus. */
+  /* Téléphone : les mots seuls, deux par ligne ; dans le dock, l'icône au-dessus. */
   @media (max-width: 37.5rem) {
+    .workspace:not(.docked) .views { grid-template-columns: repeat(2, 1fr); }
     .plan-link { padding: 0.3rem 0.2rem; font-size: 0.85rem; text-align: center; }
     .plan-link .plan-names small { display: none; }
     .workspace:not(.docked) .plan-link svg { display: none; }
